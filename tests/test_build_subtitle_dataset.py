@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_subtitle_dataset_v2 import (
+from scripts.legacy.build_subtitle_dataset_v2 import (
     ChineseEvent,
     align_dialogue,
     apply_speaker_overrides,
