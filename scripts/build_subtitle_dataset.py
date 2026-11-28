@@ -27,7 +27,7 @@ def main() -> int:
     args = parse_args()
     try:
         if args.schema_version == 2:
-            from build_subtitle_dataset_v2 import main as run_v2
+            from scripts.legacy.build_subtitle_dataset_v2 import main as run_v2
             args.output = args.output or Path("dataset")
             return run_v2(args)
         from subtitle_dataset.cli import run

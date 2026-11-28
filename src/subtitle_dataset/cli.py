@@ -23,6 +23,8 @@ def envelope(schema: str, fingerprint: str, **values) -> dict:
 
 def _episode(job: tuple) -> tuple[dict, bool]:
     episode, netflix, reference_path, target_source, output, overrides, base_inputs, force = job
+    
+    # get the input fingerprint and the path
     reference_hash = file_digest(reference_path)
     target_hash = file_digest(target_source.path)
     inputs = {

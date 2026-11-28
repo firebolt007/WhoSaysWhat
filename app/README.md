@@ -1,4 +1,4 @@
-# Yorozuya Lines frontend
+# WhoSaysWhat frontend
 
 A static Gintama subtitle explorer built with Vite and TypeScript.
 
