@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "f3e3d2aaff512cf38f3712eb33be9b60bd624ca4db6286d8cae2f4e867e09114",
+  "episode": 156,
+  "netflix_episode": "S04E06",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 156,
+    "netflix_episode": "S04E06",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E06.屋台に入るには微妙に勇気がいる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "44963f1cce039d47e111ca141d0da5c0d9e288b5ceca1adfc1456b968885ba0a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][156][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "c12169d71f11814eac9d71a1b58d1df658e7fd8738f52b116b108357a0208a9d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 339,
+    "target_cues": 443,
+    "spoken_lines": 345,
+    "resolved_speaker_lines": 122,
+    "unresolved_speaker_lines": 223,
+    "target_only": 47,
+    "aligned": 297,
+    "reference_only": 4,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "da672b61d299504131e3e41570c78502f6e729cc980526d8425fdae8ebf8b7c7",
+    "tracks/zh-fansub.json": "2a77b758c7a597c165c90f7e5b50a8d197dc1ac4cf22370f5b76aa3f97b7670d",
+    "align/ja-cc__zh-fansub.json": "2ee5c650798fb64368a443545426a70ff5ef335b28672fe4b559c5ece9bbc35c",
+    "speakers.json": "7fec1ecb3a0115444871b04297d7e5903ae1fab58cd6693b7d3a4cf160662863",
+    "utterances.json": "2b4c0613b2b08292c414b765bb6ca8f5d4f57a186b5fc7d6767d687437a4f8bc",
+    "lines.jsonl": "c08602fb8d8b6d2732ead27d3f1377596a0af438879eede89a5b6b350e53d120"
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a6442f45b51cfec05076fc66bd988d1e0cda686c7d5650be18e3c4fa2c71279e",
+  "episode": 134,
+  "netflix_episode": "S03E35",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 134,
+    "netflix_episode": "S03E35",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E35.幽霊ネタやる時は慎重に.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "f79ca19aa41e001cd22f2d426902697cab54849fd127697158b40d626fafadb2"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][134][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "98d0d2b25a31ba1bddfcb86a5aa1b5cfec61a969ec990be6bc745d713f1f2614",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 330,
+    "target_cues": 355,
+    "spoken_lines": 315,
+    "resolved_speaker_lines": 137,
+    "unresolved_speaker_lines": 178,
+    "aligned": 252,
+    "reference_only": 34,
+    "target_only": 3,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [
+    {
+      "track_id": "zh-fansub",
+      "cue_id": "E0134:zh-fansub:000277",
+      "issue": "end_before_start"
+    }
+  ],
+  "artifacts": {
+    "tracks/ja-cc.json": "e3ef81e20683cfc06f4861c5b149dd656fc9b1735f83c67234e6d19b73821445",
+    "tracks/zh-fansub.json": "057bd27aed7c32387602073ca6ed5e0f1668b264a5d2fa912249785cb58e3c16",
+    "align/ja-cc__zh-fansub.json": "37d1b28fa201fd40ea1203aadd84077f5d34cb0a3d6ac3ff3ed7df886f570618",
+    "speakers.json": "afc090a417292601d682186f0370ed267d02d95d062e3242a45b187ba43248c3",
+    "utterances.json": "2b5366df79acce19bb1a68262afa575e0faed1fa1bf87b7d4a83f7715fbf7460",
+    "lines.jsonl": "5ce8260db6a0b2926cfa7c73a42162a8cd0bc5192ec99d67fb53da966e8a83c5"
+  }
+}

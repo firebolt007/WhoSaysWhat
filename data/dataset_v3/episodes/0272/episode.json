@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "9022ab0a41ec735e663fddc453e7ed1c6442b8416211e88805357f3a5bc9b286",
+  "episode": 272,
+  "netflix_episode": "S07E07",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 272,
+    "netflix_episode": "S07E07",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E07.同窓会は思い出したくない思い出も蘇ってくる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e81c136acb232a28d4b08343e5409e1d6131656bc7362e9b698d6a82efb97525"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][07(272)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "8373428b57bc564f300bd0e355b88db6d75678beac44c0f3b261c3232a0738d3",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 439,
+    "target_cues": 737,
+    "spoken_lines": 439,
+    "resolved_speaker_lines": 136,
+    "unresolved_speaker_lines": 303,
+    "aligned": 325,
+    "reference_only": 42,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "c849734ca71ea8fe31d3d14f1d0473dded8b7fb48c8c92db07a1b4ed55cd036d",
+    "tracks/zh-fansub.json": "b7d22951409ddb9377b02b6b7923b6e7b5689bbfdf58068fc1323385241fd2b6",
+    "align/ja-cc__zh-fansub.json": "f8edc580b91f47439c121870671212a3f25c3c809391cb5a0be3fc2e81543c5d",
+    "speakers.json": "9753b2f1181db68341e1ed9605b31f5c27b105755b493638651de7b65add80ad",
+    "utterances.json": "30ac414cdf8a2e6819a7eadcde4a9dc663062fae3f8d47a9ba98f5433bbd53f9",
+    "lines.jsonl": "53b9c56250a7bc5b2a7325200ea11a6541cf5f92d4bcaeb9429ddb95c38903fd"
+  }
+}

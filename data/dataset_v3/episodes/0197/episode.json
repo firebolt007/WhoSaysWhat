@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "274592e2b1f1de1f66106cc3a23e2a94857923e98dc8f6b83523ffb08228923e",
+  "episode": 197,
+  "netflix_episode": "S04E47",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 197,
+    "netflix_episode": "S04E47",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E47.嵐ニモ負ケズ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6b79acbc9c9b71f93f6ccf8c37c81df4714057df9b3d7b2d6212b9a591a74356"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][197][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "1e08cf08aadb63306993800656d7b4f44a3ab310a950b817d1d1c4cf736e976e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 458,
+    "target_cues": 484,
+    "spoken_lines": 458,
+    "resolved_speaker_lines": 156,
+    "unresolved_speaker_lines": 302,
+    "target_only": 1,
+    "aligned": 357,
+    "reference_only": 33,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "15a7560370f6a5b968a21e87f4c979eeba0fac2a6afcf0c002d24b97605838a2",
+    "tracks/zh-fansub.json": "5b0d6f2799dcf828984fa690cb80fb2395ceb4dc15f15bece23c46b2e98c3b76",
+    "align/ja-cc__zh-fansub.json": "49366a363f3ef7e3070582d6c8491748e300a2076e8e757a63dcb690942be166",
+    "speakers.json": "d3c83621509f0faa7c9b91e06f42d5f119e72b72f0633aecda8e7cd11f2fa1fc",
+    "utterances.json": "f8421c11abd415ff1536df664f0c584e1f50804f3eb919aeabee75368c6f94cc",
+    "lines.jsonl": "837f2c36943c023b30af0cc1eb5e3e39a523b458e4f83b7f395d9d87c6a9b55a"
+  }
+}

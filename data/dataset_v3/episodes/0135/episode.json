@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "1aeb491d3645cda51b470bf48f2f59e5ecf1b3f628de8b747050fec538de64f6",
+  "episode": 135,
+  "netflix_episode": "S03E36",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 135,
+    "netflix_episode": "S03E36",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E36.地球の前に、もっと危ない「ギンタマン」の未来を考えろ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "7156cfca57a155b9d024153e0a4ac0506c63a416a1daf954d2aa097670667ad8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][135][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "07791b7493007c1138e026406debfc7bc556153bf12d0a1cf3ea15a2a124d844",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 382,
+    "target_cues": 427,
+    "spoken_lines": 406,
+    "resolved_speaker_lines": 133,
+    "unresolved_speaker_lines": 273,
+    "aligned": 299,
+    "reference_only": 34,
+    "target_only": 4,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "488eb9632492a1eab43c01cfda4cc18c30beb392510094cfd172ea2a0cc19675",
+    "tracks/zh-fansub.json": "ec23fe1d371f1bf5f1b401bfc18ddc539b58690522700f1c1c5dcc28a0799df8",
+    "align/ja-cc__zh-fansub.json": "60c6e0b7005c9a264a42ec42549258ebcb2ff690167e8c1a7c5120c8d29d9fbc",
+    "speakers.json": "3d106f78197ca60449b9f79662f540bf7343b256b815f243e79a4ade3fdcf9b1",
+    "utterances.json": "80de3141b37e6a38d5a003bb87525a939d37abaee010fe22b1df28532b65aca7",
+    "lines.jsonl": "19fe4a14dd9a807c613ee35325b8c153750ce8915f5fd02d33e4f2b4829503ac"
+  }
+}

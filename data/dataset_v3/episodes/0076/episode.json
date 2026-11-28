@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a05c07924a580b7bf276acaee79a9d0318ff0cfc3740c8a3cb8266068b859e8c",
+  "episode": 76,
+  "netflix_episode": "S02E27",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 76,
+    "netflix_episode": "S02E27",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E27.そういう時は黙って赤飯.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c3be64ad790b70f07d7eb26f2e953f0a9eb9f6421137ffd82c2d63927b7760f7"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][076][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "03248e50dd3a7cbd7279d892a070e418e66e5601c17e95a9945ef9e95dd25221",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 420,
+    "target_cues": 457,
+    "spoken_lines": 448,
+    "resolved_speaker_lines": 138,
+    "unresolved_speaker_lines": 310,
+    "aligned": 343,
+    "reference_only": 24,
+    "target_only": 7,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "e5933da4af4e7cf0ac06a5472cfa93f16be2df35939e05270cbac56df632b3a9",
+    "tracks/zh-fansub.json": "ac669a06da4dd245234429556cc21aff74437c7b3efb04402b09a207d8826039",
+    "align/ja-cc__zh-fansub.json": "1cb863e8dd208c06de631489e4268c85e5d91ab1a34f8d89229b66ac1b484071",
+    "speakers.json": "7f46c82bd539906d7334693e66fcd252d5a4a0ddbd67661229e9d1960a921c88",
+    "utterances.json": "ce1bdfa8175621e9899944f7f77f8ad2cc9bbc44d632a5d45330db71b1ba0f14",
+    "lines.jsonl": "fe32997cbef1da498792dbc8cc2bcb71b1477c668bf5dc745c71e22e719dae86"
+  }
+}

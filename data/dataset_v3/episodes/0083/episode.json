@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "93dfc27af6f2959560d983b03f7d1049f8b80c0e84b12fa5da5de6384def3b88",
+  "episode": 83,
+  "netflix_episode": "S02E34",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 83,
+    "netflix_episode": "S02E34",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E34.運に身分は関係無い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "8883c04ee3c3072062b4ab88862ac49fe3d1662da98190199b90c261bf21b437"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][083][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "fa84e8cc402bd23418dea29911709284ce94cdf3d9a299e7fc03c72ad8deeb2a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 480,
+    "target_cues": 549,
+    "spoken_lines": 483,
+    "resolved_speaker_lines": 203,
+    "unresolved_speaker_lines": 280,
+    "aligned": 407,
+    "target_only": 3,
+    "reference_only": 28,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "b74d3cfc7e45d121037e5677b6e4e6d0e06da20a9d74d6b677831287bbc832c8",
+    "tracks/zh-fansub.json": "7dd2ac29e4abdbe86ef2f2575628597c271e2437657914e856b5cf9da8e3217d",
+    "align/ja-cc__zh-fansub.json": "51b7d56e385d77ca0394dd700a15e207ec1bc2bec44b687fba2168e13a0cf907",
+    "speakers.json": "de7926e36d46b69ab6728108129b4cada8df770cec5517d6ab647b88f5cceba1",
+    "utterances.json": "5b4153af795ccc87bdff388eabf2fe0e0d5e6a5ead20f0d0258187996632ecc8",
+    "lines.jsonl": "61426443335aabe754a9bc95663b5acc1956e7ba26254f8263807ae5208b7e62"
+  }
+}

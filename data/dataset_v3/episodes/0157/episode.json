@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "7a14b2b97d402655e4d6d8055837ef4dcc4e9929c78b9719e252fb66570965d3",
+  "episode": 157,
+  "netflix_episode": "S04E07",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 157,
+    "netflix_episode": "S04E07",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E07.男が揃えばどんな場所でも戦場になる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "357f78f9303de63ebc97b426ee958d6700de72c1657e4b5d16361a1bc223da57"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][157][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "c7cd872969e1c934026c3b8baaf45cf8d96de3b00fd2aec9101a6dd0f2dc6e98",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 381,
+    "target_cues": 503,
+    "spoken_lines": 340,
+    "resolved_speaker_lines": 54,
+    "unresolved_speaker_lines": 286,
+    "target_only": 37,
+    "aligned": 287,
+    "reference_only": 5,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "516a77bdbc2bc9260fc338c0ff4dc5560c99166ec6836e29922a888f95daf20d",
+    "tracks/zh-fansub.json": "0bd733ff28403975b780b9bc6604cfb40e243020fc0241dc7ecc8f183f782447",
+    "align/ja-cc__zh-fansub.json": "97378db23d973ad26ca44434e39c7184c66c8ed942f34ffc2eb0e5dbeddece18",
+    "speakers.json": "b0353956eb7df4ed6291bcb66e5db61ce0bed5b78e1576641da057a731af2687",
+    "utterances.json": "37e368c0ced85ded2828c43a851ba71cb0f142f11ef03591e9a2d9c6e4fd6a03",
+    "lines.jsonl": "2e74d13cd3e6650aa3521fab180aa35b779a06bbe70cab28288b63c71e84a596"
+  }
+}

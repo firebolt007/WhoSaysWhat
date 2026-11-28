@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "924c0ef859a64c26324c81d0f4ed6ceb35d4ac186faa7c81eba834f410741612",
+  "episode": 279,
+  "netflix_episode": "S07E14",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 279,
+    "netflix_episode": "S07E14",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E14.朝と夜の死神.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "130bd752b35b224234994632ae606b36b915477ebdb4bcd061b7d57f6cfbf075"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][14(279)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "258ef854a706524bad6b1b113b916736db6298a7cdf30456f3e291778f1080b0",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 422,
+    "target_cues": 754,
+    "spoken_lines": 409,
+    "resolved_speaker_lines": 114,
+    "unresolved_speaker_lines": 295,
+    "aligned": 320,
+    "reference_only": 22,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "022fa75ac9826bea9c5c12e878a9e890c2cc3dc12c67c2ac69f5074b608cdf94",
+    "tracks/zh-fansub.json": "2e31fe74b2ab70cb1458902c14fac838a6bc594c881b6995a75255f96dbc181b",
+    "align/ja-cc__zh-fansub.json": "285103ee6f103e247821c5ca07e582329dba38ea79bc01b5a8322ba351c75d32",
+    "speakers.json": "ef3c932b65dce10327cb5316558d621c791582d6f59da5c13dd2b09ea5f0b848",
+    "utterances.json": "26425a4e3e893d90e769e57b040618de7f580ba661ca13608f8545ddb5dfaafa",
+    "lines.jsonl": "ad0db89994dd6d7be441656282cd0d924c7afec512adbeaf6ef25042f020658d"
+  }
+}

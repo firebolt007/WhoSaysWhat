@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ed6206d270d5d61eb7e635b7faed532eb4eee14f37e0dbdf27cb76509d7b08d3",
+  "episode": 224,
+  "netflix_episode": "S05E23",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 224,
+    "netflix_episode": "S05E23",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E23.青と赤のエクスタシー.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c096c4f07f9cce064a3797cda000065f7e1476b69e4ba8fb8e38680d4d11da26"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][23(224)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "8bee900ae68fb0a236ed1ac8406f2ac071cfcae6b0f031c95391bb710c8bb8af",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 478,
+    "target_cues": 602,
+    "spoken_lines": 455,
+    "resolved_speaker_lines": 192,
+    "unresolved_speaker_lines": 263,
+    "aligned": 393,
+    "reference_only": 6,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "46c1cdaede717a8e83bac3dd386c75ecdff911fc03a8bedd1215f4f7d82ef5b2",
+    "tracks/zh-fansub.json": "18eecb87e8131421a1b9246b9dd264fdcfb9b38c81cf234d23bd597eaee09ac6",
+    "align/ja-cc__zh-fansub.json": "2ec72dc538ba7a9c9850ceac5e5d81c2454274b512be5abe03e26ded677b7b7b",
+    "speakers.json": "b59e772c552000592724d27bf6e91db538caaf18023712efaca09c0f0ec0b6d0",
+    "utterances.json": "bf6f4c9827824f61f1923aaa0a40cb95e704b0903136b1c1801a93e59aa102c0",
+    "lines.jsonl": "6ae401d63434d2effa867f2d1ca003d8134e8d8ccd1eb74ff65608b2296e3bfa"
+  }
+}

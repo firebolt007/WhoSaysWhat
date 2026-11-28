@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4b7bd783a1f257d93fdfbe76564f5184cd742ad9c54ae1ade2c1a5899c83c250",
+  "episode": 4,
+  "netflix_episode": "S01E04",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 4,
+    "netflix_episode": "S01E04",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E04.ジャンプは時々土曜に出るから気を付けろ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "5855913563eaa453ac90bcd985aa8832e303d719e26199c16dc12a8b9dad40e9"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][004][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "6ceb3af76e32dc84d44557cd34adfc79a6eefa85eeb9f5542d98a509039d63ac",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 389,
+    "target_cues": 395,
+    "spoken_lines": 388,
+    "resolved_speaker_lines": 106,
+    "unresolved_speaker_lines": 282,
+    "aligned": 277,
+    "reference_only": 49,
+    "target_only": 6,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a16ea7b94e75c9d653d2b9e7e9f14e422892b4a8e6b92988dd2953a470c49d8b",
+    "tracks/zh-fansub.json": "f1c19f70db09b4497d06c77567b27093c6f768e31b89dd4a38713fd54ab02054",
+    "align/ja-cc__zh-fansub.json": "eafd25c3efedf5905520bff7929604772feefa55e3ab8c7b1ab6e794620ea8b2",
+    "speakers.json": "ab57b4997f52350753302a7442350080cf6dfd85e986d7d94b0d987d0742e0e6",
+    "utterances.json": "1fcb392b7894cecc20e436d0dcac15a977e1722424f62944850349e02f6bfedf",
+    "lines.jsonl": "7f9492bc446c3d30b0194728ce36c33fe13ef7eafed141a5b801795b7231f0f1"
+  }
+}

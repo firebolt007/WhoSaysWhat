@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "11205320f5bc3dabef320a550ec3aa7bcd281a7a0fbd41c178f991859951e726",
+  "episode": 82,
+  "netflix_episode": "S02E33",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 82,
+    "netflix_episode": "S02E33",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E33.ラーメンのために並ぶんじゃない。自己満足のために並ぶんだ／カワイイを連発する自分自身をカワイイと思ってんだろ.お前ら.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "56a8e76a40b3b2acd1e471f8d3b4a8727e4099cc04b8fc0d5b29f478cd137d2f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][082][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "deb90b6ad994ffa81b077a25610794eb5b5fb74c6fdf0a6c9a47bae3127fe87d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 469,
+    "target_cues": 506,
+    "spoken_lines": 475,
+    "resolved_speaker_lines": 205,
+    "unresolved_speaker_lines": 270,
+    "aligned": 357,
+    "reference_only": 66,
+    "target_only": 11,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "f1f830a1c56bc754d5c2f9eb761745bf334ab2173e0120d81882b67f11566f52",
+    "tracks/zh-fansub.json": "4fb09045b1e08cb1b3331edc2dd05fcb61e88bd337e5a40998b19322f9c62bd8",
+    "align/ja-cc__zh-fansub.json": "fe3f0317bc92621fdf75657522a941e15fad3e1a0487cf54d7945b58f608a906",
+    "speakers.json": "edad6373116ea463c803462af8662c39a3b00676b70dab2bd9d52d20ebb7cbb1",
+    "utterances.json": "825302976557fcc0150baaa12a274437b0697653d196d206d388fee24254d8d3",
+    "lines.jsonl": "1042eec38f097ace7c93f7002b65419ea4755fbdc28ebbb6ab6c1ff6b974079a"
+  }
+}

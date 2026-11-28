@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "2b1920fdcebc8d24a4026ef4366e2ff7eeafd38ac1d6e0f4aaf02df4493b56e0",
+  "episode": 58,
+  "netflix_episode": "S02E09",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 58,
+    "netflix_episode": "S02E09",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E09.売店ではやっぱコロッケパンが一番人気.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "805260f0ba08d6bb98fb0ac67ed8bebc632d38fff0d29da585faab9051dbf7c8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][058][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "fbf5ee48a236891b34aa6bf0497a90e1cf177ee4266d33669216449608cccb37",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 380,
+    "target_cues": 361,
+    "spoken_lines": 375,
+    "resolved_speaker_lines": 142,
+    "unresolved_speaker_lines": 233,
+    "aligned": 283,
+    "target_only": 2,
+    "reference_only": 34,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "ac40b161da39ef81a7c3e34055142a7168bcf43cb8935bd0df96243f1a8e13a9",
+    "tracks/zh-fansub.json": "74ee2a2c57ddcc47e60f77b68ba479dc083754aac61036deac2e88d31b6f7b48",
+    "align/ja-cc__zh-fansub.json": "f5c058c48fc1042bc445f08de3dc3c73f6691efb09c43cf0d1addf20531ed152",
+    "speakers.json": "7db271b2275e6cbb6a0fe956f3224f837c978c3b500dc12f2416e0bcde7582dd",
+    "utterances.json": "83f34569afec52c29700fda2357745858f7ffa0fb939c09f5bb15716c4513b25",
+    "lines.jsonl": "16d6a8ced780183e2ba737e7743da46c36e020e230d3f1bf832e22f84ba952e6"
+  }
+}

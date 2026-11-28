@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "01e48e842ef789fd261678e0e37a768fccb6b5e4cee251925743ca40128f429d",
+  "episode": 242,
+  "netflix_episode": "S05E41",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 242,
+    "netflix_episode": "S05E41",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E41.女はベジータ好き.男はピッコロ好き.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "77cf81685a45ff6cd587f4da7cee423b74347584644868abb961a3e99957505a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][41(242)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "2c35c13b4b54a0c5f234ceafec8e0281711b753dd6cf1c5dd4e9f978d880e89c",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 436,
+    "target_cues": 436,
+    "spoken_lines": 434,
+    "resolved_speaker_lines": 162,
+    "unresolved_speaker_lines": 272,
+    "aligned": 337,
+    "reference_only": 10,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "df8677a7e8ec7d9e996219cd1c44d0fd93870937ba672a43777d233b977f3696",
+    "tracks/zh-fansub.json": "2e3d200ad1ca1544d80063aa5e46e258e79cacd1c63f6c84d0861d3339f67e5b",
+    "align/ja-cc__zh-fansub.json": "30b7d2e2a18caffd98f27d6b97000d81f654782b750f880b0c6c4f5efead8a37",
+    "speakers.json": "148c5247a1fb8b96ada9848b1a0e42321ec6e332a2e01a10caff3e3f18d0b5aa",
+    "utterances.json": "7f22e6a2c955a0aa6bf7e12a8425931f2cd0a0dcb8d0b492601ab897c2b5b179",
+    "lines.jsonl": "b1ad7ff20e22a677c87631fea76945f5a7a066ab1acd2d41b9f74a2a949708fe"
+  }
+}

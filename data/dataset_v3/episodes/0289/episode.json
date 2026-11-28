@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "7fd6435f05b38fc7472d471ca0692f5e316700d4fff48aaaa7cfe4d5cc106147",
+  "episode": 289,
+  "netflix_episode": "S07E24",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 289,
+    "netflix_episode": "S07E24",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E24.おれが万事屋で.あいつが真選組で.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "2eed9fc6c9179da18d2ef4d3f3afbd1a28e8703c58b7fc7108154d776ce5f066"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][24(289)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "c84c98ac551801a33c205be7ba4283961d54ed5208e4290b6d3aebbf7b56f639",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 480,
+    "target_cues": 907,
+    "spoken_lines": 482,
+    "resolved_speaker_lines": 190,
+    "unresolved_speaker_lines": 292,
+    "aligned": 387,
+    "target_only": 1,
+    "reference_only": 31,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "5a85baf723e4cf6d9a52977f7bd93c31476dfe820a28be7cdf64c4dabb08197f",
+    "tracks/zh-fansub.json": "223eead049f6ee5373093cc68f71e9dbc436fd49099f8fa6397340f55112ce69",
+    "align/ja-cc__zh-fansub.json": "dbdfe8d28446def5117d7eab90e93bef8cb65c614e8121d38b25bcb1684f2205",
+    "speakers.json": "0632a11f64e012e8b29cf313d9e1cc5c0624e38bd24f178ea93bbdcc58abf4c6",
+    "utterances.json": "165f135ebf43baf7ceec434817fdd1e903472cdf82c93ff53cd03a8d4e433354",
+    "lines.jsonl": "48f2153ee08d4f9daec8ce0b0022621aa786dd277431f8026830d93f92e325cf"
+  }
+}

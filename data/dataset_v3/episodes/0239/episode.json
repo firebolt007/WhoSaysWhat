@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "d84d0e0c544796b11229f7b231e68ac02c90f5b67cb72477af392b7b26d58d06",
+  "episode": 239,
+  "netflix_episode": "S05E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 239,
+    "netflix_episode": "S05E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E38.忘年会でも忘れちゃいけないものがある.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6deff27bae936633261fdf03676bafc2201af2aa65db9a82e807b744817b1020"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][38(239)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "0ba638e6ca73a40305b9e456e0b477f0e43b76c0d1fa2fc4b8b5042514f276a5",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 486,
+    "target_cues": 489,
+    "spoken_lines": 478,
+    "resolved_speaker_lines": 147,
+    "unresolved_speaker_lines": 331,
+    "aligned": 369,
+    "reference_only": 23,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "44799bad741e499a05ad0ea1a7cabf5a3ad6673f36c3d0120fa297930b70e2ed",
+    "tracks/zh-fansub.json": "dbe6c965fa7f750517a38e17f2369afc78077eca4ae1cc1032b1569eff480621",
+    "align/ja-cc__zh-fansub.json": "d849a795c45791a2cea6aa398c2c17bab91960e3704ef5c3dcd6643855ee8b92",
+    "speakers.json": "4ac815798933d2eac113a1ddbead455158927c61286de95765476fe802ef4cc1",
+    "utterances.json": "5d7208fa70979c76a7260c98cfee761099b9ca7a6d35bf16f57a56f45f2de584",
+    "lines.jsonl": "5bab2a8f3cc53de4d3402497f073f7f149d055bcb4643f7e7ecbf4cceb078417"
+  }
+}

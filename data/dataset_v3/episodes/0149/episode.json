@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "05673e05a5ab6e2e23396d1328bdc2682357aa85203d93dc777b1bff48a0802a",
+  "episode": 149,
+  "netflix_episode": "S03E50",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 149,
+    "netflix_episode": "S03E50",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E50.チューパットを二つに分ける時はあの持つトコある奴の方がなんかイイ.あそこから飲むのもオツ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "f573a7819ec4745407cb02b37c4dccbf65415c4340b91ba35fa27b77e13ae765"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][149][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "a0a13138e3dca7ee2ebf1924ce1299089f010f82381e5767cbd236ddb55b7f04",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 373,
+    "target_cues": 413,
+    "spoken_lines": 364,
+    "resolved_speaker_lines": 92,
+    "unresolved_speaker_lines": 272,
+    "aligned": 315,
+    "reference_only": 21,
+    "target_only": 3,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "9812c04966f0d6a18a618db5427026c3c05e25f67d1bf0cad1c721a802855ec6",
+    "tracks/zh-fansub.json": "8c47c3bd589821d6a300535845b12b1fe248009fba5137c00f5d06e3a32eddf3",
+    "align/ja-cc__zh-fansub.json": "da362238f8d2bd65abcd6ca1e4da4b02721506c1f78d55080bedeb76ba409e6e",
+    "speakers.json": "87bbf32d31d227d6dbc7ece298fc4c6d2abd687620b7a640f1934684d76d825b",
+    "utterances.json": "188482d515cc8d8bfded48e45dd61e443d788c2553f94df925568c21ad29af19",
+    "lines.jsonl": "e2446214b9b531dfee5d2f34f086946f215bac10d70a7a7c9ea8b2d8f9aa3b45"
+  }
+}

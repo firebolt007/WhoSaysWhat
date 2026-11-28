@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "17c34dc949db2179108ee9234ab53e9fd9d9f0e0055a1ec35599cbe1b75b80db",
+  "episode": 20,
+  "netflix_episode": "S01E20",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 20,
+    "netflix_episode": "S01E20",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E20.ベルトコンベアには気を付けろ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e4eac1973c877b4adf6c9de14d7497dd5a0953ce2a1ec21c333ca185fc71968e"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][020][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "b8d9ba809a289ec78a11305d5fb1b7f1ce524bc2a1c1e09be0e3fcab2784af34",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 446,
+    "target_cues": 440,
+    "spoken_lines": 438,
+    "resolved_speaker_lines": 167,
+    "unresolved_speaker_lines": 271,
+    "aligned": 357,
+    "target_only": 3,
+    "reference_only": 36,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "f8e3a368e9895e47515b88daafc8ad3617a0bc143dfd4ffdfcf3b352f296655e",
+    "tracks/zh-fansub.json": "0ab85747502ca9edfc2d1885aeb61f2f1c81c6ab4daf5b7268406813d2189344",
+    "align/ja-cc__zh-fansub.json": "489f6282a369d6cc57bc5ef419739a47e56e63e974844cea164a39725873838a",
+    "speakers.json": "8585c4d70ce06b6d427b28e89d4ef63e45d1066320b00a31f96df13a6c4aaa02",
+    "utterances.json": "b98b7339b7aeb23c0bca0df3ca6a425b4f4ba0ed980faa667e68d7d55530eea2",
+    "lines.jsonl": "080ce0fbcf4e2a94906b3554b85f7191375232ee5071e6cc14c5b08b7fb16658"
+  }
+}

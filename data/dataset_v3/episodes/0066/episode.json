@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "3d445af3ec63d7c345236e79763e5391e44dd691ec82f7eebae5d0ce953b2efa",
+  "episode": 66,
+  "netflix_episode": "S02E17",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 66,
+    "netflix_episode": "S02E17",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E17.華より団子.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c84ee369ed5db0739eb9d20545df8b22f18de03ce6addb0250284803620e47f3"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][066][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "81a9c7b0637399c50b218494ec1c147cfc00811cad417a76cfed0e7e2c5d2234",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 432,
+    "target_cues": 425,
+    "spoken_lines": 447,
+    "resolved_speaker_lines": 127,
+    "unresolved_speaker_lines": 320,
+    "aligned": 352,
+    "reference_only": 15,
+    "target_only": 3,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "bc8e5e5e2ce435bb4463ba653da63fadd5a6f64ab9b138ddf1116ef2dc778502",
+    "tracks/zh-fansub.json": "c5c80332e559edbc86d5f1b5ee4cf918807ceab821bd8db83f0fdd5031bea4bc",
+    "align/ja-cc__zh-fansub.json": "b024dc0321f2452a6dbe75000fe5a9e070188a41b044af4eec92d60800ea1388",
+    "speakers.json": "812cbfba993ccd282185dcc3ac73d64865ac5652bbe107f275aa4a3ef8093c95",
+    "utterances.json": "3dfd4538090ddced9d47e7ec1f6d255cbf91cca9285f0627c6030a125acc1737",
+    "lines.jsonl": "464ce791f50d6f2d4dfc2125e50ab600de5f6e4b72ac9e9bd02ef05423c328e5"
+  }
+}

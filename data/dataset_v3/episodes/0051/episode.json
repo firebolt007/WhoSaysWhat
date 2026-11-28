@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "bef6ddf555a2b1b877f1fe84fa708be86cd65fcdc9821d85ea08bd11c41bbee7",
+  "episode": 51,
+  "netflix_episode": "S02E02",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 51,
+    "netflix_episode": "S02E02",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E02.ミルクは人肌の温度で.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "2aa2b5407ad7ecd89b66ee20097495637cc43ff1be3c7b169e29d0a472ed86ed"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][051][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "b568b07949a48b768474d3cd79ca1af2bfba485c36d18c84db417950cbabf0dd",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 435,
+    "target_cues": 447,
+    "spoken_lines": 477,
+    "resolved_speaker_lines": 150,
+    "unresolved_speaker_lines": 327,
+    "reference_only": 29,
+    "aligned": 369,
+    "target_only": 2,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "b6e1c78bfe3bc34078317c6c171afd4f3b43a4e2a177e30d760796c478ba7b99",
+    "tracks/zh-fansub.json": "fc1e8af3e6de414063b9c50798845f242485bddea773370cf0c8e333121cd0e9",
+    "align/ja-cc__zh-fansub.json": "d5e5a96a0a6d45a99273d98685a48db5ce01c286d2d1588fa3961bb3a44a9762",
+    "speakers.json": "5b487b4db3d434b99aec6e3f473f429450b29739d8103b7a7dab94d93e4690f9",
+    "utterances.json": "ef67c289bb9a5aabbcfc34814fe432e3a174224d62e4100bef383554ace4527e",
+    "lines.jsonl": "83d753a5693ea2e22abb0695e67c754340eb375cd4789386feb4ec4a483659a2"
+  }
+}

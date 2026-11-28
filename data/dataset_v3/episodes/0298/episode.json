@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "7209a4fd3eb467b8b141018adcc9e48c841c3251162bc5ccaedbe4075f1d44d2",
+  "episode": 298,
+  "netflix_episode": "S07E33",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 298,
+    "netflix_episode": "S07E33",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E33.担当編集は一人で足りる／Gペンは気まぐれ屋さん.丸ペンは頑固者.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "2f18d74eae7ea646022b2c8765afff457699f1eb7a6e93e48d537d8991da9280"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][33(298)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "89832002c29688912f514e2b2972ee88c1875841dab5557fb7fd0092692eeac5",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 448,
+    "target_cues": 1001,
+    "spoken_lines": 446,
+    "resolved_speaker_lines": 134,
+    "unresolved_speaker_lines": 312,
+    "aligned": 388,
+    "reference_only": 12,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "02c12d0c879c843aa0cff260f3f210764b2edbb64c602d6b0d6d3ac27f730416",
+    "tracks/zh-fansub.json": "41ae3fef27951eeb84bf38780cfd7d0f2d2eb0a5407429bcf0eb95637d06d2ac",
+    "align/ja-cc__zh-fansub.json": "82f405a9c126fdef67fd65c9ad101f32b4b5d76a111c8ed851f898aee06cc9c5",
+    "speakers.json": "73c20d203d2a434b7e8e86029275f9cd092724b713f249d16a5eab3e5493e2fc",
+    "utterances.json": "6ddc9ed4bcc710927b92a35436155a4f54b03026b7ee3841fcb288372267af48",
+    "lines.jsonl": "126d84d49cfe202bb16bc1484e8a24844ca971483e38f109bcfd35f01fafd8b4"
+  }
+}

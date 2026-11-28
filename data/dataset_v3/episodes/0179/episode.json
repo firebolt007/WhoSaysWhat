@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "b3142e8f6403e73114d62b2c5b58364059ac67a00e210adaaf2adc95d1e2df3d",
+  "episode": 179,
+  "netflix_episode": "S04E29",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 179,
+    "netflix_episode": "S04E29",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E29.チャランポランな奴程怒ると恐い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "3105d157587df65af1536c0b898f4c7a1ef69eaf8c08331b0ebc5ca243a26d5e"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][179][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "6af1132827c5bda589fbb7b22c2659f35dab7bf83bfc7307420544791e1bf563",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 360,
+    "target_cues": 400,
+    "spoken_lines": 343,
+    "resolved_speaker_lines": 64,
+    "unresolved_speaker_lines": 279,
+    "aligned": 289,
+    "reference_only": 14,
+    "target_only": 3,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "8fc7a4a8df862d4f132c4247d50426aafeb52ea5cfba861c249e04ed7469cf61",
+    "tracks/zh-fansub.json": "d195e995bb86ac29ff913a223290856cc06d9129002450dbd485b516ed01b86e",
+    "align/ja-cc__zh-fansub.json": "3f0ee066aca2726e0f69037235fbb19b5b3e761032af6d8f7cc073067466c19a",
+    "speakers.json": "5813cbc5970e85901315530d5d438760241cd454f3d8c8405b50973b5f8651fa",
+    "utterances.json": "07948673107a63dee6011ec798382f126b3b3ab87425cee652c5b617da3a9fd1",
+    "lines.jsonl": "abe08282ad77086f226676deeebaca5d6e38e3d5536767bb4774eaea10d39722"
+  }
+}

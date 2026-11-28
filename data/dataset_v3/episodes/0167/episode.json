@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "987b101163c892de4f6d4a77aabbc6a81b7bfe72610b3a043a81e1898cef33e0",
+  "episode": 167,
+  "netflix_episode": "S04E17",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 167,
+    "netflix_episode": "S04E17",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E17.なめらかなポリゴンは人の心もなめらかにする.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "fa58f71affeb3cc21513244a9dc5e3a447fb592874fae8552aa2fcf43d091404"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][167][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "96b32944a0933a172d79ee93a0b7cea2c673de8497e14add430f6ca5fe4bc0df",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 409,
+    "target_cues": 569,
+    "spoken_lines": 412,
+    "resolved_speaker_lines": 157,
+    "unresolved_speaker_lines": 255,
+    "reference_only": 8,
+    "aligned": 328,
+    "target_only": 13,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a4f6836515f61abb1cd69cac4dccfbbdf319b4ddda090f9948e6c22a5e5afceb",
+    "tracks/zh-fansub.json": "d1886b5f6b5fb0210fbc8964ea044a13c55db1750a8722324a5b78b20d599160",
+    "align/ja-cc__zh-fansub.json": "38dc6682a4b120f2bde9691f9a7a509328b81f0c044ee8c7e811bc9087613e29",
+    "speakers.json": "52537c355bea7ce67632335c1bea9645cfb11fd46324f653f6f8146a9cde3a03",
+    "utterances.json": "4c9c09a241156e08f1c985f59fde93eb2a74fcf750385af518ef4bef0e759e94",
+    "lines.jsonl": "088cac0a3c27b4b4e57ff91e0dffa42bf54d3cd67c7579a76b7af205ad10cf4b"
+  }
+}

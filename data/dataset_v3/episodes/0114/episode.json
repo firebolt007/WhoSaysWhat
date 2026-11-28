@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "33e126e11bac68d262b7046801145697363e334ba02dc7a19690b4cce6369b30",
+  "episode": 114,
+  "netflix_episode": "S03E15",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 114,
+    "netflix_episode": "S03E15",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E15.プリンに醤油かけたらウニの味がするって言うけど.プリンに醤油かけてもプリンと醤油の味しかしない.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "9fd2559dab3c771278070f07e22ca4497d7649bfe43bdb709bab5f4bbb3ae384"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][114][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "821c397415c48b5e65ea654ffd5b6b1bb7a58c9f305210a7e81a8cfefdd360c7",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 418,
+    "target_cues": 479,
+    "spoken_lines": 435,
+    "resolved_speaker_lines": 170,
+    "unresolved_speaker_lines": 265,
+    "aligned": 349,
+    "target_only": 5,
+    "reference_only": 19,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "0562d6a07076faed27a65ae558e0f7f22a3d44478bc259d912aafe123b13ec50",
+    "tracks/zh-fansub.json": "ed558816ebf1462ec220bae5f3ae7fed43db8ca9a560477744fbc857f16fd223",
+    "align/ja-cc__zh-fansub.json": "55befc41e2991bc85315d9d13a9553122f493fd34b0018b20943e722cf20b687",
+    "speakers.json": "a2f9d8df5b97f2d5cb07647d8a84bd98fcd9a8ab07bd0a2e9b4f2141f60114b1",
+    "utterances.json": "22ee8e9d1792728858417838ea7e59fa1c794b48971e55c6bd36172ff2131986",
+    "lines.jsonl": "c75646104bad54e6d7fcf9c458e42d6f5e82fa0d5318e6242182e66954e2a7b1"
+  }
+}

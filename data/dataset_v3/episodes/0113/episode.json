@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "01a52cc47076905e9fb9702545afbae04354adffd891f51559c32562377be3a1",
+  "episode": 113,
+  "netflix_episode": "S03E14",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 113,
+    "netflix_episode": "S03E14",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E14.便器を磨く事これ心を磨く事なり.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "d0949453b0d103ee1159fa0c6eb51865d62626e8d42f4c3f52f1dcad45c04e72"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][113][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "395fff56e08bde1ec53de87b534b7ee1095d033475215b9b06e7b7d9aa6b3799",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 382,
+    "target_cues": 415,
+    "spoken_lines": 373,
+    "resolved_speaker_lines": 127,
+    "unresolved_speaker_lines": 246,
+    "aligned": 307,
+    "reference_only": 41,
+    "target_only": 2,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "714ac40346239f08b7891dddbc97036ea89e40a19c9adc347d69e085d6078b95",
+    "tracks/zh-fansub.json": "d2ab7d0cdbfb93d3b26da0c3e18033bcdd089213325542f26fed5dc72d90af4b",
+    "align/ja-cc__zh-fansub.json": "880f2352df3e1fcb206e81830e6919884cd40710c050f29223c6e2ffa809fba7",
+    "speakers.json": "2ba72241f488f8c7d457e627eb44074805f700458041b45767de92084b2c42ee",
+    "utterances.json": "11f631f2866bb011aa886d8854cc2b13330e96ea59f1111740db24dbca6af40d",
+    "lines.jsonl": "df30c5e5aa72a8e14e0a8a91f821b8fe658fcbc4d44fafe298947e4d2ce3bf48"
+  }
+}

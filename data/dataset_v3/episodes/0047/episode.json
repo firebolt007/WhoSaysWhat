@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "fc53f577341aa625ba1324b210e6b9f79b4e4abbaf21d911b8b8fb7f993c7150",
+  "episode": 47,
+  "netflix_episode": "S01E47",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 47,
+    "netflix_episode": "S01E47",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E47.さくらんぼってアレ桜の木になるの_.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "74729e50f59ae1da05d69a47eb199e0797c0892b7e84a16ff7bf7b09dd360c74"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][047][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "86bab955227bece0803092d579ca95e29db81700436f9e0c22dd23d72dd5d051",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 463,
+    "target_cues": 448,
+    "spoken_lines": 461,
+    "resolved_speaker_lines": 171,
+    "unresolved_speaker_lines": 290,
+    "reference_only": 46,
+    "aligned": 345,
+    "target_only": 6,
+    "low_confidence_alignments": 4
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "6ccdb1df8f7fae126ff1bb16353603a7dd92c5f64c7fc9e58f9a84f84ddb7632",
+    "tracks/zh-fansub.json": "2b748dbb56a5da9a6a3ec19bffa632b175788e770488ee8a765a0592546c5a7a",
+    "align/ja-cc__zh-fansub.json": "a1d93a03aa7eb29c4d4a1edda7e5d4ab21e2406672796d423215cfd577618614",
+    "speakers.json": "9ae67e1b8ffb3437c79ed050aef85fc2300e582878673fdce9624926fd14aeaf",
+    "utterances.json": "9d429605713cc5724368223d270b868c4622f6a49138199e010d16cd1c2ec5e3",
+    "lines.jsonl": "e3a6f0c7271a40eb54258bea300a639dd77b4eb47727d29e64404d1a7fdf1f37"
+  }
+}

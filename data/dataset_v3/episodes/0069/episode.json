@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "45b89d3fab605f6cddc26e33ff0bf4d3846e9c550625541563e286d7ae0211ba",
+  "episode": 69,
+  "netflix_episode": "S02E20",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 69,
+    "netflix_episode": "S02E20",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E20.ゴミの分別回収にご協力下さい.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6171d525a2c7dd81dd12e0176c5c920b9882790413c94e70fb1d911d4c6841e9"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][069][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "72810741e000f653f9f0f18166982684c813d783c3e3f97e3cca4b43d93ed391",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 474,
+    "target_cues": 509,
+    "spoken_lines": 500,
+    "resolved_speaker_lines": 139,
+    "unresolved_speaker_lines": 361,
+    "aligned": 402,
+    "reference_only": 9,
+    "target_only": 7,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "68af2f679b8fdaca9051a644449456ff88b1cfd4a9dee0c7f48021644e8c9fba",
+    "tracks/zh-fansub.json": "1f35bb9ce8e0e49b7db5a06b2273435ecf49883b176ef03f851f2e8b5c17b8da",
+    "align/ja-cc__zh-fansub.json": "ee18bc88616a67c49d702c95d92caec4e15639d903639d3fdb8abcd8f1fef13f",
+    "speakers.json": "ef62b5276b0252f2873c2f73ddd7b309adfcbcae4ed895f3b5e3dcc4af6714cf",
+    "utterances.json": "85ddd46a3ffc44d785c67e40aa67f344145dd633dfeec1df01172e4fd1ef5a36",
+    "lines.jsonl": "6d2a6ccf19b0d783c4b5831066639d66f73198434d22ee167e74d4c732343c86"
+  }
+}

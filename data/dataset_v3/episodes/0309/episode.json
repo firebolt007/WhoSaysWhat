@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4341d69e0820b4b8bf466156933146c6826af3e2edb4498cfedc21dae75894ff",
+  "episode": 309,
+  "netflix_episode": "S07E44",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 309,
+    "netflix_episode": "S07E44",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E44.ヒーローは遅れてやってくる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "aee53a47289f0ff7c63cb470a3556f97b78b591cef409f04d7460316e8ddc18f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][44(309)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "2da79536a5e10ebb7474548ad214ab592adebcf7d5535017b768b2a8eec9c36d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 386,
+    "target_cues": 858,
+    "spoken_lines": 374,
+    "resolved_speaker_lines": 85,
+    "unresolved_speaker_lines": 289,
+    "aligned": 309,
+    "target_only": 4,
+    "reference_only": 13,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "94d8f9eb603e6952af19a84989192fbf8bebd6ff727aa8309e8460d98a99b877",
+    "tracks/zh-fansub.json": "c5761138828a342381ed7d99809aaf3ac8395615bb49d725e4468c7344055309",
+    "align/ja-cc__zh-fansub.json": "b313ca0751c314a2f9737cb47e19dd57864dd5c66b9a0125d31d0d32b581e5f5",
+    "speakers.json": "8ce267293521d70b2c9a7daf94c095478ae22aca8aa9429092a3bb5a90ddc8ff",
+    "utterances.json": "5df4db424e7ee64d3002700796114ac900b33980f7c5ec29d73e4bd4de5cb73b",
+    "lines.jsonl": "dcb8762ea232783bcf04ef83bef74132e9e3b24efd985e3defcf2703647ec6c9"
+  }
+}

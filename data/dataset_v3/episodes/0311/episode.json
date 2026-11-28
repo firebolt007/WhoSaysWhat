@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "2f2899c29279bdd470046e12166e3e815ad23335ea3364dcc4a2b7f336fcfa20",
+  "episode": 311,
+  "netflix_episode": "S07E46",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 311,
+    "netflix_episode": "S07E46",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E46.脱獄.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "28d08d32f6c6ee52bc1e22f38084bdfa8bd796678ec850b184a02bcf5138eec6"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][46(311)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "d00fa5e721ae2854d6e711ad8d1b295b4b33003378e496d1e40571c518c30edf",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 389,
+    "target_cues": 908,
+    "spoken_lines": 395,
+    "resolved_speaker_lines": 147,
+    "unresolved_speaker_lines": 248,
+    "aligned": 326,
+    "reference_only": 22,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "5fb6b7f798387d784c614c9bb3e81da8e021a6ec4ec31721bc8f2a1aa53eac91",
+    "tracks/zh-fansub.json": "0c9ae882ce8fc61adc9b69b2fa7f9be7114281b500d8664cd2ded9554f2cdc89",
+    "align/ja-cc__zh-fansub.json": "5dda124340e7ff7344a7f313ea17bb2f23066270a96fa93338b0b72f7ff1c09c",
+    "speakers.json": "d3b8b1cffc5c887ce374d5e8b8f950ac0dfe2e0f64f77ed45b4ced22f7a8c1a1",
+    "utterances.json": "38a3e2ead95ea9375863716f15516414ce0b53219d3429fcfb0683d0a107fb6e",
+    "lines.jsonl": "42a16b7f1a9a887635128705ca2b927adcf1b64848f9fd5ca9dbfc00dcbf8ab3"
+  }
+}

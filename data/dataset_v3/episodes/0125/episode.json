@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "6f82dd890442677fd69ebc2a0f48429ab3d1dc8dfa3f02ec27a5504efbd3dbfe",
+  "episode": 125,
+  "netflix_episode": "S03E26",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 125,
+    "netflix_episode": "S03E26",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E26.最終章.突入!（酔ってなくても酔ったふりして上司のヅラ取れ）.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c921293bb7ed22c5bf0a8da1775db7f70063810012d050c39b6b0a9f05d43ec8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][125][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "bf091605bb2efa84b3519a09670005591e794e689786439de88119ebed39e571",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 429,
+    "target_cues": 474,
+    "spoken_lines": 438,
+    "resolved_speaker_lines": 178,
+    "unresolved_speaker_lines": 260,
+    "target_only": 6,
+    "aligned": 367,
+    "reference_only": 20,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "fcb1b7b079d0fe8b4c6ccf388e7bf1232507745c379dbe055215c8997dca76d7",
+    "tracks/zh-fansub.json": "5d7dadd1539027312cbbeaf527b5212998f83fbb6e4a584e3fe62670758d9676",
+    "align/ja-cc__zh-fansub.json": "1f6621edec55d0ccf6389edae0639250f11deffce63cc1bc90c13ccaaaa502a0",
+    "speakers.json": "dcb0c9136f541afbeb365d73386c3c741cbec70ff9f7dedf4102d6ab0259c90a",
+    "utterances.json": "80bd00ad210547774adfe55bfb4a21b34141dbf9b45ab451bdf1493eacaa90f2",
+    "lines.jsonl": "f20178b26a336e3e97f6d8fa61a9d5ddddc5516027f952f56e8231431f6f33cb"
+  }
+}

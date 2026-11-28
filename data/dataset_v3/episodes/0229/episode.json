@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "24a5c79907959ba83c8f98abe157c7f93bec191068dc8ebd7617e79cdda3403d",
+  "episode": 229,
+  "netflix_episode": "S05E28",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 229,
+    "netflix_episode": "S05E28",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E28.渡る世間は愛ばかり.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "83a97f91963c6a5ca1fb56bf9e292ef43bc6a67dc05a3533c64fb5ef149c87a6"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][28(229)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "91408c9cd30a7dbfbbc546652865223578410c96d262cc34e0160f3436418397",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 491,
+    "target_cues": 477,
+    "spoken_lines": 478,
+    "resolved_speaker_lines": 181,
+    "unresolved_speaker_lines": 297,
+    "aligned": 372,
+    "reference_only": 15,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "fbabf8389ee5935fec7d53dcf92837d93e8f29a0aea46a2daa0c9b58b048346b",
+    "tracks/zh-fansub.json": "84c54a0799ab42ef055a0d4edfdc6a3bc69f5f6f184f4322bbb1cb66b59a0b5a",
+    "align/ja-cc__zh-fansub.json": "863808d775fff3fc2318436eb90880c8f305593f0bcbf5d5b4b0a266367a78e7",
+    "speakers.json": "62d92aba654a5d007c4d117c5e2752c9497b374e27b1c37acad2047e6a05374d",
+    "utterances.json": "b3bb8c5786398e49f228695ab4dca0b793828e2df937228a47f9ad9322511c92",
+    "lines.jsonl": "9584cc82319985eb58a96a4c312eb36c33a457d83e80dbb7702d448eb03df7e6"
+  }
+}

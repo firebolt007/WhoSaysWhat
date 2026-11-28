@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "12ddd7118f5cdcba04554b786837859813a8a097168b9ef51327fe2380d11b45",
+  "episode": 21,
+  "netflix_episode": "S01E21",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 21,
+    "netflix_episode": "S01E21",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E21.男ならとりあえずカジキ!／扇風機つけっぱなしで寝ちゃうとお腹こわしちゃうから気を付けて.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "37854eaaee44093e425b5385072ca9ee7caec0ae3797ecf3c0dab3a007e467cd"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][021][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "1c4bca589a216d7d6ba05ee1c5ede2abcaf5b6596daa2c248ea1eb3513281412",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 449,
+    "target_cues": 423,
+    "spoken_lines": 441,
+    "resolved_speaker_lines": 118,
+    "unresolved_speaker_lines": 323,
+    "target_only": 3,
+    "aligned": 347,
+    "reference_only": 37,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "446544d9ee095f3cd8b1a99d322ef08ce04af5767759000d8a28608ff6337bfd",
+    "tracks/zh-fansub.json": "981dc696e8b10575f5e791a4127458efd1ee491afc31d069ed98bdbd555560a2",
+    "align/ja-cc__zh-fansub.json": "a1f719269d07ab3de1897f4e65d8a720984bafdd7390302e9f316bf22deb9b6b",
+    "speakers.json": "0742c87c204b3e3ca92a23816a26e3bd807de0f67a00971c927cf41e98611c82",
+    "utterances.json": "e1d7b5f296bfac9af3d63bef167b321a1004eef2c4dc4bc8da1221524c800148",
+    "lines.jsonl": "554775aa6590ce55052a0e21aff2b57e20164b9407fbb7c71c430e7efd59eed3"
+  }
+}

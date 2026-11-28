@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "acb9113eb0826770cb513e17afa1da5dd69ab20aeffcb2761f251d47791bc0b7",
+  "episode": 91,
+  "netflix_episode": "S02E42",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 91,
+    "netflix_episode": "S02E42",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E42.やせたいなら動け 食べるな.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "de49b46306b1ee139dd11ea0973a5a68256b435b4a5d812b4d06c4b314e2787b"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][091][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "483a14a4849c851fec1e1f10a9c947b8483b15525f9de5c4cf8ff51bbb1fe856",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 409,
+    "target_cues": 460,
+    "spoken_lines": 424,
+    "resolved_speaker_lines": 154,
+    "unresolved_speaker_lines": 270,
+    "aligned": 334,
+    "reference_only": 21,
+    "target_only": 4,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "ec1c2569054bde49cf3058943b763e3bcba6f4329f59ad88a9d545b8bb747c1a",
+    "tracks/zh-fansub.json": "46a60530c0bc00cf44059dc38c811774c3d30301a623abd445ccee64a30fb296",
+    "align/ja-cc__zh-fansub.json": "0faef7b41aec5fb7394ce25363d7acc334edfd76d9fc6b6584ca838b792ffedf",
+    "speakers.json": "a5303d90c4868f3e2c81c4717d3cd2984cf69ba392f437027d4fd8818245e9f9",
+    "utterances.json": "c130b0104ef22e1b7165b1c7ee4347e22b7ad38ac2bcf58c976bf1ee4763fb48",
+    "lines.jsonl": "402e55d8b7abefad61afed331d724bd1882b10c012288ad2eca54f77b7d9faf9"
+  }
+}

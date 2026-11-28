@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "fa3f3b1b765fb6848c681a55e044c493d9602ba70369d58f5882ccdc9c221d5c",
+  "episode": 196,
+  "netflix_episode": "S04E46",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 196,
+    "netflix_episode": "S04E46",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E46.風ニモ負ケズ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c63a437f29d74898b94a0fdbbf10cbed66d4a977addbc66bee5f9d4b493ce9af"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][196][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "fb0e557e4ebb9c2df8cce94eeaefaac2b4a490cfc03114bb954ee22c15a819af",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 411,
+    "target_cues": 431,
+    "spoken_lines": 412,
+    "resolved_speaker_lines": 94,
+    "unresolved_speaker_lines": 318,
+    "aligned": 318,
+    "target_only": 1,
+    "reference_only": 13,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "74d8ad347b3a2d564ee1f3b03d616fdaa4d235ccdf35bf309b8035c2e2e67844",
+    "tracks/zh-fansub.json": "ed043e81d5cf22469fe5fb3df7cf8a774973e1e9b6e9cb0cd802e7144d214aa1",
+    "align/ja-cc__zh-fansub.json": "73cb0d20f8fe2b5fb204fc0b7e5531e14927e7213dc84f3ae2f4dea645d89feb",
+    "speakers.json": "d1a6915f95cbd3b1406f4e1b4d4b924fc32c5876956174d31577b2149e436c54",
+    "utterances.json": "41699ed3d8d0436801d60df3c68f71c39f17389ec910b13d066d21b0a8839a0c",
+    "lines.jsonl": "204dfa166a0e635f63a0131033e1c19cf8aa03d6fb7bebcc477d5e1b0abd6787"
+  }
+}

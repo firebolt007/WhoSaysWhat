@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "872c55ec296e62d4abca09deb253c3c997122f8ec49cc327d047fa415520bd47",
+  "episode": 234,
+  "netflix_episode": "S05E33",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 234,
+    "netflix_episode": "S05E33",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E33.千両箱とガラクタの箱.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "de0e46f2b254976ead09e4b93146e5a6036ea6f11d66d1e7a77d7b53ad7e4199"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][33(234)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "7b7e731bf2eb9b1988fbd1d2315d7fc38a647559d953a823da263799a061440e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 322,
+    "target_cues": 428,
+    "spoken_lines": 313,
+    "resolved_speaker_lines": 91,
+    "unresolved_speaker_lines": 222,
+    "aligned": 239,
+    "reference_only": 15,
+    "target_only": 3,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "06fa8fd7cabbb957bf9f5ea783f7f0f07385a85bbaa677880039599eada48e4b",
+    "tracks/zh-fansub.json": "4af985dfc7b1caf564ed90255b5aa05d9a40b71503eedd51db42d34a7dbbc4e7",
+    "align/ja-cc__zh-fansub.json": "3babab8118bbc8063ae5d3036c080cc7806e9d2bff7fbaf976b9cb2b22843257",
+    "speakers.json": "925a0a0bb3beb1640d7f5563d70fba4556f45d2775f1e6f36d10c2fc222abd82",
+    "utterances.json": "4939380702c7ab1c0401e1ccbaaa50a45d25b1031eb6461b6282b27ba5878c9e",
+    "lines.jsonl": "5446f189ec7fc3a36460ea2e8d66a29ae07973fdd81fa899b8115a38a9fbafe2"
+  }
+}

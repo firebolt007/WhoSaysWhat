@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "876a2d3b53b5a197273a1f012a8164b864f9d65b07d21fcc31b540315494488a",
+  "episode": 206,
+  "netflix_episode": "S05E05",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 206,
+    "netflix_episode": "S05E05",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E05.看板屋の看板娘はもう面倒なんで二枚の板と呼べ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "84cdd0e73937bc2104bc505afaa9773ae9d066a41548477e2dc4965ec1c1b8c0"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][05(206)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "f77f48a593e3c8f73c72cde44fa16ebab8d987a00eadf62c43c7d210585195d7",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 362,
+    "target_cues": 807,
+    "spoken_lines": 345,
+    "resolved_speaker_lines": 91,
+    "unresolved_speaker_lines": 254,
+    "aligned": 282,
+    "reference_only": 7,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "e03e8f7b1bbd455821206eb60f92b229636038dd4aaf0b9b57d18789e4c69e5d",
+    "tracks/zh-fansub.json": "596346dd5320659b7829736dc37aa2a372b076ac4d9db1138e3befbff9af3ebc",
+    "align/ja-cc__zh-fansub.json": "47524cbbe10b6dca7f52c2938a5d173a1190e124241535598e428474c649a623",
+    "speakers.json": "6f4a7166f1277543f408ad852d9b939cb7dad60e412234e8232b2853191c8c25",
+    "utterances.json": "ef9a6d8237235bd2ff7615e7bd2dab2037a9202b886eece3859f28d87a4821a5",
+    "lines.jsonl": "d8089f38fdde70a9ebb851fd9a0a97ee1804c098f7d66db7ee96d7e33231cd24"
+  }
+}

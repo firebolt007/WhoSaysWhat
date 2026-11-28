@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "146c9bc7f7980d1daf0ca4ab1876222d9a58c56696eb24337509297fc492b783",
+  "episode": 119,
+  "netflix_episode": "S03E20",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 119,
+    "netflix_episode": "S03E20",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E20.タバコには一箱に一、二本.馬糞みたいな匂いのする奴が入っている.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "a297050cbc0e9a2bceee50d13a2310f1cbf71797e1e500d2f84189170f5f0b1f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][119][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "a73bda4c0ddae45873a8da54530b3e32a1f0bc777866c05131543c3c5048e216",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 368,
+    "target_cues": 411,
+    "spoken_lines": 361,
+    "resolved_speaker_lines": 116,
+    "unresolved_speaker_lines": 245,
+    "target_only": 5,
+    "aligned": 290,
+    "reference_only": 35,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "3414f056a737b960335cf639cdb144dd8e33e44359ae9a635dfe0bd1419cac63",
+    "tracks/zh-fansub.json": "28358f3bd161eef6a0e2b622c7b3c919a5a0e6114fac81d47654bb1fceb9271f",
+    "align/ja-cc__zh-fansub.json": "f6b98c24510c870be57a87baab2a6367579bc6c474cff62e71421dd55335d7d1",
+    "speakers.json": "3ebc0a0a3ca47740b29ef534d56a6dcfcafb7f4165cdebedeac7d88a348f7aab",
+    "utterances.json": "0203a10d14985a014db3d83cb841b38ae6c4303616365906a37aa813aa0b75bd",
+    "lines.jsonl": "1734b3c0138bb897699dab80954ffbe7240e1a7b160b0251446b96d6f5390dd2"
+  }
+}

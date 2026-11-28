@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4ad1b2dd3185bff8e8ff24da2474a85e6ec9e138d0665129a707b32d7e59f4e0",
+  "episode": 110,
+  "netflix_episode": "S03E11",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 110,
+    "netflix_episode": "S03E11",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E11.人は皆.自分という檻を破る脱獄囚.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "ca266a3ae4236bd53bfeb93a4c2a4d23818ee63987a7a9a2f51d11bd89640ab5"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][110][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "d299d9b5b49a782bb01ad3f3f2d1ce2fbe55e5fdb89ceef20f94b44dc97e710b",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 430,
+    "target_cues": 449,
+    "spoken_lines": 424,
+    "resolved_speaker_lines": 113,
+    "unresolved_speaker_lines": 311,
+    "aligned": 350,
+    "target_only": 4,
+    "reference_only": 19,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "18f385b3bb89b797b41b0eb5f96650c450e5463278fc976e058d49032bd6e293",
+    "tracks/zh-fansub.json": "ab9510047c2ca279fb2cc685ace404a3c04e758fed4f752bbe7d7c9cd04ec8f2",
+    "align/ja-cc__zh-fansub.json": "bc82b10c2ab5244cd5e826c824c3993f443443c8e477c2bbeb3ca3e59001f7ce",
+    "speakers.json": "3083fddd2330e5773e794d1afb328cadb8d65308b3d76d8b7b566491095880e6",
+    "utterances.json": "6d1585591643ee074123b413b2821ca7560593aa9c85f8cc5b0117ad1b2a2883",
+    "lines.jsonl": "c50522f99d573f090ac2bbd33c28b46d6a6d7f3dd6767428472a033bddbbba03"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "529dbbd6f0a11cbca65ccf4f855701a6b9d1212b7e140bb71d5a1461a569093c",
+  "episode": 202,
+  "netflix_episode": "S05E01",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 202,
+    "netflix_episode": "S05E01",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E01.春休みあけは皆ちょっと大人に見える.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "5c9c9db867390a4893149791399a45d26442251e6c88285d31e072c8b84f3262"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][01(202)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "526e8e13fc85f35f0a4056ae5c27616ab3d6d32c498276b3494ab5db03a0e045",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 437,
+    "target_cues": 916,
+    "spoken_lines": 443,
+    "resolved_speaker_lines": 144,
+    "unresolved_speaker_lines": 299,
+    "aligned": 392,
+    "reference_only": 7,
+    "target_only": 1,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "7083810200739230d349b794d446fac38ba90f2f58246f8b441eb0618f917a72",
+    "tracks/zh-fansub.json": "404d14e1666b3f1318837433d2be64cc2ffeb10afb3dfc4d34bd43090d192e31",
+    "align/ja-cc__zh-fansub.json": "175a1e7e7cc9ddf0a917a3d11e505704f8ec499fe42605c0905d408000193217",
+    "speakers.json": "78cc83b1b959ab9eae643336c300ebbeba4cb30d98e314aa5a26b25345182d95",
+    "utterances.json": "46014d3916131c076f7797bab523cd6d950be7ff41a74f113d9a43027b03f42c",
+    "lines.jsonl": "f824fa6a306245dac6aaafe798ce3eb0c2ff3769a6f0e58da9cb6e952a180cc9"
+  }
+}

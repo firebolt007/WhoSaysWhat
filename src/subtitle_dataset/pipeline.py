@@ -1,0 +1,152 @@
+"""Reference-track orchestration; each target is aligned independently."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+from .alignment import align_dialogue, alignment_confidence
+from .config import DEFAULT_ALIGNMENT_CONFIG, DEFAULT_TIMING_CONFIG
+from .conventions import CONVENTION_INTERPRETERS, TrackSelection, select_target_dialogue
+from .io import digest, file_digest
+from .models import Cue, Track
+from .parsers import FORMAT_READERS
+from .speakers import speaker_decisions, subtitle_utterances
+from .timing import estimate_timing_model
+
+
+@dataclass(frozen=True)
+class TrackSpec:
+    id: str
+    language: str
+    role: str
+    format: str
+    convention: str | None
+
+
+REFERENCE = TrackSpec("ja-cc", "ja", "reference", "srt", "ja_cc")
+TARGET = TrackSpec("zh-fansub", "zh", "target", "ass", "zh_fansub")
+
+
+def load_track(path: Path, episode: int, spec: TrackSpec) -> Track:
+    if spec.format not in FORMAT_READERS:
+        raise ValueError(f"unsupported subtitle format: {spec.format}")
+    cues = FORMAT_READERS[spec.format](path, f"E{episode:04d}:{spec.id}")
+    if spec.convention:
+        if spec.convention not in CONVENTION_INTERPRETERS:
+            raise ValueError(f"unsupported subtitle convention: {spec.convention}")
+        cues = CONVENTION_INTERPRETERS[spec.convention](cues)
+    else:
+        cues = tuple(replace(cue, kind="dialogue" if cue.text and cue.end_ms > cue.start_ms else "annotation") for cue in cues)
+    return Track(spec.id, spec.language, spec.role, spec.format, spec.convention, cues)
+
+
+def eligible_reference(track: Track) -> tuple[Cue, ...]:
+    return tuple(cue for cue in track.cues if cue.kind == "dialogue" and cue.text and cue.end_ms > cue.start_ms)
+
+
+def select_track(track: Track) -> TrackSelection:
+    if track.convention == "zh_fansub":
+        return select_target_dialogue(track.cues)
+    # Generic tracks use every nonempty, positive-duration dialogue interval.
+    return TrackSelection(eligible_reference(track))
+
+
+def split_combined_track(
+    track: Track, part: int, reference_end_ms: int,
+    minimum_ms: int = 1_200_000, maximum_ms: int = 1_680_000, minimum_gap_ms: int = 5_000,
+) -> tuple[Track, int]:
+    # Preserve the v2 split evidence set; comments/empty events are retained in
+    # the resulting track but cannot create a spurious broadcast-break gap.
+    evidence = sorted(
+        (cue for cue in track.cues if "legacy_v2_id" in cue.source),
+        key=lambda cue: cue.start_ms,
+    )
+    candidates = []
+    for previous, current in zip(evidence, evidence[1:]):
+        gap = current.start_ms - previous.end_ms
+        if minimum_ms <= current.start_ms <= maximum_ms and gap >= minimum_gap_ms:
+            candidates.append((abs(previous.end_ms - reference_end_ms), -gap, current.start_ms))
+    if not candidates:
+        raise ValueError("could not locate configured combined-episode split")
+    boundary = min(candidates)[2]
+    if part not in (1, 2):
+        raise ValueError(f"unsupported combined part {part}")
+    selected = []
+    for cue in track.cues:
+        if part == 1 and cue.start_ms < boundary:
+            selected.append(cue)
+        elif part == 2 and cue.start_ms >= boundary:
+            selected.append(replace(cue, start_ms=cue.start_ms - boundary, end_ms=cue.end_ms - boundary))
+    return replace(track, cues=tuple(selected)), boundary
+
+
+def alignment_input_fingerprint(reference: Track, target: Track, selection: TrackSelection) -> str:
+    directory = Path(__file__).parent
+    return digest({
+        "reference": [(cue.id, cue.start_ms, cue.end_ms) for cue in eligible_reference(reference)],
+        "target": [(cue.id, cue.start_ms, cue.end_ms) for cue in selection.cues],
+        "timing_config": asdict(DEFAULT_TIMING_CONFIG),
+        "alignment_config": asdict(DEFAULT_ALIGNMENT_CONFIG),
+        "algorithm": {name: file_digest(directory / name) for name in ("timing.py", "alignment.py", "config.py")},
+    })
+
+
+def alignment_artifact(reference: Track, target: Track) -> tuple[dict, TrackSelection]:
+    reference_cues = eligible_reference(reference)
+    selection = select_track(target)
+    timing = estimate_timing_model(reference_cues, selection.cues)
+    alignments = align_dialogue(reference_cues, selection.cues, timing)
+    links = []
+    for match in alignments:
+        ref_ids = [cue.id for cue in match.reference]
+        target_ids = [cue.id for cue in match.target]
+        # Content-derived link IDs survive unrelated insertions elsewhere.
+        link_id = "A-" + digest([ref_ids, target_ids])[:24]
+        links.append({
+            "id": link_id, "reference": ref_ids, "target": target_ids,
+            "status": "aligned" if ref_ids and target_ids else "reference_only" if ref_ids else "target_only",
+            "confidence": alignment_confidence(match, timing), "cost": round(match.cost, 3),
+        })
+    return {
+        "schema": "alignment/3", "reference_track": reference.id, "target_track": target.id,
+        "alignment_input_fingerprint": alignment_input_fingerprint(reference, target, selection),
+        "method": {"name": "timing-dp", "timing_config": asdict(DEFAULT_TIMING_CONFIG), "alignment_config": asdict(DEFAULT_ALIGNMENT_CONFIG)},
+        "timing": {"global_offset_ms": timing.global_offset_ms, "anchors": [asdict(anchor) for anchor in timing.anchors]},
+        "links": links,
+    }, selection
+
+
+def build_episode(
+    episode: int, reference: Track, targets: tuple[Track, ...], overrides: dict[str, dict],
+    alignment_cache: dict[str, dict] | None = None,
+) -> dict:
+    if reference.role != "reference" or any(track.role != "target" for track in targets):
+        raise ValueError("reference must have role='reference'; every target must have role='target'")
+    if len({track.id for track in (reference, *targets)}) != len(targets) + 1:
+        raise ValueError("track IDs must be unique")
+    target_languages = [track.language for track in targets]
+    if len(set(target_languages)) != len(target_languages):
+        raise ValueError("web export currently supports one target track per language")
+    alignment_data = []
+    selections = {}
+    for target in targets:
+        selection = select_track(target)
+        candidate = (alignment_cache or {}).get(target.id)
+        if candidate and candidate.get("alignment_input_fingerprint") == alignment_input_fingerprint(reference, target, selection):
+            alignment = candidate
+        else:
+            alignment, selection = alignment_artifact(reference, target)
+        alignment_data.append(alignment)
+        selections[target.id] = {
+            "dialogue_cue_ids": [cue.id for cue in selection.cues],
+            "excluded_language_styles": list(selection.excluded_language_styles),
+            "excluded_secondary_styles": list(selection.excluded_secondary_styles),
+            "excluded_decorative_count": selection.excluded_decorative_count,
+        }
+    decisions = speaker_decisions(reference, episode, overrides)
+    return {
+        "episode": episode, "reference": reference, "targets": targets,
+        "alignments": alignment_data, "selections": selections,
+        "decisions": decisions, "utterances": subtitle_utterances(reference, decisions),
+    }

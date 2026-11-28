@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a5311675696c16b0450ebadbb19aad9833c6788060dd16595e25229d12b13de6",
+  "episode": 109,
+  "netflix_episode": "S03E10",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 109,
+    "netflix_episode": "S03E10",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E10.人生は試験だ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "4464987bf91374ee641bbbbc7218be7f724d7d35137dcbe3024c69ead7eb2919"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][109][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "59dd01d5d47c4d3cbf295d9d0a4e2d59986f12e08c75edd25919f3b7ae9b19d0",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 475,
+    "target_cues": 458,
+    "spoken_lines": 487,
+    "resolved_speaker_lines": 158,
+    "unresolved_speaker_lines": 329,
+    "target_only": 9,
+    "aligned": 378,
+    "reference_only": 31,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "c995bbe0f9aa8904fbf5302e2fa081a9deb60bdb1db6400498db9d59303253db",
+    "tracks/zh-fansub.json": "784b78f02bf12d91707cd6b982e1e52eb0c12fe456f782395f5c71309bc3a09b",
+    "align/ja-cc__zh-fansub.json": "8ccfa5f1c7c2ad29621385a91817dd329407a2fc2865370d3369086f15cb5f49",
+    "speakers.json": "0ce1d48b48fe143bca60cf2d81682d723715c9c5e3302ca84ebd7b936612723a",
+    "utterances.json": "da554fb352a9d37dff83d8683cb39febbb064cee7e1e5b1831613228c85a83be",
+    "lines.jsonl": "2c4fdf8128d06c3b7b4401e3f0c4c07d074bb1d51e1749a1487adb45e1f3fc7a"
+  }
+}

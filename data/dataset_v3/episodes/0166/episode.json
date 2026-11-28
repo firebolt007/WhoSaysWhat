@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4e8037c8cf51d948a4508b6f02388ad717e89a37d9879abfb1e6aa83298b4431",
+  "episode": 166,
+  "netflix_episode": "S04E16",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 166,
+    "netflix_episode": "S04E16",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E16.一つより二つ.一人より二人.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "b21deac05f21365122b5dd6ebe0f14fe18595b920dfea11e17309c1db6e6fffa"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][166][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "ea96afecddb67a58a03df07ab3272de66f00b318306c4aa461c71d1449009153",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 432,
+    "target_cues": 543,
+    "spoken_lines": 436,
+    "resolved_speaker_lines": 192,
+    "unresolved_speaker_lines": 244,
+    "aligned": 324,
+    "reference_only": 44,
+    "target_only": 1,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "adf72c5e8b502ff2dfa510e2556e3b4d11f9c0f4f21b17e2ef0736159599bdd8",
+    "tracks/zh-fansub.json": "4e504f773c26a4327fd63b563123e253252bcaf93e3303d9577e00d075a8e038",
+    "align/ja-cc__zh-fansub.json": "2a0b53cef28e04e83e2c64117e45dfd2d5763d7a5ac62c835775b1573c7b66c2",
+    "speakers.json": "ad2ef2c3b152a99a69b8a6e7408b30a8198596e51dd40213d86721b2722e394c",
+    "utterances.json": "b4e53bbb2a02ad17aa1b68e3de3ad861291d5680e947163d2d555ac6da056e8c",
+    "lines.jsonl": "b7808f622b91bb070a9cfedf376c96821bc968e5288f53fd286c7cbd07bd43b1"
+  }
+}

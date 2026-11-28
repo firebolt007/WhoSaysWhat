@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "6718335cbaee3400dec76755a2dba73ea27c4e3ff8553374bf1860af47a8ba92",
+  "episode": 17,
+  "netflix_episode": "S01E17",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 17,
+    "netflix_episode": "S01E17",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E17.親子ってのは嫌なとこばかり似るもんだ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "af00ad5716bc09e77105e642961df11a46939713c5c862336ec7ae2817b760d5"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][017][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "3a056878bcddde0d13f4d0df7fa5339cd1b9e685704a2cb5560d774a4eeb1e0f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 379,
+    "target_cues": 429,
+    "spoken_lines": 395,
+    "resolved_speaker_lines": 116,
+    "unresolved_speaker_lines": 279,
+    "aligned": 309,
+    "target_only": 27,
+    "reference_only": 24,
+    "low_confidence_alignments": 4
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a82f8bc2dc721e5d28c3b125b1d7b4b88912d66ba592fff559b1c207dab7e47d",
+    "tracks/zh-fansub.json": "c21d8b89022d4c660870a3857be4bfd32eb7f5eddc654b753912c375b933aeac",
+    "align/ja-cc__zh-fansub.json": "358d704d47a1e01f073490e2fc8df614cb004740210aa3018c3ed2b4942792e5",
+    "speakers.json": "5a1276ebaba3aff0953f73b47ca55497791bf42a9316cc52a5c15cc65f2a5b0e",
+    "utterances.json": "157934cfac5d0b55ac8e66c0cc98f8f993c5955782f5f6c3ddbf2efbbd129b93",
+    "lines.jsonl": "4dd372df44415c6eefdc618bedba3678ddac563cb341809564fa659b492ae3ff"
+  }
+}

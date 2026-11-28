@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4c0e862dfa4a995d5ec9121074a1a1d0e6f6dddd577de6894ba39967c09eb5bc",
+  "episode": 46,
+  "netflix_episode": "S01E46",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 46,
+    "netflix_episode": "S01E46",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E46.××遊びは20歳になってから.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "4e9519069a2ee89ca10fbd817425a5ebc36e36dae22178176e56acf8ca711b2f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][046][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "6b140a3528987933ad7feece63f5d6b6e1548439152d58a4b7d91b2e4b85e09f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 443,
+    "target_cues": 444,
+    "spoken_lines": 438,
+    "resolved_speaker_lines": 96,
+    "unresolved_speaker_lines": 342,
+    "aligned": 332,
+    "target_only": 10,
+    "reference_only": 18,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "61a1838a59d86055c52839b17d0ca11059d27006359ce40e5163f5814f138f4c",
+    "tracks/zh-fansub.json": "2124f80628a4d6cdf0137c594cefb9e6aea8d9582cef9bb4112194e858b92f89",
+    "align/ja-cc__zh-fansub.json": "7ff5eca559d02dce3e09828045bd1eed5dfc3479e4830aa8c89c15ebce90c9c3",
+    "speakers.json": "f9a2bc167d3e4ff8464531d61ebadedc8f1e20ffa4b65cd6d57670c95c971fea",
+    "utterances.json": "95d45c72cf1482a71d3ffd3a32c6eb5dd87c83f6e25e109bd2173f8364adcc44",
+    "lines.jsonl": "15930aafe1c388c8d63e12e33ff15a961ddfe601ad1a2a693557ab2390813294"
+  }
+}

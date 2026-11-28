@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "4ca9af2e4f12e360665b2dcb7c41d793ea266c49be408854b2cf648ca0a34eea",
+  "episode": 87,
+  "netflix_episode": "S02E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 87,
+    "netflix_episode": "S02E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E38.私と仕事どっちが大事なのという女にはジャーマンスープレックス.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "445b2bf03ef19c9fdf1679135d4c5c148324c60455661fb0322b43574863aeae"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][087][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "1af40f9c1f9bfe27e3ab9b9814c4ccb103d3b870da2ba4028304544fa5cd2459",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 369,
+    "target_cues": 372,
+    "spoken_lines": 350,
+    "resolved_speaker_lines": 97,
+    "unresolved_speaker_lines": 253,
+    "aligned": 267,
+    "reference_only": 40,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "9dee171fa097b1b615f9b553f7966cf4fe02023d6e4a99df616ba5c40c4e6ddd",
+    "tracks/zh-fansub.json": "b448680f8dd24e31ad2a5e3260330b150454a1a49cd3e9afa25dd6985ab02a39",
+    "align/ja-cc__zh-fansub.json": "de190d9d410f773142a30fa1f914741535329342ad40a178541be81fcdf10860",
+    "speakers.json": "1a3cf1e76a5e6d6be744f77f6ae927ecc4384317d6395af195335791af33c5de",
+    "utterances.json": "b8de74684a128e42378d4d1db89c925f9814fc9427acf5ccae19d5fd2d4e4fab",
+    "lines.jsonl": "79015aa5d8007c2d719b6626a740eba2a55829908efa4aaeaa0317425fbb6498"
+  }
+}

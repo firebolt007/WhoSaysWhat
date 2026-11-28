@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "98fcfc1923219b8f9efb8568b76950241958e61c46d22cd75a92040cbf5723f5",
+  "episode": 232,
+  "netflix_episode": "S05E31",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 232,
+    "netflix_episode": "S05E31",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E31.忘れっぽい奴は忘れた頃にやってくる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "649b346ed82ec17dcdef84b165b145d803e0800c8150d5b5837f018a2424bb28"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][31(232)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "2384df698576db25522d0011e7f3c1c11a763fff7e0b5809496e4eb607945068",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 440,
+    "target_cues": 478,
+    "spoken_lines": 427,
+    "resolved_speaker_lines": 136,
+    "unresolved_speaker_lines": 291,
+    "aligned": 341,
+    "reference_only": 6,
+    "target_only": 3,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "68dd110b31ad993d8b0366a6dc2498c04dcb753f5b75eb3bd905ddaa8adaeb41",
+    "tracks/zh-fansub.json": "66db34dddc46e4bcf4e73c82ff8e3b024ee8f988a57b5cddb4eb80e39375a267",
+    "align/ja-cc__zh-fansub.json": "0be1a614ecdef6cfd4bf3d739c19bf60cc339b9790b478f7691c89701743e55a",
+    "speakers.json": "647a06ebedabf3067f2bf87c27beb27f6039a489962955f068785c937eb3d3c9",
+    "utterances.json": "7673c5117bca9ca4c6a94887e0c4161812193ff13260d712baf4e4b054b27bfa",
+    "lines.jsonl": "6996321bccd188ccdf667f5f4f58471256797846cea322fe77896c2f929bbc5a"
+  }
+}

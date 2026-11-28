@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "c7a398a0606d7163d74430057edd73208c0853269426c979646b31ae6ff679ca",
+  "episode": 118,
+  "netflix_episode": "S03E19",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 118,
+    "netflix_episode": "S03E19",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E19.腰は曲がってもまっすぐに.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "989e1a1c12cf2a9ad3b71152150ba2b88196c2af8e86ac5fb0eda86aa46fca99"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][118][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "eff3a7a100ee99d7bfe719dd20cfe3b99af176ac85b72b61baaa5fe0617ddb7d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 340,
+    "target_cues": 403,
+    "spoken_lines": 342,
+    "resolved_speaker_lines": 148,
+    "unresolved_speaker_lines": 194,
+    "target_only": 4,
+    "aligned": 278,
+    "reference_only": 29,
+    "low_confidence_alignments": 9
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "b2b252a0a016e7405dca28246f665e3df6f7ea169935220d70702ae39d771c9d",
+    "tracks/zh-fansub.json": "1a7d8641931f3f50ebcfd715c27587ede65da0022ca711123b96edd1f4ed1b96",
+    "align/ja-cc__zh-fansub.json": "3da3197b6f4674c06610dd1d078b06acffca8c6b14eaa7042535083c2b2a65ef",
+    "speakers.json": "f2501deb5d230f0fdc695985f96ff261a0540f9fe3f0453d717cd7a30b48bc70",
+    "utterances.json": "9474292a6534f69d66c8b8e4dbfefc35c3497fde6bebd77cbcb5400646a7975a",
+    "lines.jsonl": "8f6ed623e33147fd2865dd974a19f182078b4fe843833a9953a67a5a4bf40ca9"
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "3d30108264038734fe74a15ba5582b95e4fc3671a398f7ebb76e7522bff5069a",
+  "episode": 172,
+  "netflix_episode": "S04E22",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 172,
+    "netflix_episode": "S04E22",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E22.アメとムチは使いよう.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "0f1874679018fa794426277e11ca7cc4144b85f014fe7cc0320a023857db257f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][172][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "8ca7e91623caa37d3c4cd49d53875578a8659dd2df5561ea2f1c56718e9e274c",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 388,
+    "target_cues": 533,
+    "spoken_lines": 389,
+    "resolved_speaker_lines": 97,
+    "unresolved_speaker_lines": 292,
+    "aligned": 319,
+    "target_only": 6,
+    "reference_only": 14,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [
+    {
+      "track_id": "zh-fansub",
+      "cue_id": "E0172:zh-fansub:000462",
+      "issue": "end_before_start"
+    }
+  ],
+  "artifacts": {
+    "tracks/ja-cc.json": "29050764519b7291abc2a1e77899c4c69696092ea668d02aff1e70601c514f37",
+    "tracks/zh-fansub.json": "9b9a36020ba8191dc54ba8a49999ea1c704f2e9bb733602316701416558dbe7a",
+    "align/ja-cc__zh-fansub.json": "b5d3122f054db49d96982cdc3255cacc5b337c3212882c6c3b39f9cbc0a9041e",
+    "speakers.json": "233812ff4426918a32efd4c8e85e8b8c714c583fde20e0082190227d67b6fc8b",
+    "utterances.json": "0cb8e458a9a340112c145ae80927505507e5eac02dedd08decba7e9db2d5a61d",
+    "lines.jsonl": "003c08ce44e9b66394adbcf51eec8f006e7fb61ada4983347490a8f49e257a1b"
+  }
+}

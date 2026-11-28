@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a47872bd65d7875be8574090772f79fafd551eb5d3601380f16aa95af4cbe74c",
+  "episode": 123,
+  "netflix_episode": "S03E24",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 123,
+    "netflix_episode": "S03E24",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E24.いつも心に一本のドライバー.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "ed75cdeae2e4dc6203a70955f46c7474e7efdd0081ac6de5f012f89ac10d7109"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][123][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "20f397016b03f0e8b24426050f2794754ffe18a2848152dd4a3086346d73833a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 348,
+    "target_cues": 385,
+    "spoken_lines": 343,
+    "resolved_speaker_lines": 143,
+    "unresolved_speaker_lines": 200,
+    "target_only": 24,
+    "aligned": 253,
+    "reference_only": 30,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "941ccf4eaae68f40d221b35df0b940a6c880e860dc2d6e32c10a54ddb31f9441",
+    "tracks/zh-fansub.json": "c45133d45fba1c37034cad057b7159bea2f651e747caf7aafa3715c78802cc20",
+    "align/ja-cc__zh-fansub.json": "9fc1e1861a05a504d6e5047f218784466a28bb5b5399ebce5eaf40b101556343",
+    "speakers.json": "4e7cd6b82d48be49dad8fec45f108587d594a4b20372fd13bdaeb282432c098b",
+    "utterances.json": "590931cf95e2a060fadc0cd9408691a77af51b5884cabcc303f813cc71c4dbbb",
+    "lines.jsonl": "2bcf5e09e92b597f72f8c6f7d0e92f1a6eb5361003fdb5e7bb6914e7dae8d5ed"
+  }
+}

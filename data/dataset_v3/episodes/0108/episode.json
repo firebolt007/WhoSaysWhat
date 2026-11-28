@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "eb0a3f6b0a0997dd957fbd18f00437503be855c794f866af89a3f56354aacc8f",
+  "episode": 108,
+  "netflix_episode": "S03E09",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 108,
+    "netflix_episode": "S03E09",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E09.言わぬが花.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6a8c9e72816a0883660994b0d1d01b081025ed470b91e81b656e7a87f6f68dd8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][108][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "c5eb34bb45892ae05cace2e05a2922ee0e571979178f05515242883466a04b52",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 358,
+    "target_cues": 350,
+    "spoken_lines": 347,
+    "resolved_speaker_lines": 112,
+    "unresolved_speaker_lines": 235,
+    "aligned": 276,
+    "reference_only": 38,
+    "target_only": 1,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "41213b1f9e76439afed4940b9e27a0ef287b7e6904515d60eaa0beb9b71e387b",
+    "tracks/zh-fansub.json": "d4c0633c3d9c979e97efdb53cc927fd7487f1bd0d1f26a854214f41a5ef0eb03",
+    "align/ja-cc__zh-fansub.json": "33dcba487391f28a59037909814b8a9f3061381eb8fb0cd3e826c0f593f53c0c",
+    "speakers.json": "b5475d6e5ded547bd2bac8de8b9df739f641e34ba78f97702b5d9a09cd9072f1",
+    "utterances.json": "4ba7ce8998ed2aee9204bf9976c9fcf3b42761b6c5b045826829facfbf85a721",
+    "lines.jsonl": "0b36622b5f672ca40922be85b8ced81f2e1c757267c35f1ab67e6f0b9f94be7b"
+  }
+}

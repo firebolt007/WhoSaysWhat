@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "85a62ee43e8558b2b03e3b6244b64c149790d642705906fce67314a015d9bc1c",
+  "episode": 86,
+  "netflix_episode": "S02E37",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 86,
+    "netflix_episode": "S02E37",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E37.羊数えるの自体に夢中になったりして 結局眠れない事も多い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "7e740399e201e8a6d056e412d94bc0c24b4e7af996ff9eb0df95bbc9ceb34e16"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][086][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "85f56c592219ad1d80a31aeffbdfd59e87d872d74c225859bca34d8c9a88585a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 419,
+    "target_cues": 434,
+    "spoken_lines": 424,
+    "resolved_speaker_lines": 150,
+    "unresolved_speaker_lines": 274,
+    "aligned": 318,
+    "reference_only": 22,
+    "target_only": 5,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "dc204aa4c4d651bc598c4b361a7c5be1ba4b19f32fd5138097d66b44dc67a1c5",
+    "tracks/zh-fansub.json": "892cff041bb60edb5699716412f58c22f6f839a0043fa6b3fab4a2949aca2da6",
+    "align/ja-cc__zh-fansub.json": "d3f2b65ab4b6f8b71153d0fc09ac6fabcdd2bc119b5a5b480985f8e87fa8e7f0",
+    "speakers.json": "0a196e88d93521584018881fd07d7b36467f3e47136e9f9e78ff6ae9c66b597d",
+    "utterances.json": "21db8ff97fc09ee4ef96208bf3a7cd02d22d811f54c88b4b9bc569cd535326ff",
+    "lines.jsonl": "d42213e0c15b0a4a2ae5891524c51fb5ae36f57805544d6e236f5e904d96b242"
+  }
+}

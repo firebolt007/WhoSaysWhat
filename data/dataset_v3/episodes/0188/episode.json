@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ef042e4bc7127a9e443d2d5210c0b7c8aa6ca25a90445e70afa532e84006196b",
+  "episode": 188,
+  "netflix_episode": "S04E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 188,
+    "netflix_episode": "S04E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E38.観察日記は最後までやりきろう.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "22867d9b936fdef56e18d7a3dff062dfc376969b9527e3cabf6239af29db5d89"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][188][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "c68302c0ae621f19ea4717bbbd76b3277393a4c1c1e7645f98f54399e9834c1a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 350,
+    "target_cues": 429,
+    "spoken_lines": 354,
+    "resolved_speaker_lines": 74,
+    "unresolved_speaker_lines": 280,
+    "aligned": 283,
+    "target_only": 17,
+    "reference_only": 1,
+    "low_confidence_alignments": 4
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "6d1331472f9c2abc9db7e1504aced1591b9f76d266edf7eb225fffd0979c5564",
+    "tracks/zh-fansub.json": "386661e41cce441ba59bf0c1590eb98b4164be807f6ce0ee234a584c33a9f7f7",
+    "align/ja-cc__zh-fansub.json": "9434bdf2b2bd205af97c0fec687a91728fe3371648c9ed883a60b78af0e192dc",
+    "speakers.json": "9b1439166c07a0f0359a2f9ad7c4b444ca0300768bec7aaf5380f7b9ebd5dd0c",
+    "utterances.json": "76595a3554a258b6beaf7fc3786a30fddd476853fcdf7f5a52e8d0bbafe143dc",
+    "lines.jsonl": "015a92dbd16ffec085015ce33ea367b58a4c93311e18457fd0d4eb88e5bd8057"
+  }
+}

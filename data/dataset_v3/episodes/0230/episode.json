@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "d6df6a8521386c59dfe6f471073d537fb494640527ca268a8ab45a00b64974df",
+  "episode": 230,
+  "netflix_episode": "S05E29",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 230,
+    "netflix_episode": "S05E29",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E29.ここのタイトルもメールのタイトルみたいなトコも考えるのメンド臭え.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c32ea866b1e3937a908ccfd1542c3fc94343927caa70c20aadc037bb23ee91f6"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][29(230)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "ee5d96c09fd43b31ce587e17d019425e9855d1c4cf111fbf67ba53917c1c05c7",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 403,
+    "target_cues": 481,
+    "spoken_lines": 368,
+    "resolved_speaker_lines": 142,
+    "unresolved_speaker_lines": 226,
+    "aligned": 301,
+    "reference_only": 13,
+    "target_only": 71,
+    "low_confidence_alignments": 6
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "d9f4aa32c1de820429fa2cbcbd967c81b5ff4e2e59808287e4c17d0a7063f268",
+    "tracks/zh-fansub.json": "c6717d75deb3f706033eb09c47eb7680dcab130a9bf1d965ab8b57d23cae7e20",
+    "align/ja-cc__zh-fansub.json": "cc6219281db508dde6fb051a347597610fc33cf9c250c1e203be5c5ec1b2ed64",
+    "speakers.json": "dfb9c7fa62ff59dbfb9d9f65eb8426ca0dfec7f24e90bcc11fc240ab477c0613",
+    "utterances.json": "8ca83dc2ed869abb25059a858d8d8a1781c7809105ed0f964b041576253f7230",
+    "lines.jsonl": "bfcfaaf91295e5839508acedcf5698dbbc5907fb1fae2d4f5b61cfadd0299711"
+  }
+}

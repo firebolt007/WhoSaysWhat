@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "d5c33212c403f2e8ee5fa85c15fec7c36ae00a19eb8e0899d5b08a9202e72fb5",
+  "episode": 270,
+  "netflix_episode": "S07E05",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 270,
+    "netflix_episode": "S07E05",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E05.鏡は美も醜もありのまま映し出す／免許証の写真を気に入ってる奴は皆無.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c0749bec29d746b7674f235c97030607cb2d4562dc3a89691f678114aa4517cf"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][05(270)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "94d2622a6b31102ecc758fefac306bef03c1ebec70e2bbb5627b604e4762d04f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 414,
+    "target_cues": 757,
+    "spoken_lines": 410,
+    "resolved_speaker_lines": 151,
+    "unresolved_speaker_lines": 259,
+    "reference_only": 24,
+    "aligned": 331,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a4f630bcce19d52b62b8406d6b6eefcb83cced1fdf7a0c49a87272217e4188b1",
+    "tracks/zh-fansub.json": "0b06dcab57d08a294ca0e566d7c65af89c0f76453ff83e9d0d2770c8a744ed49",
+    "align/ja-cc__zh-fansub.json": "10e9932b996fbda79680d7933e92be3cf8207f0db50a447b84af38174c4a05ed",
+    "speakers.json": "b7c5e7eacd62b0c20e69cae2c77a75ff8c05e5a7b6079b4c3534d3276156fc9a",
+    "utterances.json": "e6b26f0b4c6bdf22601cd1ca3ddc704bfe3e0f37e51ec7b0e6deb1d1911a565d",
+    "lines.jsonl": "d7bd117fac432f40de358f436415443cefbb443caeed9fe31f488b41caffdd33"
+  }
+}

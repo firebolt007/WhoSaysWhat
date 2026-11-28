@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "c4552f907d8323d13edc7abb521b1bd1717d99c17dba09abeb3e4474edf2ea60",
+  "episode": 24,
+  "netflix_episode": "S01E24",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 24,
+    "netflix_episode": "S01E24",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E24.カワイイ顔には必ず何かが隠れてる.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "dfd3961d79132b9d6f65d41a625f91a55cad4cf1a43ae31cc3321091c5506fa4"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][024][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "5b96c8e0649b725bb7915b19756737909f2e092f2761c3be21c1b6eec95fc1e3",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 447,
+    "target_cues": 429,
+    "spoken_lines": 453,
+    "resolved_speaker_lines": 128,
+    "unresolved_speaker_lines": 325,
+    "aligned": 349,
+    "reference_only": 23,
+    "target_only": 1,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "c736108d1e1b71b1553e9233db05df8391dcd1c964564ec32f46f8c8e0f56202",
+    "tracks/zh-fansub.json": "789bac9018b1571c618588ffbe878c90db14c04236778d5b1328e75628ad0960",
+    "align/ja-cc__zh-fansub.json": "351e7852ee738753976dd13b0cd4aa2830d4d6029c20e943abcdcf326fec5800",
+    "speakers.json": "f779328015ede77d3c4687e5c2841b5d803867f92fc4286a9b477b43bb968243",
+    "utterances.json": "76eb87a9aff3792669f3eade96020ce8a8e0a46075372b4abce8a0de8a9a5697",
+    "lines.jsonl": "2d1cfa1e315bd167e9b3e9cf4ecd3e47f8a3de626af60f24c158c309c6674e31"
+  }
+}

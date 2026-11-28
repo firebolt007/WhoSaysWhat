@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "0e39639e20042eba43babbd857f427f9055b1d024fe858f1418a9adc8816f2ea",
+  "episode": 111,
+  "netflix_episode": "S03E12",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 111,
+    "netflix_episode": "S03E12",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E12.NH物は絶対彼女に見つかるな!／ほぼ100％の確率でビニール傘を置き忘れてくる自分が嫌い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "4c2abde3d252aa5e0e76c4ab3e1ad9091c9b1aa8cf43666a4d13f54e4e119a29"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][111][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "76218d364f1a35f3b1f1b0dc315505259893c0aa454343fbf719d3210d3e6468",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 371,
+    "target_cues": 392,
+    "spoken_lines": 374,
+    "resolved_speaker_lines": 155,
+    "unresolved_speaker_lines": 219,
+    "aligned": 302,
+    "reference_only": 22,
+    "target_only": 3,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a23945b340d351eb313f9a1b4b617133c108d2e51e36e6fe930cf73ddb3680b5",
+    "tracks/zh-fansub.json": "0fdb2651a57e06860d24506d1b36da2f51bc3d63c5e35c8070d636575de402c8",
+    "align/ja-cc__zh-fansub.json": "47881db53d2838cc048b3fb7384d9504bb9be25227b37d5a69afd4fe1cafb581",
+    "speakers.json": "c63b6ee51eab5b18df957ab5748f509ab196d19844343a6cb2b761ccffbfda3b",
+    "utterances.json": "3bb920301e243c4088828335642ebe5a025b8139369d6da14f4b16644887ac2c",
+    "lines.jsonl": "7925236f1f6bd45943197025bbe5b999442a23c24e44b0f913956754fe4d8fdc"
+  }
+}

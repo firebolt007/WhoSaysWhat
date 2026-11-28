@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "e8d70b3284a7dcfa92e18f3804ff0fe2880794dc80da6d66cff8353d9262e4a8",
+  "episode": 284,
+  "netflix_episode": "S07E19",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 284,
+    "netflix_episode": "S07E19",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E19.リーダーは辛いよ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "ac577ef40bd3733a74e596b523e7051db4ce50de3b4ccc53bc2308701957f2aa"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][19(284)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "35190765f82b5680c887f18bc62cc7c4e06567087d4c88b1f645ab11252aa296",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 442,
+    "target_cues": 904,
+    "spoken_lines": 441,
+    "resolved_speaker_lines": 129,
+    "unresolved_speaker_lines": 312,
+    "reference_only": 16,
+    "aligned": 377,
+    "target_only": 13,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "36dc6c62cb7fb9acb84f8b1b6b6b13a57d680504b19cac39a0bd4bef86158e37",
+    "tracks/zh-fansub.json": "93fa755d98634a1ba24ae28b03e0300330b57c4f54d3b087d7cf1625e9b498bd",
+    "align/ja-cc__zh-fansub.json": "28a9bb0d038ae74e92b206afab126b719b867b6dc05c247e86cc6f599bb17a0b",
+    "speakers.json": "5c66e9c2bae77a77b04ed2c06edc7c63bc8480e234fcb97d7f43392755e062e3",
+    "utterances.json": "f885e5676b21f8c263257a70405097970d28568ad0bb52d042cb8c2c9a9b9368",
+    "lines.jsonl": "ab8d2443336dad778020315c4ea9a8440d8a852d2b7626102d3e1292a311e730"
+  }
+}

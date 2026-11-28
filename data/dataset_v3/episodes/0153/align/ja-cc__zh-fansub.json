@@ -1,0 +1,4772 @@
+{
+  "schema": "alignment/3",
+  "reference_track": "ja-cc",
+  "target_track": "zh-fansub",
+  "alignment_input_fingerprint": "d99ff7b1dd89e1207d7acca44d08dd53ff8d7493979d7d07103f26838db2fcb6",
+  "method": {
+    "name": "timing-dp",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    }
+  },
+  "timing": {
+    "global_offset_ms": -486,
+    "anchors": [
+      {
+        "at_ms": 15000,
+        "offset_ms": -502,
+        "support": 5
+      },
+      {
+        "at_ms": 30000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 45000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 60000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 75000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 90000,
+        "offset_ms": -502,
+        "support": 5
+      },
+      {
+        "at_ms": 210000,
+        "offset_ms": -502,
+        "support": 2
+      },
+      {
+        "at_ms": 225000,
+        "offset_ms": -502,
+        "support": 4
+      },
+      {
+        "at_ms": 240000,
+        "offset_ms": -502,
+        "support": 5
+      },
+      {
+        "at_ms": 255000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 270000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 285000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 300000,
+        "offset_ms": -502,
+        "support": 5
+      },
+      {
+        "at_ms": 315000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 330000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 345000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 360000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 375000,
+        "offset_ms": -502,
+        "support": 10
+      },
+      {
+        "at_ms": 390000,
+        "offset_ms": -502,
+        "support": 11
+      },
+      {
+        "at_ms": 405000,
+        "offset_ms": -502,
+        "support": 10
+      },
+      {
+        "at_ms": 420000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 435000,
+        "offset_ms": -502,
+        "support": 11
+      },
+      {
+        "at_ms": 450000,
+        "offset_ms": -502,
+        "support": 12
+      },
+      {
+        "at_ms": 465000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 480000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 495000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 510000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 525000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 540000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 555000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 570000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 585000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 600000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 615000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 630000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 645000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 660000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 675000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 690000,
+        "offset_ms": -502,
+        "support": 8
+      },
+      {
+        "at_ms": 705000,
+        "offset_ms": -502,
+        "support": 10
+      },
+      {
+        "at_ms": 720000,
+        "offset_ms": -502,
+        "support": 10
+      },
+      {
+        "at_ms": 735000,
+        "offset_ms": -502,
+        "support": 11
+      },
+      {
+        "at_ms": 750000,
+        "offset_ms": -502,
+        "support": 9
+      },
+      {
+        "at_ms": 765000,
+        "offset_ms": -502,
+        "support": 5
+      },
+      {
+        "at_ms": 780000,
+        "offset_ms": -502,
+        "support": 7
+      },
+      {
+        "at_ms": 795000,
+        "offset_ms": -502,
+        "support": 6
+      },
+      {
+        "at_ms": 810000,
+        "offset_ms": -502,
+        "support": 4
+      },
+      {
+        "at_ms": 825000,
+        "offset_ms": -502,
+        "support": 4
+      },
+      {
+        "at_ms": 840000,
+        "offset_ms": -447,
+        "support": 4
+      },
+      {
+        "at_ms": 855000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 870000,
+        "offset_ms": -447,
+        "support": 8
+      },
+      {
+        "at_ms": 885000,
+        "offset_ms": -447,
+        "support": 8
+      },
+      {
+        "at_ms": 900000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 915000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 930000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 945000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 960000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 975000,
+        "offset_ms": -447,
+        "support": 5
+      },
+      {
+        "at_ms": 990000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 1005000,
+        "offset_ms": -447,
+        "support": 8
+      },
+      {
+        "at_ms": 1020000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1035000,
+        "offset_ms": -447,
+        "support": 4
+      },
+      {
+        "at_ms": 1050000,
+        "offset_ms": -447,
+        "support": 5
+      },
+      {
+        "at_ms": 1065000,
+        "offset_ms": -447,
+        "support": 5
+      },
+      {
+        "at_ms": 1080000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 1095000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 1110000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 1125000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1140000,
+        "offset_ms": -447,
+        "support": 6
+      },
+      {
+        "at_ms": 1155000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1170000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1185000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1200000,
+        "offset_ms": -447,
+        "support": 9
+      },
+      {
+        "at_ms": 1215000,
+        "offset_ms": -447,
+        "support": 9
+      },
+      {
+        "at_ms": 1230000,
+        "offset_ms": -447,
+        "support": 7
+      },
+      {
+        "at_ms": 1245000,
+        "offset_ms": -447,
+        "support": 4
+      },
+      {
+        "at_ms": 1260000,
+        "offset_ms": -447,
+        "support": 3
+      },
+      {
+        "at_ms": 1275000,
+        "offset_ms": -510,
+        "support": 6
+      },
+      {
+        "at_ms": 1290000,
+        "offset_ms": -510,
+        "support": 4
+      },
+      {
+        "at_ms": 1305000,
+        "offset_ms": -510,
+        "support": 5
+      },
+      {
+        "at_ms": 1320000,
+        "offset_ms": -510,
+        "support": 7
+      },
+      {
+        "at_ms": 1335000,
+        "offset_ms": -510,
+        "support": 8
+      },
+      {
+        "at_ms": 1350000,
+        "offset_ms": -510,
+        "support": 10
+      },
+      {
+        "at_ms": 1365000,
+        "offset_ms": -510,
+        "support": 5
+      },
+      {
+        "at_ms": 1455000,
+        "offset_ms": 3333,
+        "support": 1
+      },
+      {
+        "at_ms": 1470000,
+        "offset_ms": 3333,
+        "support": 1
+      }
+    ]
+  },
+  "links": [
+    {
+      "id": "A-ad24d0658294a414d4449ae6",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000086"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-64df8c6c47d88e22263ac4b8",
+      "reference": [
+        "E0153:ja-cc:0001"
+      ],
+      "target": [
+        "E0153:zh-fansub:000087"
+      ],
+      "status": "aligned",
+      "confidence": 0.955,
+      "cost": 0.0
+    },
+    {
+      "id": "A-56c59df41b20537f32437b7d",
+      "reference": [
+        "E0153:ja-cc:0002"
+      ],
+      "target": [
+        "E0153:zh-fansub:000088"
+      ],
+      "status": "aligned",
+      "confidence": 0.971,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7274cc517af6e5f676b470c5",
+      "reference": [
+        "E0153:ja-cc:0003"
+      ],
+      "target": [
+        "E0153:zh-fansub:000089"
+      ],
+      "status": "aligned",
+      "confidence": 0.91,
+      "cost": 0.0
+    },
+    {
+      "id": "A-466c7fa9fbfeff104ae810a6",
+      "reference": [
+        "E0153:ja-cc:0004"
+      ],
+      "target": [
+        "E0153:zh-fansub:000090"
+      ],
+      "status": "aligned",
+      "confidence": 0.81,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0c54ed248fbf90c24aa2ac83",
+      "reference": [
+        "E0153:ja-cc:0005"
+      ],
+      "target": [
+        "E0153:zh-fansub:000091"
+      ],
+      "status": "aligned",
+      "confidence": 0.983,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d5668d00a8429645cec4bf37",
+      "reference": [
+        "E0153:ja-cc:0006"
+      ],
+      "target": [
+        "E0153:zh-fansub:000092"
+      ],
+      "status": "aligned",
+      "confidence": 0.977,
+      "cost": 0.0
+    },
+    {
+      "id": "A-836c64c729d65ab08ba9d8a0",
+      "reference": [
+        "E0153:ja-cc:0007"
+      ],
+      "target": [
+        "E0153:zh-fansub:000093"
+      ],
+      "status": "aligned",
+      "confidence": 0.931,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b5e55bd2629c49a5d5759711",
+      "reference": [
+        "E0153:ja-cc:0008"
+      ],
+      "target": [
+        "E0153:zh-fansub:000094"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-bf1138243fdedc39065cde5b",
+      "reference": [
+        "E0153:ja-cc:0009"
+      ],
+      "target": [
+        "E0153:zh-fansub:000095"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8d294eb114c169e07929ab21",
+      "reference": [
+        "E0153:ja-cc:0010"
+      ],
+      "target": [
+        "E0153:zh-fansub:000096"
+      ],
+      "status": "aligned",
+      "confidence": 0.894,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c56f49d30bcfc9f014efce69",
+      "reference": [
+        "E0153:ja-cc:0012"
+      ],
+      "target": [
+        "E0153:zh-fansub:000097"
+      ],
+      "status": "aligned",
+      "confidence": 0.897,
+      "cost": 0.0
+    },
+    {
+      "id": "A-44c347e6f330af8407daf2db",
+      "reference": [
+        "E0153:ja-cc:0014"
+      ],
+      "target": [
+        "E0153:zh-fansub:000098"
+      ],
+      "status": "aligned",
+      "confidence": 0.995,
+      "cost": 0.0
+    },
+    {
+      "id": "A-cdf76101be6f540233aef1c5",
+      "reference": [
+        "E0153:ja-cc:0015"
+      ],
+      "target": [
+        "E0153:zh-fansub:000099"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3ee227b98cb97157343790dc",
+      "reference": [
+        "E0153:ja-cc:0016",
+        "E0153:ja-cc:0017"
+      ],
+      "target": [
+        "E0153:zh-fansub:000100"
+      ],
+      "status": "aligned",
+      "confidence": 0.913,
+      "cost": 0.0
+    },
+    {
+      "id": "A-afc66edc0f7b02c14c1071ae",
+      "reference": [
+        "E0153:ja-cc:0018"
+      ],
+      "target": [
+        "E0153:zh-fansub:000101"
+      ],
+      "status": "aligned",
+      "confidence": 0.973,
+      "cost": 0.0
+    },
+    {
+      "id": "A-874c8099232c7a2278d841e1",
+      "reference": [
+        "E0153:ja-cc:0021"
+      ],
+      "target": [
+        "E0153:zh-fansub:000102"
+      ],
+      "status": "aligned",
+      "confidence": 0.935,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9300d2c0b7869b1ab77ba3c5",
+      "reference": [
+        "E0153:ja-cc:0022"
+      ],
+      "target": [
+        "E0153:zh-fansub:000103"
+      ],
+      "status": "aligned",
+      "confidence": 0.971,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2c1dee537911139abecc96f2",
+      "reference": [
+        "E0153:ja-cc:0023"
+      ],
+      "target": [
+        "E0153:zh-fansub:000104"
+      ],
+      "status": "aligned",
+      "confidence": 0.998,
+      "cost": 0.0
+    },
+    {
+      "id": "A-af74727e157c92b8115245aa",
+      "reference": [
+        "E0153:ja-cc:0024"
+      ],
+      "target": [
+        "E0153:zh-fansub:000105"
+      ],
+      "status": "aligned",
+      "confidence": 0.985,
+      "cost": 0.0
+    },
+    {
+      "id": "A-87fe77c4589e1adaa10cf62f",
+      "reference": [
+        "E0153:ja-cc:0025"
+      ],
+      "target": [
+        "E0153:zh-fansub:000106"
+      ],
+      "status": "aligned",
+      "confidence": 0.966,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c5e0dfbf27a1f8f1ed0b1946",
+      "reference": [
+        "E0153:ja-cc:0026"
+      ],
+      "target": [
+        "E0153:zh-fansub:000107"
+      ],
+      "status": "aligned",
+      "confidence": 0.967,
+      "cost": 0.0
+    },
+    {
+      "id": "A-bc1b5f60a43cfbb700970f36",
+      "reference": [
+        "E0153:ja-cc:0032"
+      ],
+      "target": [
+        "E0153:zh-fansub:000108"
+      ],
+      "status": "aligned",
+      "confidence": 0.862,
+      "cost": 0.0
+    },
+    {
+      "id": "A-203c645c26f6a5d513d33f9e",
+      "reference": [
+        "E0153:ja-cc:0033"
+      ],
+      "target": [
+        "E0153:zh-fansub:000109"
+      ],
+      "status": "aligned",
+      "confidence": 0.988,
+      "cost": 0.0
+    },
+    {
+      "id": "A-80ff0818298eb3f5cbba2f57",
+      "reference": [
+        "E0153:ja-cc:0034"
+      ],
+      "target": [
+        "E0153:zh-fansub:000110"
+      ],
+      "status": "aligned",
+      "confidence": 0.976,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c08d028bf616e497176e521f",
+      "reference": [
+        "E0153:ja-cc:0035"
+      ],
+      "target": [
+        "E0153:zh-fansub:000111"
+      ],
+      "status": "aligned",
+      "confidence": 0.969,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e8f818b42fc93f8359542872",
+      "reference": [
+        "E0153:ja-cc:0036"
+      ],
+      "target": [
+        "E0153:zh-fansub:000112"
+      ],
+      "status": "aligned",
+      "confidence": 0.971,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8f5a223722a2422253caa748",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000113"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-5d4293fdeb38c1e032de1b66",
+      "reference": [
+        "E0153:ja-cc:0041"
+      ],
+      "target": [
+        "E0153:zh-fansub:000114"
+      ],
+      "status": "aligned",
+      "confidence": 1.0,
+      "cost": 0.0
+    },
+    {
+      "id": "A-27fc5df44a9912ad2d38d81c",
+      "reference": [
+        "E0153:ja-cc:0042"
+      ],
+      "target": [
+        "E0153:zh-fansub:000115"
+      ],
+      "status": "aligned",
+      "confidence": 0.939,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3881c829d9b6d51ce665fb70",
+      "reference": [
+        "E0153:ja-cc:0043"
+      ],
+      "target": [
+        "E0153:zh-fansub:000116"
+      ],
+      "status": "aligned",
+      "confidence": 0.98,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a3cfe89892fd019bd5361743",
+      "reference": [
+        "E0153:ja-cc:0044"
+      ],
+      "target": [
+        "E0153:zh-fansub:000117",
+        "E0153:zh-fansub:000118"
+      ],
+      "status": "aligned",
+      "confidence": 0.925,
+      "cost": 0.0
+    },
+    {
+      "id": "A-443ecfcc69878b67e82853b9",
+      "reference": [
+        "E0153:ja-cc:0046"
+      ],
+      "target": [
+        "E0153:zh-fansub:000119"
+      ],
+      "status": "aligned",
+      "confidence": 0.952,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0db26ca317b7c3787ae4c15c",
+      "reference": [
+        "E0153:ja-cc:0047"
+      ],
+      "target": [
+        "E0153:zh-fansub:000120",
+        "E0153:zh-fansub:000121"
+      ],
+      "status": "aligned",
+      "confidence": 0.955,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1c05d8ba070b6ad5425733a4",
+      "reference": [
+        "E0153:ja-cc:0048"
+      ],
+      "target": [
+        "E0153:zh-fansub:000122"
+      ],
+      "status": "aligned",
+      "confidence": 0.987,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ab6c587c5803785324141d8d",
+      "reference": [
+        "E0153:ja-cc:0050"
+      ],
+      "target": [
+        "E0153:zh-fansub:000123",
+        "E0153:zh-fansub:000124"
+      ],
+      "status": "aligned",
+      "confidence": 0.941,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f268f570b493692131c5e809",
+      "reference": [
+        "E0153:ja-cc:0051"
+      ],
+      "target": [
+        "E0153:zh-fansub:000125"
+      ],
+      "status": "aligned",
+      "confidence": 0.869,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5f90326143c4f9f7ba46a38f",
+      "reference": [
+        "E0153:ja-cc:0052"
+      ],
+      "target": [
+        "E0153:zh-fansub:000126"
+      ],
+      "status": "aligned",
+      "confidence": 0.795,
+      "cost": 0.07
+    },
+    {
+      "id": "A-4f6142a6083b8448bcfa7926",
+      "reference": [
+        "E0153:ja-cc:0053"
+      ],
+      "target": [
+        "E0153:zh-fansub:000127"
+      ],
+      "status": "aligned",
+      "confidence": 0.815,
+      "cost": 0.0
+    },
+    {
+      "id": "A-65bbb482e273fa7885df0726",
+      "reference": [
+        "E0153:ja-cc:0054"
+      ],
+      "target": [
+        "E0153:zh-fansub:000128",
+        "E0153:zh-fansub:000129"
+      ],
+      "status": "aligned",
+      "confidence": 0.816,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0546861e80bf9fd84b2b437e",
+      "reference": [
+        "E0153:ja-cc:0056"
+      ],
+      "target": [
+        "E0153:zh-fansub:000130"
+      ],
+      "status": "aligned",
+      "confidence": 0.982,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e41d551cb1a837110520ae81",
+      "reference": [
+        "E0153:ja-cc:0057"
+      ],
+      "target": [
+        "E0153:zh-fansub:000131"
+      ],
+      "status": "aligned",
+      "confidence": 0.695,
+      "cost": 0.932
+    },
+    {
+      "id": "A-d07660f7fb5ab00b88320c01",
+      "reference": [
+        "E0153:ja-cc:0058"
+      ],
+      "target": [
+        "E0153:zh-fansub:000132"
+      ],
+      "status": "aligned",
+      "confidence": 0.743,
+      "cost": 0.484
+    },
+    {
+      "id": "A-0346b11d01c334f94f91ee66",
+      "reference": [
+        "E0153:ja-cc:0059"
+      ],
+      "target": [
+        "E0153:zh-fansub:000133"
+      ],
+      "status": "aligned",
+      "confidence": 0.987,
+      "cost": 0.0
+    },
+    {
+      "id": "A-fc24e0fe01eb04a575c80a46",
+      "reference": [
+        "E0153:ja-cc:0060"
+      ],
+      "target": [
+        "E0153:zh-fansub:000134"
+      ],
+      "status": "aligned",
+      "confidence": 0.879,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3189bd4672a5b558f620fe97",
+      "reference": [
+        "E0153:ja-cc:0061"
+      ],
+      "target": [
+        "E0153:zh-fansub:000135"
+      ],
+      "status": "aligned",
+      "confidence": 0.852,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c01100e7bdeee6fc0accfc0c",
+      "reference": [
+        "E0153:ja-cc:0062"
+      ],
+      "target": [
+        "E0153:zh-fansub:000136",
+        "E0153:zh-fansub:000137"
+      ],
+      "status": "aligned",
+      "confidence": 0.952,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1d4a8941cb55bb1f469a84d6",
+      "reference": [
+        "E0153:ja-cc:0063"
+      ],
+      "target": [
+        "E0153:zh-fansub:000138",
+        "E0153:zh-fansub:000139"
+      ],
+      "status": "aligned",
+      "confidence": 0.913,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a3dbecfdff0ab57771878d17",
+      "reference": [
+        "E0153:ja-cc:0064"
+      ],
+      "target": [
+        "E0153:zh-fansub:000140"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-60f3116f4e9413561de01c88",
+      "reference": [
+        "E0153:ja-cc:0065"
+      ],
+      "target": [
+        "E0153:zh-fansub:000141"
+      ],
+      "status": "aligned",
+      "confidence": 0.967,
+      "cost": 0.0
+    },
+    {
+      "id": "A-793fe48eaa3260260a5b70e9",
+      "reference": [
+        "E0153:ja-cc:0066"
+      ],
+      "target": [
+        "E0153:zh-fansub:000142"
+      ],
+      "status": "aligned",
+      "confidence": 0.992,
+      "cost": 0.0
+    },
+    {
+      "id": "A-faf42641e1986170c479cc95",
+      "reference": [
+        "E0153:ja-cc:0067"
+      ],
+      "target": [
+        "E0153:zh-fansub:000143"
+      ],
+      "status": "aligned",
+      "confidence": 0.999,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9ac99692976971a14ddde908",
+      "reference": [
+        "E0153:ja-cc:0068"
+      ],
+      "target": [
+        "E0153:zh-fansub:000144"
+      ],
+      "status": "aligned",
+      "confidence": 0.928,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f35e1e29dffbd58a035774dc",
+      "reference": [
+        "E0153:ja-cc:0069"
+      ],
+      "target": [
+        "E0153:zh-fansub:000145"
+      ],
+      "status": "aligned",
+      "confidence": 0.937,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2b5755e6108512d351583d89",
+      "reference": [
+        "E0153:ja-cc:0070"
+      ],
+      "target": [
+        "E0153:zh-fansub:000146"
+      ],
+      "status": "aligned",
+      "confidence": 0.995,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9e8a804a8ba1c7105b3ccd98",
+      "reference": [
+        "E0153:ja-cc:0071"
+      ],
+      "target": [
+        "E0153:zh-fansub:000147"
+      ],
+      "status": "aligned",
+      "confidence": 0.949,
+      "cost": 0.0
+    },
+    {
+      "id": "A-be95b81964c42e7b57e4c4f3",
+      "reference": [
+        "E0153:ja-cc:0072"
+      ],
+      "target": [
+        "E0153:zh-fansub:000148"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7cc1c72d7f2b145f13b7cd9c",
+      "reference": [
+        "E0153:ja-cc:0073"
+      ],
+      "target": [
+        "E0153:zh-fansub:000149",
+        "E0153:zh-fansub:000150"
+      ],
+      "status": "aligned",
+      "confidence": 0.926,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c198bcd987740648452ab4da",
+      "reference": [
+        "E0153:ja-cc:0074"
+      ],
+      "target": [
+        "E0153:zh-fansub:000151"
+      ],
+      "status": "aligned",
+      "confidence": 0.976,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6448028a9940d78ba751daf8",
+      "reference": [
+        "E0153:ja-cc:0075"
+      ],
+      "target": [
+        "E0153:zh-fansub:000152"
+      ],
+      "status": "aligned",
+      "confidence": 0.979,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6cc76f029aa6f20904e287fb",
+      "reference": [
+        "E0153:ja-cc:0076"
+      ],
+      "target": [
+        "E0153:zh-fansub:000153"
+      ],
+      "status": "aligned",
+      "confidence": 0.937,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c928a8edc99d1deab9878813",
+      "reference": [
+        "E0153:ja-cc:0077"
+      ],
+      "target": [
+        "E0153:zh-fansub:000154"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-acfb0267c2ed9cc221452350",
+      "reference": [
+        "E0153:ja-cc:0078"
+      ],
+      "target": [
+        "E0153:zh-fansub:000155"
+      ],
+      "status": "aligned",
+      "confidence": 0.987,
+      "cost": 0.0
+    },
+    {
+      "id": "A-803970b6979f91c146dca52c",
+      "reference": [
+        "E0153:ja-cc:0079"
+      ],
+      "target": [
+        "E0153:zh-fansub:000156"
+      ],
+      "status": "aligned",
+      "confidence": 0.969,
+      "cost": 0.0
+    },
+    {
+      "id": "A-fd959d3de07d300afd1bec9e",
+      "reference": [
+        "E0153:ja-cc:0080"
+      ],
+      "target": [
+        "E0153:zh-fansub:000157"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-197aa2e849ab7a6b5ebb6bb0",
+      "reference": [
+        "E0153:ja-cc:0081",
+        "E0153:ja-cc:0082"
+      ],
+      "target": [
+        "E0153:zh-fansub:000158"
+      ],
+      "status": "aligned",
+      "confidence": 0.924,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ea233272e8fcc663f120b553",
+      "reference": [
+        "E0153:ja-cc:0083",
+        "E0153:ja-cc:0084"
+      ],
+      "target": [
+        "E0153:zh-fansub:000159"
+      ],
+      "status": "aligned",
+      "confidence": 0.848,
+      "cost": 0.0
+    },
+    {
+      "id": "A-88a9cbf497071fa8dff3a5d3",
+      "reference": [
+        "E0153:ja-cc:0085"
+      ],
+      "target": [
+        "E0153:zh-fansub:000160"
+      ],
+      "status": "aligned",
+      "confidence": 0.883,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d5e608b4280027a0f38cfd7f",
+      "reference": [
+        "E0153:ja-cc:0086",
+        "E0153:ja-cc:0087"
+      ],
+      "target": [
+        "E0153:zh-fansub:000161"
+      ],
+      "status": "aligned",
+      "confidence": 0.896,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9361905f31f22662ea563c25",
+      "reference": [
+        "E0153:ja-cc:0088"
+      ],
+      "target": [
+        "E0153:zh-fansub:000162"
+      ],
+      "status": "aligned",
+      "confidence": 0.975,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ec6ea82aad2724e68bdf4d76",
+      "reference": [
+        "E0153:ja-cc:0089"
+      ],
+      "target": [
+        "E0153:zh-fansub:000163"
+      ],
+      "status": "aligned",
+      "confidence": 0.93,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4d24b5562f4a5f5d567caea7",
+      "reference": [
+        "E0153:ja-cc:0090"
+      ],
+      "target": [
+        "E0153:zh-fansub:000164"
+      ],
+      "status": "aligned",
+      "confidence": 0.971,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3745df857036a42973098e76",
+      "reference": [
+        "E0153:ja-cc:0091"
+      ],
+      "target": [
+        "E0153:zh-fansub:000165"
+      ],
+      "status": "aligned",
+      "confidence": 0.891,
+      "cost": 0.0
+    },
+    {
+      "id": "A-fd895782425b89caae004db7",
+      "reference": [
+        "E0153:ja-cc:0092"
+      ],
+      "target": [
+        "E0153:zh-fansub:000166"
+      ],
+      "status": "aligned",
+      "confidence": 0.894,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0547cfed492b945cccab2509",
+      "reference": [
+        "E0153:ja-cc:0093"
+      ],
+      "target": [
+        "E0153:zh-fansub:000167"
+      ],
+      "status": "aligned",
+      "confidence": 0.934,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5b5d5463638e74266ddcaff4",
+      "reference": [
+        "E0153:ja-cc:0094"
+      ],
+      "target": [
+        "E0153:zh-fansub:000168"
+      ],
+      "status": "aligned",
+      "confidence": 0.918,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5304ee872a38c9de450994a7",
+      "reference": [
+        "E0153:ja-cc:0095"
+      ],
+      "target": [
+        "E0153:zh-fansub:000169"
+      ],
+      "status": "aligned",
+      "confidence": 0.916,
+      "cost": 0.0
+    },
+    {
+      "id": "A-893e23aade126c07218fa454",
+      "reference": [
+        "E0153:ja-cc:0096"
+      ],
+      "target": [
+        "E0153:zh-fansub:000170"
+      ],
+      "status": "aligned",
+      "confidence": 0.909,
+      "cost": 0.0
+    },
+    {
+      "id": "A-80ec5c45e23aee4bb08c44a8",
+      "reference": [
+        "E0153:ja-cc:0097"
+      ],
+      "target": [
+        "E0153:zh-fansub:000171"
+      ],
+      "status": "aligned",
+      "confidence": 0.919,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f2b15139aa42e6f8a45807c8",
+      "reference": [
+        "E0153:ja-cc:0098"
+      ],
+      "target": [
+        "E0153:zh-fansub:000172"
+      ],
+      "status": "aligned",
+      "confidence": 0.906,
+      "cost": 0.0
+    },
+    {
+      "id": "A-74229f549461c6ca30c38b49",
+      "reference": [
+        "E0153:ja-cc:0099"
+      ],
+      "target": [
+        "E0153:zh-fansub:000173"
+      ],
+      "status": "aligned",
+      "confidence": 0.929,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c90c8d876015f993e481a26c",
+      "reference": [
+        "E0153:ja-cc:0100"
+      ],
+      "target": [
+        "E0153:zh-fansub:000174"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-05466302b360f55b98f2a84b",
+      "reference": [
+        "E0153:ja-cc:0101"
+      ],
+      "target": [
+        "E0153:zh-fansub:000175"
+      ],
+      "status": "aligned",
+      "confidence": 0.988,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ec02da603db57eee6ffd4755",
+      "reference": [
+        "E0153:ja-cc:0102"
+      ],
+      "target": [
+        "E0153:zh-fansub:000176"
+      ],
+      "status": "aligned",
+      "confidence": 0.993,
+      "cost": 0.0
+    },
+    {
+      "id": "A-daad47cfe8c7cf76ee84bef0",
+      "reference": [
+        "E0153:ja-cc:0103"
+      ],
+      "target": [
+        "E0153:zh-fansub:000177"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-44c471910c98d65cc0ad1fd7",
+      "reference": [
+        "E0153:ja-cc:0104",
+        "E0153:ja-cc:0105"
+      ],
+      "target": [
+        "E0153:zh-fansub:000178"
+      ],
+      "status": "aligned",
+      "confidence": 0.927,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b451b6d06e785bba118f8453",
+      "reference": [
+        "E0153:ja-cc:0106"
+      ],
+      "target": [
+        "E0153:zh-fansub:000179"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5b708a110fdb04b089ad981b",
+      "reference": [
+        "E0153:ja-cc:0107"
+      ],
+      "target": [
+        "E0153:zh-fansub:000180"
+      ],
+      "status": "aligned",
+      "confidence": 0.929,
+      "cost": 0.0
+    },
+    {
+      "id": "A-cd52fd7c478dc3282bca4d8b",
+      "reference": [
+        "E0153:ja-cc:0108",
+        "E0153:ja-cc:0109"
+      ],
+      "target": [
+        "E0153:zh-fansub:000181"
+      ],
+      "status": "aligned",
+      "confidence": 0.941,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6a95d846d9eee2a1cae73c75",
+      "reference": [
+        "E0153:ja-cc:0110"
+      ],
+      "target": [
+        "E0153:zh-fansub:000182"
+      ],
+      "status": "aligned",
+      "confidence": 0.932,
+      "cost": 0.0
+    },
+    {
+      "id": "A-31d06663e31cc0ac14a77858",
+      "reference": [
+        "E0153:ja-cc:0111"
+      ],
+      "target": [
+        "E0153:zh-fansub:000183"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c89e8307778ffedbeebc2d7e",
+      "reference": [
+        "E0153:ja-cc:0112"
+      ],
+      "target": [
+        "E0153:zh-fansub:000184"
+      ],
+      "status": "aligned",
+      "confidence": 0.905,
+      "cost": 0.0
+    },
+    {
+      "id": "A-356e1be90ebb61226270bdea",
+      "reference": [
+        "E0153:ja-cc:0113",
+        "E0153:ja-cc:0114"
+      ],
+      "target": [
+        "E0153:zh-fansub:000185"
+      ],
+      "status": "aligned",
+      "confidence": 0.955,
+      "cost": 0.0
+    },
+    {
+      "id": "A-547217ebfd743748f293e7ce",
+      "reference": [
+        "E0153:ja-cc:0115"
+      ],
+      "target": [
+        "E0153:zh-fansub:000186"
+      ],
+      "status": "aligned",
+      "confidence": 0.938,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a4abd2e92ef897e56c31ef31",
+      "reference": [
+        "E0153:ja-cc:0116"
+      ],
+      "target": [
+        "E0153:zh-fansub:000187"
+      ],
+      "status": "aligned",
+      "confidence": 0.917,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a508794fae25275a6e7f3853",
+      "reference": [
+        "E0153:ja-cc:0117"
+      ],
+      "target": [
+        "E0153:zh-fansub:000188",
+        "E0153:zh-fansub:000189"
+      ],
+      "status": "aligned",
+      "confidence": 0.953,
+      "cost": 0.0
+    },
+    {
+      "id": "A-413edbc52ad7df8bcf0123fa",
+      "reference": [
+        "E0153:ja-cc:0118"
+      ],
+      "target": [
+        "E0153:zh-fansub:000190"
+      ],
+      "status": "aligned",
+      "confidence": 0.988,
+      "cost": 0.0
+    },
+    {
+      "id": "A-00ed124ed0121f6be85951d6",
+      "reference": [
+        "E0153:ja-cc:0119"
+      ],
+      "target": [
+        "E0153:zh-fansub:000191"
+      ],
+      "status": "aligned",
+      "confidence": 0.915,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f64bfc9a2e5a2c564cbf0c8f",
+      "reference": [
+        "E0153:ja-cc:0120"
+      ],
+      "target": [
+        "E0153:zh-fansub:000192"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-784de39156a1960ed6ba18b6",
+      "reference": [
+        "E0153:ja-cc:0121"
+      ],
+      "target": [
+        "E0153:zh-fansub:000193",
+        "E0153:zh-fansub:000194"
+      ],
+      "status": "aligned",
+      "confidence": 0.82,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a91b68aab3a16a867c582a86",
+      "reference": [
+        "E0153:ja-cc:0122"
+      ],
+      "target": [
+        "E0153:zh-fansub:000195"
+      ],
+      "status": "aligned",
+      "confidence": 0.885,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8bc9f7556d4f6b28739b4c2d",
+      "reference": [
+        "E0153:ja-cc:0123"
+      ],
+      "target": [
+        "E0153:zh-fansub:000196"
+      ],
+      "status": "aligned",
+      "confidence": 0.905,
+      "cost": 0.0
+    },
+    {
+      "id": "A-507c64095f9723e5bd46a24f",
+      "reference": [
+        "E0153:ja-cc:0124"
+      ],
+      "target": [
+        "E0153:zh-fansub:000197"
+      ],
+      "status": "aligned",
+      "confidence": 0.855,
+      "cost": 0.0
+    },
+    {
+      "id": "A-980937c340f45995b22a8cef",
+      "reference": [
+        "E0153:ja-cc:0125"
+      ],
+      "target": [
+        "E0153:zh-fansub:000198",
+        "E0153:zh-fansub:000199"
+      ],
+      "status": "aligned",
+      "confidence": 0.928,
+      "cost": 0.0
+    },
+    {
+      "id": "A-06fab993bab16eb4a5383227",
+      "reference": [
+        "E0153:ja-cc:0126"
+      ],
+      "target": [
+        "E0153:zh-fansub:000200"
+      ],
+      "status": "aligned",
+      "confidence": 0.88,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2ac58a191629987c4d8d1ec7",
+      "reference": [
+        "E0153:ja-cc:0127"
+      ],
+      "target": [
+        "E0153:zh-fansub:000201"
+      ],
+      "status": "aligned",
+      "confidence": 0.967,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0b6c2e7e59934f31d26e79c7",
+      "reference": [
+        "E0153:ja-cc:0128"
+      ],
+      "target": [
+        "E0153:zh-fansub:000202"
+      ],
+      "status": "aligned",
+      "confidence": 0.924,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e7591a81c9dec724715c19eb",
+      "reference": [
+        "E0153:ja-cc:0129"
+      ],
+      "target": [
+        "E0153:zh-fansub:000203",
+        "E0153:zh-fansub:000204"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3fd22a300ae00e18b575fdd7",
+      "reference": [
+        "E0153:ja-cc:0130"
+      ],
+      "target": [
+        "E0153:zh-fansub:000205"
+      ],
+      "status": "aligned",
+      "confidence": 0.996,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a7bde19cdca2813b2d82afc1",
+      "reference": [
+        "E0153:ja-cc:0131"
+      ],
+      "target": [
+        "E0153:zh-fansub:000206"
+      ],
+      "status": "aligned",
+      "confidence": 0.822,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8fe3c41b185c5680e115105f",
+      "reference": [
+        "E0153:ja-cc:0132"
+      ],
+      "target": [
+        "E0153:zh-fansub:000207"
+      ],
+      "status": "aligned",
+      "confidence": 0.814,
+      "cost": 0.0
+    },
+    {
+      "id": "A-129ce8e2b19808ae78a6372e",
+      "reference": [
+        "E0153:ja-cc:0133"
+      ],
+      "target": [
+        "E0153:zh-fansub:000208"
+      ],
+      "status": "aligned",
+      "confidence": 0.807,
+      "cost": 0.0
+    },
+    {
+      "id": "A-da686f434373fd1078ab4f85",
+      "reference": [
+        "E0153:ja-cc:0134"
+      ],
+      "target": [
+        "E0153:zh-fansub:000209"
+      ],
+      "status": "aligned",
+      "confidence": 0.842,
+      "cost": 0.0
+    },
+    {
+      "id": "A-bd9a22560f0a66620cf19d70",
+      "reference": [
+        "E0153:ja-cc:0135"
+      ],
+      "target": [
+        "E0153:zh-fansub:000210"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5d3e017704c3ef88b89e4c99",
+      "reference": [
+        "E0153:ja-cc:0136"
+      ],
+      "target": [
+        "E0153:zh-fansub:000211"
+      ],
+      "status": "aligned",
+      "confidence": 0.85,
+      "cost": 0.0
+    },
+    {
+      "id": "A-99d0de4c2947e97c48ec69fc",
+      "reference": [
+        "E0153:ja-cc:0137",
+        "E0153:ja-cc:0138"
+      ],
+      "target": [
+        "E0153:zh-fansub:000212"
+      ],
+      "status": "aligned",
+      "confidence": 0.935,
+      "cost": 0.0
+    },
+    {
+      "id": "A-273c19b62dff5e283d70a894",
+      "reference": [
+        "E0153:ja-cc:0139"
+      ],
+      "target": [
+        "E0153:zh-fansub:000213",
+        "E0153:zh-fansub:000214"
+      ],
+      "status": "aligned",
+      "confidence": 0.95,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ddf898ed4bd2a8151f68dba9",
+      "reference": [
+        "E0153:ja-cc:0140"
+      ],
+      "target": [
+        "E0153:zh-fansub:000215"
+      ],
+      "status": "aligned",
+      "confidence": 0.878,
+      "cost": 0.0
+    },
+    {
+      "id": "A-497d8b48d6260e8451228d3a",
+      "reference": [
+        "E0153:ja-cc:0141"
+      ],
+      "target": [
+        "E0153:zh-fansub:000216"
+      ],
+      "status": "aligned",
+      "confidence": 0.861,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6bafcff2eeb2841926f98b98",
+      "reference": [
+        "E0153:ja-cc:0142"
+      ],
+      "target": [
+        "E0153:zh-fansub:000217",
+        "E0153:zh-fansub:000218"
+      ],
+      "status": "aligned",
+      "confidence": 0.843,
+      "cost": 0.0
+    },
+    {
+      "id": "A-dfc7ba5e4025ad337f9868a0",
+      "reference": [
+        "E0153:ja-cc:0143"
+      ],
+      "target": [
+        "E0153:zh-fansub:000219"
+      ],
+      "status": "aligned",
+      "confidence": 0.939,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f7e1b753d02de486e415ffdc",
+      "reference": [
+        "E0153:ja-cc:0144"
+      ],
+      "target": [
+        "E0153:zh-fansub:000220"
+      ],
+      "status": "aligned",
+      "confidence": 0.976,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a80080a234c6077e6f50ae6d",
+      "reference": [
+        "E0153:ja-cc:0145"
+      ],
+      "target": [
+        "E0153:zh-fansub:000221"
+      ],
+      "status": "aligned",
+      "confidence": 0.928,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8f267e06e404c320c1095ab5",
+      "reference": [
+        "E0153:ja-cc:0146"
+      ],
+      "target": [
+        "E0153:zh-fansub:000222"
+      ],
+      "status": "aligned",
+      "confidence": 0.95,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8bf682b2b661fb8f004c95f5",
+      "reference": [
+        "E0153:ja-cc:0147"
+      ],
+      "target": [
+        "E0153:zh-fansub:000223"
+      ],
+      "status": "aligned",
+      "confidence": 0.9,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ad34b2fbf2643c62fa247c9a",
+      "reference": [
+        "E0153:ja-cc:0148"
+      ],
+      "target": [
+        "E0153:zh-fansub:000224"
+      ],
+      "status": "aligned",
+      "confidence": 0.88,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9aa4c5d4747e826bb4080b05",
+      "reference": [
+        "E0153:ja-cc:0149"
+      ],
+      "target": [
+        "E0153:zh-fansub:000225"
+      ],
+      "status": "aligned",
+      "confidence": 0.903,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6dbb3fdc1fa3fdd6fbcb1bc3",
+      "reference": [
+        "E0153:ja-cc:0150"
+      ],
+      "target": [
+        "E0153:zh-fansub:000226"
+      ],
+      "status": "aligned",
+      "confidence": 0.929,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a038b6b8b5c9e7464047c25a",
+      "reference": [
+        "E0153:ja-cc:0151",
+        "E0153:ja-cc:0152"
+      ],
+      "target": [
+        "E0153:zh-fansub:000227"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-51f397c8c52d089768bb81df",
+      "reference": [
+        "E0153:ja-cc:0153"
+      ],
+      "target": [
+        "E0153:zh-fansub:000228"
+      ],
+      "status": "aligned",
+      "confidence": 0.983,
+      "cost": 0.0
+    },
+    {
+      "id": "A-84577b4ab1083df7ef9b5733",
+      "reference": [
+        "E0153:ja-cc:0154"
+      ],
+      "target": [
+        "E0153:zh-fansub:000229"
+      ],
+      "status": "aligned",
+      "confidence": 0.937,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6a0139bddbbae35b51de6517",
+      "reference": [
+        "E0153:ja-cc:0155"
+      ],
+      "target": [
+        "E0153:zh-fansub:000230"
+      ],
+      "status": "aligned",
+      "confidence": 0.852,
+      "cost": 0.0
+    },
+    {
+      "id": "A-02abbff6c35b26571ba36782",
+      "reference": [
+        "E0153:ja-cc:0156"
+      ],
+      "target": [
+        "E0153:zh-fansub:000231"
+      ],
+      "status": "aligned",
+      "confidence": 0.953,
+      "cost": 0.0
+    },
+    {
+      "id": "A-888c2add39e158de6b8abae0",
+      "reference": [
+        "E0153:ja-cc:0157"
+      ],
+      "target": [
+        "E0153:zh-fansub:000232"
+      ],
+      "status": "aligned",
+      "confidence": 0.946,
+      "cost": 0.0
+    },
+    {
+      "id": "A-bdc027c201490366dbd490af",
+      "reference": [
+        "E0153:ja-cc:0158"
+      ],
+      "target": [
+        "E0153:zh-fansub:000233"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-279808564f72879dd7764ab2",
+      "reference": [
+        "E0153:ja-cc:0159"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-b0e28658e1ce88f6f7926eb2",
+      "reference": [
+        "E0153:ja-cc:0160"
+      ],
+      "target": [
+        "E0153:zh-fansub:000234"
+      ],
+      "status": "aligned",
+      "confidence": 0.9,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1760cd37dd9e23dd832e7e6d",
+      "reference": [
+        "E0153:ja-cc:0161"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-a96747831001696605a8b7ed",
+      "reference": [
+        "E0153:ja-cc:0162"
+      ],
+      "target": [
+        "E0153:zh-fansub:000235"
+      ],
+      "status": "aligned",
+      "confidence": 0.976,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d0437a4ad8a6834f80af0c75",
+      "reference": [
+        "E0153:ja-cc:0163"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-71bef8c5aae804c151d5ecbd",
+      "reference": [
+        "E0153:ja-cc:0164"
+      ],
+      "target": [
+        "E0153:zh-fansub:000236"
+      ],
+      "status": "aligned",
+      "confidence": 0.859,
+      "cost": 0.0
+    },
+    {
+      "id": "A-196a7748029eb22888c5fdea",
+      "reference": [
+        "E0153:ja-cc:0165"
+      ],
+      "target": [
+        "E0153:zh-fansub:000237"
+      ],
+      "status": "aligned",
+      "confidence": 0.977,
+      "cost": 0.0
+    },
+    {
+      "id": "A-eec4c6ed8123fbf8d7a2fc8b",
+      "reference": [
+        "E0153:ja-cc:0167"
+      ],
+      "target": [
+        "E0153:zh-fansub:000238"
+      ],
+      "status": "aligned",
+      "confidence": 0.979,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ed020184f240a2fcd22c0f48",
+      "reference": [
+        "E0153:ja-cc:0168"
+      ],
+      "target": [
+        "E0153:zh-fansub:000239"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-60de31e2ba1ceb5a4071dafb",
+      "reference": [
+        "E0153:ja-cc:0169"
+      ],
+      "target": [
+        "E0153:zh-fansub:000240"
+      ],
+      "status": "aligned",
+      "confidence": 0.924,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4f25ec279bd525ae05c13421",
+      "reference": [
+        "E0153:ja-cc:0170"
+      ],
+      "target": [
+        "E0153:zh-fansub:000241"
+      ],
+      "status": "aligned",
+      "confidence": 0.87,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7d6cde61a286dab239776ccf",
+      "reference": [
+        "E0153:ja-cc:0171"
+      ],
+      "target": [
+        "E0153:zh-fansub:000242"
+      ],
+      "status": "aligned",
+      "confidence": 0.977,
+      "cost": 0.0
+    },
+    {
+      "id": "A-188c9f3f86f175e8a6578c91",
+      "reference": [
+        "E0153:ja-cc:0172"
+      ],
+      "target": [
+        "E0153:zh-fansub:000243"
+      ],
+      "status": "aligned",
+      "confidence": 0.996,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6bab2225906b1d6717e2e84a",
+      "reference": [
+        "E0153:ja-cc:0173"
+      ],
+      "target": [
+        "E0153:zh-fansub:000244"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5aafbd5d40fd92594ad91ac9",
+      "reference": [
+        "E0153:ja-cc:0174",
+        "E0153:ja-cc:0175"
+      ],
+      "target": [
+        "E0153:zh-fansub:000245"
+      ],
+      "status": "aligned",
+      "confidence": 0.941,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1e0f5072abce7efa182dbcc0",
+      "reference": [
+        "E0153:ja-cc:0176"
+      ],
+      "target": [
+        "E0153:zh-fansub:000246"
+      ],
+      "status": "aligned",
+      "confidence": 0.958,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0eb7776e56fa6ad77d5b8c41",
+      "reference": [
+        "E0153:ja-cc:0177"
+      ],
+      "target": [
+        "E0153:zh-fansub:000247"
+      ],
+      "status": "aligned",
+      "confidence": 0.898,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ec373130e2d4dc18a573fe55",
+      "reference": [
+        "E0153:ja-cc:0178"
+      ],
+      "target": [
+        "E0153:zh-fansub:000248"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8e107200a0ba1a9afc2e53b5",
+      "reference": [
+        "E0153:ja-cc:0179"
+      ],
+      "target": [
+        "E0153:zh-fansub:000249"
+      ],
+      "status": "aligned",
+      "confidence": 0.977,
+      "cost": 0.0
+    },
+    {
+      "id": "A-df00cfe9737ab970247374df",
+      "reference": [
+        "E0153:ja-cc:0181"
+      ],
+      "target": [
+        "E0153:zh-fansub:000250"
+      ],
+      "status": "aligned",
+      "confidence": 0.989,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9303c721b0508abed7f5f5fa",
+      "reference": [
+        "E0153:ja-cc:0182",
+        "E0153:ja-cc:0183"
+      ],
+      "target": [
+        "E0153:zh-fansub:000251"
+      ],
+      "status": "aligned",
+      "confidence": 0.9,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c4fdc0f6ee74461dffa09370",
+      "reference": [
+        "E0153:ja-cc:0184"
+      ],
+      "target": [
+        "E0153:zh-fansub:000252"
+      ],
+      "status": "aligned",
+      "confidence": 0.963,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a76c40c974e87233cff331cf",
+      "reference": [
+        "E0153:ja-cc:0185"
+      ],
+      "target": [
+        "E0153:zh-fansub:000253"
+      ],
+      "status": "aligned",
+      "confidence": 0.866,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9c7c51ed2fe846e8b8b361fe",
+      "reference": [
+        "E0153:ja-cc:0186"
+      ],
+      "target": [
+        "E0153:zh-fansub:000254",
+        "E0153:zh-fansub:000255"
+      ],
+      "status": "aligned",
+      "confidence": 0.936,
+      "cost": 0.0
+    },
+    {
+      "id": "A-410fda5864cbb9c134ea9c4d",
+      "reference": [
+        "E0153:ja-cc:0187"
+      ],
+      "target": [
+        "E0153:zh-fansub:000256"
+      ],
+      "status": "aligned",
+      "confidence": 0.877,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4ecc29f1f96482e2e33131ba",
+      "reference": [
+        "E0153:ja-cc:0188"
+      ],
+      "target": [
+        "E0153:zh-fansub:000257"
+      ],
+      "status": "aligned",
+      "confidence": 0.863,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8b992e8e13caf80479ada02a",
+      "reference": [
+        "E0153:ja-cc:0189"
+      ],
+      "target": [
+        "E0153:zh-fansub:000258"
+      ],
+      "status": "aligned",
+      "confidence": 0.944,
+      "cost": 0.0
+    },
+    {
+      "id": "A-770af98486fa31589d721f6e",
+      "reference": [
+        "E0153:ja-cc:0190"
+      ],
+      "target": [
+        "E0153:zh-fansub:000259"
+      ],
+      "status": "aligned",
+      "confidence": 0.995,
+      "cost": 0.0
+    },
+    {
+      "id": "A-37b2060f821d5cbad9e77ac8",
+      "reference": [
+        "E0153:ja-cc:0191"
+      ],
+      "target": [
+        "E0153:zh-fansub:000260"
+      ],
+      "status": "aligned",
+      "confidence": 0.974,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e37bdc77d7d98ae5be5dffcc",
+      "reference": [
+        "E0153:ja-cc:0192"
+      ],
+      "target": [
+        "E0153:zh-fansub:000261"
+      ],
+      "status": "aligned",
+      "confidence": 0.945,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0bb95e38ed30d300f8a80d8f",
+      "reference": [
+        "E0153:ja-cc:0193"
+      ],
+      "target": [
+        "E0153:zh-fansub:000262"
+      ],
+      "status": "aligned",
+      "confidence": 0.921,
+      "cost": 0.0
+    },
+    {
+      "id": "A-60ee5b9ad8cfb86ac64ed074",
+      "reference": [
+        "E0153:ja-cc:0194"
+      ],
+      "target": [
+        "E0153:zh-fansub:000263"
+      ],
+      "status": "aligned",
+      "confidence": 0.952,
+      "cost": 0.0
+    },
+    {
+      "id": "A-08f553b24d7278d7e5096cf9",
+      "reference": [
+        "E0153:ja-cc:0195"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-0da4019184564d5c1ffb6fa9",
+      "reference": [
+        "E0153:ja-cc:0196"
+      ],
+      "target": [
+        "E0153:zh-fansub:000264",
+        "E0153:zh-fansub:000265"
+      ],
+      "status": "aligned",
+      "confidence": 0.748,
+      "cost": 0.119
+    },
+    {
+      "id": "A-695c363fd24ca575842ad5a4",
+      "reference": [
+        "E0153:ja-cc:0197"
+      ],
+      "target": [
+        "E0153:zh-fansub:000266"
+      ],
+      "status": "aligned",
+      "confidence": 0.891,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a0b45c5dcb6103d4456b9d84",
+      "reference": [
+        "E0153:ja-cc:0198"
+      ],
+      "target": [
+        "E0153:zh-fansub:000267"
+      ],
+      "status": "aligned",
+      "confidence": 0.851,
+      "cost": 0.039
+    },
+    {
+      "id": "A-5b1079ba47be4d1968f9e0e2",
+      "reference": [
+        "E0153:ja-cc:0199"
+      ],
+      "target": [
+        "E0153:zh-fansub:000268"
+      ],
+      "status": "aligned",
+      "confidence": 0.893,
+      "cost": 0.0
+    },
+    {
+      "id": "A-441b390a7ce7a4fa1654034b",
+      "reference": [
+        "E0153:ja-cc:0200"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-654ac1a5ff7678e028119179",
+      "reference": [
+        "E0153:ja-cc:0201"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-8a8e3de7ce34d66f40460c02",
+      "reference": [
+        "E0153:ja-cc:0202"
+      ],
+      "target": [
+        "E0153:zh-fansub:000269"
+      ],
+      "status": "aligned",
+      "confidence": 0.928,
+      "cost": 0.0
+    },
+    {
+      "id": "A-19cec7c42b37b1f64c7ed20c",
+      "reference": [
+        "E0153:ja-cc:0203"
+      ],
+      "target": [
+        "E0153:zh-fansub:000270"
+      ],
+      "status": "aligned",
+      "confidence": 0.822,
+      "cost": 0.044
+    },
+    {
+      "id": "A-7c80fe2ecb23da94463a3e9e",
+      "reference": [
+        "E0153:ja-cc:0204"
+      ],
+      "target": [
+        "E0153:zh-fansub:000271"
+      ],
+      "status": "aligned",
+      "confidence": 0.785,
+      "cost": 0.329
+    },
+    {
+      "id": "A-77e70ff3835fd442113ce1fd",
+      "reference": [
+        "E0153:ja-cc:0205"
+      ],
+      "target": [
+        "E0153:zh-fansub:000272"
+      ],
+      "status": "aligned",
+      "confidence": 0.842,
+      "cost": 0.0
+    },
+    {
+      "id": "A-67270c438482a25e7166001f",
+      "reference": [
+        "E0153:ja-cc:0206"
+      ],
+      "target": [
+        "E0153:zh-fansub:000273"
+      ],
+      "status": "aligned",
+      "confidence": 0.949,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7a9fc3afaafcc52faf079a7c",
+      "reference": [
+        "E0153:ja-cc:0207"
+      ],
+      "target": [
+        "E0153:zh-fansub:000274"
+      ],
+      "status": "aligned",
+      "confidence": 0.984,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9bea4ae5821322abba1c818f",
+      "reference": [
+        "E0153:ja-cc:0208",
+        "E0153:ja-cc:0209"
+      ],
+      "target": [
+        "E0153:zh-fansub:000275"
+      ],
+      "status": "aligned",
+      "confidence": 0.935,
+      "cost": 0.0
+    },
+    {
+      "id": "A-53f92da94a57ab4b23c2cf18",
+      "reference": [
+        "E0153:ja-cc:0210"
+      ],
+      "target": [
+        "E0153:zh-fansub:000276"
+      ],
+      "status": "aligned",
+      "confidence": 0.966,
+      "cost": 0.0
+    },
+    {
+      "id": "A-57fd897ffc712e309b194c7a",
+      "reference": [
+        "E0153:ja-cc:0211"
+      ],
+      "target": [
+        "E0153:zh-fansub:000277"
+      ],
+      "status": "aligned",
+      "confidence": 0.976,
+      "cost": 0.0
+    },
+    {
+      "id": "A-da62735d36ab24dcf326a865",
+      "reference": [
+        "E0153:ja-cc:0212",
+        "E0153:ja-cc:0213"
+      ],
+      "target": [
+        "E0153:zh-fansub:000278"
+      ],
+      "status": "aligned",
+      "confidence": 0.917,
+      "cost": 0.0
+    },
+    {
+      "id": "A-dc5f74f56355a798f615ab4a",
+      "reference": [
+        "E0153:ja-cc:0214"
+      ],
+      "target": [
+        "E0153:zh-fansub:000279"
+      ],
+      "status": "aligned",
+      "confidence": 0.949,
+      "cost": 0.0
+    },
+    {
+      "id": "A-61a4c59abc1357bcb3014d27",
+      "reference": [
+        "E0153:ja-cc:0215"
+      ],
+      "target": [
+        "E0153:zh-fansub:000280"
+      ],
+      "status": "aligned",
+      "confidence": 0.877,
+      "cost": 0.0
+    },
+    {
+      "id": "A-cbbc5bff344df6ca74828bc6",
+      "reference": [
+        "E0153:ja-cc:0216"
+      ],
+      "target": [
+        "E0153:zh-fansub:000282"
+      ],
+      "status": "aligned",
+      "confidence": 0.964,
+      "cost": 0.0
+    },
+    {
+      "id": "A-00c66e464fcfd29ac4f31b81",
+      "reference": [
+        "E0153:ja-cc:0217"
+      ],
+      "target": [
+        "E0153:zh-fansub:000283"
+      ],
+      "status": "aligned",
+      "confidence": 0.91,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ee6851f7581624c1fabc0222",
+      "reference": [
+        "E0153:ja-cc:0218"
+      ],
+      "target": [
+        "E0153:zh-fansub:000284"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-33f9e7bd05dce22b786749cc",
+      "reference": [
+        "E0153:ja-cc:0219"
+      ],
+      "target": [
+        "E0153:zh-fansub:000285",
+        "E0153:zh-fansub:000286"
+      ],
+      "status": "aligned",
+      "confidence": 0.883,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c352a8615056e04e9fa164a7",
+      "reference": [
+        "E0153:ja-cc:0220"
+      ],
+      "target": [
+        "E0153:zh-fansub:000287",
+        "E0153:zh-fansub:000288"
+      ],
+      "status": "aligned",
+      "confidence": 0.926,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d2194f3344da437265f9720c",
+      "reference": [
+        "E0153:ja-cc:0221"
+      ],
+      "target": [
+        "E0153:zh-fansub:000289"
+      ],
+      "status": "aligned",
+      "confidence": 0.991,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8e2a8366568c3baa1678031b",
+      "reference": [
+        "E0153:ja-cc:0222"
+      ],
+      "target": [
+        "E0153:zh-fansub:000290"
+      ],
+      "status": "aligned",
+      "confidence": 0.944,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8bc0d241cb7359527904c8ba",
+      "reference": [
+        "E0153:ja-cc:0223"
+      ],
+      "target": [
+        "E0153:zh-fansub:000291"
+      ],
+      "status": "aligned",
+      "confidence": 0.926,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2aebff8557531b273bdad409",
+      "reference": [
+        "E0153:ja-cc:0224"
+      ],
+      "target": [
+        "E0153:zh-fansub:000292"
+      ],
+      "status": "aligned",
+      "confidence": 0.996,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0c49ea4a2f9aeaef4540accd",
+      "reference": [
+        "E0153:ja-cc:0225"
+      ],
+      "target": [
+        "E0153:zh-fansub:000293"
+      ],
+      "status": "aligned",
+      "confidence": 0.889,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e9e279627a03a68095036a5f",
+      "reference": [
+        "E0153:ja-cc:0226"
+      ],
+      "target": [
+        "E0153:zh-fansub:000294"
+      ],
+      "status": "aligned",
+      "confidence": 0.902,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e0bedfb532be373919460ead",
+      "reference": [
+        "E0153:ja-cc:0227"
+      ],
+      "target": [
+        "E0153:zh-fansub:000295"
+      ],
+      "status": "aligned",
+      "confidence": 0.9,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2cdc5527e1cb6b86b0e25d31",
+      "reference": [
+        "E0153:ja-cc:0228"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-df22c5ab0bd219c4b2321830",
+      "reference": [
+        "E0153:ja-cc:0229"
+      ],
+      "target": [
+        "E0153:zh-fansub:000296"
+      ],
+      "status": "aligned",
+      "confidence": 0.994,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f2963218662e5cd1bfae8f65",
+      "reference": [
+        "E0153:ja-cc:0230"
+      ],
+      "target": [
+        "E0153:zh-fansub:000297"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5568ca01cc9f2e96018edf66",
+      "reference": [
+        "E0153:ja-cc:0231"
+      ],
+      "target": [
+        "E0153:zh-fansub:000298"
+      ],
+      "status": "aligned",
+      "confidence": 0.904,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b82f6a5a03d8659ca247ffed",
+      "reference": [
+        "E0153:ja-cc:0232"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-b46ba19b562214be9d1ce39b",
+      "reference": [
+        "E0153:ja-cc:0233"
+      ],
+      "target": [
+        "E0153:zh-fansub:000299"
+      ],
+      "status": "aligned",
+      "confidence": 0.921,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7acd8e5dbb4a0b0e948f42c6",
+      "reference": [
+        "E0153:ja-cc:0234"
+      ],
+      "target": [
+        "E0153:zh-fansub:000300"
+      ],
+      "status": "aligned",
+      "confidence": 0.96,
+      "cost": 0.0
+    },
+    {
+      "id": "A-cf26fb9f2cda2a7814cb6785",
+      "reference": [
+        "E0153:ja-cc:0235"
+      ],
+      "target": [
+        "E0153:zh-fansub:000301"
+      ],
+      "status": "aligned",
+      "confidence": 0.972,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3e49d7da90dee1996029e767",
+      "reference": [
+        "E0153:ja-cc:0237"
+      ],
+      "target": [
+        "E0153:zh-fansub:000302"
+      ],
+      "status": "aligned",
+      "confidence": 0.938,
+      "cost": 0.0
+    },
+    {
+      "id": "A-773f0134f7e16770f4221841",
+      "reference": [
+        "E0153:ja-cc:0238"
+      ],
+      "target": [
+        "E0153:zh-fansub:000303"
+      ],
+      "status": "aligned",
+      "confidence": 0.952,
+      "cost": 0.0
+    },
+    {
+      "id": "A-62c35dd14c51eb003e893143",
+      "reference": [
+        "E0153:ja-cc:0239",
+        "E0153:ja-cc:0240"
+      ],
+      "target": [
+        "E0153:zh-fansub:000304"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2462624f6ba08ba4b1d4d484",
+      "reference": [
+        "E0153:ja-cc:0242"
+      ],
+      "target": [
+        "E0153:zh-fansub:000305"
+      ],
+      "status": "aligned",
+      "confidence": 0.83,
+      "cost": 0.057
+    },
+    {
+      "id": "A-fac20865fd849e59e4ba79b9",
+      "reference": [
+        "E0153:ja-cc:0243"
+      ],
+      "target": [
+        "E0153:zh-fansub:000306"
+      ],
+      "status": "aligned",
+      "confidence": 0.935,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4d53c1a2e9a5e5cab54a8faf",
+      "reference": [
+        "E0153:ja-cc:0244"
+      ],
+      "target": [
+        "E0153:zh-fansub:000307"
+      ],
+      "status": "aligned",
+      "confidence": 0.968,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0a45c36694f9a132a1b18059",
+      "reference": [
+        "E0153:ja-cc:0245",
+        "E0153:ja-cc:0246"
+      ],
+      "target": [
+        "E0153:zh-fansub:000308"
+      ],
+      "status": "aligned",
+      "confidence": 0.931,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5a0a037827faf4e056b4d559",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000309"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-7a02c4cb5cc25a85485de9e5",
+      "reference": [
+        "E0153:ja-cc:0247"
+      ],
+      "target": [
+        "E0153:zh-fansub:000310"
+      ],
+      "status": "aligned",
+      "confidence": 0.806,
+      "cost": 0.0
+    },
+    {
+      "id": "A-046d5f9ea7ae27850afbe721",
+      "reference": [
+        "E0153:ja-cc:0248"
+      ],
+      "target": [
+        "E0153:zh-fansub:000311"
+      ],
+      "status": "aligned",
+      "confidence": 0.792,
+      "cost": 0.227
+    },
+    {
+      "id": "A-7e05059006c28a907570995b",
+      "reference": [
+        "E0153:ja-cc:0249",
+        "E0153:ja-cc:0250"
+      ],
+      "target": [
+        "E0153:zh-fansub:000312"
+      ],
+      "status": "aligned",
+      "confidence": 0.96,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0543868eba384a98b1db0d7c",
+      "reference": [
+        "E0153:ja-cc:0251"
+      ],
+      "target": [
+        "E0153:zh-fansub:000313"
+      ],
+      "status": "aligned",
+      "confidence": 0.926,
+      "cost": 0.0
+    },
+    {
+      "id": "A-84620e6d3f02915c879c056b",
+      "reference": [
+        "E0153:ja-cc:0252"
+      ],
+      "target": [
+        "E0153:zh-fansub:000314"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-91708defe107273d14b2008f",
+      "reference": [
+        "E0153:ja-cc:0253"
+      ],
+      "target": [
+        "E0153:zh-fansub:000315",
+        "E0153:zh-fansub:000316"
+      ],
+      "status": "aligned",
+      "confidence": 0.938,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4b6f562be601daabb76e3482",
+      "reference": [
+        "E0153:ja-cc:0254"
+      ],
+      "target": [
+        "E0153:zh-fansub:000317"
+      ],
+      "status": "aligned",
+      "confidence": 0.914,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5815834df0173c6606fcc7f6",
+      "reference": [
+        "E0153:ja-cc:0255"
+      ],
+      "target": [
+        "E0153:zh-fansub:000318"
+      ],
+      "status": "aligned",
+      "confidence": 0.964,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8a9b4ef9fdc8f6c6c21004ea",
+      "reference": [
+        "E0153:ja-cc:0256"
+      ],
+      "target": [
+        "E0153:zh-fansub:000319"
+      ],
+      "status": "aligned",
+      "confidence": 0.988,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d54e30c221e7f7e9a6ee083f",
+      "reference": [
+        "E0153:ja-cc:0257"
+      ],
+      "target": [
+        "E0153:zh-fansub:000320"
+      ],
+      "status": "aligned",
+      "confidence": 0.939,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b733d288962e7f49fb1caa42",
+      "reference": [
+        "E0153:ja-cc:0259"
+      ],
+      "target": [
+        "E0153:zh-fansub:000321"
+      ],
+      "status": "aligned",
+      "confidence": 0.993,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b48c114b6e488628f638052d",
+      "reference": [
+        "E0153:ja-cc:0260"
+      ],
+      "target": [
+        "E0153:zh-fansub:000322"
+      ],
+      "status": "aligned",
+      "confidence": 0.941,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1f67669750dbefa9af7141c1",
+      "reference": [
+        "E0153:ja-cc:0261"
+      ],
+      "target": [
+        "E0153:zh-fansub:000323"
+      ],
+      "status": "aligned",
+      "confidence": 0.978,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ecff2e467d9385232b88607c",
+      "reference": [
+        "E0153:ja-cc:0262"
+      ],
+      "target": [
+        "E0153:zh-fansub:000324"
+      ],
+      "status": "aligned",
+      "confidence": 0.951,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6b3ba3cc34ce01a37c417569",
+      "reference": [
+        "E0153:ja-cc:0263"
+      ],
+      "target": [
+        "E0153:zh-fansub:000325"
+      ],
+      "status": "aligned",
+      "confidence": 0.933,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3fbd62d5e60c9cf09eeb4c76",
+      "reference": [
+        "E0153:ja-cc:0264"
+      ],
+      "target": [
+        "E0153:zh-fansub:000326"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0ce95e5ab98ee6fc82ec3e5d",
+      "reference": [
+        "E0153:ja-cc:0265"
+      ],
+      "target": [
+        "E0153:zh-fansub:000327"
+      ],
+      "status": "aligned",
+      "confidence": 0.985,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2db3b67db3a1f00e56e8e00f",
+      "reference": [
+        "E0153:ja-cc:0266",
+        "E0153:ja-cc:0267"
+      ],
+      "target": [
+        "E0153:zh-fansub:000328"
+      ],
+      "status": "aligned",
+      "confidence": 0.948,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3c90b7722b2d44c2e19799d1",
+      "reference": [
+        "E0153:ja-cc:0268"
+      ],
+      "target": [
+        "E0153:zh-fansub:000329"
+      ],
+      "status": "aligned",
+      "confidence": 0.983,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8d9c3b7569d330b6607c3a83",
+      "reference": [
+        "E0153:ja-cc:0270",
+        "E0153:ja-cc:0271"
+      ],
+      "target": [
+        "E0153:zh-fansub:000330"
+      ],
+      "status": "aligned",
+      "confidence": 0.931,
+      "cost": 0.0
+    },
+    {
+      "id": "A-507974e47d3aeb3c3548454d",
+      "reference": [
+        "E0153:ja-cc:0272"
+      ],
+      "target": [
+        "E0153:zh-fansub:000331"
+      ],
+      "status": "aligned",
+      "confidence": 0.991,
+      "cost": 0.0
+    },
+    {
+      "id": "A-099372a1641befeef5187442",
+      "reference": [
+        "E0153:ja-cc:0273"
+      ],
+      "target": [
+        "E0153:zh-fansub:000332"
+      ],
+      "status": "aligned",
+      "confidence": 0.88,
+      "cost": 0.0
+    },
+    {
+      "id": "A-960e25c6198ba3ec02c05a7b",
+      "reference": [
+        "E0153:ja-cc:0274"
+      ],
+      "target": [
+        "E0153:zh-fansub:000333"
+      ],
+      "status": "aligned",
+      "confidence": 0.923,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d9adaee66e264b053d03e14b",
+      "reference": [
+        "E0153:ja-cc:0275"
+      ],
+      "target": [
+        "E0153:zh-fansub:000334"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-39ccd5f8c730565c70b71f98",
+      "reference": [
+        "E0153:ja-cc:0276",
+        "E0153:ja-cc:0277"
+      ],
+      "target": [
+        "E0153:zh-fansub:000335"
+      ],
+      "status": "aligned",
+      "confidence": 0.861,
+      "cost": 0.0
+    },
+    {
+      "id": "A-669d4bc63a330ab9e78ae4ed",
+      "reference": [
+        "E0153:ja-cc:0278"
+      ],
+      "target": [
+        "E0153:zh-fansub:000336"
+      ],
+      "status": "aligned",
+      "confidence": 0.972,
+      "cost": 0.0
+    },
+    {
+      "id": "A-939fa59590d6586b0a52b668",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000338"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-3fec3f0247cc0d41e7c119dc",
+      "reference": [
+        "E0153:ja-cc:0279"
+      ],
+      "target": [
+        "E0153:zh-fansub:000337"
+      ],
+      "status": "aligned",
+      "confidence": 0.964,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5dacc0590ab1a204ca94242e",
+      "reference": [
+        "E0153:ja-cc:0280"
+      ],
+      "target": [
+        "E0153:zh-fansub:000339"
+      ],
+      "status": "aligned",
+      "confidence": 0.985,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2dfd12a186b78fe28a19479b",
+      "reference": [
+        "E0153:ja-cc:0281"
+      ],
+      "target": [
+        "E0153:zh-fansub:000340"
+      ],
+      "status": "aligned",
+      "confidence": 0.973,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3de296b80776f11c328d6d00",
+      "reference": [
+        "E0153:ja-cc:0282"
+      ],
+      "target": [
+        "E0153:zh-fansub:000341"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e42584edc28e808d175d4e43",
+      "reference": [
+        "E0153:ja-cc:0283"
+      ],
+      "target": [
+        "E0153:zh-fansub:000342"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5b3d8ced706ea33b9fd720b6",
+      "reference": [
+        "E0153:ja-cc:0284"
+      ],
+      "target": [
+        "E0153:zh-fansub:000343"
+      ],
+      "status": "aligned",
+      "confidence": 0.914,
+      "cost": 0.0
+    },
+    {
+      "id": "A-25b54685f66613b1dd363d5e",
+      "reference": [
+        "E0153:ja-cc:0285"
+      ],
+      "target": [
+        "E0153:zh-fansub:000344"
+      ],
+      "status": "aligned",
+      "confidence": 0.929,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5e1e1b9e0d69b672f9e1da7f",
+      "reference": [
+        "E0153:ja-cc:0286"
+      ],
+      "target": [
+        "E0153:zh-fansub:000345"
+      ],
+      "status": "aligned",
+      "confidence": 0.959,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9ab020724dc517716982e04d",
+      "reference": [
+        "E0153:ja-cc:0289"
+      ],
+      "target": [
+        "E0153:zh-fansub:000346"
+      ],
+      "status": "aligned",
+      "confidence": 0.821,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f60bd7be9b1c4b725362f820",
+      "reference": [
+        "E0153:ja-cc:0290"
+      ],
+      "target": [
+        "E0153:zh-fansub:000347"
+      ],
+      "status": "aligned",
+      "confidence": 0.982,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4329e9df0efbea95e9bebfc5",
+      "reference": [
+        "E0153:ja-cc:0291"
+      ],
+      "target": [
+        "E0153:zh-fansub:000348"
+      ],
+      "status": "aligned",
+      "confidence": 0.986,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2e05067827662a936fcee817",
+      "reference": [
+        "E0153:ja-cc:0292"
+      ],
+      "target": [
+        "E0153:zh-fansub:000349",
+        "E0153:zh-fansub:000350"
+      ],
+      "status": "aligned",
+      "confidence": 0.863,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c9978e176e01c9a441929769",
+      "reference": [
+        "E0153:ja-cc:0293"
+      ],
+      "target": [
+        "E0153:zh-fansub:000351"
+      ],
+      "status": "aligned",
+      "confidence": 0.933,
+      "cost": 0.0
+    },
+    {
+      "id": "A-248b6909d4e63ebd2ff8d956",
+      "reference": [
+        "E0153:ja-cc:0294"
+      ],
+      "target": [
+        "E0153:zh-fansub:000352"
+      ],
+      "status": "aligned",
+      "confidence": 0.959,
+      "cost": 0.0
+    },
+    {
+      "id": "A-68a862a27c40457d2c4631e6",
+      "reference": [
+        "E0153:ja-cc:0295"
+      ],
+      "target": [
+        "E0153:zh-fansub:000353"
+      ],
+      "status": "aligned",
+      "confidence": 0.985,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c1bb6b15bfabf7104d9f28ee",
+      "reference": [
+        "E0153:ja-cc:0296"
+      ],
+      "target": [
+        "E0153:zh-fansub:000354"
+      ],
+      "status": "aligned",
+      "confidence": 0.945,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6592893d59351eedf43f2d19",
+      "reference": [
+        "E0153:ja-cc:0297"
+      ],
+      "target": [
+        "E0153:zh-fansub:000355"
+      ],
+      "status": "aligned",
+      "confidence": 0.94,
+      "cost": 0.0
+    },
+    {
+      "id": "A-0e50a5639f065fe11696d39d",
+      "reference": [
+        "E0153:ja-cc:0298"
+      ],
+      "target": [
+        "E0153:zh-fansub:000356"
+      ],
+      "status": "aligned",
+      "confidence": 0.934,
+      "cost": 0.0
+    },
+    {
+      "id": "A-396935eb97709960b3ce472d",
+      "reference": [
+        "E0153:ja-cc:0299"
+      ],
+      "target": [
+        "E0153:zh-fansub:000357"
+      ],
+      "status": "aligned",
+      "confidence": 0.959,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d2f859b497464f13f0564916",
+      "reference": [
+        "E0153:ja-cc:0300"
+      ],
+      "target": [
+        "E0153:zh-fansub:000358"
+      ],
+      "status": "aligned",
+      "confidence": 0.896,
+      "cost": 0.0
+    },
+    {
+      "id": "A-fc3427ec6ce8012aa18a5fd8",
+      "reference": [
+        "E0153:ja-cc:0301"
+      ],
+      "target": [
+        "E0153:zh-fansub:000359"
+      ],
+      "status": "aligned",
+      "confidence": 0.932,
+      "cost": 0.0
+    },
+    {
+      "id": "A-374cb287a7bd6d4a448c7393",
+      "reference": [
+        "E0153:ja-cc:0302"
+      ],
+      "target": [
+        "E0153:zh-fansub:000360"
+      ],
+      "status": "aligned",
+      "confidence": 0.946,
+      "cost": 0.0
+    },
+    {
+      "id": "A-abb5eacd7e8bae616f7ac8a6",
+      "reference": [
+        "E0153:ja-cc:0303"
+      ],
+      "target": [
+        "E0153:zh-fansub:000361"
+      ],
+      "status": "aligned",
+      "confidence": 0.866,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b2e0d51f8fd9282b47ea6708",
+      "reference": [
+        "E0153:ja-cc:0304"
+      ],
+      "target": [
+        "E0153:zh-fansub:000362"
+      ],
+      "status": "aligned",
+      "confidence": 0.98,
+      "cost": 0.0
+    },
+    {
+      "id": "A-137c00db416cab2470fef048",
+      "reference": [
+        "E0153:ja-cc:0305"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-2f042bf5635a18c1dfb8078c",
+      "reference": [
+        "E0153:ja-cc:0306"
+      ],
+      "target": [
+        "E0153:zh-fansub:000363"
+      ],
+      "status": "aligned",
+      "confidence": 0.933,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2239ca82d4446a87f64aa2fd",
+      "reference": [
+        "E0153:ja-cc:0307"
+      ],
+      "target": [
+        "E0153:zh-fansub:000364"
+      ],
+      "status": "aligned",
+      "confidence": 0.961,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e117f850240413c083183e53",
+      "reference": [
+        "E0153:ja-cc:0308"
+      ],
+      "target": [
+        "E0153:zh-fansub:000365"
+      ],
+      "status": "aligned",
+      "confidence": 0.747,
+      "cost": 0.265
+    },
+    {
+      "id": "A-fc7356f2016726d6431bada0",
+      "reference": [
+        "E0153:ja-cc:0309"
+      ],
+      "target": [
+        "E0153:zh-fansub:000366"
+      ],
+      "status": "aligned",
+      "confidence": 0.518,
+      "cost": 0.861
+    },
+    {
+      "id": "A-9671d1dd69cbd41f835e6e08",
+      "reference": [
+        "E0153:ja-cc:0310",
+        "E0153:ja-cc:0311"
+      ],
+      "target": [
+        "E0153:zh-fansub:000367"
+      ],
+      "status": "aligned",
+      "confidence": 0.846,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ba9ce542cdfbfc49694c79d3",
+      "reference": [
+        "E0153:ja-cc:0312"
+      ],
+      "target": [
+        "E0153:zh-fansub:000368"
+      ],
+      "status": "aligned",
+      "confidence": 0.921,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d4652787804edf0dc0d60ec6",
+      "reference": [
+        "E0153:ja-cc:0313"
+      ],
+      "target": [
+        "E0153:zh-fansub:000369"
+      ],
+      "status": "aligned",
+      "confidence": 0.89,
+      "cost": 0.0
+    },
+    {
+      "id": "A-584f0342b13d92ff69f61c63",
+      "reference": [
+        "E0153:ja-cc:0314"
+      ],
+      "target": [
+        "E0153:zh-fansub:000370"
+      ],
+      "status": "aligned",
+      "confidence": 0.876,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3e617d505b9febdb09aede76",
+      "reference": [
+        "E0153:ja-cc:0315"
+      ],
+      "target": [
+        "E0153:zh-fansub:000371"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e2c188e1b31b9a369bc93002",
+      "reference": [
+        "E0153:ja-cc:0316"
+      ],
+      "target": [
+        "E0153:zh-fansub:000372"
+      ],
+      "status": "aligned",
+      "confidence": 0.95,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f59fed24a81b3cd5bcff3e9c",
+      "reference": [
+        "E0153:ja-cc:0317"
+      ],
+      "target": [
+        "E0153:zh-fansub:000373"
+      ],
+      "status": "aligned",
+      "confidence": 0.969,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8596bd83d6c543672e34b8f1",
+      "reference": [
+        "E0153:ja-cc:0318"
+      ],
+      "target": [
+        "E0153:zh-fansub:000374"
+      ],
+      "status": "aligned",
+      "confidence": 0.938,
+      "cost": 0.0
+    },
+    {
+      "id": "A-96b3d85a842b0eb5a16d0f7e",
+      "reference": [
+        "E0153:ja-cc:0320"
+      ],
+      "target": [
+        "E0153:zh-fansub:000375"
+      ],
+      "status": "aligned",
+      "confidence": 0.787,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d8f526b0cb698d2bbd146c74",
+      "reference": [
+        "E0153:ja-cc:0321"
+      ],
+      "target": [
+        "E0153:zh-fansub:000376"
+      ],
+      "status": "aligned",
+      "confidence": 0.911,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e5099c4a87c658c4d624bd1d",
+      "reference": [
+        "E0153:ja-cc:0322"
+      ],
+      "target": [
+        "E0153:zh-fansub:000377"
+      ],
+      "status": "aligned",
+      "confidence": 0.916,
+      "cost": 0.0
+    },
+    {
+      "id": "A-248aa911fc7f658bdeb514ba",
+      "reference": [
+        "E0153:ja-cc:0323"
+      ],
+      "target": [
+        "E0153:zh-fansub:000378"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b837f26cb46fe3ef9bd5b961",
+      "reference": [
+        "E0153:ja-cc:0324"
+      ],
+      "target": [
+        "E0153:zh-fansub:000379"
+      ],
+      "status": "aligned",
+      "confidence": 0.95,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5317ef4d3490cf1a4cc58853",
+      "reference": [
+        "E0153:ja-cc:0325"
+      ],
+      "target": [
+        "E0153:zh-fansub:000380"
+      ],
+      "status": "aligned",
+      "confidence": 0.948,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f7957d1bba1cb370dfe2372f",
+      "reference": [
+        "E0153:ja-cc:0326"
+      ],
+      "target": [
+        "E0153:zh-fansub:000381"
+      ],
+      "status": "aligned",
+      "confidence": 0.949,
+      "cost": 0.0
+    },
+    {
+      "id": "A-52b0d05262e5b540d078b44f",
+      "reference": [
+        "E0153:ja-cc:0327"
+      ],
+      "target": [
+        "E0153:zh-fansub:000382"
+      ],
+      "status": "aligned",
+      "confidence": 0.926,
+      "cost": 0.0
+    },
+    {
+      "id": "A-48f7034f888b5434cbe05321",
+      "reference": [
+        "E0153:ja-cc:0328"
+      ],
+      "target": [
+        "E0153:zh-fansub:000383"
+      ],
+      "status": "aligned",
+      "confidence": 0.791,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a519eecdaf69003b48aa0b8c",
+      "reference": [
+        "E0153:ja-cc:0329"
+      ],
+      "target": [
+        "E0153:zh-fansub:000384"
+      ],
+      "status": "aligned",
+      "confidence": 0.987,
+      "cost": 0.0
+    },
+    {
+      "id": "A-18d7c7ad48da167c925a6fc3",
+      "reference": [
+        "E0153:ja-cc:0330"
+      ],
+      "target": [
+        "E0153:zh-fansub:000385"
+      ],
+      "status": "aligned",
+      "confidence": 0.948,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7f11fe641e3fdc2176b68ca8",
+      "reference": [
+        "E0153:ja-cc:0331"
+      ],
+      "target": [
+        "E0153:zh-fansub:000386"
+      ],
+      "status": "aligned",
+      "confidence": 0.97,
+      "cost": 0.0
+    },
+    {
+      "id": "A-315f136aacbce2b076f915de",
+      "reference": [
+        "E0153:ja-cc:0332"
+      ],
+      "target": [
+        "E0153:zh-fansub:000387"
+      ],
+      "status": "aligned",
+      "confidence": 0.946,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9aaee2f32742f221769fa88a",
+      "reference": [
+        "E0153:ja-cc:0333"
+      ],
+      "target": [
+        "E0153:zh-fansub:000388"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c70253db1311d8300d0f4977",
+      "reference": [
+        "E0153:ja-cc:0335"
+      ],
+      "target": [
+        "E0153:zh-fansub:000389"
+      ],
+      "status": "aligned",
+      "confidence": 0.942,
+      "cost": 0.0
+    },
+    {
+      "id": "A-28bb16d908dcfc9ac3767e10",
+      "reference": [
+        "E0153:ja-cc:0336"
+      ],
+      "target": [
+        "E0153:zh-fansub:000390"
+      ],
+      "status": "aligned",
+      "confidence": 0.938,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f3239ff3284c9fa010173433",
+      "reference": [
+        "E0153:ja-cc:0337",
+        "E0153:ja-cc:0338"
+      ],
+      "target": [
+        "E0153:zh-fansub:000391"
+      ],
+      "status": "aligned",
+      "confidence": 0.911,
+      "cost": 0.0
+    },
+    {
+      "id": "A-36353318a621feea30518a80",
+      "reference": [
+        "E0153:ja-cc:0339"
+      ],
+      "target": [
+        "E0153:zh-fansub:000392"
+      ],
+      "status": "aligned",
+      "confidence": 0.981,
+      "cost": 0.0
+    },
+    {
+      "id": "A-4be526e9654de71a8a4df0e5",
+      "reference": [
+        "E0153:ja-cc:0340"
+      ],
+      "target": [
+        "E0153:zh-fansub:000393"
+      ],
+      "status": "aligned",
+      "confidence": 0.953,
+      "cost": 0.0
+    },
+    {
+      "id": "A-72e7c5462eb5a3e0a11b53ac",
+      "reference": [
+        "E0153:ja-cc:0341"
+      ],
+      "target": [
+        "E0153:zh-fansub:000394"
+      ],
+      "status": "aligned",
+      "confidence": 0.912,
+      "cost": 0.0
+    },
+    {
+      "id": "A-fdf7d5f4e1dd243f8f29749c",
+      "reference": [
+        "E0153:ja-cc:0342"
+      ],
+      "target": [
+        "E0153:zh-fansub:000395"
+      ],
+      "status": "aligned",
+      "confidence": 0.995,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3e53af49afef9cd4c38abde5",
+      "reference": [
+        "E0153:ja-cc:0343"
+      ],
+      "target": [
+        "E0153:zh-fansub:000396"
+      ],
+      "status": "aligned",
+      "confidence": 0.932,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d4f218c36c42420cb644fa6e",
+      "reference": [
+        "E0153:ja-cc:0344"
+      ],
+      "target": [
+        "E0153:zh-fansub:000397"
+      ],
+      "status": "aligned",
+      "confidence": 0.982,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2ab48e5681cd9d4be05cb4e0",
+      "reference": [
+        "E0153:ja-cc:0345"
+      ],
+      "target": [
+        "E0153:zh-fansub:000398"
+      ],
+      "status": "aligned",
+      "confidence": 0.839,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2d8b18539275ca324a347c01",
+      "reference": [
+        "E0153:ja-cc:0348"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-854129385c62554195ea63fc",
+      "reference": [
+        "E0153:ja-cc:0349"
+      ],
+      "target": [
+        "E0153:zh-fansub:000399"
+      ],
+      "status": "aligned",
+      "confidence": 0.974,
+      "cost": 0.0
+    },
+    {
+      "id": "A-c3cf41b737c670f5fe5fde71",
+      "reference": [
+        "E0153:ja-cc:0350"
+      ],
+      "target": [
+        "E0153:zh-fansub:000400"
+      ],
+      "status": "aligned",
+      "confidence": 0.961,
+      "cost": 0.0
+    },
+    {
+      "id": "A-6f6b172e3e9c6244f49a6d02",
+      "reference": [
+        "E0153:ja-cc:0351"
+      ],
+      "target": [
+        "E0153:zh-fansub:000401"
+      ],
+      "status": "aligned",
+      "confidence": 0.946,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f8c6158706b39fd2e3a3b636",
+      "reference": [
+        "E0153:ja-cc:0352"
+      ],
+      "target": [
+        "E0153:zh-fansub:000402"
+      ],
+      "status": "aligned",
+      "confidence": 0.985,
+      "cost": 0.0
+    },
+    {
+      "id": "A-20252e278fb4cb284ea7c13a",
+      "reference": [
+        "E0153:ja-cc:0353"
+      ],
+      "target": [
+        "E0153:zh-fansub:000403"
+      ],
+      "status": "aligned",
+      "confidence": 0.922,
+      "cost": 0.0
+    },
+    {
+      "id": "A-006e6cf1d35ccf0887bb8a52",
+      "reference": [
+        "E0153:ja-cc:0354"
+      ],
+      "target": [
+        "E0153:zh-fansub:000404"
+      ],
+      "status": "aligned",
+      "confidence": 0.955,
+      "cost": 0.0
+    },
+    {
+      "id": "A-014b2adff99e0d91239b149d",
+      "reference": [
+        "E0153:ja-cc:0355"
+      ],
+      "target": [
+        "E0153:zh-fansub:000405"
+      ],
+      "status": "aligned",
+      "confidence": 0.977,
+      "cost": 0.0
+    },
+    {
+      "id": "A-dc40245269641b30d60a1e64",
+      "reference": [
+        "E0153:ja-cc:0356"
+      ],
+      "target": [
+        "E0153:zh-fansub:000406"
+      ],
+      "status": "aligned",
+      "confidence": 0.897,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8c0ca4b2652c5cbb20e15708",
+      "reference": [
+        "E0153:ja-cc:0357"
+      ],
+      "target": [
+        "E0153:zh-fansub:000407"
+      ],
+      "status": "aligned",
+      "confidence": 0.964,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1e0ab5cdc5170429c6cb9504",
+      "reference": [
+        "E0153:ja-cc:0358"
+      ],
+      "target": [
+        "E0153:zh-fansub:000408"
+      ],
+      "status": "aligned",
+      "confidence": 0.941,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ae77b6a2e925ed1ff2935ab5",
+      "reference": [
+        "E0153:ja-cc:0359"
+      ],
+      "target": [
+        "E0153:zh-fansub:000409"
+      ],
+      "status": "aligned",
+      "confidence": 0.896,
+      "cost": 0.0
+    },
+    {
+      "id": "A-32de3100840d1b72b6dde898",
+      "reference": [
+        "E0153:ja-cc:0361"
+      ],
+      "target": [
+        "E0153:zh-fansub:000410"
+      ],
+      "status": "aligned",
+      "confidence": 0.992,
+      "cost": 0.0
+    },
+    {
+      "id": "A-38c03c51d2cd6afb674a80b6",
+      "reference": [
+        "E0153:ja-cc:0362"
+      ],
+      "target": [
+        "E0153:zh-fansub:000411"
+      ],
+      "status": "aligned",
+      "confidence": 0.929,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b5d36f9932ead9c47258d65a",
+      "reference": [
+        "E0153:ja-cc:0363"
+      ],
+      "target": [
+        "E0153:zh-fansub:000412"
+      ],
+      "status": "aligned",
+      "confidence": 0.937,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5fdfa286d6e8019068da428b",
+      "reference": [
+        "E0153:ja-cc:0364"
+      ],
+      "target": [
+        "E0153:zh-fansub:000413"
+      ],
+      "status": "aligned",
+      "confidence": 0.817,
+      "cost": 0.0
+    },
+    {
+      "id": "A-7295c6a11d8c6df3669c74cb",
+      "reference": [
+        "E0153:ja-cc:0365"
+      ],
+      "target": [
+        "E0153:zh-fansub:000414"
+      ],
+      "status": "aligned",
+      "confidence": 0.845,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f32423b488840db8ac29b586",
+      "reference": [
+        "E0153:ja-cc:0366"
+      ],
+      "target": [
+        "E0153:zh-fansub:000415"
+      ],
+      "status": "aligned",
+      "confidence": 0.856,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e1933fd269e18d1eba32929f",
+      "reference": [
+        "E0153:ja-cc:0368"
+      ],
+      "target": [
+        "E0153:zh-fansub:000416"
+      ],
+      "status": "aligned",
+      "confidence": 0.792,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e23c17a4ac83867da0358747",
+      "reference": [
+        "E0153:ja-cc:0369"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-eacfc4fb829b002f953c6f65",
+      "reference": [
+        "E0153:ja-cc:0370"
+      ],
+      "target": [
+        "E0153:zh-fansub:000417"
+      ],
+      "status": "aligned",
+      "confidence": 0.988,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b6df76785e8a1129b8f6d10f",
+      "reference": [
+        "E0153:ja-cc:0371",
+        "E0153:ja-cc:0372"
+      ],
+      "target": [
+        "E0153:zh-fansub:000418"
+      ],
+      "status": "aligned",
+      "confidence": 0.902,
+      "cost": 0.0
+    },
+    {
+      "id": "A-11ed99560399f5d244af3db0",
+      "reference": [
+        "E0153:ja-cc:0373"
+      ],
+      "target": [
+        "E0153:zh-fansub:000419",
+        "E0153:zh-fansub:000420"
+      ],
+      "status": "aligned",
+      "confidence": 0.908,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b48cfc83838d2f84941b101e",
+      "reference": [
+        "E0153:ja-cc:0374"
+      ],
+      "target": [
+        "E0153:zh-fansub:000421",
+        "E0153:zh-fansub:000422"
+      ],
+      "status": "aligned",
+      "confidence": 0.956,
+      "cost": 0.0
+    },
+    {
+      "id": "A-9efe621551aece54dd585100",
+      "reference": [
+        "E0153:ja-cc:0375"
+      ],
+      "target": [
+        "E0153:zh-fansub:000423"
+      ],
+      "status": "aligned",
+      "confidence": 0.856,
+      "cost": 0.0
+    },
+    {
+      "id": "A-85939281f947e4ee29bfc0be",
+      "reference": [
+        "E0153:ja-cc:0376"
+      ],
+      "target": [
+        "E0153:zh-fansub:000424",
+        "E0153:zh-fansub:000425"
+      ],
+      "status": "aligned",
+      "confidence": 0.958,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8805ae85691abea7f3e37711",
+      "reference": [
+        "E0153:ja-cc:0377"
+      ],
+      "target": [
+        "E0153:zh-fansub:000426"
+      ],
+      "status": "aligned",
+      "confidence": 0.906,
+      "cost": 0.0
+    },
+    {
+      "id": "A-59c60f28a35678bdbcfac9f6",
+      "reference": [
+        "E0153:ja-cc:0379"
+      ],
+      "target": [
+        "E0153:zh-fansub:000427"
+      ],
+      "status": "aligned",
+      "confidence": 0.706,
+      "cost": 0.529
+    },
+    {
+      "id": "A-97d0256bdc1b0825d0ee9539",
+      "reference": [
+        "E0153:ja-cc:0380"
+      ],
+      "target": [
+        "E0153:zh-fansub:000428"
+      ],
+      "status": "aligned",
+      "confidence": 0.997,
+      "cost": 0.0
+    },
+    {
+      "id": "A-13b2797d40192685ff5a4038",
+      "reference": [
+        "E0153:ja-cc:0381",
+        "E0153:ja-cc:0382"
+      ],
+      "target": [
+        "E0153:zh-fansub:000429"
+      ],
+      "status": "aligned",
+      "confidence": 0.911,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1aac8d108bdcb953b1015e71",
+      "reference": [
+        "E0153:ja-cc:0383"
+      ],
+      "target": [
+        "E0153:zh-fansub:000430"
+      ],
+      "status": "aligned",
+      "confidence": 0.98,
+      "cost": 0.0
+    },
+    {
+      "id": "A-5f4aa1517c8b56c34b3b1e62",
+      "reference": [
+        "E0153:ja-cc:0384"
+      ],
+      "target": [
+        "E0153:zh-fansub:000431"
+      ],
+      "status": "aligned",
+      "confidence": 0.954,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ec52488ebfd78081fcbabb77",
+      "reference": [
+        "E0153:ja-cc:0385"
+      ],
+      "target": [
+        "E0153:zh-fansub:000432"
+      ],
+      "status": "aligned",
+      "confidence": 0.849,
+      "cost": 0.0
+    },
+    {
+      "id": "A-ab33fc54fdc02c2caf21bfc6",
+      "reference": [
+        "E0153:ja-cc:0387"
+      ],
+      "target": [
+        "E0153:zh-fansub:000433",
+        "E0153:zh-fansub:000434"
+      ],
+      "status": "aligned",
+      "confidence": 0.936,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b10330319452f342b327ac7c",
+      "reference": [
+        "E0153:ja-cc:0388"
+      ],
+      "target": [
+        "E0153:zh-fansub:000435",
+        "E0153:zh-fansub:000436"
+      ],
+      "status": "aligned",
+      "confidence": 0.908,
+      "cost": 0.0
+    },
+    {
+      "id": "A-e3b25e46cf6804b6458890e0",
+      "reference": [
+        "E0153:ja-cc:0390"
+      ],
+      "target": [
+        "E0153:zh-fansub:000437"
+      ],
+      "status": "aligned",
+      "confidence": 0.894,
+      "cost": 0.0
+    },
+    {
+      "id": "A-1b665fbc8e8442cfa4b6c790",
+      "reference": [
+        "E0153:ja-cc:0391"
+      ],
+      "target": [
+        "E0153:zh-fansub:000438"
+      ],
+      "status": "aligned",
+      "confidence": 0.849,
+      "cost": 0.0
+    },
+    {
+      "id": "A-3e1e73d0a853c7fbe559489c",
+      "reference": [
+        "E0153:ja-cc:0392"
+      ],
+      "target": [
+        "E0153:zh-fansub:000439"
+      ],
+      "status": "aligned",
+      "confidence": 0.906,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8f0fc9a1157c39f9032d643b",
+      "reference": [
+        "E0153:ja-cc:0393"
+      ],
+      "target": [
+        "E0153:zh-fansub:000440"
+      ],
+      "status": "aligned",
+      "confidence": 0.927,
+      "cost": 0.0
+    },
+    {
+      "id": "A-8c4654d4e788186467310a8c",
+      "reference": [
+        "E0153:ja-cc:0394"
+      ],
+      "target": [
+        "E0153:zh-fansub:000441"
+      ],
+      "status": "aligned",
+      "confidence": 0.957,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b7fe083db82be6a09320bcf0",
+      "reference": [
+        "E0153:ja-cc:0395"
+      ],
+      "target": [
+        "E0153:zh-fansub:000442"
+      ],
+      "status": "aligned",
+      "confidence": 0.876,
+      "cost": 0.0
+    },
+    {
+      "id": "A-a8ab6a6941e2156188d32cd7",
+      "reference": [
+        "E0153:ja-cc:0396"
+      ],
+      "target": [
+        "E0153:zh-fansub:000443"
+      ],
+      "status": "aligned",
+      "confidence": 0.924,
+      "cost": 0.0
+    },
+    {
+      "id": "A-d13b4716d777d7679ed1a18c",
+      "reference": [
+        "E0153:ja-cc:0397"
+      ],
+      "target": [
+        "E0153:zh-fansub:000444"
+      ],
+      "status": "aligned",
+      "confidence": 0.971,
+      "cost": 0.0
+    },
+    {
+      "id": "A-2d5c41438b34251bb494d611",
+      "reference": [
+        "E0153:ja-cc:0398"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-93cf6fb250252b5fa8806cea",
+      "reference": [
+        "E0153:ja-cc:0399"
+      ],
+      "target": [],
+      "status": "reference_only",
+      "confidence": 0.0,
+      "cost": 2.15
+    },
+    {
+      "id": "A-2c67f49766db36689994cb68",
+      "reference": [
+        "E0153:ja-cc:0400"
+      ],
+      "target": [
+        "E0153:zh-fansub:000445",
+        "E0153:zh-fansub:000446"
+      ],
+      "status": "aligned",
+      "confidence": 0.949,
+      "cost": 0.0
+    },
+    {
+      "id": "A-f55176e019ecdb67bb5c22ef",
+      "reference": [
+        "E0153:ja-cc:0401"
+      ],
+      "target": [
+        "E0153:zh-fansub:000447"
+      ],
+      "status": "aligned",
+      "confidence": 0.947,
+      "cost": 0.0
+    },
+    {
+      "id": "A-b2d2964fb80d2b02b10421ef",
+      "reference": [
+        "E0153:ja-cc:0402"
+      ],
+      "target": [
+        "E0153:zh-fansub:000448"
+      ],
+      "status": "aligned",
+      "confidence": 0.893,
+      "cost": 0.0
+    },
+    {
+      "id": "A-576d02e97be138f0671a041c",
+      "reference": [
+        "E0153:ja-cc:0403"
+      ],
+      "target": [
+        "E0153:zh-fansub:000449"
+      ],
+      "status": "aligned",
+      "confidence": 0.876,
+      "cost": 0.0
+    },
+    {
+      "id": "A-21601fc5bee2e6c35c534b39",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000450"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-c1a2b1012b1433aafa676a17",
+      "reference": [],
+      "target": [
+        "E0153:zh-fansub:000451"
+      ],
+      "status": "target_only",
+      "confidence": 0.0,
+      "cost": 2.05
+    },
+    {
+      "id": "A-32c3e24aa178140441238457",
+      "reference": [
+        "E0153:ja-cc:0406",
+        "E0153:ja-cc:0407"
+      ],
+      "target": [
+        "E0153:zh-fansub:000452"
+      ],
+      "status": "aligned",
+      "confidence": 0.857,
+      "cost": 0.0
+    }
+  ],
+  "schema_version": 3,
+  "input_fingerprint": "cd7f129f05722e8d827b0d8a1c773f05ebfa40a1697444ce8b72439cb04a6666",
+  "episode": 153
+}

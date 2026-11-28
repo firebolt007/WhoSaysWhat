@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "90558afc264f5e9687bb9b954d1b61bea268545f3dfff98c16bc89313701a27c",
+  "episode": 214,
+  "netflix_episode": "S05E13",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 214,
+    "netflix_episode": "S05E13",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E13.お控えなすって!.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "bd1ca9ccc66aff7e5273b9fd4d8d3fd0f04bc2bb529056884f9c5132bee82cd2"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][13(214)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "0bc91af2afe026b4b3aaee72d3c780f4ec41c432f498b36540c2b8dd203b7d79",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 357,
+    "target_cues": 475,
+    "spoken_lines": 343,
+    "resolved_speaker_lines": 91,
+    "unresolved_speaker_lines": 252,
+    "aligned": 284,
+    "target_only": 1,
+    "reference_only": 16,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "12d60688120a09c4cecec9b07aeaab938b84c3331178ee8d258388d2d04bdcb7",
+    "tracks/zh-fansub.json": "04fddcda834b1603e152eaf2ccb1288594b29bd9fa7b9cc60f7bd1e6c6312fec",
+    "align/ja-cc__zh-fansub.json": "596407984097fbc96642c4c264527a349e2d282ed784def727a2634094498b7f",
+    "speakers.json": "fb1962e168d5541cfbd1744e8578900f30c165e3075dcd82fdc135512913f9b5",
+    "utterances.json": "bce080bcf602ea47c39b84c5f26b8675ccf8132e654023688d95445bdde28d0d",
+    "lines.jsonl": "2d0e16e2b4f05d274c78ed2ab8b940230378a1ff3c9f11ef7b14ec186435c8c7"
+  }
+}

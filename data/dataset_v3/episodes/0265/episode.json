@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "e30d3b8475ed20396d4308ce81694f70579c5579c0d3b1fddf3cbced7db7df27",
+  "episode": 265,
+  "netflix_episode": "S06E13",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 265,
+    "netflix_episode": "S06E13",
+    "reference": {
+      "path": "gintama_cc/銀魂.S06E13.ドッグフードは見た目より味がうすい.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "1cabc74e812ab2751e6ed61e0daa3518afef9acd04ebcee98720f0ff9330c8f5"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][64(265)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+      "sha256": "fe2063b9e55328d9c5326bc0bbec298f45b06c0b39e5dd3628321ad7a01cc424",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 351,
+    "target_cues": 533,
+    "spoken_lines": 283,
+    "resolved_speaker_lines": 81,
+    "unresolved_speaker_lines": 202,
+    "aligned": 222,
+    "target_only": 8,
+    "reference_only": 5,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "06c122a2ef33e78f2d329a0a805c3ac018feaecf12f04260a059e552a95c5119",
+    "tracks/zh-fansub.json": "4a70b4fd139bdd70198d583132864a833ecb2f5039d187c2b18aaad2dc26b536",
+    "align/ja-cc__zh-fansub.json": "332e08993aef525877ab8c3fda8222fce4a54114865e115029047f1d64a92fbd",
+    "speakers.json": "99ba4c44749b964485da8f8acf132ee2ed3d6ec9097e402aca96d9e625651b85",
+    "utterances.json": "b9102c5b0c14b59a121dd746a88b4f377569498c7c6e186b119e7237a6d95131",
+    "lines.jsonl": "b126815438f7348325d498bd3eaab4fe9e75bd3374baa3d5ef74603db6acdb1d"
+  }
+}

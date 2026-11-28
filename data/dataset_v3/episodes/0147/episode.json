@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "0789c8d5884e623bac271175ea6420906a02e3b58e55631ee13dd34fa548afe9",
+  "episode": 147,
+  "netflix_episode": "S03E48",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 147,
+    "netflix_episode": "S03E48",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E48.全ての大人達は全ての子供達のインストラクター.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "73f90fda175a6845a152fbe0ed74e61f482efdf24ebe038a501716472a05b67f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][147][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "9cccfc0ecf53b8f67bd9e3b670504f46600f15e2af22b52d8c1e5c794adb3dd3",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 442,
+    "target_cues": 435,
+    "spoken_lines": 439,
+    "resolved_speaker_lines": 116,
+    "unresolved_speaker_lines": 323,
+    "reference_only": 16,
+    "aligned": 355,
+    "target_only": 8,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "0696306810f9bac7b97136775335407be210e48fa011fc673f9d1482a8169c22",
+    "tracks/zh-fansub.json": "e9a6c87351fafbb8dea56f721c6e936387b3897f9c1597b482f6752d58606025",
+    "align/ja-cc__zh-fansub.json": "7750ec399c110f5f8499dca19387f7efbba8b6d87357ad0f2c873c9bf421ebaf",
+    "speakers.json": "93dde280f970ea58dde641340677cc65ec3feb4dcaa5008f8299c25beed96f20",
+    "utterances.json": "02de5ff52ff3429c34a22503e7b77331f9b3773d6794df78d102142513690e4b",
+    "lines.jsonl": "ea4ec0a7cea2a63ce868b28fd747509928706f0ba6d5a4bd257cdb9dc8d2e2e4"
+  }
+}

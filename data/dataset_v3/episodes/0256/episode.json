@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "b603a732c4796ce95040e711579826466f3d1bd08807ce6a4c159bfa75cf2f24",
+  "episode": 256,
+  "netflix_episode": "S06E04",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 256,
+    "netflix_episode": "S06E04",
+    "reference": {
+      "path": "gintama_cc/銀魂.S06E04.主人公とは.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "4d14daff19c318515f78445ac5d3e9fd97c1152442bfad1ea5e115268195acd4"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][55(256)][JPN][BDRIP][1080P][H264_FLAC].SOSG&Hchsoon-SC_JP.ass",
+      "sha256": "e77ec52226067172128afbe4620e74c01991802ee9467f0edd11cbda3ab8a813",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 397,
+    "target_cues": 862,
+    "spoken_lines": 400,
+    "resolved_speaker_lines": 135,
+    "unresolved_speaker_lines": 265,
+    "aligned": 296,
+    "reference_only": 9,
+    "target_only": 5,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "d379732b51dbd40ab3338c5f960a152a1bb9bf67a803bfe812e5208830e2a1dc",
+    "tracks/zh-fansub.json": "7f90a0031637edd0560b54fd7fe5cf79c6a0ca0d1685ec99f3f0b2cc95998bdd",
+    "align/ja-cc__zh-fansub.json": "95f9d3c9b1e530b58de84e9f96aecd976db3e13cbddb2fbfc1a2c700a2a3e6d0",
+    "speakers.json": "5352626b8abf3be4691e4bd2f5e16f27c49f01030428b449fb89abac9ae70571",
+    "utterances.json": "d6dcf29fcd67c68e95fda0e13ed1a1a36461227d22c2a3e0963343604214b5e0",
+    "lines.jsonl": "0380cac500f1f7b1e2a09df489905eca052bd1477b962e4de93a3e1b5fa966e9"
+  }
+}

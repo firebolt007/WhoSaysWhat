@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "1a390ffc3ef82a940d6df50c92363e613b8227539d244ffc0566d4e1f3f756e0",
+  "episode": 130,
+  "netflix_episode": "S03E31",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 130,
+    "netflix_episode": "S03E31",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E31.猫好きと犬好きは相容れない.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "9587f8adc7c555c73a9e55472fa9a94e043ac9d4154ed50e165d4a474fcd95a6"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][130][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+      "sha256": "6c92e1f2d2c6a12a87a170d9652c92d6265e342098ef0996037074c122c4d5c7",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 393,
+    "target_cues": 353,
+    "spoken_lines": 378,
+    "resolved_speaker_lines": 140,
+    "unresolved_speaker_lines": 238,
+    "aligned": 292,
+    "target_only": 2,
+    "reference_only": 30,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "273a618524ba77aa126e4f5060e57679c5a2999f2daeac446e31df58fabdec85",
+    "tracks/zh-fansub.json": "a79a75cff4e57c82cf93559d4913a823645be3c90eaf76afb4563c5bc92a1321",
+    "align/ja-cc__zh-fansub.json": "3f4fce664e616a6340936d32090c91d3076b88a716ffbbb9a9960338f8a4a8ed",
+    "speakers.json": "ec6b7f83a676b2466bb7fb617c3228052c411f5f95ed3f325973aa94f8873aee",
+    "utterances.json": "0bbb37a2bbeb4d87f16b8a83f20ffa46b12e8b43ff1c51debf0cbe1dc4fd8107",
+    "lines.jsonl": "3de596f382acf546540b95ee9cc7287cc6374715ce279a01861e30852d35e2b2"
+  }
+}

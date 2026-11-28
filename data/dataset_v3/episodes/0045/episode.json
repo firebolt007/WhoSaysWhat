@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "1c2eb7a0931af28bf66f2de8a077d3c11807b2447944a93f7af360b9083cd7c7",
+  "episode": 45,
+  "netflix_episode": "S01E45",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 45,
+    "netflix_episode": "S01E45",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E45.愛犬の散歩は適度なスピードで.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "358ea533e7dced1a8c2adb08dde210675bd98ee308a34f2a4fde8c01829581e5"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][045][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "ae2b29a8a473fb27c0c7859d7cf0939c183ef7fc20fede7e5d2829f52523978b",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 483,
+    "target_cues": 456,
+    "spoken_lines": 465,
+    "resolved_speaker_lines": 136,
+    "unresolved_speaker_lines": 329,
+    "reference_only": 36,
+    "aligned": 343,
+    "target_only": 18,
+    "low_confidence_alignments": 9
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "d97388fccf7df2b604257721b1bb5281b86d912d22bce44fc8397a5a60e1bd3a",
+    "tracks/zh-fansub.json": "96af3e7c0d038627cd3b7dd54c6f1157a6be23c0e427c5e77e26c6eaf40d8ef4",
+    "align/ja-cc__zh-fansub.json": "4b0ba4071ea9ef463c83334c47dde9226dd7ddda71750d615090ea6ebff9882b",
+    "speakers.json": "e8ff51cc6882824a78b0eccb8cd79f0fea5296e9f5caf17fe6f54916f31ae3c7",
+    "utterances.json": "b5b3fd6affdee211528b1183f8ac9d3e370b599d628fe7c3d4d79c0dcea96e22",
+    "lines.jsonl": "35516ed71255d56cdbf6e71d1f26390273a5dc7a8e715c0a76f31a1f31ee633e"
+  }
+}

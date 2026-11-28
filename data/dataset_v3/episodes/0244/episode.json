@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "9a464bfe43fe7986fe766f1f61612367f5764ab4d30d9be6543f2802c170a39d",
+  "episode": 244,
+  "netflix_episode": "S05E43",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 244,
+    "netflix_episode": "S05E43",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E43.チェケラ!!.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6133a374dc89d6189280902301ceb0ac4418730fc99b541471a215de218c6cdb"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][43(244)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "c95832a6f4235193a65b7937245cee10523a7ee0228d123589272f8378a68dc0",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 436,
+    "target_cues": 391,
+    "spoken_lines": 424,
+    "resolved_speaker_lines": 114,
+    "unresolved_speaker_lines": 310,
+    "target_only": 7,
+    "aligned": 297,
+    "reference_only": 13,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "629f239bcf31602dfc538821e16714bc37fb55b8669fc19151272708335a9835",
+    "tracks/zh-fansub.json": "1e5cc58b67ed254fc14a5d37f077ca77c3932f8e7b5e5305c05afa2168d5b04a",
+    "align/ja-cc__zh-fansub.json": "232eba5e580a692f210f63de7f749d67b92f0a117496c845ed328b2a6faa7332",
+    "speakers.json": "746113b2d76c4d70b4b46f0fc1866998b4d21448f8d1a1242505d261df2e8105",
+    "utterances.json": "2312f372dde384588480a4584fc1491bf8eaa21661ce1f8f83b181600e108485",
+    "lines.jsonl": "ee0be37d0d9acfc208fa5d1c6bc00a08942f9065b32d9a4e6f5b33f5800c88c4"
+  }
+}

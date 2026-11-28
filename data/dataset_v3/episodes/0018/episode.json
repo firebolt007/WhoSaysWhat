@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "f2f65a433b82e2d8e615d91d9cdeb3cc310d17db17acad147966645b889723b4",
+  "episode": 18,
+  "netflix_episode": "S01E18",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 18,
+    "netflix_episode": "S01E18",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E18.ああ やっぱり我が家が一番だわ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "b4d79f98c29ca6ea6f2a4557ccad0b284fb5c6954ba2a637594e688e9f63f69a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][018][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "c31e0149064b9e3922131866a104953c15a2a55af3eee132ae4b4bd279c05b9a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 418,
+    "target_cues": 424,
+    "spoken_lines": 440,
+    "resolved_speaker_lines": 123,
+    "unresolved_speaker_lines": 317,
+    "aligned": 317,
+    "target_only": 4,
+    "reference_only": 45,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "6ecdbd55fea06392f1ad55de2023160a10dec97e0a76cc87c37e45218d4788fb",
+    "tracks/zh-fansub.json": "c246e0cb2a62fb4a04c27859ad28a8e76790faa17f971793a695225b9128be1e",
+    "align/ja-cc__zh-fansub.json": "39016f0b75e324b4ea831d098d8536ea87a2cf4d20495a179aa52b841b83d57e",
+    "speakers.json": "68ced9cbc327aad9e5cdfc2de718ca85bc73253ddb7996611a21c0249f19b850",
+    "utterances.json": "25bff1b7d8d8f408f7087f2f5c97caf84d3321e96cdf0a9f9c748c7c461e5619",
+    "lines.jsonl": "ccf6029d0cfaf4e4c2d6834e18b7441cf860bf93d2edd36453a393264a8fdd0a"
+  }
+}

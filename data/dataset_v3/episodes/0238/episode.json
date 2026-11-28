@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "75e1415407a55f63ab523887690a2aa8c88a8d8d546de7f0e2eef83febac40e0",
+  "episode": 238,
+  "netflix_episode": "S05E37",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 238,
+    "netflix_episode": "S05E37",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E37.慰安旅行はイヤンどこォ!_.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "fd980c744c3fdf322fe06e4e346ab0a0bd1eb2dcf669869a7e0d36c943386fc7"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][37(238)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "31a2d01c80d9e4b65708614703f0e7d0a2f9130533bed0caa824a857fce1a042",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 441,
+    "target_cues": 418,
+    "spoken_lines": 428,
+    "resolved_speaker_lines": 157,
+    "unresolved_speaker_lines": 271,
+    "aligned": 331,
+    "reference_only": 21,
+    "target_only": 1,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "0c35d24d00f7ad810bb2aeafeda531cb3cdf58071f599afc2636a097ebf369d7",
+    "tracks/zh-fansub.json": "02cdcddbbda22a9ece7767a95f0a8538555027b66e6bda2bcb5e68ffea08c399",
+    "align/ja-cc__zh-fansub.json": "2ec10e826abbafe8f7b8a9078934374a2581219862dc50249b32f1179e12c746",
+    "speakers.json": "ef58a9ad10f24d89f3464fe754e631124c751d9356d2a760e52c6ef61cd686c8",
+    "utterances.json": "f330a509b5bdddbfebe8b4372a12f24805905cf588ef9373b4de2da29f8aefd9",
+    "lines.jsonl": "ba93fc86eeabd14fd98c1f77c89957f3038a183d36ad949188eb3ea0ffe6ef15"
+  }
+}

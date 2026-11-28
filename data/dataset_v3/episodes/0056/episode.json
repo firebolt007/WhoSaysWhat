@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "30d67d47fd41a1d8d890bf0edbaaf3cffa2c289905b672e0722164fbf377a4f3",
+  "episode": 56,
+  "netflix_episode": "S02E07",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 56,
+    "netflix_episode": "S02E07",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E07.一日局長に気を付けろッテンマイヤーさん.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "2a883ab43315eee173790acb63ed88a0599a5649285fe222eaaec60138cc1c5e"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][056][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "1a351c9acf2b1fe1dc461452f57bbc213a4b2477710b34d4070f2b1c1b9c4f23",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 450,
+    "target_cues": 462,
+    "spoken_lines": 467,
+    "resolved_speaker_lines": 152,
+    "unresolved_speaker_lines": 315,
+    "aligned": 367,
+    "reference_only": 20,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "43a6f8b0cba1bd57c6f3b0d661111d7b80beda1938ade827ff54788e697e31e1",
+    "tracks/zh-fansub.json": "bd6ed1a4b71636636f82219ad6573702eff0cb6198a138cf0fb67452c20030d7",
+    "align/ja-cc__zh-fansub.json": "82a30eee02f560fba7cdae8a6b58feaf779392d12acb257fdbeb7504a3b04802",
+    "speakers.json": "2ed3ea173ec584686e8a6d649244a74fdc79aaeff1f9e72dede9143c8a00d601",
+    "utterances.json": "7ba47d2744cb3220f997d8342ef2e6ea47d42e87f7c7996db15780e090d485e1",
+    "lines.jsonl": "17063f5bf3186aa0855c5d46fc8be47f6e669d731011795506bf75523fdc6869"
+  }
+}

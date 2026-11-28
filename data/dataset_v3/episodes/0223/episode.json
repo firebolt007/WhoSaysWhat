@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ba04ab46fa47838fe23fe8c5e150f3667efae1bbb8e20ba8c9cfc289ea78969a",
+  "episode": 223,
+  "netflix_episode": "S05E22",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 223,
+    "netflix_episode": "S05E22",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E22.おっさんの家庭事情はハード.ハートはソフト.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "2faf2f751f71ada86ebd006bdc91ee1f62fc3a86b44b759627e4000df8227d6b"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][22(223)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "1ae09a93570dcc6f2edb2110213f6e96ba5d3f9515000225713e52a172b12f76",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 447,
+    "target_cues": 559,
+    "spoken_lines": 439,
+    "resolved_speaker_lines": 144,
+    "unresolved_speaker_lines": 295,
+    "aligned": 375,
+    "reference_only": 7,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "df0bb09448bcf8a1c33cbfa634c4a6d3702a9246e7bff54a56ca0d5b0637232c",
+    "tracks/zh-fansub.json": "9139500d2a786a95f4cece600ede2a57b7e2b6a56513dcc964e1ecefddc4e2dc",
+    "align/ja-cc__zh-fansub.json": "86d16039fd70fea32245605c83b900b013a7faabfb4af13811032ec44f9c1fc0",
+    "speakers.json": "be56c492f1fae3e008fc05a4f11245ddca3b4c26f1eb89de02ce8f4a33233453",
+    "utterances.json": "f5dbd502fc5e49b63e968b163bc2abf27684e73a10f1cf5425e616870bedd064",
+    "lines.jsonl": "8283e58417c6ea60cd059865854803dec052ac595cb3493a172d3cd156f051e9"
+  }
+}

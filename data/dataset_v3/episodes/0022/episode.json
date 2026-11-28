@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "0957f835a44fc9ced25ec10597167512ee6592dfafa4105b8767484f2ca998cb",
+  "episode": 22,
+  "netflix_episode": "S01E22",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 22,
+    "netflix_episode": "S01E22",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E22.結婚とは勘違いを一生涯し続けることだ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "f0f1af13da8f3dad9ffd88a66e633ca49110bd9abe3d0299cf59cffd60976969"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][022][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "812c149aaa84aa35668671b805efdd885544de61f9ab9a4510c54a2226027361",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 449,
+    "target_cues": 387,
+    "spoken_lines": 462,
+    "resolved_speaker_lines": 159,
+    "unresolved_speaker_lines": 303,
+    "reference_only": 40,
+    "aligned": 320,
+    "target_only": 3,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "87eae5e6c30563075f0e93acb282580b28e12c2dba70b043c1120e9f2ffc6cf1",
+    "tracks/zh-fansub.json": "7109c6f5e619b3a1a363fc2b1cd034a54237f838f27f08e519bc628ca7a1af1e",
+    "align/ja-cc__zh-fansub.json": "c1da04c6cf4d6f1b877fded4a84e36453d0a34a8cac4c5a3fe2c19f513135c7f",
+    "speakers.json": "16cea9e474aff2246ce41918dcd14ecb6e8df0ef81cd605d658b8ccecf7d2776",
+    "utterances.json": "8e5a2265d65adc7a3339bea9c15b58dbb97af5ffc16f84b6a60ee34cc63457f1",
+    "lines.jsonl": "1303416e8c544d52ddbd720ff1e452765b6cf966fd02cd4fc1489348d71fa049"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a0d8d0f2c192e302ef491593c0b2e8d3766926032bc4e968d274f5258142e2a5",
+  "episode": 65,
+  "netflix_episode": "S02E16",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 65,
+    "netflix_episode": "S02E16",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E16.少年はカブト虫を通し生命の尊さを知る.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6eaa177e4347d2874597bb5d29c571418d0b118734df472f140e80290dc8a2da"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][065][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "01e4a524291999d0b5318aedf1902015e4951c2b6a814fcfb0db8753250e9581",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 485,
+    "target_cues": 460,
+    "spoken_lines": 511,
+    "resolved_speaker_lines": 219,
+    "unresolved_speaker_lines": 292,
+    "reference_only": 24,
+    "aligned": 387,
+    "target_only": 3,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "b4de4f1f19343b874d523f4221b3b07e34033a937c0fe37732d320cc60b31d72",
+    "tracks/zh-fansub.json": "27758cf01035d2b30396f75441cefae340f4004837da64341c8598ec35834908",
+    "align/ja-cc__zh-fansub.json": "d3fa68815b06f81d0da9b61a8c995a37fc055336f3303534642d65d83d608e57",
+    "speakers.json": "d0468904dfd36d4382ee0ca53ff5be78486e2d2d1bdd987fa6a206ca883cfb61",
+    "utterances.json": "64cfe0ec162db1996f4bb8240230f751aecb8d02b058aa08be7f04e708529b64",
+    "lines.jsonl": "202ec980073af943dc4070639fbe59b30b5fe82357fa216a15ef1b4bb6563c63"
+  }
+}

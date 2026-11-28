@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "f73c3bc10225a0cc9427f1a31523e461e3b5811eaa923bb8a8418a643d54ae4a",
+  "episode": 115,
+  "netflix_episode": "S03E16",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 115,
+    "netflix_episode": "S03E16",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E16.夏休みは始まる前が一番楽しい.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e0773e08fc1680e21a5997a41dee7ec873646886ee295b1e5f30c0bdf98db1ac"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][115][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "ba6b7e2cc4f8c3b13b8995f6947d53331556c34aa0976a7182f92dd37170e63a",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 409,
+    "target_cues": 447,
+    "spoken_lines": 408,
+    "resolved_speaker_lines": 182,
+    "unresolved_speaker_lines": 226,
+    "aligned": 341,
+    "reference_only": 19,
+    "target_only": 5,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "92df8fc5d4511f536db1c8f2a5bc6bc6db2b75ab81d78f82a83112e27c3ecd94",
+    "tracks/zh-fansub.json": "620cfcff1803f37b08b55e8f9f3ab5a99a94279108a12c920beddc4dc0e0aac4",
+    "align/ja-cc__zh-fansub.json": "89c8e0402ba7507870388d6d8b0f6c113e9452861dabd4f2a5a6b9da73749d0b",
+    "speakers.json": "3f524c520f137dd4b606eef55b7e2f3c5d815ea3a2a328868431d91431c06428",
+    "utterances.json": "6186beb2a293c659f76618d0e34934e13dee7585e77a420426454e9cb3ec40fb",
+    "lines.jsonl": "6fbb71413fc2611a2771765f76c366ea72fc094ab93eca5b3c0a900d84f9cfec"
+  }
+}

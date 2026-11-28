@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "93edc867da7a4f665406dc9f2c2cc29f9e1adef3c8b0e0a022fa82a767910d66",
+  "episode": 212,
+  "netflix_episode": "S05E11",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 212,
+    "netflix_episode": "S05E11",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E11.侠の鎖.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "96842bb468a0c57e33fc9bbb885cb5c330ed2f2242794ddc2d0e062143ef276c"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][11(212)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "21ac1965e31dd8e08885ff1e7a318a95100c2f6674a6b0e9f04776669c78c984",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 374,
+    "target_cues": 826,
+    "spoken_lines": 373,
+    "resolved_speaker_lines": 107,
+    "unresolved_speaker_lines": 266,
+    "aligned": 317,
+    "reference_only": 6,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "5466de33b490cc75fd653d983b7f4d1da91b77f22dd10d37b86b5bd4addfc286",
+    "tracks/zh-fansub.json": "aa8db218d9f911b0228bb12ffa7a62c1e74403b4629824c28dc218c745152063",
+    "align/ja-cc__zh-fansub.json": "9228e3c7a017d7ccc152df1fe7674fa652aa999b62d011d7f4cffaf266e8bf1f",
+    "speakers.json": "b175143312f75b1ed09da2d7ea192f73477bbfea50d2d3aa8bb60badfbea7f77",
+    "utterances.json": "bab379973440525582b10d366c863e8aaea55377e460eeccc722d5332e8007db",
+    "lines.jsonl": "f4fbf5a728bf11ff3a6966d5c91d6da80863f08e8eb48f7be5fc8a78546dfd7f"
+  }
+}

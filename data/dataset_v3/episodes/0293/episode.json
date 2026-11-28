@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "d5627f82ad4139acff12ceaa74144d8409d9b597b18a57c129efa73ed17d3027",
+  "episode": 293,
+  "netflix_episode": "S07E28",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 293,
+    "netflix_episode": "S07E28",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E28.二人の猿公.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "3f4a3fad936ad39401f6551ddaac7d2c4cea6a489f4e1dd364f67d263b0d82d8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][28(293)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "c90dc8acccb4b8dd4bc4369a4cf7018288134afe0e2b647480853567fa6d2a23",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 415,
+    "target_cues": 792,
+    "spoken_lines": 409,
+    "resolved_speaker_lines": 149,
+    "unresolved_speaker_lines": 260,
+    "aligned": 330,
+    "reference_only": 30,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "2d6cdc395323503c8a5dc041c30b6adba1c89c59b7b16ce5ec43fb4388801789",
+    "tracks/zh-fansub.json": "e790a3e0abbbd52aab6a19b6a1949870e258b886d8f0e2554e55fcba2e148d52",
+    "align/ja-cc__zh-fansub.json": "0b5a104126e3e100fc24365cf42236d2991cd44a702e05cb051d948e0683ae04",
+    "speakers.json": "96ad8330be39e3c6ee2f579756f91205f3aaafff863945514838462936bff632",
+    "utterances.json": "d161c8ae687d840f9fa303976d23c891a445920246b94b7f28ecda6266c3282e",
+    "lines.jsonl": "e1d9b67656e421b2549e9571f9abe36fc833c0628b97066cf3893c0c63433c69"
+  }
+}

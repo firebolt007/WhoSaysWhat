@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "5bc3059e50bb895cc249a5020219c59ceb1b99bcb723889a4db701d93febc2c1",
+  "episode": 19,
+  "netflix_episode": "S01E19",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 19,
+    "netflix_episode": "S01E19",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E19.海の水がなぜしょっぱいかだと_.オメーら都会人が泳ぎながら用足してくからだろーがァァ!!.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "076b6f35ab6e368ad439f35eed2b6c7897aff22068cbcc3027e2b15e53770092"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][019][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "3bd7d75817d1418b533009a9b1a855dd175db08a59d8b6961b72f9bc4cdba490",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 387,
+    "target_cues": 369,
+    "spoken_lines": 394,
+    "resolved_speaker_lines": 104,
+    "unresolved_speaker_lines": 290,
+    "target_only": 7,
+    "aligned": 278,
+    "reference_only": 57,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "86e1999c6578225bdf113827667196e4f7ae48c19a833641406217d47752b393",
+    "tracks/zh-fansub.json": "34c3c105c7aa8c3d651a69ee6b112478a5932d8a25a381ee2615d23d9acc76d7",
+    "align/ja-cc__zh-fansub.json": "740bda607d9caaa6653d37ec18cb9398263d09f5a72b9df4b95525682eebd182",
+    "speakers.json": "62ea40c28d4b08dd661626db527fa3762463dd050efb4dd6f73eb2f402ca06cf",
+    "utterances.json": "e4e840fce17b3f1b283a0d8c3ec6befb00a7daa4bfbda56713716815d32add45",
+    "lines.jsonl": "9dd1790684c20db9ca5dc65bf5366397c2b3454e7145e6fd962650fe97c61bb1"
+  }
+}

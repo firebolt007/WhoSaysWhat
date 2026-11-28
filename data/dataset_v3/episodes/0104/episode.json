@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "bd1265b95793e0d66a2325946951d353b9d968a20baabc8d4ca5d7c2deabdbd7",
+  "episode": 104,
+  "netflix_episode": "S03E05",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 104,
+    "netflix_episode": "S03E05",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E05.大切なものは見えにくい.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "9798fe41e5c7abeb8babc21a7a3ad80888ac4a32607d38aca80f710668b3a01f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][104][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "345180560186b90e663edf1d219f93cb30e4598302ee0560158224126bca7292",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 334,
+    "target_cues": 357,
+    "spoken_lines": 330,
+    "resolved_speaker_lines": 74,
+    "unresolved_speaker_lines": 256,
+    "aligned": 262,
+    "reference_only": 46,
+    "target_only": 2,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "af5c96e16f8f1aee1a3a56606dde54098aac56c001f230579ca905bf5224b2e3",
+    "tracks/zh-fansub.json": "fdb06ed52489bec413986bcda66ed3ebc1afa10e5f936394840cc05addaaedde",
+    "align/ja-cc__zh-fansub.json": "9668ce6ec3dd6891eabf7de28060fba9b895205daa16310bff6d1118ff20b669",
+    "speakers.json": "6e3a31a7f4008cf6fbe9fef69a18eb482efb713524d48fa7cd73696f60f578ae",
+    "utterances.json": "dcf42a81e9d1555d98754a90b5e1fde4462871a923c89899a13eb17201844da0",
+    "lines.jsonl": "ab1bef2e7e5f576af10d28262532b8c1fc3b7aae73a990aca749f37d95288572"
+  }
+}

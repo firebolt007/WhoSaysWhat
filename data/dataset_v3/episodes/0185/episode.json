@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "b7ac8f01fb27bc4c360f67d9bce2cc56f678855d9d9be86ccf08b622bc7b2068",
+  "episode": 185,
+  "netflix_episode": "S04E35",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 185,
+    "netflix_episode": "S04E35",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E35.故郷とおっぱいは遠くにありて思うもの／蜂に刺されたら小便かけろってアレは迷信です.バイ菌が入るから気をつけようね!!.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "6efafa1f6ec335a3ce8a6bfb2272e48e8c0a8d9ddde62f1b565a422eb5c30605"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][185][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "e0fb3a9c6c4b7711542734915d7733dc1c906fd5fb0d62a7d6ceda0a252356d1",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 427,
+    "target_cues": 472,
+    "spoken_lines": 417,
+    "resolved_speaker_lines": 168,
+    "unresolved_speaker_lines": 249,
+    "target_only": 13,
+    "aligned": 327,
+    "reference_only": 22,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "d5b1efbb756e0471d05abf5a9c0c65df53fe7fdf01b34d0c9c8b2b29285321cb",
+    "tracks/zh-fansub.json": "cc3d6463022af5894e244027719260de77f0ef16bdc05bf19e126c5abbcada4a",
+    "align/ja-cc__zh-fansub.json": "754a42d2dd177570a27de9350173453ce549ffb9533040628041007d7a4e7159",
+    "speakers.json": "1f0b80fe5b278333ba072a0ecf9ad05d707507b6d92598b6f6d8f4b7fd301695",
+    "utterances.json": "ae2b60c107a3b6275cdda729c812cad5f6a0133507b732f2802b7b3e0aa12c75",
+    "lines.jsonl": "0e84ab7a4bc558524e3e5ec21b724621f5de4140c106b7000adbedbf59228ed5"
+  }
+}

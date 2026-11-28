@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "02ca95370d5f50bd81eee40b42a3c23ec1d23d81bad8387f4a1753e37dd26b46",
+  "episode": 318,
+  "netflix_episode": "S08E02",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 318,
+    "netflix_episode": "S08E02",
+    "reference": {
+      "path": "gintama_cc/銀魂.S08E02.休暇届.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "f3b2100726235c66c39d6e78a125cf6613dd4191639e3320d74455aa97c0bb70"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S4/[Gintama S4 Part1][02(318)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "d4edf8f3c9dbf3c6b60142d9ba88e1bf08ee424a7b893e1adea952cc5c488683",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 386,
+    "target_cues": 426,
+    "spoken_lines": 377,
+    "resolved_speaker_lines": 96,
+    "unresolved_speaker_lines": 281,
+    "aligned": 314,
+    "reference_only": 10,
+    "target_only": 1,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "ca22cece27f1699e27cc4addf00d06722f84caefaefbb58178b592936339b5f3",
+    "tracks/zh-fansub.json": "257d4172ba521c617e97145410aaa717acd094f9b3fdcf09c24abdac4c01f36b",
+    "align/ja-cc__zh-fansub.json": "b55a512aa794fcdde376d36b1d308ba995163d66a9f352d47ac140889db8d529",
+    "speakers.json": "b3ec37036d35b38e7742df339a2ca2e375c25e02b1de03f10a7432a5bcf76eb1",
+    "utterances.json": "70b786532cf2ce777f4d7cc8f17a79e32eab0fe63f6f63c8fc15f019bddc12f7",
+    "lines.jsonl": "88c6b05d8e01199fe4bef276ca14ec6931e29ae4db764b592b02d274891ea392"
+  }
+}

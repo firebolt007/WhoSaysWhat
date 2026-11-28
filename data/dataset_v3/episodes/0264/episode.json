@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "de4216a8ca5f494208104018565e2e75e368d1912b9866def068f72052235b59",
+  "episode": 264,
+  "netflix_episode": "S06E12",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 264,
+    "netflix_episode": "S06E12",
+    "reference": {
+      "path": "gintama_cc/銀魂.S06E12.酒とガソリンと笑顔と涙.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "b59c2c7caf6f2e56a328ccfb3f435f89e207f0db2cfd2f4fc0b1fdb0d7b1e0d3"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][63(264)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+      "sha256": "aa6bf26b6d4744818f5ab1132f9f3a59e268a0cd0783cab7cb40766bb12b8df4",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 365,
+    "target_cues": 719,
+    "spoken_lines": 357,
+    "resolved_speaker_lines": 115,
+    "unresolved_speaker_lines": 242,
+    "aligned": 291,
+    "reference_only": 14,
+    "target_only": 13,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "6c38c97b58fb0779d4095e86d21c41b5d89d1e6358bbce914fd8c79f00422d5f",
+    "tracks/zh-fansub.json": "e0f46ec3cbe613ebbaaf218bc7d04651ef63ecd05211418f449c5f7b65964b48",
+    "align/ja-cc__zh-fansub.json": "73c8dda8a3c5f07abd8fb75f607b1d6c95b082e2241df060e724baaa024901b3",
+    "speakers.json": "e6f19f99e5d5def8573da015eff42be2f6a80f8a4b83a03ab37e011c6a4d31fb",
+    "utterances.json": "0a0b99e3301920faabf87239e75f0453205e1574c44353f64926f7cf482e37dc",
+    "lines.jsonl": "97ab8b9f35e89c4368ab7dffbfa2e2166207fd67defa4b89b76bc9cc45e0934f"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "9f62f7f0f7fa7b292063c85cac751ab3de1d4e885db4578ad147dd4d3bbdc622",
+  "episode": 61,
+  "netflix_episode": "S02E12",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 61,
+    "netflix_episode": "S02E12",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E12.闇夜の虫は光に集う.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "3cdd422a9dbc015b85270f90e6a1ae3056ea47b1a8a209d4b7ac8973b3884a0c"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][061][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "079f6ad930fb3497c8eabbf62eadbfb139b8d65690010df29a4400ba171e0d75",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 417,
+    "target_cues": 428,
+    "spoken_lines": 406,
+    "resolved_speaker_lines": 124,
+    "unresolved_speaker_lines": 282,
+    "target_only": 5,
+    "aligned": 325,
+    "reference_only": 45,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "773410a9fb6c3d7159ed940a39cfe8cd64c6f2c94293a4bacbf73ec7044dd35d",
+    "tracks/zh-fansub.json": "9328689ec31adb34ac79ba0a219f736dc4f77d74b31f81915429172fc52ad717",
+    "align/ja-cc__zh-fansub.json": "a8d2619d6d7bb801585832b9da8ddbda140ae5f3da5c048b80eea90073ba04a7",
+    "speakers.json": "b56402cc47252210b0c4925937cdd5dc8c1dabb43967719cd86af3912b9058ed",
+    "utterances.json": "04dfe0bd96784e380efc5cbc42a03d7e4132ec215a473fbb197190ea79061cdf",
+    "lines.jsonl": "0fd508f5105e9b77e0aeb0ba2ee19e2bb4d214488114af8576367f4ffa2feb2c"
+  }
+}

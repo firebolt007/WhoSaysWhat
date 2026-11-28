@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "33e8157b62cfea7179dc996900ebe0eeb4d9d307e85b330a3dfc4f945e240750",
+  "episode": 177,
+  "netflix_episode": "S04E27",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 177,
+    "netflix_episode": "S04E27",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E27.夜の蜘蛛は縁起が悪い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "455841aee8eadfe3b619a8914ab0da5e907a9982cca42d7f87e741b4c1b1b2c9"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][177][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "ba16bc70ff6218c59cacff38a26d7b09065f20dcefd8d105b4fa97668c203a65",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 355,
+    "target_cues": 400,
+    "spoken_lines": 357,
+    "resolved_speaker_lines": 132,
+    "unresolved_speaker_lines": 225,
+    "aligned": 274,
+    "reference_only": 18,
+    "target_only": 6,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "357f05e54974b657d877237b72170b6a838ff7b8ad1c3ea3d42355405544f642",
+    "tracks/zh-fansub.json": "a3354ddd048c88362331cd4a90a9c159bff73d2fbc0f7494a20a3dd5d202706a",
+    "align/ja-cc__zh-fansub.json": "ccfdd2522c5d93afe48d3e4bf65d30ff33e248f72c001c139bc176c85d55216d",
+    "speakers.json": "b81d212e9c5e4385e773fe1576fe6dbca904a069ef15668b7dec027a098df2a4",
+    "utterances.json": "44777ea2d45ff3f626fb6af4fd92c2ac06f358685c4a1ec0b7a6893c8bfd63c7",
+    "lines.jsonl": "b896a9778a84fad11d00463a1d3b8fefe7126899de64579990f19c9cb9e65974"
+  }
+}

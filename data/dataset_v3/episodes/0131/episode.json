@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "185beba2b297e99545eda8325c0fda94ad864956150b3332c08dd1298355f732",
+  "episode": 131,
+  "netflix_episode": "S03E32",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 131,
+    "netflix_episode": "S03E32",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E32.旅行先ではだいたいケンカする.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "805bfc812fd2e85db946b6c442761123eb1f1a9801aab3dcab072144afce497f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][131][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "d43d39f4754b6e6eca6fbf1f6f0dbee29c3e79a18f305d77ed661cb831b04d57",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 422,
+    "target_cues": 384,
+    "spoken_lines": 426,
+    "resolved_speaker_lines": 192,
+    "unresolved_speaker_lines": 234,
+    "aligned": 317,
+    "target_only": 2,
+    "reference_only": 19,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "7bb2633ab7d9d0a79cbc8934893fd48fed36b052314700f6b05c066e3f87dea3",
+    "tracks/zh-fansub.json": "d479e1e9e4bd97c4aaa7820ce4552bf2a40341f6fd3e0914f155caa8d188c757",
+    "align/ja-cc__zh-fansub.json": "41b4301e0cba7931f6cd888cf9b403cc8813144634dc1023a1400746e01c6b0d",
+    "speakers.json": "f58f71b26651266bd7e39f68f6ff2fd6318741ca7dbe3f30e128d5c6c87fae59",
+    "utterances.json": "f04c3931d9a75124cc0f8786651f8f95a627aea9c01edfde4733caf202d11e6a",
+    "lines.jsonl": "4bc07ac91e79a7e110593510505914b07a6b17559b37f114118133934bab66b9"
+  }
+}

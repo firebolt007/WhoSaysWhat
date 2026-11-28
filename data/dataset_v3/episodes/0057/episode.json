@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "9924a3b5cb7ccb0dec94c7d56af4ab876032951b1c2bb9acf8f3dd505241d7d2",
+  "episode": 57,
+  "netflix_episode": "S02E08",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 57,
+    "netflix_episode": "S02E08",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E08.無くした物を探すときはその日の行動をさかのぼれ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "a952b122fde83bda1a4f2c6b4f8213395cd23a716905ec9aeb0e2867b02aad8a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][057][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "bda06046a9f9c8fe0afb8e073dff1da77f5c46fad9f81ed478ae4d7f6c7d994f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 462,
+    "target_cues": 496,
+    "spoken_lines": 475,
+    "resolved_speaker_lines": 214,
+    "unresolved_speaker_lines": 261,
+    "aligned": 380,
+    "reference_only": 40,
+    "target_only": 7,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "bbd8e76fc5a6c486f43f8259c5ce6bd05921ae0dadaf6c4e5abdd099ea0880d5",
+    "tracks/zh-fansub.json": "9a5a44a34af1a430c0c24c61a601199a53c4865827a56a9536a4025f0f899455",
+    "align/ja-cc__zh-fansub.json": "683cccc477dedc826eb44c9c1b1cc1644d06284b4c688efdf33344be8469b2fc",
+    "speakers.json": "f7a0a2b24b8a23646cc2e520912be115ad4988d31f66fa0963f0810c4b48ce38",
+    "utterances.json": "1ea74a1c6a4d75081d06538a0d0c263da527999ffe3d7cedfc690f526a0d6309",
+    "lines.jsonl": "eec9b856f006a5848fac2847394d13af185b720789c039c1d03ce4cf382222cf"
+  }
+}

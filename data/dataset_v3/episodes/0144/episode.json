@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "43a16c0f525c6933ea36317b9b865a2aec968dd8142ecbe7425e21965f8ec04e",
+  "episode": 144,
+  "netflix_episode": "S03E45",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 144,
+    "netflix_episode": "S03E45",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E45.寝物語は信用するな.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "5b26d2a6a60c73f1476a1a581900c83c1f393e1be23c0991fa63f931d47c3b79"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][144][JPN][BDRIP][1440x1080][H264(vfr)_FLAC].chs.ass",
+      "sha256": "855a565db19a4a97b77a8c45969c5f8cc81c5e5b4d12174ee2cda7ca322e908c",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 350,
+    "target_cues": 387,
+    "spoken_lines": 335,
+    "resolved_speaker_lines": 70,
+    "unresolved_speaker_lines": 265,
+    "aligned": 296,
+    "target_only": 4,
+    "reference_only": 26,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "8df970a231b9adcf6b6a418cb1af5eb74c924aec456d91379a784cfaafcac72f",
+    "tracks/zh-fansub.json": "2e31d2f89d4e0f07ac352ea2786d320a8be87bda25a6f222ec127fa85182ccdf",
+    "align/ja-cc__zh-fansub.json": "b48c7fa0ae13517ebf48d8ba5b66f780e26aa2db9b83f6ad42e1c1fbd4a80cfe",
+    "speakers.json": "4c99d1698e2fb32540fdb2241e407be509a390dc36e20e5eb65d3b788a6a9af2",
+    "utterances.json": "7bcd8b36dbbb7c377db7e35d8f8d1dc068f00672b98c1465ec7659d19f22b54d",
+    "lines.jsonl": "49087056f395e338c8d26636c8ad94a767f3f44cd24d0f2b2c0a8e02f074b1fe"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a13fe8287aea12b38b9cc809d796b9a1c9e226d58a9e7e71b19372148f0d2d62",
+  "episode": 169,
+  "netflix_episode": "S04E19",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 169,
+    "netflix_episode": "S04E19",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E19.導かれしバカたち.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c9a32e4c4961ca2a219dcb32e42eb5e2e290f39f1083641591ee29d1f44689ad"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][169][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "e2c244665f9602ebf108043c6214dca5b8859aeb0bc1daf719c1b7bd6e01a416",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 349,
+    "target_cues": 526,
+    "spoken_lines": 348,
+    "resolved_speaker_lines": 154,
+    "unresolved_speaker_lines": 194,
+    "target_only": 24,
+    "aligned": 274,
+    "reference_only": 24,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "efa312ea7e399b5002e9c2705477f5be55b8414f3ed9ab665c759b2ec698b0ed",
+    "tracks/zh-fansub.json": "ec500d2138c8ca42dbd7214b3d8ae421d6b9f7f9efe305882873f9e9faa5044f",
+    "align/ja-cc__zh-fansub.json": "f75d5152598a2e4324717b922e3fbf6825fb81d5174e8f145b3654a9fe00140d",
+    "speakers.json": "0d99e88de7e610ab2ffe6c8ed2bce96eb305e7ad5213219c8e9fb288faf76b28",
+    "utterances.json": "71b5b9ab3c561718bb7a859957cb7526481dc7e688833fe227ffb278b8b84592",
+    "lines.jsonl": "c096e6248bda482690d1b7f4b9c14955629a3dccfd69076f96b69d84b03b95aa"
+  }
+}

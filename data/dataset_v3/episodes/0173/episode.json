@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "fe50849054b7d6f75ef3fdf7acb32ba3b43b2c78420b13556be2e6fef433ebc2",
+  "episode": 173,
+  "netflix_episode": "S04E23",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 173,
+    "netflix_episode": "S04E23",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E23.大事なのは見た目ではなく中身／見た目より中身といっても限度がある.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "98a4bdc48ec51f3d73218230c66282783a3dc87d3fb431312df08be6447eb130"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][173][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "e0196ffaacd7091fa28d95357845afaed9eae65d73a0d69c093c821420e69a10",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 430,
+    "target_cues": 561,
+    "spoken_lines": 416,
+    "resolved_speaker_lines": 125,
+    "unresolved_speaker_lines": 291,
+    "aligned": 341,
+    "reference_only": 26,
+    "target_only": 12,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "f6157755650587b09d33b703fdb71b8cc7eb13a17830c3fb82bad5a4b2b0cc10",
+    "tracks/zh-fansub.json": "98ffaa8d29426422b9001952b535a9747975cccce1b6510e8a6053b4a77000f0",
+    "align/ja-cc__zh-fansub.json": "bbf2bc00ae998b99ea0c6c46db232d07aaa89a6953fadea87edb9d754bf9c49d",
+    "speakers.json": "f6dfd5d01a2e1aaa6ef8c76ec692b382101bd8580597b78a0e1a3af0fe856132",
+    "utterances.json": "b28024529f50c9e96c379d50819b23e672233bc89611cb0bc8f0d32ced9b2583",
+    "lines.jsonl": "05b707d463cfdd793a3d13851d8f8af6b551a2561a92254941b61a6c2c957e8b"
+  }
+}

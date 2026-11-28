@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "3a4d684d10a75f06180834dd6235ff346ce4b38c466ac070f040c81fdeaaaa06",
+  "episode": 286,
+  "netflix_episode": "S07E21",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 286,
+    "netflix_episode": "S07E21",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E21.ベギラマな夏／何もねぇよ夏2015.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c9e6cd2db2ca89e485875e60062e97851f9486608d2bae8151cbc0b4a9c012d9"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][21(286)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "cc088d197c0e726152cf520368d11272e3e597646cda7ece915922c25db2ae06",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 429,
+    "target_cues": 1008,
+    "spoken_lines": 423,
+    "resolved_speaker_lines": 168,
+    "unresolved_speaker_lines": 255,
+    "reference_only": 15,
+    "aligned": 347,
+    "target_only": 47,
+    "low_confidence_alignments": 4
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "e8d89d6c8383c096e11c6be3e337deff496ac4e5323a5c119cb6323685335a65",
+    "tracks/zh-fansub.json": "e756d134188cf0f98d90764922b39fa209925d038dc5a4521a10ea587809a701",
+    "align/ja-cc__zh-fansub.json": "ebcc4dc8852af23c1ed0d2d1a9bb3663da06cd09730d0d080acbcc9bd7e417d3",
+    "speakers.json": "d0025dd8c4f98f9b93d74d637bfc40078e90b6e0ee5a21f1b5952f45175b2a19",
+    "utterances.json": "880b7d3e77cb2683f25a42e43a180cb85bd18df0fbc0fa46faab924eb0726057",
+    "lines.jsonl": "074917bc042794d25f687a6d2b94aee2c861c9c387d79ac5be59458da7fede9e"
+  }
+}

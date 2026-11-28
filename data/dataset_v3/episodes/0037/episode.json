@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "bcd2c4acf61bf9a3e38541a21b7c7b64d9b781461b20af4563002d95bb9efd51",
+  "episode": 37,
+  "netflix_episode": "S01E37",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 37,
+    "netflix_episode": "S01E37",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E37.サンタなんていねーんだよって言い張る奴こそホントはいるって信じたいんだよ／煩悩が鐘で消えるかァァ己で制御しろ己で.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "95db6ee38baad9b85142e31d0e8a53d6302bf83d6896488baa56ce4c7e0c17c9"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][037][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "dc160ea822baced77b1efdd51b44e1913476e48a165936d3d5355f80941a4685",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 510,
+    "target_cues": 499,
+    "spoken_lines": 507,
+    "resolved_speaker_lines": 188,
+    "unresolved_speaker_lines": 319,
+    "aligned": 387,
+    "target_only": 7,
+    "reference_only": 31,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "8f405b4c943e1cfb8e3522bce4a390e4f79a718e2b523109327b535d72eff031",
+    "tracks/zh-fansub.json": "4d1dffd57f687dfaede30006050081f846648405e4f671003c3e20c134603004",
+    "align/ja-cc__zh-fansub.json": "3ce3c7c35e0554397ccda0b4016d78e039de595378f67e2b01d3087c24886790",
+    "speakers.json": "349e1ab5e87440c1293e304ff3e66f2460f9aa23e4cf2f35e14fbd678731c0cb",
+    "utterances.json": "bb1c9eab8bff825aa203d5787e999b50e0196ffa29bae71b67664c052bb043dd",
+    "lines.jsonl": "b310c6ab4c234ad702dd425fc472ae06d972a0102dde4465e8b9ea2fbe5dceb9"
+  }
+}

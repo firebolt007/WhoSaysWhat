@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "728ccc5a6a1e8b45c1cf9763bd6266826ed7e2cf3637c8871bb7c1c8ee6b16e0",
+  "episode": 124,
+  "netflix_episode": "S03E25",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 124,
+    "netflix_episode": "S03E25",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E25.おねだりも度が過ぎれば脅迫.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "7702cf1babf6c4cb79ffa8eb168706620c701ea63c4391fe01aab1024c38e04a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][124][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "fdf480a2b6485caeb4d5601a80a2258a878ed48603d245d426db1a325a2ad66e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 345,
+    "target_cues": 408,
+    "spoken_lines": 315,
+    "resolved_speaker_lines": 99,
+    "unresolved_speaker_lines": 216,
+    "aligned": 276,
+    "reference_only": 8,
+    "target_only": 31,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "631609891faa005b778ba1e47b3734ff61f6cef0a411c4eea9afda14c5f095c3",
+    "tracks/zh-fansub.json": "cc345f3ec42faa61274259586f8b5de6bbace2bbf5b7e0e27aafc8341ba25597",
+    "align/ja-cc__zh-fansub.json": "8621175265055c9bdc0e7b8d0dad04392cd6c531ba63cb632c810e5877038f75",
+    "speakers.json": "22f2ba849b26425a7d33335044eb378a3121f133ac911cd58647f377bcd6ee23",
+    "utterances.json": "99a19078d5db05dd591ed4c6d5ae15a4fa4f3f83e06bba8c4ab99823340fa3a4",
+    "lines.jsonl": "9892a551984d540f13720d721a66ed30bd1ebe6b97464fcc390bd91ffc4d9de3"
+  }
+}

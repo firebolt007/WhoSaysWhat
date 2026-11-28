@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "76d9d52bc2075ff508f17198f075e7f4cd48b1d83ceb9db100ae87538739c50b",
+  "episode": 137,
+  "netflix_episode": "S03E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 137,
+    "netflix_episode": "S03E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E38.告白に自信のある男なんて99％いない／サンタはいないって奴こそ本当は信じたいのねこの天邪鬼さん.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e7f6f499763eb361fbc12bc8f4c541e0f0b0ed41132e4d606853cf7e91bc4ed7"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][137][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "f70c46ac3c33239c89c46de4660d95ee058ffc2c7b6e7ed736b60640e145812e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 412,
+    "target_cues": 552,
+    "spoken_lines": 439,
+    "resolved_speaker_lines": 129,
+    "unresolved_speaker_lines": 310,
+    "aligned": 376,
+    "reference_only": 17,
+    "target_only": 3,
+    "low_confidence_alignments": 4
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "87bfb175c3618902e7039ad943b09375c3ccbf53f248e94ee6bd093be40809fa",
+    "tracks/zh-fansub.json": "7036bf1140271a96efbffee723a01ee557f360ab1e6dfebdbd29e76be7ccbbbf",
+    "align/ja-cc__zh-fansub.json": "3cdd88ef0b5fd008dd587e91292a7a1188cb09797eeba0d8ec12c735c340c053",
+    "speakers.json": "402403df69834d666ebd7dcec39436ffab5930771a6279ad1ff5bb78180eac11",
+    "utterances.json": "1da21e4eb52dc4a81ae00bd95c44a3b7db1adf3b5312a8bf665f7ceac40b87bc",
+    "lines.jsonl": "525a33db9981494836037a447f25386ac82bac570b8707880f284da143c0f3b9"
+  }
+}

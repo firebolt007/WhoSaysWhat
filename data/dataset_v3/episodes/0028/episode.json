@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "517a2042a3f3476b72023f79fc9b260a8b817112e602acbeca8a7f6f5505e81c",
+  "episode": 28,
+  "netflix_episode": "S01E28",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 28,
+    "netflix_episode": "S01E28",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E28.いい事は連続して起こらないくせに悪い事は連続して起こるもんだ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e61e3332432719000a4839861590db3a47499d8f74dd31157528d3f6acbcafa1"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][028][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "eaf00a728b8ab24dda05f3a87427df66ea61d6346974516caf520d79cce11aaf",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 411,
+    "target_cues": 423,
+    "spoken_lines": 431,
+    "resolved_speaker_lines": 133,
+    "unresolved_speaker_lines": 298,
+    "aligned": 313,
+    "reference_only": 49,
+    "target_only": 1,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "c8782e72a04d9d2b2e2ad57b3e0e61d2c1ddc7e16453b26165a3dd10dac6f347",
+    "tracks/zh-fansub.json": "6eb80dec8baba09c349efdabff474f82266c4a325a881b3fe412a409810b1bf7",
+    "align/ja-cc__zh-fansub.json": "a056e9999c3cda7ed07f21550164554b3ebe64c686311ea7c167b0467f3372af",
+    "speakers.json": "d157fde6fc28d2d24b0ea006736eb87457c8aaab5832feb5c297ef264ea0e7a9",
+    "utterances.json": "d8a62e4d773d35c0a6e5a331013838f22b7a4e3428352c96716aaabb3c10b1ff",
+    "lines.jsonl": "5b67edd130d5add5fcd3e48dac2575157a13c004a59b2916e110ace1ca587a31"
+  }
+}

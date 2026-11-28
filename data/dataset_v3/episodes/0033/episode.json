@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ba3632824e99d3be5a9205436fcb394428751cab7e3df0bdb3c0a024c629b6c0",
+  "episode": 33,
+  "netflix_episode": "S01E33",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 33,
+    "netflix_episode": "S01E33",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E33.人の名前とか間違えるの失礼だ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "783bc923814d6dc3c0cd5cf6d24276a9218a51cd1b4681f3890d6a899839f06a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][033][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "e3b871d24a5c84dc8d4c401761898e2ae8efc1b58234e33aefebd25c3040ba2d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 452,
+    "target_cues": 472,
+    "spoken_lines": 468,
+    "resolved_speaker_lines": 149,
+    "unresolved_speaker_lines": 319,
+    "target_only": 7,
+    "aligned": 362,
+    "reference_only": 42,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "8fc07713d49af0f325fdb840d2c37c7846b2417d7021196f34064477e7ab284e",
+    "tracks/zh-fansub.json": "41917ad0002691c00d344290615f47f31825c6945de0add5e813d563c92b552d",
+    "align/ja-cc__zh-fansub.json": "b3ca504d00e4b3196bc166bb88d426419ce302fa83027b1ceaf98b479fe51a1c",
+    "speakers.json": "4d581431c10260519e6ef9d343555df72863daf05f9b3826c13c6aee7e6b4d33",
+    "utterances.json": "a35f99defcab62d733db77e1a68643e655fb862b723a98848a857c81f72d6ef8",
+    "lines.jsonl": "ba15bea33f9f7d97fdc64790adc2cd09bb8cb6b2979ef21f6591480f7eaab380"
+  }
+}

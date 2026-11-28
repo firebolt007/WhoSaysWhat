@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "8a75d63eee453b888e3c1fe9c9d4ce0d2b0e0fc96ab0d50218273bd580e07a9e",
+  "episode": 178,
+  "netflix_episode": "S04E28",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 178,
+    "netflix_episode": "S04E28",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E28.蜘蛛の糸は一度絡まるとなかなかとれない.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "e2331fb990069579a82ba353a8d1890ca046cbe101265539b4741e446573eb76"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][178][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "f6c002c810af008efdaf78519eba9681bdb67a4b759487b7fea54670380c489e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 359,
+    "target_cues": 372,
+    "spoken_lines": 339,
+    "resolved_speaker_lines": 90,
+    "unresolved_speaker_lines": 249,
+    "aligned": 263,
+    "reference_only": 21,
+    "target_only": 1,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "8121393fbc4945d4b06731a2655a558185d82da1788ae26a659618eeaca4dd1d",
+    "tracks/zh-fansub.json": "c6bd1e15e1c566915ac7a2d7bd78784353ad60ac916f1f109ce8aa7b1dfa6296",
+    "align/ja-cc__zh-fansub.json": "f50d17ba2101a41e5a717e8a3aa443d475c044a20021334ba902613f59c04192",
+    "speakers.json": "4262574ff6ff0e4117eb634c183d51b370530fc3baddae1bde271d3cc6add84e",
+    "utterances.json": "f0c9c83d5f2dc03c9855a452b5dfeefc4963198b22416af0bc31c7f8e4323e81",
+    "lines.jsonl": "f6893bb0cff20ee3cfa0147e996297a83692ab50148fea73c415f89f5788d1b6"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ab33283f86bca7798ce5119d698bb4a1eca930a7228dff378bc50dfb85b30793",
+  "episode": 84,
+  "netflix_episode": "S02E35",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 84,
+    "netflix_episode": "S02E35",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E35.男は心に固ゆで卵.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "be7248dac7651573eaf2b2c603c4b920688a96919cdf9c2622ddbcf92c2bf24c"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][084][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "1be443f6382a7bbee46800035623e47fc4da0c8532fd5aeaadc884948943f4da",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 395,
+    "target_cues": 427,
+    "spoken_lines": 372,
+    "resolved_speaker_lines": 134,
+    "unresolved_speaker_lines": 238,
+    "target_only": 13,
+    "aligned": 303,
+    "reference_only": 7,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "c56c1d77f3c18c6676cc2c86073587680b40f2f01571c082fd31062a7b1305bb",
+    "tracks/zh-fansub.json": "3b85a2d7c4134db508bd152ae0c7a8425c3a5ab70ba94ccd6e168da3aa4066cb",
+    "align/ja-cc__zh-fansub.json": "e9e82d8cd38f1638071eb7204674e534bc15f4634d4d3cacddc735e569fd2f3f",
+    "speakers.json": "df382099df63ca808927bcb7cb20e813c316d5bf864f2a1de97f6ae8531dcb7e",
+    "utterances.json": "7a1fdc53e44722e3834c9201ffab58174689056d59fb15e480e24615df7e8ca3",
+    "lines.jsonl": "5645069c7e52b5693c1b848eaf37734c4e274bfd971f5e802125021c4da16211"
+  }
+}

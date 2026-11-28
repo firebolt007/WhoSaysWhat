@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "98b58eabe402059a00d6a19aa0f97d2ccdd4a0c5456746c23fa7038cc72743aa",
+  "episode": 6,
+  "netflix_episode": "S01E06",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 6,
+    "netflix_episode": "S01E06",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E06.一度した約束は死んでも守れ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "8b3b4180a1ec43f5fd8f86a2204112a690465fe1c3347e923aca166ef711b0b4"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][006][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "bf6e8f532782f5b96dc6d25113e68668c6f8082ad1ad92b8f44a9c5e85dfe942",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 367,
+    "target_cues": 388,
+    "spoken_lines": 367,
+    "resolved_speaker_lines": 111,
+    "unresolved_speaker_lines": 256,
+    "aligned": 262,
+    "target_only": 20,
+    "reference_only": 46,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "400bd26b94129770ed6dce2303a77733d0108251263512299633afde337475f1",
+    "tracks/zh-fansub.json": "73efd7447a56a812f4604feaa20648ac56f26b017c0e7be713788494095c0695",
+    "align/ja-cc__zh-fansub.json": "1f4fee66a89b6739768a119d131b7f14d770e980c3460f393e6238da9d3b9989",
+    "speakers.json": "c12f1912ee9b3d28f325e6d6edbd6288015e19a6fca30b903e5bd81a7a45d7f8",
+    "utterances.json": "32007c2236efe43570e749e62ecf459b0cc47b7f95eb29cb5df784de44b89334",
+    "lines.jsonl": "8364c2b1578b39eec08389ba8c04fc5a3d1c48dd5732d676f1c4bdabf1cdfccf"
+  }
+}

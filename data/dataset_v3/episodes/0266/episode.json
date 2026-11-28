@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "a4c8cb5e6512e1cec2abe19dcd8dd50ad14e9875470670a00863999b171edb96",
+  "episode": 266,
+  "netflix_episode": "S07E01",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 266,
+    "netflix_episode": "S07E01",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E01.一時停止はうまい具合には止まらない.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "4586c4a73d9d240d82b6bd14df6075d5d263673421f099d582259ddbcad1d7a6"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][01(266)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "dd78cee27e5ef6b6c8f1b78c514df1deeea3a16d4382ca18c5e85153f8f7a393",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 372,
+    "target_cues": 646,
+    "spoken_lines": 363,
+    "resolved_speaker_lines": 125,
+    "unresolved_speaker_lines": 238,
+    "aligned": 270,
+    "target_only": 2,
+    "reference_only": 32,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "b4d10565f90b9e8d1558d2137f617e830f4d4828998ede39b7aa2bcda793086d",
+    "tracks/zh-fansub.json": "3743a4cb5b1bd1353c1699b79a8e6fdabc1f8fae3a2e16ec215124923b642489",
+    "align/ja-cc__zh-fansub.json": "bea81d92ff27d8f09a3bdaf143994f08441cbb61af1d4ca4662c81c658b1423b",
+    "speakers.json": "c94129bc8b000fa76444931459155e640ce57a23083235e5fc281ac257fe270d",
+    "utterances.json": "6b5f23c6a8bb60cd55eb2b996ad107c61109445e801f5a3d5993ddc6eb9d5014",
+    "lines.jsonl": "43b4303f2a2540acd88688b543634f39f7ea9817165ad295bf586e2ae0db3d9f"
+  }
+}

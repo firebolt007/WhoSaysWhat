@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "8d96251038fa108d2c6f6d33790cb6bc5aa9b3bb167adbf72de457fd14e7c84d",
+  "episode": 97,
+  "netflix_episode": "S02E48",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 97,
+    "netflix_episode": "S02E48",
+    "reference": {
+      "path": "gintama_cc/銀魂.S02E48.昔の武勇伝は三割増で話せ 盛り上ればいいんだよ盛り上れば／花屋とかケーキ屋の娘に男は弱い.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "59e6bc54b5ed5384c70ddab0aa97e9284eca5a6463d5e2a96a358b33cdaf24ad"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][097][JPN][BDRIP][1440x1080][H264(OP60fps)_FLAC].chs.ass",
+      "sha256": "656d955276129cabc7b3f4c2a949ceb5067fb3e8a08207c070698383153c6383",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 491,
+    "target_cues": 546,
+    "spoken_lines": 502,
+    "resolved_speaker_lines": 191,
+    "unresolved_speaker_lines": 311,
+    "target_only": 11,
+    "aligned": 412,
+    "reference_only": 23,
+    "low_confidence_alignments": 5
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "6b47c83d6608295d1b5d81eddc7ded8ea17f56c2f0ebb83800c609b8a6d3be09",
+    "tracks/zh-fansub.json": "893b0dcb9980cd34d03f5295fdfb2507cb1031cb0d0270f3d0bb911bbe11e9df",
+    "align/ja-cc__zh-fansub.json": "17fd936e2f8f093bddd67efb07a17b06dc2fd2106a6bf1213af4e7a4c63d4ed5",
+    "speakers.json": "c5b8eb3b2c7a794ece7e28a14e5d0046139e2d9926bf62f6fff130d40c78f565",
+    "utterances.json": "8bbde81fab9ef1abccf2a1b7087941e6b468761b7370f66c10993bd363fa6abc",
+    "lines.jsonl": "26f048802f008aed25afcca08d9859d1af3c91da7c5bb4119de4747e6a5aeb6d"
+  }
+}

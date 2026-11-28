@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "5f5ae073b3add11f7be80c48cac7ea07ac47903d3c632b423a8dcf9e9b0ed45c",
+  "episode": 193,
+  "netflix_episode": "S04E43",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 193,
+    "netflix_episode": "S04E43",
+    "reference": {
+      "path": "gintama_cc/銀魂.S04E43.料理は根性.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "137e00fe91b62f67b754b8a2f9a1102e0881d9657cd0da1fc14034c632046ed0"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][193][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "4b701d31cbdab4c2f06b4a5ff19b588d2a65bde2a9625b68e49f4800e19ed654",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 369,
+    "target_cues": 507,
+    "spoken_lines": 367,
+    "resolved_speaker_lines": 105,
+    "unresolved_speaker_lines": 262,
+    "aligned": 303,
+    "reference_only": 8,
+    "target_only": 75,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "eb23c90beff3eda8e1f55f5c0af46c994bf6808b461d70a3f8d8e6837d4733fd",
+    "tracks/zh-fansub.json": "5f59cf6545981e3f6fd1b0937046455e21191fd40cfea482aa4955349954d777",
+    "align/ja-cc__zh-fansub.json": "26ff7a6e94a5f03831d791400b7b7b94f4074013c780b022eac4c303ba9dfad6",
+    "speakers.json": "baf1183e26b415ee0aa4fa113f8581870290cb318650799339b64c34ca153b19",
+    "utterances.json": "d744f360a8795fb988c0e132460a77898ded1e0ceaa35665eff0f314a50b4e64",
+    "lines.jsonl": "1f931987500f09684c6cead9008ee9d99fb6e06f341ad4eb12f498165c5c2d88"
+  }
+}

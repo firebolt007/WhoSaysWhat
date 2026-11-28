@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "0e1aaf705d7f3950aebf8bd825c467d9eed3dcc7e6259af53716a158140eaae2",
+  "episode": 25,
+  "netflix_episode": "S01E25",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 25,
+    "netflix_episode": "S01E25",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E25.鍋は人生の縮図である.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "5fced945cf7338b253c3ddaaf54c0ff9a77d5643b638cccfff1318934516ebfd"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][025][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "2dee91feb37c3f99255f2306c2c009a3b773eeafc1761252aad918e33a7112ee",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 452,
+    "target_cues": 469,
+    "spoken_lines": 460,
+    "resolved_speaker_lines": 149,
+    "unresolved_speaker_lines": 311,
+    "aligned": 358,
+    "reference_only": 17,
+    "target_only": 9,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "dfb64379631e600cea29db5f21373e27f31492ed1e1cb9bf79b9c28b1201468a",
+    "tracks/zh-fansub.json": "d2670acab587a0a523fb843eee59db6144b61e7b5c5686eb5a48a24f78b75cbc",
+    "align/ja-cc__zh-fansub.json": "72b91284626db06048afb64912588364bf49382564c0b03c636b3a4fca4f56d8",
+    "speakers.json": "e9a902dacea75abf2552a9baac0bb169ee65fe72d699aae9c1cfcb3aa94cb9f7",
+    "utterances.json": "f3c03522c7f0f2bbfe2c81d5849e2666001272a3bb560d66550d75509b518d84",
+    "lines.jsonl": "413ddb63de40c9cb10bac11d584aa1c4afc8c54af6ce765a1ee04a9f3c33dc22"
+  }
+}

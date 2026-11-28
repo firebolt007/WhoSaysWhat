@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "40fb522fe2bfbcb8754c45a12b9ded0f258207cc8edf68c6c0d3d04c69b7bd30",
+  "episode": 245,
+  "netflix_episode": "S05E44",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 245,
+    "netflix_episode": "S05E44",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E44.茨ガキと薔薇ガキ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "a45723d0d9fe39796aa41d41904ddaa39073203e9df63a11f052bb91054edf47"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][44(245)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "b2aea4a9a4213c2daa52a23d711607ef156ada0983831d0e8958615c91ea91e6",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 365,
+    "target_cues": 385,
+    "spoken_lines": 338,
+    "resolved_speaker_lines": 78,
+    "unresolved_speaker_lines": 260,
+    "reference_only": 16,
+    "aligned": 256,
+    "target_only": 18,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "796060bbd42966e3d3f6116217ff459eff12be3c5a5f9dfd2fccd690278d0ad5",
+    "tracks/zh-fansub.json": "691fecefa19aa6ab01c739109edd9bfdbe07170a46ce2ab10c138e9bb27640be",
+    "align/ja-cc__zh-fansub.json": "f93637c9c6d9bee3cc63e0dc83ec5f4d785339906415ad6f28e218d57efdbed8",
+    "speakers.json": "eb5272ef54db2c40c2cd84e0c534bcc0fd919db0fc05576f77407ea72129b032",
+    "utterances.json": "b6f5aba7e3e9f699e867c4597a930ec17539817738eef23b8af56fce15764974",
+    "lines.jsonl": "33d448b819b056ee4e7f05424c3bd8ead019826c3866249c547a6e9651f2e87d"
+  }
+}

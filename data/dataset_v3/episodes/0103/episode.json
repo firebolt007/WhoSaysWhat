@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "6358638cc301f58999375953569a9ffe724ea7d8e1fc2c00653c0af61b7f2fe5",
+  "episode": 103,
+  "netflix_episode": "S03E04",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 103,
+    "netflix_episode": "S03E04",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E04.長所と短所は紙一重.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "82d3e3941159ac0feffc5dc04d79fa33b9052e364de2a9436810e8d10250ebbd"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][103][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "7b82ba494f803db74d8f4953dcb55de67c4112f810e955f20f2544f30203c17c",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 329,
+    "target_cues": 366,
+    "spoken_lines": 327,
+    "resolved_speaker_lines": 71,
+    "unresolved_speaker_lines": 256,
+    "aligned": 261,
+    "reference_only": 39,
+    "target_only": 3,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "e676d6e78c034fc1b604fa99220c5a58dbd59549ba034f726c1b0ee816dcbec2",
+    "tracks/zh-fansub.json": "801123314c11271d7bca6bd02666484e4704e7215ed9a8a55172fe0a4d52ff36",
+    "align/ja-cc__zh-fansub.json": "8ab81aba2314e14038c52512e3032b505cac0ce98da5f78a350cfca96207a170",
+    "speakers.json": "6a9a9a925a48a3acb8b828ff1286c2b4c24c60964cef94e98b9cd3dbfac12020",
+    "utterances.json": "83ff7320c396c097ddcd17ff9561dc383220065d8d4b1cab4e761a3d9ff08582",
+    "lines.jsonl": "7db6eadaa53f7eb01946d4f3a071e7ea7558784dec6ced589200da5eff5732ac"
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "01cfec6d46030414f18fc66a408b20af5fef0760ffcc5dae2d200378593391b7",
+  "episode": 303,
+  "netflix_episode": "S07E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 303,
+    "netflix_episode": "S07E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E38.最後の5人.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "301f7093af687e20800a064a062555218df7e12a67faaa366a56e1b930dca402"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][38(303)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "4f0eadf1968634e0bbc1f1a6b6ea0da16e79e4a2eabe4fab865f1e5a364ff7c9",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 355,
+    "target_cues": 744,
+    "spoken_lines": 359,
+    "resolved_speaker_lines": 124,
+    "unresolved_speaker_lines": 235,
+    "aligned": 280,
+    "reference_only": 43,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "3bddd7eaf28b51385840027fbcb8817c0f4d32dffba74ed806ba106e49e76909",
+    "tracks/zh-fansub.json": "28e1f70eb9097dfd1c0bff0f4e2b14eee2e847264e2426058ebaf06a460f8c39",
+    "align/ja-cc__zh-fansub.json": "8e953b4fd38340a56901cbef978991f53bf15a82beb19a67810461b0dc96234a",
+    "speakers.json": "3d1e3f312e0742bca639bbaa774f90ee8354be07e8e55f63558e38ba50cac4da",
+    "utterances.json": "bafdf068e571dd2c14101683b78bca91c9c1e2ba46139e9781542f0f142319d4",
+    "lines.jsonl": "56da99ef3b881be132bb47ff1a4ce5a79a9f470d3337da312134706b348e56b2"
+  }
+}

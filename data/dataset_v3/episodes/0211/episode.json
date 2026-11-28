@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "253aa08618d7f6edb4196f92a3b6426abc28177181e8d79799eff19a42b9efe8",
+  "episode": 211,
+  "netflix_episode": "S05E10",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 211,
+    "netflix_episode": "S05E10",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E10.墓場で暴れるのは幽霊だけでない.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "a359f5af198fffb787e2bf51b13162e0de2259f2ba5fd3dc9f6340d910ecff9f"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][10(211)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "0f11d4fd942425a724d7eb1ff43c96bd22fc49c4d18c59be2324d0847ecdc600",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 354,
+    "target_cues": 788,
+    "spoken_lines": 341,
+    "resolved_speaker_lines": 92,
+    "unresolved_speaker_lines": 249,
+    "aligned": 289,
+    "reference_only": 2,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "a0e265a98dae6d55ef9127b986c89e42c72260cfc414eaed2acd2cfb65117bdf",
+    "tracks/zh-fansub.json": "7126e8983eaf356360548592b84dbf39d9daf1d7381295d9f013ef65b96c6c6f",
+    "align/ja-cc__zh-fansub.json": "bdcd5f99cb18f7b85ecd463c93a5e9da35a351c17e628c5cd5770256ab18e29a",
+    "speakers.json": "2c906832b3cd3c3bdf92c3c293611cea74f98037b9600d021dbfdd5677a3b13e",
+    "utterances.json": "a26877f9fbe761cb3f60991e78d05d1f287bb0fad53a9411ae241679de319870",
+    "lines.jsonl": "2b86706289c31ed2d0e3238ee314b8d46d8a85ae2bb953c664ff26abd7069ab3"
+  }
+}

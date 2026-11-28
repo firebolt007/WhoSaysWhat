@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "65fb847c11297875cbc91694c2da7842c77325354a2a1a37f1d30f2acc96992d",
+  "episode": 280,
+  "netflix_episode": "S07E15",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 280,
+    "netflix_episode": "S07E15",
+    "reference": {
+      "path": "gintama_cc/銀魂.S07E15.鬼か人か.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "58d5ac4f07901261be443c6e9bb86bc03dd9b63415308bbcee7af03eb78912af"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S3/[Gintama S3][15(280)][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "1ddf16e4c8581c301397dfdd3bf559e6d2f80ba17277d65d4710dd66bc54e607",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 377,
+    "target_cues": 708,
+    "spoken_lines": 374,
+    "resolved_speaker_lines": 91,
+    "unresolved_speaker_lines": 283,
+    "aligned": 301,
+    "target_only": 1,
+    "reference_only": 22,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "319a30bfc6c74c5e93fd984e02f360097af71cc8437c013ff428ecbcf960cc53",
+    "tracks/zh-fansub.json": "9776c6cf97b175aa41442d3d373d7a5d8473c6e73a25de847d8cb7d424053679",
+    "align/ja-cc__zh-fansub.json": "43446e24c896782fc87787e68045531f4155ef7eb35fe96a48a2f337b2135500",
+    "speakers.json": "9fbbc53ed4c19a513ee62876343316b74d2aa95fdc4fe185d8747d535a6e3794",
+    "utterances.json": "b1bab44a14003ee967dae32e6ebfe5b3ecdeb449052c050fcc583dab12090446",
+    "lines.jsonl": "d87975148d6a09861a762e3e2c77897763a4a4e681475008ddeb3d212ecf66a7"
+  }
+}

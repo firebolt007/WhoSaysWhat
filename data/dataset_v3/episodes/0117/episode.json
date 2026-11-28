@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "dd08febe8dd241686fc36ef34217832a5564b5bfab7b8607ed54a9f34d8c8054",
+  "episode": 117,
+  "netflix_episode": "S03E18",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 117,
+    "netflix_episode": "S03E18",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E18.美は夏の果実の如き物.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "c6fa835e6efe1730b2fcfaade9dcccf88c2feacd617f9a0ce4971978a0afef5a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][117][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "8c74bf60e44c7fa15f627fc4a8873cfab2235c0d612651d520c7f6c031f8073f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 370,
+    "target_cues": 351,
+    "spoken_lines": 365,
+    "resolved_speaker_lines": 122,
+    "unresolved_speaker_lines": 243,
+    "aligned": 267,
+    "reference_only": 31,
+    "target_only": 3,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "5a3b8bc5a7a06c3b8d4073db355875500d1a8d800d3a48f111152aa8daae2782",
+    "tracks/zh-fansub.json": "bf232666b06a0d02980e1c8d0814684fa2ee3271bf64d3c70bbfa5fd85cce05c",
+    "align/ja-cc__zh-fansub.json": "8a82ab558d88a34bbe575b209ee2969bc84be3d8111b244a548d24d7d0422491",
+    "speakers.json": "974b934d4691a2253fe3d6faf691d2f9edacb539e8767476645dc63e1f208b5a",
+    "utterances.json": "773e267fac4c5429d5665dac7577bac682c743bdacff9d3554be0e9cb744960e",
+    "lines.jsonl": "d217844fda393237e9e5109c0eafd4f3b359e6a4de96bdd0904dcfe3bd019e04"
+  }
+}

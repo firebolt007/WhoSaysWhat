@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "69191f1761122b8ed74e49ad231becad3f2a9beff1e53ff19186f0de6b19bd56",
+  "episode": 16,
+  "netflix_episode": "S01E16",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 16,
+    "netflix_episode": "S01E16",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E16.考えたら人生ってオッさんになってからの方が長いじゃねーか!.恐っ!!.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "07af2174fc7341c7f22997fc5cabfe666d30824dbf8143a337ab59887a6b0c5b"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][016][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "3b80e2a243d8824799bfdeb94e004cefbaa584aee95be62b3da22574232f822f",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 392,
+    "target_cues": 440,
+    "spoken_lines": 402,
+    "resolved_speaker_lines": 116,
+    "unresolved_speaker_lines": 286,
+    "target_only": 7,
+    "aligned": 340,
+    "reference_only": 25,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "271c714b0aa601b91ea416ef4a77edc79e2458d4ba5bd0377bb6d296deaff6dd",
+    "tracks/zh-fansub.json": "9bac04e56d19a145ecb6dcf389a626a49b1fcd43feef3cfebf6ba3e9609de767",
+    "align/ja-cc__zh-fansub.json": "185a216a97c779c995819eef5eb3cf4970a905bcebaa102a5605d34d45f5a5b9",
+    "speakers.json": "18018a9c0d65d0e2ee348d1f5dcdb9148baa897d31dc4d602c5244022bd56a04",
+    "utterances.json": "bc19585777c2811863bc90bbd8cc25d1fbadcfa1df730a532e0dffe9172ce14e",
+    "lines.jsonl": "b368e1f4e6259f86649399073a8ac57823cb71535b236726749149d243488bcc"
+  }
+}

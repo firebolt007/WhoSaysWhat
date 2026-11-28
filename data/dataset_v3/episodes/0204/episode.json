@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "644fffe15ffdb9cb7410012f0c98e767571b929e85cce34560099d6adda641a6",
+  "episode": 204,
+  "netflix_episode": "S05E03",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 204,
+    "netflix_episode": "S05E03",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E03.年賀状は筆ペンでいけ_カカオよりココロ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "ac173802397e851f284af2badd33e9e8bd581478b68e20495b7025d9af7b8fa8"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][03(204)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "262d7b1bcfa2ccc2580b2872472ddae8b13a7e8f83b0816fa3a81cb9ba7d775b",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 474,
+    "target_cues": 941,
+    "spoken_lines": 472,
+    "resolved_speaker_lines": 169,
+    "unresolved_speaker_lines": 303,
+    "aligned": 397,
+    "reference_only": 9,
+    "target_only": 1,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "1e12325e7806cadb7dd3a55a91ba001a68595a99933b5789d7ab941aa3778e3d",
+    "tracks/zh-fansub.json": "2de9311f9f8d671acc6b3dbf6b109caba34af1c1d9e6d486e385ee2bafbae68d",
+    "align/ja-cc__zh-fansub.json": "5710641f95289c34f40fbf934e23758d722fa8da1384b3649fd714cf34ed297e",
+    "speakers.json": "ca48e91247afff2014993e4687d72d3845c0fd632707753acb7a648f41bb7383",
+    "utterances.json": "90557cbe60cf5356840298e1e97b8ce06845147a0b09883aa474b99625afb9ca",
+    "lines.jsonl": "a595be63e605e5302fe0612af4f11a87f3ebd3c0dd6e7d82c4030d43eb3b32a8"
+  }
+}

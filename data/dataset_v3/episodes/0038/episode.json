@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "414b733ec1914424daaad2e547788165f48a9aebfad251b0b40d266cbaa4f203",
+  "episode": 38,
+  "netflix_episode": "S01E38",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 38,
+    "netflix_episode": "S01E38",
+    "reference": {
+      "path": "gintama_cc/銀魂.S01E38.雪ではしゃぐのは子供だけ／冬に食べるアイスもなかなかオツなモンだ.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "9b3174bd0c2b80232419a7e365ee94d9b5b9f029d58196bb3288052803c28138"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][038][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+      "sha256": "417022d87b5be400e24653e3bf0825e960fd1a285cc839510c6067c75608e86c",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 443,
+    "target_cues": 420,
+    "spoken_lines": 445,
+    "resolved_speaker_lines": 181,
+    "unresolved_speaker_lines": 264,
+    "aligned": 334,
+    "target_only": 2,
+    "reference_only": 32,
+    "low_confidence_alignments": 1
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "19dca8fd6b698a0cafa5566dd7e966bc2049b43e563ed081a2c0e338e0294da0",
+    "tracks/zh-fansub.json": "624c95cae7822451c7be55bce257ff72ec0ff06a8d91eb41f4a8cf30b8728e39",
+    "align/ja-cc__zh-fansub.json": "a21d99e0c3698581b3e8f24eeac0bdc63bcc8296937472f6f8b9bc1b3c96cd6c",
+    "speakers.json": "4cc30f19bc8a42a4f8bafaa9b633c869b4c2629eb1d23bc372201068ec82b35c",
+    "utterances.json": "ca11aafd9403e1d5fa68a34c336ad49f601d86314e438f016b367b886e030e08",
+    "lines.jsonl": "17c50503d7c060c561aaaf36921a543a943eecaa4205c769896c8571ae9b72f0"
+  }
+}

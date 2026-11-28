@@ -1,0 +1,119 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "9a541979848fac98c40f0684e927e040e2511ac2a842413f0b9853a4e7e3b936",
+  "episode": 138,
+  "netflix_episode": "S03E39",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 138,
+    "netflix_episode": "S03E39",
+    "reference": {
+      "path": "gintama_cc/銀魂.S03E39.時には昔の話をしようか.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "48d6c42a32cb51657924219bfe05ad3ede1f2a526e50c2ab21ea792f655d4801"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S1/[Gintama][138][JPN][BDRIP][1440x1080][H264(Yokoku60fps)_FLAC].chs.ass",
+      "sha256": "6d69c0788cac6f6f7564eab7db3c33de90e87e540ffbc4c6755f04fb5ac3262d",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 371,
+    "target_cues": 416,
+    "spoken_lines": 379,
+    "resolved_speaker_lines": 109,
+    "unresolved_speaker_lines": 270,
+    "aligned": 302,
+    "reference_only": 11,
+    "target_only": 16,
+    "low_confidence_alignments": 2
+  },
+  "parse_issues": [
+    {
+      "track_id": "zh-fansub",
+      "cue_id": "E0138:zh-fansub:000028",
+      "issue": "end_before_start"
+    }
+  ],
+  "artifacts": {
+    "tracks/ja-cc.json": "9ec34d03aa98176ec77f10df8afb56310eddd30ba1c287b8aeb1997a5f066889",
+    "tracks/zh-fansub.json": "c9c99792f95b8aa90c04864230e8b5cfb9a385cf331e1bafa3f8b75311c8b926",
+    "align/ja-cc__zh-fansub.json": "a5c24d678b647a0c74ef18dcbe1ee094e2881bbfaecb6fc92ca376551a61b30c",
+    "speakers.json": "6f4e849bd1ef3fa166b553430e211c932da94e60a1a23c62097f4b153bb46368",
+    "utterances.json": "169feb1deb56ec67e5eb65542e2c740cfe6b34f55d0c29619344f05e31a2a478",
+    "lines.jsonl": "323f5e77cdeace55d365679ad7b3c80cf9afc585bf072bb37fe8b78640e8f0e1"
+  }
+}

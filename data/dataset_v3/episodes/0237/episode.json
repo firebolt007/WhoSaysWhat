@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "325e6f887d303728216479f7aef10c355c8d2484f52a09cefd3ae7abf7bfdf83",
+  "episode": 237,
+  "netflix_episode": "S05E36",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 237,
+    "netflix_episode": "S05E36",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E36.拙者をスキーにつれてって.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "f327f2fbb416d0f2a37ea3630aad17a1e02330cbb1ccbd8c179c62f4e1301223"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][36(237)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "66021c8c4f3990045c916542758eca2c6c6f4313377e2a0500a3e3ff86b164c8",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 432,
+    "target_cues": 412,
+    "spoken_lines": 418,
+    "resolved_speaker_lines": 168,
+    "unresolved_speaker_lines": 250,
+    "target_only": 2,
+    "aligned": 327,
+    "reference_only": 19,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "05776e6265a9d415b16c53b0cc68e4ae307cf504a4fca369709383756ff35b3f",
+    "tracks/zh-fansub.json": "98845e059c79f52f880fdd66eb7eeb6152cceeae17c7d83a8465f98471744950",
+    "align/ja-cc__zh-fansub.json": "67b2146df4038ddb2f46e2430ac0fae4fa4536e91b018843b30efd16e683b3ea",
+    "speakers.json": "15d751b19c0f8cb0aa63b2d8574e7f774baec77525c98b770776750bd7bfd576",
+    "utterances.json": "ea8e59ae24a1ddc45bed34fcee30499be1f1f5312cec1342cdfd3fd8e12978c3",
+    "lines.jsonl": "3569c8b028178d2cd02819b5e4b9b2f2464e23e876a51fd1c60e018fd96d58e5"
+  }
+}

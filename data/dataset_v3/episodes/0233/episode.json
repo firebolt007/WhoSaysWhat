@@ -1,0 +1,112 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "f6afec02f564d72558971bf16cfc9d46c7c243b23d760f5f45b34822f00a28db",
+  "episode": 233,
+  "netflix_episode": "S05E32",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 233,
+    "netflix_episode": "S05E32",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E32.宇宙ブルルン滞在記.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "83766d94d97c5acca641f3d47a76a20f215713cf64277c0fe7621727afb44a79"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][32(233)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "2e258538999855b8ae934cad6ca9e383737ddfc492ba74e0bec6a6f9322059d5",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 372,
+    "target_cues": 443,
+    "spoken_lines": 364,
+    "resolved_speaker_lines": 99,
+    "unresolved_speaker_lines": 265,
+    "aligned": 282,
+    "reference_only": 9,
+    "low_confidence_alignments": 0
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "5c34ddb1dd9acc01b7d3e8c517f5762fa9c7af4dbd8c33623ede292f9e99e7b5",
+    "tracks/zh-fansub.json": "56257be536b8b4633dce0d5b1fea6a0842513899a97e97f72de2dd2978b78431",
+    "align/ja-cc__zh-fansub.json": "33ee3e38e6769d4d7b46bebf54c6e407edcb3f357fc069d26121e15ff9aa9877",
+    "speakers.json": "14e460723bb561ce9a2470cd0c40b47987c260018a83492ecb8672aa956fc4cf",
+    "utterances.json": "137e3456715f79f50cfb58a7c94e9eaa6ec3e76a099c4cbde5da62abfcf25b3f",
+    "lines.jsonl": "7e3e0a672819686fe2332dfce8ff390375c881e7be568e20e43d9c3f16e2cc2c"
+  }
+}

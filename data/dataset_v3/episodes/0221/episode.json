@@ -1,0 +1,113 @@
+{
+  "schema": "episode/3",
+  "schema_version": 3,
+  "input_fingerprint": "ffc6bf56e259b1d03fc9ad3a1cc50bca2ad3a5a8358f31a5bff9aa641628a7a0",
+  "episode": 221,
+  "netflix_episode": "S05E20",
+  "reference_track": "ja-cc",
+  "target_tracks": [
+    "zh-fansub"
+  ],
+  "timeline": "reference_ms",
+  "inputs": {
+    "code_sha256": "79cd9dc48cf238a70f4c88576008fdb40bd1061d5033d7ccfb58b2121053fe7d",
+    "corpus_config_sha256": "ee89f7f2768b23159ce971f1a85c833fc4323b241cb3437e5946037ef2f05a65",
+    "timing_config": {
+      "global_search_radius_ms": 300000,
+      "offset_bin_ms": 100,
+      "refinement_radius_ms": 700,
+      "minimum_refinements": 5,
+      "window_ms": 30000,
+      "step_ms": 15000,
+      "local_search_radius_ms": 30000,
+      "minimum_window_cues": 2,
+      "candidate_mode_count": 20,
+      "local_onset_tolerance_ms": 600,
+      "local_onset_decay_ms": 400,
+      "duration_smoothing_ms": 300,
+      "support_tolerance_ms": 250,
+      "state_tolerance_ms": 1500,
+      "global_state_distance_ms": 12000,
+      "minimum_persistent_windows": 3,
+      "minimum_far_persistent_windows": 4,
+      "minimum_edge_windows": 2,
+      "minimum_cold_open_support": 2
+    },
+    "alignment_config": {
+      "maximum_midpoint_difference_ms": 8000,
+      "minimum_group_coverage": 0.55,
+      "minimum_member_coverage": 0.1,
+      "duration_smoothing_ms": 300,
+      "midpoint_scale_ms": 1200,
+      "gap_scale_ms": 800,
+      "duration_penalty_weight": 0.7,
+      "group_penalty": 0.18,
+      "overlap_reward": 0.8,
+      "skip_reference_cost": 2.15,
+      "skip_target_cost": 2.05,
+      "group_sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          1
+        ]
+      ]
+    },
+    "episode": 221,
+    "netflix_episode": "S05E20",
+    "reference": {
+      "path": "gintama_cc/銀魂.S05E20.寿限無.WEBRip.Netflix.ja[cc].srt",
+      "sha256": "773b1d8963e20e820e8c83ff73787642c877c8e26a4e751b57d0d8c565edc09a"
+    },
+    "target": {
+      "path": "gintama_subt/[SUB]S2/[Gintama S2][20(221)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+      "sha256": "5e7f6cb32b36c0723216b6a124fd3f0798c0f3710e0b17737edab03bb0c8612e",
+      "combined_part": null
+    },
+    "overrides": {}
+  },
+  "combined_boundary_ms": null,
+  "counts": {
+    "reference_cues": 325,
+    "target_cues": 558,
+    "spoken_lines": 320,
+    "resolved_speaker_lines": 89,
+    "unresolved_speaker_lines": 231,
+    "aligned": 257,
+    "reference_only": 12,
+    "target_only": 86,
+    "low_confidence_alignments": 3
+  },
+  "parse_issues": [],
+  "artifacts": {
+    "tracks/ja-cc.json": "39f2390a6f1dd8204274548941eb5e473cff013895dd0222554ff630e3386188",
+    "tracks/zh-fansub.json": "431f4434e7688c010143ca7bc743119f8263f807a4df602f5579fcd6ae28534f",
+    "align/ja-cc__zh-fansub.json": "611f19fba64b41d5e601d8ced10f029194d22edb9c1ba47be8d0629d47164930",
+    "speakers.json": "0488e83772bf7c48bfb48fa11da524b4df23df882e26c894cf1e12f395917855",
+    "utterances.json": "b8ec2fb03486e2a7ef31dc7eb7bbcd1828bf3e919650ef81afcf5ddcc8f71f40",
+    "lines.jsonl": "9897361140bc05783f5c0079eb1a0626f7e744ae7ab8c2a8dbb2cc45c0a124a9"
+  }
+}
