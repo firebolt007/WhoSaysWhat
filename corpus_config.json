@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "reference_seasons": [
+    {"season": 1, "overall_start": 1, "overall_end": 49},
+    {"season": 2, "overall_start": 50, "overall_end": 99},
+    {"season": 3, "overall_start": 100, "overall_end": 150},
+    {"season": 4, "overall_start": 151, "overall_end": 201},
+    {"season": 5, "overall_start": 202, "overall_end": 252},
+    {"season": 6, "overall_start": 253, "overall_end": 265},
+    {"season": 7, "overall_start": 266, "overall_end": 316},
+    {"season": 8, "overall_start": 317, "overall_end": 328}
+  ],
+  "chinese_source_rules": [
+    {"directory": "[SUB]S1", "name_contains": "[001-002]", "combined_parts": [1, 2]},
+    {"directory": "[SUB]S1", "name_excludes": "[001-002]", "numbering": "stated", "overall_start": 3, "overall_end": 201},
+    {"directory": "[SUB]S2", "numbering": "local_offset", "local_offset": 201, "overall_start": 202, "overall_end": 265},
+    {"directory": "[SUB]S3", "numbering": "local_offset", "local_offset": 265, "overall_start": 266, "overall_end": 316, "allowed_stated_mismatches": [{"local": 34, "stated": 294}]},
+    {"directory": "[SUB]S4", "name_contains": "Part1", "numbering": "local_offset", "local_offset": 316, "overall_start": 317, "overall_end": 328},
+    {"directory": "[SUB]S4", "name_contains": "Part2", "numbering": "local_offset", "local_offset": 328, "overall_start": 329, "overall_end": 341},
+    {"directory": "[SUB]S4", "name_contains": "Part3", "numbering": "local_offset", "local_offset": 341, "overall_start": 342, "overall_end": 367}
+  ]
+}

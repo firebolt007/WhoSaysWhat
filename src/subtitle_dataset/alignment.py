@@ -1,0 +1,152 @@
+"""Dynamic programming over a reference track and any target language."""
+
+from __future__ import annotations
+
+import math
+from typing import Sequence
+
+from .config import AlignmentConfig, DEFAULT_ALIGNMENT_CONFIG
+from .models import Alignment, Cue, TimingModel
+from .timing import interval, shifted_reference_interval
+
+
+def match_cost(
+    reference: Sequence[Cue],
+    target: Sequence[Cue],
+    timing: int | TimingModel,
+    config: AlignmentConfig = DEFAULT_ALIGNMENT_CONFIG,
+) -> float:
+    jp_start, jp_end = shifted_reference_interval(reference, timing)
+    zh_start, zh_end = interval(target)
+    jp_duration = max(1, jp_end - jp_start)
+    zh_duration = max(1, zh_end - zh_start)
+    midpoint_difference = abs((jp_start + jp_end) - (zh_start + zh_end)) / 2
+    if midpoint_difference > config.maximum_midpoint_difference_ms:
+        return math.inf
+    overlap = max(0, min(jp_end, zh_end) - max(jp_start, zh_start))
+    gap = max(0, max(jp_start, zh_start) - min(jp_end, zh_end))
+    if len(reference) > 1 or len(target) > 1:
+        # A real split/merge should span approximately the same time on both
+        # tracks.  Without this guard, untranslated cries immediately before
+        # a translated line can be absorbed into that line merely to avoid
+        # the dynamic-programming skip cost.
+        group_coverage = overlap / max(jp_duration, zh_duration)
+        if group_coverage < config.minimum_group_coverage:
+            return math.inf
+        if len(reference) > 1:
+            for cue in reference:
+                cue_start, cue_end = shifted_reference_interval([cue], timing)
+                cue_overlap = max(
+                    0, min(cue_end, zh_end) - max(cue_start, zh_start)
+                )
+                if (
+                    cue_overlap / max(1, cue_end - cue_start)
+                    < config.minimum_member_coverage
+                ):
+                    return math.inf
+        if len(target) > 1:
+            for event in target:
+                event_overlap = max(
+                    0, min(jp_end, event.end_ms) - max(jp_start, event.start_ms)
+                )
+                if (
+                    event_overlap / max(1, event.end_ms - event.start_ms)
+                    < config.minimum_member_coverage
+                ):
+                    return math.inf
+    duration_penalty = abs(
+        math.log(
+            (jp_duration + config.duration_smoothing_ms)
+            / (zh_duration + config.duration_smoothing_ms)
+        )
+    )
+    overlap_reward = overlap / min(jp_duration, zh_duration)
+    group_penalty = config.group_penalty * (len(reference) + len(target) - 2)
+    return max(
+        0.0,
+        midpoint_difference / config.midpoint_scale_ms
+        + gap / config.gap_scale_ms
+        + duration_penalty * config.duration_penalty_weight
+        + group_penalty
+        - overlap_reward * config.overlap_reward,
+    )
+
+
+def align_dialogue(
+    reference: Sequence[Cue],
+    target: Sequence[Cue],
+    timing: int | TimingModel,
+    config: AlignmentConfig = DEFAULT_ALIGNMENT_CONFIG,
+) -> list[Alignment]:
+    n, m = len(reference), len(target)
+    infinity = math.inf
+    dp = [[infinity] * (m + 1) for _ in range(n + 1)]
+    back: list[list[tuple[int, int, int, int, float] | None]] = [
+        [None] * (m + 1) for _ in range(n + 1)
+    ]
+    dp[0][0] = 0.0
+    skip_reference = config.skip_reference_cost
+    skip_target = config.skip_target_cost
+    # A direct 2-to-2 transition tends to merge two otherwise good 1-to-1
+    # matches.  Genuine subtitle splitting is represented by 1-to-many or
+    # many-to-1 transitions instead.
+    group_sizes = config.group_sizes
+
+    for i in range(n + 1):
+        for j in range(m + 1):
+            current = dp[i][j]
+            if math.isinf(current):
+                continue
+            if i < n and current + skip_reference < dp[i + 1][j]:
+                dp[i + 1][j] = current + skip_reference
+                back[i + 1][j] = (i, j, 1, 0, skip_reference)
+            if j < m and current + skip_target < dp[i][j + 1]:
+                dp[i][j + 1] = current + skip_target
+                back[i][j + 1] = (i, j, 0, 1, skip_target)
+            for jp_count, zh_count in group_sizes:
+                if i + jp_count > n or j + zh_count > m:
+                    continue
+                cost = match_cost(
+                    reference[i : i + jp_count],
+                    target[j : j + zh_count],
+                    timing,
+                    config,
+                )
+                if math.isinf(cost):
+                    continue
+                candidate = current + cost
+                if candidate < dp[i + jp_count][j + zh_count]:
+                    dp[i + jp_count][j + zh_count] = candidate
+                    back[i + jp_count][j + zh_count] = (i, j, jp_count, zh_count, cost)
+
+    aligned: list[Alignment] = []
+    i, j = n, m
+    while i or j:
+        step = back[i][j]
+        if step is None:
+            raise RuntimeError(f"alignment backtrace failed at {i}, {j}")
+        previous_i, previous_j, jp_count, zh_count, cost = step
+        aligned.append(
+            Alignment(
+                reference=tuple(reference[previous_i : previous_i + jp_count]),
+                target=tuple(target[previous_j : previous_j + zh_count]),
+                cost=cost,
+            )
+        )
+        i, j = previous_i, previous_j
+    aligned.reverse()
+    return aligned
+
+
+def alignment_confidence(alignment: Alignment, timing: int | TimingModel) -> float:
+    if not alignment.reference or not alignment.target:
+        return 0.0
+    jp_start, jp_end = shifted_reference_interval(alignment.reference, timing)
+    zh_start, zh_end = interval(alignment.target)
+    midpoint_difference = abs((jp_start + jp_end) - (zh_start + zh_end)) / 2
+    overlap = max(0, min(jp_end, zh_end) - max(jp_start, zh_start))
+    minimum_duration = max(1, min(jp_end - jp_start, zh_end - zh_start))
+    time_score = math.exp(-midpoint_difference / 1_500)
+    overlap_score = min(1.0, overlap / minimum_duration)
+    group_penalty = 0.04 * (len(alignment.reference) + len(alignment.target) - 2)
+    return round(max(0.0, min(1.0, 0.55 * time_score + 0.45 * overlap_score - group_penalty)), 3)
