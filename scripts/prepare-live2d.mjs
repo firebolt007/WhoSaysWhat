@@ -37,6 +37,25 @@ await cp(
   new URL("LICENSE", destination),
 );
 
+await cp(
+  new URL("../live2d-widget/licenses/", import.meta.url),
+  new URL("licenses/", destination),
+  { recursive: true },
+);
+await cp(
+  new URL("../live2d-widget/THIRD_PARTY_NOTICES.md", import.meta.url),
+  new URL("THIRD_PARTY_NOTICES.md", destination),
+);
+
+// Website-owned model entries; the fork's original Live2D list is preserved.
+const tipsFile = new URL("waifu-tips.json", destination);
+const tips = JSON.parse(await readFile(tipsFile, "utf8"));
+const customModels = JSON.parse(await readFile(
+  new URL("../app/config/widget-models.json", import.meta.url), "utf8",
+));
+tips.models.push(...customModels);
+await writeFile(tipsFile, JSON.stringify(tips, null, 2) + "\n");
+
 await writeFile(
   new URL("autoload.js", destination),
   loader.replace(
