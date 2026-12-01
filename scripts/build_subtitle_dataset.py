@@ -18,6 +18,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                            help="refresh the editable label inventory from all Japanese sources only")
     parser.add_argument("--update-speakers", action="store_true",
                         help="update speakers and web views from saved tracks; optionally select --episode")
+    parser.add_argument("--update-log", type=Path, default=ROOT / "reports/dataset_updates.jsonl",
+                        help="append-only history file for --update-speakers")
     parser.add_argument("--japanese-dir", type=Path, default=ROOT / "data/raw/gintama_cc")
     parser.add_argument("--chinese-dir", type=Path, default=ROOT / "data/raw/gintama_subt")
     parser.add_argument("--corpus-config", type=Path, default=ROOT / "corpus_config.json")

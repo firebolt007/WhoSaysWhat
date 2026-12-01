@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import AlignmentConfig, SelectionConfig, TimingConfig
 from .corpus import discover_chinese, discover_japanese, load_corpus_config
 from .export import episode_web_lines, rebuild_indexes
-from .io import code_digest, digest, file_digest, write_json, write_jsonl
+from .io import append_jsonl, code_digest, digest, file_digest, write_json, write_jsonl
 from .identities import EntryRegistry
 from .models import Track
 from .pipeline import REFERENCE, TARGET, build_episode, load_track, split_combined_track
@@ -180,6 +182,25 @@ def publish_dataset(output: Path, web_output: Path, entries: list[dict],
 
 
 def run(args) -> int:
+    if not args.update_speakers:
+        return _run_command(args)
+    record = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+              "operation": "update-speakers", "changes": []}
+    try:
+        result = _run_command(args, record["changes"])
+    except Exception as error:
+        record.update(result="failure", error=str(error))
+        try:
+            append_jsonl(args.update_log, record)
+        except OSError as log_error:
+            print(f"could not write update history: {log_error}", file=sys.stderr)
+        raise
+    record["result"] = "success"
+    append_jsonl(args.update_log, record)
+    return result
+
+
+def _run_command(args, changes: list[dict] | None = None) -> int:
     corpus = load_corpus_config(args.corpus_config)
     manual = load_manual_rules(args.manual_rules, corpus.expected_episodes)
     if args.collect_speakers:
@@ -193,7 +214,7 @@ def run(args) -> int:
         return 0
     with EntryRegistry(manual["entry_registry_path"]) as registry:
         if args.update_speakers:
-            return _update_speakers(args, corpus, manual, registry)
+            return _update_speakers(args, corpus, manual, registry, changes)
         return _run(args, corpus, manual, registry)
 
 
@@ -224,7 +245,14 @@ def _group_overrides(overrides: dict[str, dict], expected_episodes: set[int]) ->
     return grouped
 
 
-def _update_speakers(args, corpus, manual: dict, registry: EntryRegistry) -> int:
+def _speaker_state(decision: dict) -> dict:
+    state = {"speakers": decision["speakers"], "source": decision["source"]}
+    review = decision.get("review", {})
+    state.update({key: review[key] for key in ("confidence", "method") if key in review})
+    return state
+
+
+def _update_speakers(args, corpus, manual: dict, registry: EntryRegistry, changes: list[dict]) -> int:
     """Reapply curation to saved evidence, without raw parsing or alignment."""
     output = args.output or Path("data/dataset_v3")
     _check_output(output, args.web_output, registry)
@@ -268,8 +296,13 @@ def _update_speakers(args, corpus, manual: dict, registry: EntryRegistry) -> int
         if not args.force and entry["input_fingerprint"] == fingerprint:
             continue
         decisions = speaker_decisions(reference, inputs["overrides"], inputs["speaker_labels"])
-        updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions)))
-    for entry, inputs, fingerprint, decisions, utterances in updates:
+        previous = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
+        before = {row["line_id"]: _speaker_state(row) for row in previous}
+        after = {row["line_id"]: _speaker_state(row) for row in decisions}
+        line_changes = [{"line_id": key, "before": before.get(key), "after": after.get(key)}
+                        for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)]
+        updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions), line_changes))
+    for entry, inputs, fingerprint, decisions, utterances, line_changes in updates:
         root = output / "episodes" / f"{entry['episode']:04d}"
         artifacts = dict(entry["artifacts"])
         for name, value in (
@@ -278,6 +311,10 @@ def _update_speakers(args, corpus, manual: dict, registry: EntryRegistry) -> int
                                          segmentation="subtitle_speech_units", utterances=utterances)),
         ):
             write_json(root / name, value)
+            if name == "speakers.json":
+                # Count only completed writes, even if a later artifact or
+                # website publication fails.
+                changes.extend(line_changes)
             artifacts[name] = file_digest(root / name)
         updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
                    "counts": {**entry["counts"], "spoken_lines": len(decisions),

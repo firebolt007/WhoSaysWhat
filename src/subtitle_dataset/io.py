@@ -1,5 +1,6 @@
 """Deterministic serialization, input fingerprints, and atomic file writes."""
 
+import fcntl
 import hashlib
 import json
 import os
@@ -34,6 +35,15 @@ def read_text(path: Path) -> str:
 
 def write_jsonl(path: Path, rows: Iterable[dict]) -> None:
     _write(path, (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in rows))
+
+
+def append_jsonl(path: Path, row: dict) -> None:
+    """Append one history record without replacing previous runs."""
+    line = json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        stream.write(line)
 
 
 def write_json(path: Path, value: object) -> None:

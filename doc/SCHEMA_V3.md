@@ -50,6 +50,15 @@ physical rows; presence for episodes outside a partial saved dataset is retained
 Use a normal build after changing raw subtitles, parsing/selection rules, or timing
 settings. Website files and global indexes are still republished on each run.
 
+Speaker updates append one JSONL record per run to `reports/dataset_updates.jsonl`
+(`--update-log PATH` selects another destination). A record contains `timestamp`
+(UTC), `operation`, `result`, and `changes`. Each change has a `line_id` and
+`before`/`after` states containing speakers, decision source, and confidence/method
+when present. Only changed states are listed; unchanged runs have an empty list.
+Failures include `error` and only changes already written to `speakers.json`,
+even if later episode artifacts or web publication failed. A successful record is
+appended after publication completes. Full builds do not write this history.
+
 ## Synchronization decision
 
 The standalone experiment is recorded in

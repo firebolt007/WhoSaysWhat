@@ -62,12 +62,13 @@ function createLineCard(line: SubtitleLine) {
   const article = document.createElement("article");
   article.className = "line-card";
   const translation = line.translations?.zh;
-  const speaker = line.speakers.length ? line.speakers.join(" · ") : "Unknown speaker";
+  const names = line.speakers.length ? line.speakers : line.speaker_labels;
+  const speaker = names.length ? names.join(" · ") : "Unknown speaker";
   const confidence = translation ? `${Math.round(translation.confidence * 100)}% match` : "No translation";
 
   article.innerHTML = `
     <div class="line-meta">
-      <span class="speaker ${line.speakers.length ? "" : "unknown"}">${speaker}</span>
+      <span class="speaker ${names.length ? "" : "unknown"}"></span>
       <span>${formatTime(line.start_ms)}</span>
     </div>
     <div class="line-copy">
@@ -76,6 +77,7 @@ function createLineCard(line: SubtitleLine) {
     </div>
     <span class="confidence">${confidence}</span>
   `;
+  article.querySelector<HTMLElement>(".speaker")!.textContent = speaker;
   article.querySelector<HTMLElement>(".japanese")!.textContent = line.text;
   article.querySelector<HTMLElement>(".chinese")!.textContent = translation?.text ?? "—";
   return article;
@@ -92,9 +94,9 @@ function render() {
 function applyFilters() {
   const query = elements.searchInput.value.trim().toLocaleLowerCase();
   state.filtered = state.lines.filter((line) => {
-    if (elements.resolvedOnly.checked && line.speakers.length === 0) return false;
+    if (elements.resolvedOnly.checked && line.speakers.length === 0 && line.speaker_labels.length === 0) return false;
     if (!query) return true;
-    const searchable = [line.text, line.translations?.zh?.text, ...line.speakers].join(" ").toLocaleLowerCase();
+    const searchable = [line.text, line.translations?.zh?.text, ...line.speakers, ...line.speaker_labels].join(" ").toLocaleLowerCase();
     return searchable.includes(query);
   });
   state.visible = PAGE_SIZE;
