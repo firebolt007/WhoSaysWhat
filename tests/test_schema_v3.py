@@ -1,4 +1,4 @@
-"""Migration contracts: evidence retention, stable IDs, and v2-equivalent links."""
+"""Evidence retention, stable IDs, synchronization coverage, and build caching."""
 
 import json
 import tempfile
@@ -9,15 +9,16 @@ from unittest.mock import patch
 
 from subtitle_dataset.corpus import discover_chinese, discover_japanese, load_corpus_config
 from subtitle_dataset.conventions import interpret_ja_cc
-from subtitle_dataset.export import web_lines
+from subtitle_dataset.export import episode_web_lines, web_lines
 from subtitle_dataset.models import Cue, Label, Line, Track
 from subtitle_dataset.parsers import read_ass, read_srt
-from subtitle_dataset.pipeline import REFERENCE, TARGET, build_episode, load_track, split_combined_track
+from subtitle_dataset.pipeline import REFERENCE, TARGET, build_episode, load_track, select_track, split_combined_track
+from subtitle_dataset.rules import load_manual_rules
 from subtitle_dataset.speakers import load_overrides, speaker_decisions
 from subtitle_dataset.cli import _episode
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class ModelAndParserTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class ModelAndParserTests(unittest.TestCase):
                 Line("response", "response", "response"),
             ), "dialogue"),
         ))
-        decisions = speaker_decisions(reference, 1, {})
+        decisions = speaker_decisions(reference, {})
         self.assertEqual({"announcement", "response"}, {row["line_id"] for row in decisions})
         self.assertTrue(all(row["source"] == "unresolved" for row in decisions))
 
@@ -80,20 +81,20 @@ Dialogue: 0,0:00:04.00,0:00:05.00,Default,NTP,0,0,0,missing separator
     def test_override_does_not_replace_original_label(self):
         cue = Cue("E0009:ja-cc:0005", 100, 200,
                   (Line("E0009:ja-cc:0005:L01", "response", "（近藤）response", Label("近藤", "speaker", ("近藤",))),),
-                  "dialogue", {"legacy_v2_id": "JP0005"})
+                  "dialogue")
         reference = Track("ja-cc", "ja", "reference", "srt", "ja_cc", (cue,))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "overrides.jsonl"
-            path.write_text('{"line_id":"E0009-JP0005-L01","character":"妙","method":"manual","expected_text":"response"}\n', encoding="utf-8")
+            path.write_text('{"line_id":"E0009:ja-cc:0005:L01","speakers":["妙"],"method":"manual","expected_text":"response"}\n', encoding="utf-8")
             overrides = load_overrides(path)
-        decisions = speaker_decisions(reference, 9, overrides)
+        decisions = speaker_decisions(reference, overrides)
         self.assertEqual(["妙"], decisions[0]["speakers"])
         self.assertEqual("override", decisions[0]["source"])
         self.assertEqual(("近藤",), cue.lines[0].label.names)
         with self.assertRaisesRegex(ValueError, "unknown line"):
-            speaker_decisions(reference, 9, {"missing": {"speakers": ["妙"]}})
+            speaker_decisions(reference, {"missing": {"speakers": ["妙"]}})
         with self.assertRaisesRegex(ValueError, "text no longer matches"):
-            speaker_decisions(reference, 9, {cue.lines[0].id: {"speakers": ["妙"], "expected_text": "wrong"}})
+            speaker_decisions(reference, {cue.lines[0].id: {"speakers": ["妙"], "expected_text": "wrong"}})
 
     def test_generic_targets_and_shared_translation_scope(self):
         reference = Track("reference", "xx", "reference", "srt", None, (
@@ -109,12 +110,27 @@ Dialogue: 0,0:00:04.00,0:00:05.00,Default,NTP,0,0,0,missing separator
         self.assertEqual([], rows[1]["speakers"])
 
 
-class CorpusMigrationTests(unittest.TestCase):
+@unittest.skipUnless((ROOT / "data/raw/gintama_cc").is_dir(), "raw subtitle corpus is not installed")
+class CorpusBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         corpus = load_corpus_config(ROOT / "corpus_config.json")
-        cls.japanese = discover_japanese(ROOT / "gintama_cc", corpus)
-        cls.chinese = discover_chinese(ROOT / "gintama_subt", corpus)
+        cls.japanese = discover_japanese(ROOT / "data/raw/gintama_cc", corpus)
+        cls.chinese = discover_chinese(ROOT / "data/raw/gintama_subt", corpus)
+
+    def test_manual_section_boundaries_recover_main_dialogue(self):
+        corpus = load_corpus_config(ROOT / "corpus_config.json")
+        manual = load_manual_rules(ROOT / "curation/manual_rules.json", corpus.expected_episodes)
+        for episode, first in ((104, "啊 啊 各队的诸位"), (133, "为什么我要落到这种地步啊"), (167, "啊啊 怎么回事")):
+            with self.subTest(episode=episode):
+                rule = manual["episodes"][episode][TARGET.id]
+                track = load_track(self.chinese[episode].path, episode, TARGET, section_overrides=rule["section_overrides"])
+                selection = select_track(track, rule=rule)
+                self.assertEqual("main_sections", selection.method)
+                self.assertGreaterEqual(len(selection.cues), 300)
+                self.assertEqual(first, selection.cues[0].text)
+        with self.assertRaisesRegex(ValueError, "absent from the source"):
+            load_track(self.chinese[104].path, 104, TARGET, section_overrides={"99999": "main"})
 
     def test_cached_build_and_override_reuse_alignment(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -126,7 +142,7 @@ class CorpusMigrationTests(unittest.TestCase):
             self.assertTrue(cached)
             self.assertEqual(first, second)
             updated = list(job)
-            updated[5] = {"E0009-JP0005-L01": {"character": "妙", "speakers": ["妙"], "method": "manual"}}
+            updated[5] = {"E0009:ja-cc:0005:L01": {"speakers": ["妙"], "method": "manual"}}
             with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("unnecessary realignment")):
                 third, cached = _episode(tuple(updated))
             self.assertFalse(cached)
@@ -135,12 +151,30 @@ class CorpusMigrationTests(unittest.TestCase):
             track = json.loads((path / "tracks/ja-cc.json").read_text())
             cue = next(cue for cue in track["track"]["cues"] if cue["source"]["source_index"] == "5")
             self.assertIsNone(cue["lines"][0]["label"])
-            rows = [json.loads(line) for line in (path / "lines.jsonl").read_text().splitlines()]
+            self.assertFalse((path / "lines.jsonl").exists())
+            rows = episode_web_lines(path, third)
             row = next(row for row in rows if row["id"] == "E0009:ja-cc:0005:L01")
             self.assertEqual(["妙"], row["speakers"])
             self.assertEqual("override", row["speaker_source"])
+            marked = next(line for cue in track["track"]["cues"] for line in cue["lines"]
+                          if cue["kind"] == "dialogue" and line["text"] and line["label"]
+                          and line["label"]["type"] == "speaker")
+            updated[6] = {**updated[6], "speaker_labels": {
+                marked["label"]["raw"]: {"type": "speaker", "speakers": ["Canonical name"]},
+            }}
+            with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("unnecessary realignment")):
+                fourth, cached = _episode(tuple(updated))
+            self.assertFalse(cached)
+            self.assertNotEqual(third["input_fingerprint"], fourth["input_fingerprint"])
+            rows = episode_web_lines(path, fourth)
+            self.assertEqual(["Canonical name"], next(row for row in rows if row["id"] == marked["id"])["speakers"])
+            updated[6]["speaker_labels"]["Label absent from this episode"] = {"type": "annotation", "speakers": []}
+            with patch("subtitle_dataset.cli.build_episode", side_effect=AssertionError("unrelated label triggered rebuild")):
+                fifth, cached = _episode(tuple(updated))
+            self.assertTrue(cached)
+            self.assertEqual(fourth, fifth)
 
-    def test_hard_episode_alignment_links_match_v2(self):
+    def test_hard_episodes_preserve_every_selected_cue_once(self):
         for episode in (1, 2, 9, 213, 266, 299, 304):
             with self.subTest(episode=episode):
                 reference = load_track(self.japanese[episode][1], episode, REFERENCE)
@@ -148,20 +182,18 @@ class CorpusMigrationTests(unittest.TestCase):
                 target = load_track(source.path, episode, TARGET)
                 if source.combined_part:
                     end = max(cue.end_ms for cue in reference.cues)
-                    target_end = max(cue.end_ms for cue in target.cues if "legacy_v2_id" in cue.source)
-                    target, boundary = split_combined_track(target, source.combined_part, end if source.combined_part == 1 else target_end - end)
+                    target, boundary = split_combined_track(target, source.combined_part, end)
                     self.assertGreater(boundary, 1_200_000)
                 data = build_episode(episode, reference, (target,), {})
-                old = json.loads((ROOT / "dataset" / "episodes" / f"{episode:04d}.json").read_text(encoding="utf-8"))
-                by_id = {cue.id: cue for track in (reference, target) for cue in track.cues}
                 links = data["alignments"][0]["links"]
-                actual = [([by_id[item].source["legacy_v2_id"] for item in link["reference"]],
-                           [by_id[item].source["legacy_v2_id"] for item in link["target"]],
-                           link["confidence"], link["cost"]) for link in links]
-                expected = [([cue["id"] for cue in segment["japanese"]], [cue["id"] for cue in segment["chinese"]],
-                             segment["alignment"]["confidence"], segment["alignment"]["cost"]) for segment in old["segments"]]
-                self.assertEqual(expected, actual)
-                self.assertEqual(old["metadata"]["timing_anchors"], data["alignments"][0]["timing"]["anchors"])
+                reference_ids = [cue_id for link in links for cue_id in link["reference"]]
+                target_ids = [cue_id for link in links for cue_id in link["target"]]
+                eligible = {cue.id for cue in reference.cues if cue.kind == "dialogue" and cue.text and cue.end_ms > cue.start_ms}
+                self.assertEqual(len(reference_ids), len(set(reference_ids)))
+                self.assertEqual(eligible, set(reference_ids))
+                self.assertEqual(len(target_ids), len(set(target_ids)))
+                self.assertEqual(set(data["selections"][target.id]["dialogue_cue_ids"]), set(target_ids))
+                self.assertEqual("target_to_reference", data["alignments"][0]["timing"]["direction"])
                 if episode == 9:
                     response = next(row for row in data["decisions"] if row["line_id"] == "E0009:ja-cc:0005:L01")
                     self.assertEqual([], response["speakers"])

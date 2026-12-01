@@ -6,18 +6,22 @@ import math
 from typing import Sequence
 
 from .config import AlignmentConfig, DEFAULT_ALIGNMENT_CONFIG
-from .models import Alignment, Cue, TimingModel
-from .timing import interval, shifted_reference_interval
+from .models import Alignment, Cue
+
+
+def interval(items: Sequence[Cue]) -> tuple[int, int]:
+    return min(item.start_ms for item in items), max(item.end_ms for item in items)
 
 
 def match_cost(
     reference: Sequence[Cue],
     target: Sequence[Cue],
-    timing: int | TimingModel,
     config: AlignmentConfig = DEFAULT_ALIGNMENT_CONFIG,
 ) -> float:
-    jp_start, jp_end = shifted_reference_interval(reference, timing)
+    jp_start, jp_end = interval(reference)
     zh_start, zh_end = interval(target)
+    if any(cue.end_ms <= cue.start_ms for cue in (*reference, *target)):
+        return math.inf
     jp_duration = max(1, jp_end - jp_start)
     zh_duration = max(1, zh_end - zh_start)
     midpoint_difference = abs((jp_start + jp_end) - (zh_start + zh_end)) / 2
@@ -35,7 +39,7 @@ def match_cost(
             return math.inf
         if len(reference) > 1:
             for cue in reference:
-                cue_start, cue_end = shifted_reference_interval([cue], timing)
+                cue_start, cue_end = cue.start_ms, cue.end_ms
                 cue_overlap = max(
                     0, min(cue_end, zh_end) - max(cue_start, zh_start)
                 )
@@ -75,7 +79,6 @@ def match_cost(
 def align_dialogue(
     reference: Sequence[Cue],
     target: Sequence[Cue],
-    timing: int | TimingModel,
     config: AlignmentConfig = DEFAULT_ALIGNMENT_CONFIG,
 ) -> list[Alignment]:
     n, m = len(reference), len(target)
@@ -109,7 +112,6 @@ def align_dialogue(
                 cost = match_cost(
                     reference[i : i + jp_count],
                     target[j : j + zh_count],
-                    timing,
                     config,
                 )
                 if math.isinf(cost):
@@ -138,10 +140,10 @@ def align_dialogue(
     return aligned
 
 
-def alignment_confidence(alignment: Alignment, timing: int | TimingModel) -> float:
+def alignment_confidence(alignment: Alignment) -> float:
     if not alignment.reference or not alignment.target:
         return 0.0
-    jp_start, jp_end = shifted_reference_interval(alignment.reference, timing)
+    jp_start, jp_end = interval(alignment.reference)
     zh_start, zh_end = interval(alignment.target)
     midpoint_difference = abs((jp_start + jp_end) - (zh_start + zh_end)) / 2
     overlap = max(0, min(jp_end, zh_end) - max(jp_start, zh_start))

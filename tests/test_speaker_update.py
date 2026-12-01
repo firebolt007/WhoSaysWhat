@@ -1,0 +1,206 @@
+"""Speaker-only updates use saved evidence and preserve alignment and public IDs."""
+
+import importlib.util
+import io
+import json
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from subtitle_dataset.cli import envelope, publish_dataset, run
+from subtitle_dataset.identities import EntryRegistry
+from subtitle_dataset.io import digest, file_digest, read_jsonl, write_json, write_jsonl
+from subtitle_dataset.models import Cue, Label, Line, Track
+from subtitle_dataset.speakers import refresh_characters, speaker_decisions, subtitle_utterances
+from subtitle_dataset.validate import validate
+
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("build_subtitle_dataset", ROOT / "scripts/build_subtitle_dataset.py")
+script = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(script)
+
+
+class SpeakerUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.output, self.web = self.root / "dataset", self.root / "web"
+        self.curation = self.root / "curation"
+        self.ids = self.curation / "entry_ids"
+        self.overrides = self.curation / "speaker_overrides.jsonl"
+        self.labels = self.curation / "speaker_labels.json"
+        self.characters = self.curation / "characters.json"
+        self.rules = self.curation / "manual_rules.json"
+        self.corpus = self.root / "corpus.json"
+        self.label_rows = [
+            {"label": "桂", "type": "speaker", "speakers": ["桂"]},
+            {"label": "高杉の笑い声", "type": "annotation", "speakers": ["高杉"]},
+            {"label": "坂本", "type": "speaker", "speakers": ["坂本"]},
+        ]
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        write_jsonl(self.overrides, [])
+        write_json(self.characters, {"schema_version": 1, "characters": [
+            {"name": "外部", "episodes": [99], "description": "keep manual metadata"},
+        ]})
+        write_json(self.rules, {"schema_version": 1, "episodes": {}})
+        write_json(self.corpus, {"schema_version": 1, "reference_seasons": [
+            {"season": 1, "overall_start": 9, "overall_end": 10},
+        ], "chinese_source_rules": []})
+        labels = {row["label"]: row for row in self.label_rows}
+        entries, sources = [], {}
+        for episode in (9, 10):
+            root = self.output / "episodes" / f"{episode:04d}"
+            prefix = f"E{episode:04d}:ja-cc"
+            reference = Track("ja-cc", "ja", "reference", "srt", "ja_cc", (
+                Cue(prefix + ":0001", 1000, 2000, (
+                    Line(prefix + ":0001:L01", "こんにちは", "（桂）こんにちは", Label("桂", "speaker", ("桂",))),
+                ), "dialogue"),
+                Cue(prefix + ":0002", 2200, 3000, (Line(prefix + ":0002:L01", "返事", "返事"),), "dialogue"),
+                Cue(prefix + ":0003", 3500, 4000, (
+                    Line(prefix + ":0003:L01", "", "（高杉の笑い声）", Label("高杉の笑い声", "annotation")),
+                ), "sound"),
+                Cue(prefix + ":0004", 4500, 5000, (
+                    Line(prefix + ":0004:L01", "歌詞", "♪（坂本）歌詞", Label("坂本", "speaker", ("坂本",))),
+                ), "song"),
+            ))
+            target_id = f"E{episode:04d}:zh-fansub:000001"
+            target = Track("zh-fansub", "zh", "target", "ass", "zh_fansub", (
+                Cue(target_id, 1000, 3000, (Line(target_id + ":L01", "你好", "你好"),), "dialogue"),
+            ))
+            inputs = {"code_sha256": "original-full-build", "speaker_labels": {
+                "桂": {"type": "speaker", "speakers": ["桂"]},
+            }, "overrides": {}, "reference": {"sha256": "original-reference"},
+                "timing_engine": {"name": "alass", "version": "saved-binary"}}
+            fingerprint = digest(inputs)
+            for track in (reference, target):
+                write_json(root / f"tracks/{track.id}.json", envelope(
+                    "track", fingerprint, episode=episode, track=track.to_dict(),
+                    selection={"dialogue_cue_ids": [target_id]} if track is target else None,
+                ))
+            write_json(root / "align/ja-cc__zh-fansub.json", envelope(
+                "alignment", fingerprint, episode=episode, reference_track=reference.id, target_track=target.id,
+                timing={"schema": "synchronization/1", "engine": {"name": "alass"},
+                        "direction": "target_to_reference", "timeline": "reference_ms",
+                        "corrected_times": {target_id: [1000, 3000]}},
+                links=[{"id": f"A-{episode}", "reference": [prefix + ":0001", prefix + ":0002"],
+                        "target": [target_id], "status": "aligned", "confidence": 1.0, "cost": 0}],
+            ))
+            decisions = speaker_decisions(reference, {}, labels)
+            write_json(root / "speakers.json", envelope("speakers", fingerprint, episode=episode, decisions=decisions))
+            write_json(root / "utterances.json", envelope("utterances", fingerprint, episode=episode,
+                segmentation="subtitle_speech_units", utterances=subtitle_utterances(reference, decisions)))
+            entry = envelope("episode", fingerprint, episode=episode, netflix_episode=f"S01E{episode:02d}",
+                reference_track=reference.id, target_tracks=[target.id], inputs=inputs, parse_issues=[],
+                counts={"spoken_lines": 2, "resolved_speaker_lines": 1, "unresolved_speaker_lines": 1,
+                        "aligned": 1, "low_confidence_alignments": 0},
+                artifacts={str(path.relative_to(root)): file_digest(path) for path in root.rglob("*.json")})
+            write_json(root / "episode.json", entry)
+            entries.append(entry)
+            sources[episode] = (entry["netflix_episode"], root / "tracks/ja-cc.json")
+        characters = refresh_characters(sources, labels, {}, self.characters, saved_tracks=True)
+        with EntryRegistry(self.ids) as registry:
+            publish_dataset(self.output, self.web, entries, registry, characters)
+
+    def args(self, *extra):
+        return script.parse_args(["--update-speakers", "--output", str(self.output), "--web-output", str(self.web),
+            "--manual-rules", str(self.rules), "--corpus-config", str(self.corpus), *extra])
+
+    def update(self, *extra):
+        with ExitStack() as stack:
+            for name in ("load_track", "build_episode", "discover_japanese", "discover_chinese", "alass_identity"):
+                stack.enter_context(patch("subtitle_dataset.cli." + name, side_effect=AssertionError("raw/full-build path called: " + name)))
+            stack.enter_context(patch("subtitle_dataset.speakers.read_srt", side_effect=AssertionError("raw SRT parser called")))
+            stack.enter_context(redirect_stdout(io.StringIO()))
+            return run(self.args(*extra))
+
+    def snapshot(self):
+        return {str(path.relative_to(self.root)): path.read_bytes()
+                for directory in (self.output, self.web, self.ids) for path in directory.rglob("*") if path.is_file()}
+
+    def test_selected_update_preserves_evidence_ids_and_refreshes_views(self):
+        before = self.snapshot()
+        original_rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.label_rows[0]["speakers"] = ["桂小太郎"]
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        override = {"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"], "method": "manual",
+                    "expected_text": "返事", "confidence": "high"}
+        write_jsonl(self.overrides, [override])
+        self.assertEqual(0, self.update("--episode", "9"))
+        after = self.snapshot()
+        for path, content in before.items():
+            if "/tracks/" in path or "/align/" in path or path.startswith("curation/entry_ids/") or "dataset/episodes/0010/" in path:
+                self.assertEqual(content, after[path], path)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([["桂小太郎"], ["高杉"]], [row["speakers"] for row in rows])
+        for old, new in zip(original_rows, rows):
+            for key in ("uuid", "id", "text", "start_ms", "end_ms", "speaker_labels", "translations"):
+                self.assertEqual(old[key], new[key], key)
+        summary = json.loads((self.output / "episodes/0009/episode.json").read_text())
+        self.assertEqual("original-full-build", summary["inputs"]["code_sha256"])
+        self.assertEqual(2, summary["counts"]["resolved_speaker_lines"])
+        decisions = json.loads((self.output / "episodes/0009/speakers.json").read_text())["decisions"]
+        self.assertEqual(override, decisions[1]["review"])
+        utterances = json.loads((self.output / "episodes/0009/utterances.json").read_text())["utterances"]
+        self.assertEqual([["桂小太郎"], ["高杉"]], [unit["speakers"] for unit in utterances])
+        catalog = {row["name"]: row for row in json.loads(self.characters.read_text())["characters"]}
+        self.assertEqual([9, 10], catalog["高杉"]["episodes"])
+        self.assertEqual([9, 10], catalog["坂本"]["episodes"])
+        self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata"}, catalog["外部"])
+        self.assertNotIn(override["line_id"], {row["line_id"] for row in read_jsonl(self.web / "speaker_review.jsonl")})
+        validate(self.output, self.web, self.ids)
+        self.assertEqual(0, self.update("--episode", "9"))
+        self.assertEqual(after, self.snapshot(), "a repeated update must be byte-identical")
+
+    def test_removed_override_returns_to_unresolved(self):
+        key = "E0009:ja-cc:0002:L01"
+        write_jsonl(self.overrides, [{"line_id": key, "speakers": ["高杉"], "expected_text": "返事"}])
+        self.update()
+        write_jsonl(self.overrides, [])
+        self.update()
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([], rows[1]["speakers"])
+        self.assertEqual("unresolved", rows[1]["speaker_source"])
+        validate(self.output, self.web, self.ids)
+
+    def test_preflight_rejects_bad_later_override_without_partial_writes(self):
+        for bad in ({"line_id": "E0010:ja-cc:9999:L01", "speakers": ["高杉"]},
+                    {"line_id": "E0010:ja-cc:0002:L01", "speakers": ["高杉"], "expected_text": "wrong"}):
+            with self.subTest(bad=bad):
+                write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}, bad])
+                before, characters = self.snapshot(), self.characters.read_bytes()
+                with self.assertRaises(ValueError):
+                    self.update()
+                self.assertEqual(before, self.snapshot())
+                self.assertEqual(characters, self.characters.read_bytes())
+
+    def test_damaged_saved_artifact_requires_normal_build(self):
+        path = self.output / "episodes/0010/align/ja-cc__zh-fansub.json"
+        path.write_text("{}\n")
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "normal build"):
+            self.update()
+        self.assertEqual(before, self.snapshot())
+
+    def test_missing_uuid_binding_is_not_reallocated(self):
+        path = self.ids / "0009.jsonl"
+        records = read_jsonl(path)
+        records[0]["line_id"] = None  # UUID still exists, but its source binding was lost.
+        write_jsonl(path, records)
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "UUID bindings"):
+            self.update()
+        self.assertEqual(before, self.snapshot())
+
+    def test_missing_saved_episode_and_cli_selection(self):
+        with self.assertRaisesRegex(ValueError, "no saved episode"):
+            self.update("--episode", "11")
+        self.assertTrue(script.parse_args(["--update-speakers"]).update_speakers)
+        self.assertTrue(script.parse_args(["--all"]).all)
+        with redirect_stderr(io.StringIO()):
+            for argv in ([], ["--collect-speakers", "--update-speakers"]):
+                with self.subTest(argv=argv), self.assertRaises(SystemExit):
+                    script.parse_args(argv)

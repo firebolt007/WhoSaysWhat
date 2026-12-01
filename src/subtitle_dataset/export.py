@@ -1,6 +1,13 @@
-"""The website consumes a joined view; normalized artifacts remain authoritative."""
+"""Rebuildable website rows and indexes, derived from saved episode artifacts."""
 
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from .identities import canonical_uuid
+from .io import read_jsonl, write_json, write_jsonl
 from .models import Track
+from .speakers import speaker_label_keys
 
 
 def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignments: list[dict], decisions: list[dict]) -> list[dict]:
@@ -34,7 +41,75 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
                 "id": line.id, "episode": episode, "track_id": reference.id,
                 "cue_id": cue.id, "start_ms": cue.start_ms, "end_ms": cue.end_ms,
                 "text": line.text, "speakers": decision["speakers"],
+                "speaker_labels": list(speaker_label_keys(line.label.raw)) if line.label else [],
                 "speaker_source": decision["source"],
+                **({"channel": decision["channel"]} if "channel" in decision else {}),
                 "translations": translations.get(line.id, {}), "utterance_id": line.id + ":U",
             })
     return rows
+
+
+def episode_web_lines(root: Path, summary: dict) -> list[dict]:
+    tracks = {
+        path.stem: Track.from_dict(json.loads(path.read_text(encoding="utf-8"))["track"])
+        for path in sorted((root / "tracks").glob("*.json"))
+    }
+    reference = tracks[summary["reference_track"]]
+    targets = tuple(tracks[track_id] for track_id in summary["target_tracks"])
+    alignments = [json.loads((root / f"align/{reference.id}__{target.id}.json").read_text(encoding="utf-8"))
+                  for target in targets]
+    decisions = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
+    return web_lines(summary["episode"], reference, targets, alignments, decisions)
+
+
+def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters: dict) -> dict:
+    character_refs, speaker_review, alignment_review = [], [], []
+    seen_uuids, seen_lines = set(), set()
+    name_counts, character_counts = Counter(), Counter()
+    name_episodes, character_episodes = defaultdict(set), defaultdict(set)
+    for entry in entries:
+        episode = entry["episode"]
+        for row in read_jsonl(output / "episodes" / f"{episode:04d}" / "lines.jsonl"):
+            public_id = canonical_uuid(row["uuid"])
+            if public_id in seen_uuids or row["id"] in seen_lines:
+                raise ValueError(f"duplicate exported UUID or source line ID: {row['id']}")
+            seen_uuids.add(public_id)
+            seen_lines.add(row["id"])
+            ref = {key: row[key] for key in ("uuid", "episode", "track_id", "cue_id", "start_ms", "end_ms")}
+            ref["line_id"] = row["id"]
+            if not row["speakers"]:
+                speaker_review.append(ref)
+            for name in row["speakers"]:
+                character_refs.append({"character": name, **ref})
+                character_counts[name] += 1
+                character_episodes[name].add(episode)
+            # One dropdown option per text, and one match per line even if
+            # that text occurs in both source names and canonical assignments.
+            for name in set(row["speakers"]) | set(row["speaker_labels"]):
+                name_counts[name] += 1
+                name_episodes[name].add(episode)
+        root = dataset / "episodes" / f"{episode:04d}"
+        for path in sorted((root / "align").glob("*.json")):
+            artifact = json.loads(path.read_text(encoding="utf-8"))
+            alignment_review.extend({"episode": episode,
+                "reference_track": artifact["reference_track"], "target_track": artifact["target_track"],
+                **link} for link in artifact["links"] if link["status"] == "aligned" and link["confidence"] < .5)
+    available = {entry["episode"] for entry in entries}
+    presence = {row["name"]: sorted(set(row["episodes"]) & available) for row in characters["characters"]}
+    names = set(character_counts) | {name for name, episodes in presence.items() if episodes}
+    write_json(output / "characters.json", {"count": len(names), "characters": [
+        {"name": name, "line_count": character_counts[name],
+         "episode_count": len(character_episodes[name]), "episodes": sorted(character_episodes[name]),
+         "marker_episodes": presence.get(name, [])} for name in sorted(names)
+    ]})
+    write_json(output / "speaker_index.json", {"count": len(name_counts), "options": [
+        {"text": name, "line_count": name_counts[name], "episodes": sorted(name_episodes[name])}
+        for name in sorted(name_counts)
+    ]})
+    character_refs.sort(key=lambda row: (row["character"], row["episode"], row["start_ms"], row["line_id"]))
+    write_jsonl(output / "character_index.jsonl", character_refs)
+    write_jsonl(output / "speaker_review.jsonl", speaker_review)
+    write_jsonl(output / "alignment_review.jsonl", alignment_review)
+    return {"public_entries": len(seen_uuids), "canonical_characters": len(names),
+            "character_references": len(character_refs), "unresolved_lines": len(speaker_review),
+            "alignment_review": len(alignment_review), "speaker_options": len(name_counts)}

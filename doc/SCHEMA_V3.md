@@ -1,73 +1,183 @@
 # Subtitle dataset schema v3
 
 Schema v3 separates subtitle evidence, timing matches, speaker decisions, and
-the joined data needed by the frontend. `dataset_v3/` contains derived outputs;
-the original `dataset/` v2 export remains available for comparison.
+the joined data needed by the frontend. `data/dataset_v3/` holds canonical
+processing artifacts; `data/views/web/` holds generated frontend views (`web/1`).
+The archived v2 data remains available in `data/archive/dataset_v2/`.
 
 ## Build and verify
 
+Install [ALASS](https://github.com/kaegi/alass) first (`brew install alass` on
+macOS). Synchronization requires `alass-cli`; there is no alternate timing
+algorithm or silent fallback.
+
 ```bash
-python3 build_subtitle_dataset.py --all --schema-version 3 --jobs 4
-python3 -m subtitle_dataset.validate dataset_v3 --v2 dataset
-python3 -m unittest -v test_schema_v3.py test_build_subtitle_dataset.py
+python3 scripts/build_subtitle_dataset.py --all --jobs 4
+PYTHONPATH=src python3 -m subtitle_dataset.validate data/dataset_v3 --web-output data/views/web --entry-registry curation/entry_ids
+PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-V3 is now the default when `--schema-version` is omitted. `--episode 9` builds
-one episode. Use `--schema-version 2 --output dataset` to run the compatibility
-builder. The v3 builder rejects an output directory containing v2 episode JSON
-files to protect that comparison dataset.
+`--episode 9` builds one episode. `--output` chooses the canonical dataset
+directory; `--web-output` independently chooses the web views directory. They
+must be separate directories, neither nested inside the other. The publisher
+reads saved canonical artifacts to regenerate all currently built episodes'
+web views. There is no global combined copy of `lines.jsonl`.
+
+For speaker curation changes, use:
+
+```bash
+python3 scripts/build_subtitle_dataset.py --update-speakers
+python3 scripts/build_subtitle_dataset.py --update-speakers --episode 9
+```
+
+Without `--episode`, this updates every episode already saved in the selected
+dataset directory; `--all --update-speakers` is equivalent. It applies the current
+label mappings and line overrides, updates speech units and speaker counts, then
+refreshes character presence and all website views and indexes. It does not read
+raw subtitles, discover source files, call ALASS, or redo cue selection/alignment.
+Missing or modified saved artifacts are rejected before any episode is updated;
+run a normal build to repair them. Invalid selected overrides also fail before
+episode writes. `--collect-speakers` cannot be combined with this mode.
+
+Tracks and alignment files retain their bytes and original build fingerprints.
+Updated speaker artifacts and episode summaries receive a new fingerprint from
+the saved build inputs plus current speaker mappings, overrides, and
+`speaker_code_sha256`. The original full-build code and source provenance remain
+recorded; a speaker update does not claim to have rebuilt other stages. Repeated
+updates reuse unchanged speaker artifacts. Existing public UUID bindings remain
+unchanged. Character presence includes mapped annotations and songs from saved
+physical rows; presence for episodes outside a partial saved dataset is retained.
+Use a normal build after changing raw subtitles, parsing/selection rules, or timing
+settings. Website files and global indexes are still republished on each run.
+
+## Synchronization decision
+
+The standalone experiment is recorded in
+[reports/alass_comparison.json](../reports/alass_comparison.json); the reusable
+text-reviewed pairs are in `tests/fixtures/alignment_gold.json`.
+
+On episodes 9, 15, 157, 213, 266, and 304, ALASS matched 58 of 59 checked groups,
+compared with 57 for the former custom timing algorithm. Median paired-group
+midpoint difference decreased from 141 ms to 100 ms. These are a small,
+purposive, assistant-reviewed sample, not a corpus-wide accuracy measurement.
+Both methods still misassign the short 高杉 fragment in episode 304.
+
+Known-transform controls cover a constant offset, a 25/24 speed ratio, a
+10-second insertion, and a deleted 30-second scene. Direction matters: shifting
+the longer reference onto a shortened target failed the deletion control.
+The chosen implementation always shifts the target to the reference timeline;
+this direction passed all four timing controls. Full frame-rate detection stays
+enabled. Temporary build/validation outputs do not replace the main dataset.
+
+`timing.py` is an ALASS adapter. It serializes IDs and intervals into temporary
+SRT files and returns corrected target cue copies. The raw target track remains
+unchanged. `alignment.py` compares these copies with reference cues using dynamic
+programming. The alignment artifact stores the engine identity and a
+`synchronization/1` map from target cue IDs to reference-clock intervals.
 
 An unchanged episode is reused only when its source/config/code/override
-fingerprint and all artifact checksums match. `--force` bypasses reuse. An edit
-limited to speaker overrides reuses the already validated timing alignment.
+fingerprint (including the ALASS binary identity) and all artifact checksums match. `--force` bypasses reuse. An edit
+limited to speaker overrides or label classifications reuses the already validated timing alignment.
+Each episode fingerprints only the label classifications used in its dialogue;
+refreshing inventory counts/examples does not invalidate episode caches.
 Global JSONL indexes are regenerated after each run, including single-episode
 runs, so they reflect every episode currently in the v3 output directory.
 
 ## File structure
 
-Verified migration results:
-
-- 328 episodes and 132,183 exported Japanese speech lines.
-- All 105,156 alignment groups, costs, confidence values, and timing anchors
-  match the schema-v2 comparison dataset.
-- 43,574 speech lines have explicit named speaker labels; expanding explicitly
-  named joint labels yields 44,429 character-index references.
-- 88,609 speech lines remain unresolved; 552 alignment groups are in review.
-- Four malformed ASS records are retained with parsing diagnostics.
-- All 23 regression tests pass. Persisted artifact checksums, link references,
-  speech-unit spans, exports, and review indexes pass the full validator.
-- The final unchanged build reused all 328 episodes in 3.44 seconds and wrote
-  byte-identical frontend exports and indexes.
-
 ```text
 corpus_config.json                  # human-maintained corpus mapping
-curation/speaker_overrides.jsonl    # human/LLM reviewed decisions
-dataset_v3/
-  manifest.json                    # published episode list and export schema
+curation/manual_rules.json         # selection, timing, alignment, correction entry point
+curation/speaker_overrides.jsonl   # reviewed speaker decisions, referenced by manual_rules
+curation/speaker_labels.json       # editable source labels and canonical-name mappings
+curation/characters.json           # automatically refreshed marker-confirmed episode lists
+curation/entry_ids/0009.jsonl      # persistent public UUID bindings; keep under version control
+data/dataset_v3/
+  manifest.json                    # dataset/3; canonical episode summaries
   episodes/0009/
     episode.json                   # inputs, checksums, counts, diagnostics
     tracks/ja-cc.json               # Japanese source evidence + interpretation
     tracks/zh-fansub.json           # Chinese source evidence + interpretation
-    align/ja-cc__zh-fansub.json      # cue references and timing model
+    align/ja-cc__zh-fansub.json      # cue references and ALASS comparison times
     speakers.json                  # speaker decisions referencing Japanese lines
     utterances.json                # conservative subtitle speech units
-    lines.jsonl                    # joined per-episode frontend rows
-  export/lines.jsonl                # joined rows for all generated episodes
-  character_index.jsonl            # one reference per explicit/reviewed name
+data/views/web/
+  manifest.json                    # web/1; hashes, episode files, UUID registry hashes
+  episodes/0009/lines.jsonl         # one frontend row per speech entry, with public UUID
+  character_index.jsonl            # canonical name -> episode/line UUID references
+  characters.json                  # canonical names, confirmed counts and episode lists
+  speaker_index.json               # unified text options from canonical and source names
   speaker_review.jsonl             # unresolved speaker references
   alignment_review.jsonl           # alignment links below 0.5 confidence
 ```
 
-All generated JSON artifacts declare a schema such as `track/3` or
+Episode JSON artifacts declare a schema such as `track/3` or
 `alignment/3`, `schema_version: 3`, and `input_fingerprint`. The manifest
 declares the version for its JSONL exports; JSONL files contain data rows only.
 Generated files may be deleted and rebuilt. Put corrections in `curation/`,
 never directly in generated output.
 
+## Human-maintained processing rules
+
+Every CLI build reads `curation/manual_rules.json`. Use `--manual-rules PATH`
+to choose another file. Its `_help` fields explain the editable settings.
+
+- `selection`: source-order rollback threshold and Japanese-style detection parameters.
+- `timing` and `alignment`: overrides for the corresponding dataclasses in
+  `src/subtitle_dataset/config.py`; `{}` uses their defaults. These parameters
+  are passed to the actual algorithms, not just stored as metadata.
+- `speaker_overrides`: path to reviewed speaker JSONL, relative to the rules file.
+- `speaker_labels`: path to the editable label inventory, relative to the rules file.
+- `characters`: path to the character catalog, relative to the rules file. Every
+  build and `--collect-speakers` run refreshes `episodes` from all mapped source
+  markers (including songs, standalone headers, and named sound annotations)
+  and line-specific overrides. These are positive presence clues, not a rule
+  that other characters cannot speak in that episode. Other authored character
+  fields are preserved. Do not edit the automatic `episodes` lists.
+- `entry_registry`: directory of permanent public UUID bindings, relative to the rules file.
+- `episodes`: per-episode, per-track manual run choices.
+
+Explicit `正文` sections are used when present. Otherwise the automatic choice
+is the run with the most candidate cues, with time span breaking ties. The
+catalog lists the 135 current reference episodes without main-section markers,
+including the 52 with multiple runs. It is an inventory of the current source
+files, not a list of reviewed corrections.
+
+For source-file mistakes, a track rule may include
+`"section_overrides": {"71": "main"}`. Keys are physical ASS source lines;
+the specified section starts there and lasts until the next section divider
+or override. Such rules require the exact `source_sha256`. Missing boundaries
+or changed source files fail rather than applying the rule to different data.
+Current reviewed exceptions are episode 104 line 67 (正文 in Effect), episode
+133 line 71 (missing 正文), and episode 167 line 192 (正文 mislabeled info).
+
+For example, find `episodes["0266"]["zh-fansub"]` and edit only its selection:
+
+```json
+"selection": {"runs": [2]}
+```
+
+`null` chooses automatically; `[2]` explicitly chooses run 2; `[1, 3]` keeps
+both runs. Run numbers start at 1 in source order. The accompanying
+`automatic_run` and `available_runs` are informational: changing their selected
+appearance does not select a run. Their cue counts, ASS source-line ranges,
+and millisecond intervals help identify the correct block.
+
+Manual run choices require the source SHA-256. If source bytes change, or the
+chosen run no longer matches its catalog boundaries, the build fails and asks
+for review. A normal build does not rewrite this human-maintained file. After
+source/selection-parameter changes, use the newly generated track artifact's
+`selection.runs` to review and update the catalog, omitting its `selected` field.
+
+Effective per-episode rules participate in build fingerprints; timing/alignment
+settings also participate in alignment fingerprints. Editing another episode's
+choice or a descriptive note does not invalidate this episode's cache. Selection
+is computed once per target and reused by the alignment stage.
+
 ## Generic records and stages
 
 `subtitle_dataset/models.py` defines frozen `Label`, `Line`, `Cue`, `Track`,
-`Alignment`, and timing records. Both SRT and ASS use the same `Cue`:
+and `Alignment`. Both SRT and ASS use the same `Cue`:
 
 ```json
 {
@@ -81,7 +191,7 @@ never directly in generated output.
     "raw": "ケツ毛ごと愛します",
     "label": null
   }],
-  "source": {"source_index": "5", "legacy_v2_id": "JP0005"}
+  "source": {"source_index": "5"}
 }
 ```
 
@@ -97,8 +207,9 @@ Stages are implemented in separate modules:
 2. `conventions.py`: Japanese CC interpretation and Chinese fansub selection
    return new records. Parser records are not mutated. Reader and interpreter
    registries are keyed by format and convention.
-3. `timing.py` / `alignment.py`: generic calibrated timing and dynamic
-   programming. The algorithm defaults match schema v2.
+3. `timing.py`: run ALASS on temporary SRT intervals, synchronizing the target
+   to the reference. Return comparison copies; retain original tracks.
+   `alignment.py`: choose cue groups using synchronized intervals and dynamic programming.
 4. `speakers.py`: standoff decisions and conservative speech units.
 5. `export.py`: join track text, decisions, and alignment links for the website.
 6. `cli.py`: build/cache orchestration and reference indexes.
@@ -109,8 +220,12 @@ The core `build_episode(episode, reference, targets, overrides)` API supports mu
 languages: each aligns independently to the same reference. Adding another
 language to corpus discovery/CLI configuration remains a separate small task.
 
-## IDs and migration
+## IDs
 
+- Public frontend entries have a UUID v4 in `uuid`. The existing `id` remains
+  an internal source-line reference. Bookmarks, annotations, and permanent URLs
+  should use `uuid`; translations and normalized artifacts still use source IDs
+  to trace evidence within a build.
 - Japanese cue IDs use the SRT's original numeric source index, not the number
   of cues parsed so far.
 - Line IDs use their first physical row inside the cue. Wrapped rows keep the
@@ -119,20 +234,140 @@ language to corpus discovery/CLI configuration remains a separate small task.
   Editing lines earlier in that raw file can change later ASS IDs.
 - Alignment IDs are hashes of the cue-ID groups, so unrelated insertions do
   not renumber every later link.
-- Source hashes and `legacy_v2_id` preserve migration evidence. V2 line IDs
-  such as `E0009-JP0005-L01` are accepted by the override loader and resolved
-  against the current source, with unknown/duplicate references rejected.
+- Source hashes identify the raw input revision. Overrides use current line
+  IDs, with unknown/duplicate references rejected.
 
 IDs remain stable when the referenced raw source positions remain stable.
 Changing the source cue numbering or rewrapping text can legitimately change
 IDs; inspect the build diff and use `expected_text` on curated decisions.
 
+## Persistent public UUIDs
+
+Publication assigns UUIDs once and stores each episode's bindings in
+`curation/entry_ids/NNNN.jsonl`. Every registry record contains `uuid`, `line_id`,
+and the expected Japanese `text`. Keeping the text allows a readable check that
+a source-position ID has not silently started identifying another line.
+
+The registry is authoritative data, not a disposable generated export. Commit
+and back it up. A clean rebuild into a new output directory uses the same
+registry and reuses the same UUIDs. Changing speakers, translations, or timing
+does not change entry UUIDs. Workers build episode artifacts; the parent process
+assigns identities under one registry lock, then publishes indexes and manifest.
+The lock uses POSIX file locking (macOS/Linux).
+
+If Japanese text changes at an existing ID, or IDs disappear while new IDs
+appear, publication stops for reconciliation. Edit the appropriate registry
+record's `line_id` and/or expected `text` while preserving `uuid` after confirming
+that it is the same entry. Do not generate replacement UUIDs for renamed entries.
+An intentional deletion alone retires a record by setting `line_id` to `null`;
+its UUID remains reserved. For a combined deletion/addition, explicitly retire
+the deleted record before retrying. Repeated dialogue is never merged by text.
+
+Existing published UUIDs cannot silently be regenerated if their registry is
+missing. Restore the registry first. If both the registry and all copies of the
+published data are deleted, the UUIDs cannot be recovered automatically.
+
+Every normal build publishes per-episode web `lines.jsonl`, UUID references in
+`character_index.jsonl` and `speaker_review.jsonl`, and a separate web manifest.
+UUID allocation happens only in the publisher. There is no old-format backfill
+command; the obsolete UUID migration script has been removed. A clean rebuild
+uses the saved UUID registry. Canonical episode files do not contain copies of
+the web lines or web-publication metadata.
+
+Verify a newly built dataset and its UUID bindings with:
+
+```bash
+PYTHONPATH=src python3 -m subtitle_dataset.validate data/dataset_v3 --web-output data/views/web --entry-registry curation/entry_ids
+```
+
+Validation rejects malformed/duplicate UUIDs, registry drift, and mismatched
+UUID references in indexes. A registry SHA-256 is recorded in each episode
+entry in the web manifest, and public identity changes participate in that
+manifest's fingerprint. The web manifest also records its source dataset's
+manifest hash, a character-presence snapshot, and hashes of its indexes.
+
 ## Speakers and utterances
 
 A track label preserves the original marker and explicit names. A label such
 as `新八・神楽` exposes both named speakers. A group such as `２人` is preserved
-verbatim; it is not resolved into guessed members. Aliases such as `妙` and
-`お妙` are also preserved until a curated alias registry exists.
+verbatim; it is not resolved into guessed members. These are source evidence,
+not canonical identities. Reviewed mappings come from `curation/speaker_labels.json`.
+
+Collect labels before building the dataset:
+
+```bash
+python3 scripts/build_subtitle_dataset.py --collect-speakers
+```
+
+This mode reads all discovered Japanese SRT sources, including song and
+annotation cues. It requires neither Chinese subtitles nor ALASS nor UUID
+registries, and does not change generated episode files.
+The resulting file contains one entry per source name (without its outer
+parentheses), with occurrence counts and up to two source examples per layout.
+Joint markers such as `銀時・月詠` or `銀時･月詠` contribute to the individual
+entries `銀時` and `月詠`; neither becomes a canonical name until manually reviewed.
+Examples and source tracks retain the complete original marker.
+
+```json
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "label": "お妙",
+      "type": null,
+      "speakers": [],
+      "occurrences": {"inline": 1, "standalone": 0},
+      "examples": []
+    }
+  ]
+}
+```
+
+Edit only `type` and `speakers`. `null` means unreviewed. A reviewed `speaker`
+requires one or more distinct canonical names, for example `"speakers": ["志村妙"]`.
+Map `妙` and `お妙` to the same canonical name to merge those aliases.
+An `annotation` may name the characters who produce a sound, for example
+`桂の笑い声` with `"speakers": ["桂"]`. This establishes presence, but never
+assigns dialogue from an annotation. A `group` may remain empty when its members
+are unknown. Both categories count as reviewed. Exact labels with readings,
+presentation prefixes, and group names are retained as separate review entries.
+Presentation prefixes apply to each member of a joint marker. Unspecified
+groups such as `２人` remain single review entries; no members are guessed.
+Re-collection refreshes counts/examples, preserves your classifications, and
+adds new labels as unreviewed. Labels absent from the current sources remain
+in the file with zero counts so earlier review work is not lost.
+Collection and builds print active-label totals, reviewed/unreviewed counts,
+and the number of unique canonical names mapped in active labels.
+
+After editing, run the usual episode/all build. Only reviewed names enter
+exported `speakers` arrays; missing/unreviewed labels remain unresolved.
+For joint markers, every member must have a reviewed nonempty canonical mapping
+before the line receives its complete speaker list. Repeated canonical names
+are deduplicated. A joint line remains one exported entry with one UUID; the
+character index contains one reference to that same entry per canonical speaker.
+Line-specific overrides take precedence and must use canonical names too.
+An annotation classification does not delete nonempty dialogue text.
+The generated web `characters.json` contains `count` and a sorted `characters`
+array. Each record has `name`, confirmed `line_count`, `episode_count`, confirmed
+`episodes`, and `marker_episodes`. The last field comes from
+`curation/characters.json`, restricted to episodes available in this web build.
+A character known only from annotations can therefore have zero confirmed
+lines while still appearing in the catalog. A shared line counts once for each
+named character; episode counts count distinct confirmed episodes. The web
+manifest exposes this path as `exports.character_catalog`.
+
+Each web line contains both `speakers` (confirmed canonical names) and
+`speaker_labels` (original source names split from its own inline marker).
+An unlabeled line has `speaker_labels: []`, even if a separate physical header
+occurs earlier in the cue. No header inheritance is introduced. Overrides only
+change canonical assignments; the original labels remain available.
+
+`speaker_index.json` contains a sorted `options` array of
+`{text, line_count, episodes}` and a total `count`. Its text options are the
+union of canonical names and original source labels. A selection matches a
+line if its text occurs in either array. A match counts once per UUID even
+when both arrays contain the same text. This index stores metadata and file
+locations through episode numbers, not duplicate dialogue text.
 
 `speakers.json` contains one decision per nonempty dialogue speech line:
 
@@ -140,7 +375,14 @@ verbatim; it is not resolved into guessed members. Aliases such as `妙` and
 {"line_id":"E0009:ja-cc:0005:L01","speakers":[],"source":"unresolved"}
 ```
 
-Unmarked cues do not inherit a speaker. Explicit labels use `source: cc_label`;
+Japanese CC labels follow physical-line layout after removing font tags and
+allowing a leading `♪`: a marker with text on the same line is interpreted as
+a speaker/group label; a marker alone is an `annotation`, even when dialogue
+follows on the next physical line. That following text stays unresolved.
+Names are not classified as sound effects by substring matching. Raw text is
+preserved, and `♪` still classifies the cue as song.
+
+Unmarked cues do not inherit a speaker. Reviewed labels use `source: label_registry`;
 confirmed overrides use `source: override` and retain the entire review record.
 The original label in the track file remains visible even when overridden.
 Pure sound-effect cues and empty annotation lines are excluded from speech
@@ -157,12 +399,12 @@ with reviewed spans while preserving the underlying track IDs and evidence.
 Example reviewed override:
 
 ```json
-{"line_id":"E0009:ja-cc:0005:L01","speakers":["妙"],"method":"manual","expected_text":"ケツ毛ごと愛します"}
+{"line_id":"E0009:ja-cc:0005:L01","speakers":["志村妙"],"method":"manual","expected_text":"ケツ毛ごと愛します"}
 ```
 
-Store it in `curation/speaker_overrides.jsonl`, then rebuild episode 9. Existing
-v2 `{line_id, character, method}` rows are also supported with
-`--speaker-overrides dataset/speaker_overrides.jsonl`. `speakers: []` can
+Store it in the speaker JSONL referenced by `manual_rules.json`, then rebuild
+episode 9. Records use `line_id` and a `speakers` array; there is no separate
+CLI override path. `speakers: []` can
 explicitly clear an incorrect source label. Unknown lines, duplicate resolved
 IDs, non-speech targets, and mismatched `expected_text` values fail validation.
 No LLM is called automatically. A future LLM can propose these same records;

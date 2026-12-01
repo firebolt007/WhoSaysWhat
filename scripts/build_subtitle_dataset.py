@@ -5,31 +5,40 @@ import argparse
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
-def parse_args() -> argparse.Namespace:
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    selection = parser.add_mutually_exclusive_group(required=True)
+    selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--episode", type=int, help="overall episode number")
     selection.add_argument("--all", action="store_true", help="all configured reference episodes")
-    parser.add_argument("--schema-version", type=int, choices=(2, 3), default=3)
-    parser.add_argument("--japanese-dir", type=Path, default=Path("gintama_cc"))
-    parser.add_argument("--chinese-dir", type=Path, default=Path("gintama_subt"))
-    parser.add_argument("--corpus-config", type=Path, default=Path("corpus_config.json"))
-    parser.add_argument("--output", type=Path, help="default: dataset_v3 for v3; dataset for v2")
-    parser.add_argument("--speaker-overrides", type=Path,
-                        help="default: curation/speaker_overrides.jsonl for v3; OUTPUT/speaker_overrides.jsonl for v2")
+    selection.add_argument("--collect-speakers", action="store_true",
+                           help="refresh the editable label inventory from all Japanese sources only")
+    parser.add_argument("--update-speakers", action="store_true",
+                        help="update speakers and web views from saved tracks; optionally select --episode")
+    parser.add_argument("--japanese-dir", type=Path, default=ROOT / "data/raw/gintama_cc")
+    parser.add_argument("--chinese-dir", type=Path, default=ROOT / "data/raw/gintama_subt")
+    parser.add_argument("--corpus-config", type=Path, default=ROOT / "corpus_config.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "data/dataset_v3")
+    parser.add_argument("--web-output", type=Path, default=ROOT / "data/views/web",
+                        help="separate directory for generated website views")
+    parser.add_argument("--manual-rules", type=Path, default=ROOT / "curation/manual_rules.json",
+                        help="v3 selection, timing, alignment, and speaker correction settings")
     parser.add_argument("--jobs", type=int, default=1, help="parallel v3 episode builds")
     parser.add_argument("--force", action="store_true", help="rebuild unchanged v3 episodes")
-    return parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.update_speakers and args.collect_speakers:
+        parser.error("--update-speakers cannot be combined with --collect-speakers")
+    if not (args.update_speakers or args.collect_speakers or args.all or args.episode is not None):
+        parser.error("choose --episode, --all, --collect-speakers, or --update-speakers")
+    return args
 
 
 def main() -> int:
     args = parse_args()
     try:
-        if args.schema_version == 2:
-            from scripts.legacy.build_subtitle_dataset_v2 import main as run_v2
-            args.output = args.output or Path("dataset")
-            return run_v2(args)
         from subtitle_dataset.cli import run
         return run(args)
     except (OSError, ValueError, RuntimeError) as error:

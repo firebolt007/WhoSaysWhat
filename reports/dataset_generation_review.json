@@ -1,0 +1,78 @@
+{
+  "validation": {
+    "aligned": 105157,
+    "episodes": 328,
+    "spoken_lines": 132184,
+    "parse_issues": 4,
+    "public_entries": 132184,
+    "canonical_characters": 4,
+    "character_references": 1246,
+    "unresolved_lines": 130940,
+    "alignment_review": 540,
+    "speaker_options": 1356
+  },
+  "tests_passed": 33,
+  "speaker_labels_sha256": "21962abd50d806de849035ff39c8ba064b1185ed30abe73dbf583c83d32982ef",
+  "character_presence": [
+    {
+      "name": "冲田",
+      "episode_count": 1
+    },
+    {
+      "name": "坂本",
+      "episode_count": 1
+    },
+    {
+      "name": "桂",
+      "episode_count": 118
+    },
+    {
+      "name": "高杉",
+      "episode_count": 36
+    }
+  ],
+  "manual_section_corrections": {
+    "104": 67,
+    "133": 71,
+    "167": 192
+  },
+  "raw_parse_issues": [
+    {
+      "episode": 52,
+      "track_id": "zh-fansub",
+      "cue_id": "E0052:zh-fansub:000371",
+      "issue": "malformed_fields"
+    },
+    {
+      "episode": 134,
+      "track_id": "zh-fansub",
+      "cue_id": "E0134:zh-fansub:000277",
+      "issue": "end_before_start"
+    },
+    {
+      "episode": 138,
+      "track_id": "zh-fansub",
+      "cue_id": "E0138:zh-fansub:000028",
+      "issue": "end_before_start"
+    },
+    {
+      "episode": 172,
+      "track_id": "zh-fansub",
+      "cue_id": "E0172:zh-fansub:000462",
+      "issue": "end_before_start"
+    }
+  ],
+  "known_limitations": [
+    "Unresolved speakers remain unresolved; no inheritance or LLM guesses.",
+    "Timing-only alignment does not verify translation meaning.",
+    "59 text-reviewed alignment groups include one known timing-only mismatch in episode 304."
+  ],
+  "removed_outputs": [
+    "data/dataset_v3/export/lines.jsonl",
+    "data/dataset_v3/episodes/*/lines.jsonl"
+  ],
+  "new_web_root": "data/views/web",
+  "status": "complete",
+  "site_build": "passed",
+  "packaged_web_files_checked": 334
+}

@@ -12,8 +12,10 @@ readers and convention interpreters, language-independent alignment, normalized
 tracks/alignment/speaker artifacts, conservative speech units, a website JSONL
 export, input fingerprints, incremental reuse, and artifact validation.
 
-The v3 outputs live in `dataset_v3/`. `dataset/` retains the schema-v2 comparison
-data. The CLI defaults to v3; use `--schema-version 2` explicitly for v2.
+The outputs live in `data/dataset_v3/`. ALASS now synchronizes targets onto the
+reference timeline; dynamic programming chooses cue groups. The custom timing
+algorithm and obsolete v2 builder/comparison paths have been removed. The
+remaining review notes below describe the historical refactoring rationale.
 
 ## Review comparison
 

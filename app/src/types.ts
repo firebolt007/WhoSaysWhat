@@ -1,6 +1,8 @@
-// The schema-v3 fields used by this frontend. These describe downloaded data;
+// The web/1 fields used by this frontend. These describe downloaded data;
 // TypeScript does not validate JSON at runtime.
 export interface Manifest {
+  schema: "web/1";
+  identity: { schema: "entry_ids/1"; field: "uuid" };
   episodes: {
     episode: number;
     netflix_episode: string;
@@ -15,9 +17,11 @@ export interface Manifest {
 
 export interface SubtitleLine {
   id: string;
+  uuid: string;
   start_ms: number;
   text: string;
   speakers: string[];
+  speaker_labels: string[];
   translations?: {
     zh?: {
       text: string;

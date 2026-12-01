@@ -40,7 +40,7 @@ def read_srt(path: Path, namespace: str) -> tuple[Cue, ...]:
             tuple(Line(f"{cue_id}:L{index:02d}", text, text) for index, text in enumerate(lines[2:], 1)),
             source={
                 "source_index": source_index, "settings": match[3].strip(),
-                "raw": "\n".join(lines[2:]), "legacy_v2_id": f"JP{len(cues) + 1:04d}",
+                "raw": "\n".join(lines[2:]),
             },
         ))
     return tuple(cues)
@@ -50,7 +50,6 @@ def read_ass(path: Path, namespace: str) -> tuple[Cue, ...]:
     cues = []
     fields = []
     in_events = False
-    legacy_count = 0
     for line_number, raw in enumerate(read_text(path).splitlines(), 1):
         stripped = raw.strip()
         if stripped.startswith("["):
@@ -97,10 +96,6 @@ def read_ass(path: Path, namespace: str) -> tuple[Cue, ...]:
         if end < start:
             source["parse_issue"] = "end_before_start"
         text = source["text"]
-        visible = re.sub(r"\{[^}]*}", "", text).strip()
-        if event_type.casefold() == "dialogue" and visible and end > start:
-            legacy_count += 1
-            source["legacy_v2_id"] = f"ZH{legacy_count:04d}"
         cue_id = f"{namespace}:{line_number:06d}"
         cues.append(Cue(cue_id, start, end, (Line(f"{cue_id}:L01", text, text),), source=source))
     return tuple(cues)
