@@ -1,5 +1,36 @@
 # Subtitle dataset schema v3
 
+## Stage commands
+
+Use `python3 scripts/subtitle_dataset.py COMMAND` (or add `--help` to a command):
+
+| Command | Input | Result |
+| --- | --- | --- |
+| `build --episode 17` / `build --all` | Raw subtitles and curation | Save processed episodes, then export web data |
+| `update [--episode 17]` | Saved tracks and speaker curation | Rewrite speaker decisions, utterances and episode metadata, then export; preserve tracks and alignments |
+| `export` | Saved dataset, UUID registry and character catalog | Regenerate all web files; preserve processed artifacts and UUID bindings |
+| `collect-speakers` | Japanese subtitle sources | Refresh editable label inventory and character presence |
+| `validate` | Saved dataset, web files and UUID registry | Verify consistency without changing data |
+
+`update` currently applies speaker curation; it does not rerun parsing, timing
+or alignment. Without `--episode`, it updates all saved episodes. `--episode`
+and `--all` select scope for `build`/`update`; `--jobs` belongs only to `build`.
+Export never applies unapplied edits in speaker labels or overrides. Run `update`
+first to incorporate those corrections. The character catalog is read as-is.
+
+The CLI parses commands and coordinates their handlers in `cli.py`; no separate
+workflow module is needed. `pipeline.py` calculates episode results.
+`export.py` owns web publication. Shared saved-file helpers live in `io.py`.
+The processing workflow writes `data/dataset_v3/manifest.json` before export;
+the exporter reads that saved snapshot, verifies summary/artifact checksums,
+and writes only the web view and its manifest. UUID allocation still uses the
+existing persistent registry, so a first build can register new source lines.
+Exporting an unchanged saved dataset keeps existing UUIDs and file contents.
+
+The previous `build_subtitle_dataset.py` script and mode flags were removed.
+Existing historical update records are preserved; new `update` records use
+`operation: update`. Routine build/export commands do not append speaker changes.
+
 Schema v3 separates subtitle evidence, timing matches, speaker decisions, and
 the joined data needed by the frontend. `data/dataset_v3/` holds canonical
 processing artifacts; `data/views/web/` holds generated frontend views (`web/1`).
@@ -12,12 +43,12 @@ macOS). Synchronization requires `alass-cli`; there is no alternate timing
 algorithm or silent fallback.
 
 ```bash
-python3 scripts/build_subtitle_dataset.py --all --jobs 4
-PYTHONPATH=src python3 -m subtitle_dataset.validate data/dataset_v3 --web-output data/views/web --entry-registry curation/entry_ids
+python3 scripts/subtitle_dataset.py build --all --jobs 4
+python3 scripts/subtitle_dataset.py validate
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-`--episode 9` builds one episode. `--output` chooses the canonical dataset
+`build --episode 9` builds one episode. `--output` chooses the canonical dataset
 directory; `--web-output` independently chooses the web views directory. They
 must be separate directories, neither nested inside the other. The publisher
 reads saved canonical artifacts to regenerate all currently built episodes'
@@ -26,18 +57,18 @@ web views. There is no global combined copy of `lines.jsonl`.
 For speaker curation changes, use:
 
 ```bash
-python3 scripts/build_subtitle_dataset.py --update-speakers
-python3 scripts/build_subtitle_dataset.py --update-speakers --episode 9
+python3 scripts/subtitle_dataset.py update
+python3 scripts/subtitle_dataset.py update --episode 9
 ```
 
 Without `--episode`, this updates every episode already saved in the selected
-dataset directory; `--all --update-speakers` is equivalent. It applies the current
+dataset directory; `update --all` is equivalent. It applies the current
 label mappings and line overrides, updates speech units and speaker counts, then
 refreshes character presence and all website views and indexes. It does not read
 raw subtitles, discover source files, call ALASS, or redo cue selection/alignment.
 Missing or modified saved artifacts are rejected before any episode is updated;
 run a normal build to repair them. Invalid selected overrides also fail before
-episode writes. `--collect-speakers` cannot be combined with this mode.
+episode writes. `collect-speakers` is a separate command.
 
 Tracks and alignment files retain their bytes and original build fingerprints.
 Updated speaker artifacts and episode summaries receive a new fingerprint from
@@ -138,7 +169,7 @@ to choose another file. Its `_help` fields explain the editable settings.
 - `speaker_overrides`: path to reviewed speaker JSONL, relative to the rules file.
 - `speaker_labels`: path to the editable label inventory, relative to the rules file.
 - `characters`: path to the character catalog, relative to the rules file. Every
-  build and `--collect-speakers` run refreshes `episodes` from all mapped source
+  build and `collect-speakers` run refreshes `episodes` from all mapped source
   markers (including songs, standalone headers, and named sound annotations)
   and line-specific overrides. These are positive presence clues, not a rule
   that other characters cannot speak in that episode. Other authored character
@@ -286,7 +317,7 @@ the web lines or web-publication metadata.
 Verify a newly built dataset and its UUID bindings with:
 
 ```bash
-PYTHONPATH=src python3 -m subtitle_dataset.validate data/dataset_v3 --web-output data/views/web --entry-registry curation/entry_ids
+python3 scripts/subtitle_dataset.py validate
 ```
 
 Validation rejects malformed/duplicate UUIDs, registry drift, and mismatched
@@ -305,7 +336,7 @@ not canonical identities. Reviewed mappings come from `curation/speaker_labels.j
 Collect labels before building the dataset:
 
 ```bash
-python3 scripts/build_subtitle_dataset.py --collect-speakers
+python3 scripts/subtitle_dataset.py collect-speakers
 ```
 
 This mode reads all discovered Japanese SRT sources, including song and
@@ -451,7 +482,7 @@ assignment, while `alignment_id` refers to its enclosing cue-group link.
 The existing `confidence` remains the parent group's timing agreement score,
 not confidence in the finer assignment or its meaning. No new JSONL fields or
 extra dataset files are required. The exporter only renders saved assignments.
-Existing episodes require a normal rebuild before speaker-only updates.
+Existing episodes require a normal rebuild before running `update`.
 
 The ASS Name field (often `NTP`) stays in format metadata and is never used as
 a character. Inline Japanese pronunciation readings remain in text; stripping

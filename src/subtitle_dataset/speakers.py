@@ -40,7 +40,7 @@ def load_speaker_labels(path: Path, *, missing_ok: bool = False) -> dict[str, di
     if not path.exists() and missing_ok:
         return {}
     if not path.exists():
-        raise ValueError(f"{path}: collect labels first with --collect-speakers")
+        raise ValueError(f"{path}: collect labels first with the collect-speakers command")
     raw = json.loads(path.read_text(encoding="utf-8"))
     if (not isinstance(raw, dict) or set(raw) != {"schema_version", "labels"}
             or raw["schema_version"] != 1 or not isinstance(raw["labels"], list)):

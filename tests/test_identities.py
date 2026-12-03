@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from uuid import uuid4
 
-from subtitle_dataset.cli import publish_dataset, read_episode_summaries
+from subtitle_dataset.cli import save_dataset_manifest
+from subtitle_dataset.export import export_web_dataset
 from subtitle_dataset.identities import EntryRegistry, canonical_uuid
 from subtitle_dataset.io import file_digest, read_jsonl, write_json, write_jsonl
 from subtitle_dataset.models import Cue, Label, Line, Track
@@ -98,13 +99,13 @@ class PublicIdentityTests(unittest.TestCase):
             write_json(episode_dir / "episode.json", summary)
             with EntryRegistry(ids) as registry:
                 registry.check_published(web, [])
-                publish_dataset(output, web, [summary], registry, {"characters": []})
+                save_dataset_manifest(output)
+                export_web_dataset(output, web, registry, {"characters": []})
                 lines_path = web / "episodes/0009/lines.jsonl"
                 first = lines_path.read_bytes()
-                entries = read_episode_summaries(output)
                 manifest = json.loads((web / "manifest.json").read_text())
                 registry.check_published(web, manifest["episodes"])
-                publish_dataset(output, web, entries, registry, {"characters": []})
+                export_web_dataset(output, web, registry, {"characters": []})
                 self.assertEqual(first, lines_path.read_bytes())
             manifest = json.loads((web / "manifest.json").read_text())
             self.assertEqual(2, manifest["counts"]["public_entries"])

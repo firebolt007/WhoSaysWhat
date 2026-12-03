@@ -1,8 +1,11 @@
 """Evidence retention, stable IDs, synchronization coverage, and build caching."""
 
 import json
+import io
+import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from unittest.mock import patch
@@ -15,7 +18,8 @@ from subtitle_dataset.parsers import read_ass, read_srt
 from subtitle_dataset.pipeline import REFERENCE, TARGET, build_episode, load_track, select_track, split_combined_track
 from subtitle_dataset.rules import load_manual_rules
 from subtitle_dataset.speakers import load_overrides, speaker_decisions
-from subtitle_dataset.cli import _episode
+from subtitle_dataset.cli import build_episode_files, parse_args, run
+from subtitle_dataset.validate import validate
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +122,23 @@ class CorpusBuildTests(unittest.TestCase):
         cls.japanese = discover_japanese(ROOT / "data/raw/gintama_cc", corpus)
         cls.chinese = discover_chinese(ROOT / "data/raw/gintama_subt", corpus)
 
+    def test_build_command_saves_processing_stage_then_exports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            curation = root / "curation"
+            curation.mkdir()
+            for name in ("manual_rules.json", "speaker_labels.json", "speaker_overrides.jsonl", "characters.json"):
+                shutil.copy2(ROOT / "curation" / name, curation / name)
+            output, web = root / "dataset", root / "web"
+            args = parse_args(["build", "--episode", "17", "--output", str(output), "--web-output", str(web),
+                               "--manual-rules", str(curation / "manual_rules.json")])
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(0, run(args))
+            self.assertEqual(1, validate(output, web, curation / "entry_ids")["episodes"])
+            rows = {row["id"]: row for row in map(json.loads, (web / "episodes/0017/lines.jsonl").read_text().splitlines())}
+            self.assertEqual("你是谁", rows["E0017:ja-cc:0003:L01"]["translations"]["zh"]["text"])
+            self.assertEqual("哼哼 假发", rows["E0017:ja-cc:0003:L02"]["translations"]["zh"]["text"])
+
     def test_manual_section_boundaries_recover_main_dialogue(self):
         corpus = load_corpus_config(ROOT / "corpus_config.json")
         manual = load_manual_rules(ROOT / "curation/manual_rules.json", corpus.expected_episodes)
@@ -135,16 +156,16 @@ class CorpusBuildTests(unittest.TestCase):
     def test_cached_build_and_override_reuse_alignment(self):
         with tempfile.TemporaryDirectory() as folder:
             job = (9, *self.japanese[9], self.chinese[9], Path(folder), {}, {"code_sha256": "test"}, False)
-            first, cached = _episode(job)
+            first, cached = build_episode_files(job)
             self.assertFalse(cached)
             with patch("subtitle_dataset.cli.build_episode", side_effect=AssertionError("unexpected rebuild")):
-                second, cached = _episode(job)
+                second, cached = build_episode_files(job)
             self.assertTrue(cached)
             self.assertEqual(first, second)
             updated = list(job)
             updated[5] = {"E0009:ja-cc:0005:L01": {"speakers": ["妙"], "method": "manual"}}
             with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("unnecessary realignment")):
-                third, cached = _episode(tuple(updated))
+                third, cached = build_episode_files(tuple(updated))
             self.assertFalse(cached)
             self.assertNotEqual(first["input_fingerprint"], third["input_fingerprint"])
             path = Path(folder) / "episodes/0009"
@@ -163,14 +184,14 @@ class CorpusBuildTests(unittest.TestCase):
                 marked["label"]["raw"]: {"type": "speaker", "speakers": ["Canonical name"]},
             }}
             with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("unnecessary realignment")):
-                fourth, cached = _episode(tuple(updated))
+                fourth, cached = build_episode_files(tuple(updated))
             self.assertFalse(cached)
             self.assertNotEqual(third["input_fingerprint"], fourth["input_fingerprint"])
             rows = episode_web_lines(path, fourth)
             self.assertEqual(["Canonical name"], next(row for row in rows if row["id"] == marked["id"])["speakers"])
             updated[6]["speaker_labels"]["Label absent from this episode"] = {"type": "annotation", "speakers": []}
             with patch("subtitle_dataset.cli.build_episode", side_effect=AssertionError("unrelated label triggered rebuild")):
-                fifth, cached = _episode(tuple(updated))
+                fifth, cached = build_episode_files(tuple(updated))
             self.assertTrue(cached)
             self.assertEqual(fourth, fifth)
 
@@ -203,9 +224,9 @@ class CorpusBuildTests(unittest.TestCase):
         rule = load_manual_rules(ROOT / "curation/manual_rules.json", corpus.expected_episodes)["episodes"][17]
         with tempfile.TemporaryDirectory() as folder:
             job = (17, *self.japanese[17], self.chinese[17], Path(folder), {}, {}, False)
-            _episode(job)  # Existing cached alignment without exclusions.
+            build_episode_files(job)  # Existing cached alignment without exclusions.
             revised = (*job[:6], {"selection_rules": rule}, False)
-            summary, cached = _episode(revised)
+            summary, cached = build_episode_files(revised)
             self.assertFalse(cached)
             root = Path(folder) / "episodes/0017"
             target = json.loads((root / "tracks/zh-fansub.json").read_text())
@@ -227,11 +248,11 @@ class CorpusBuildTests(unittest.TestCase):
                 self.assertEqual("line", translation["scope"])
                 self.assertEqual([], translation["shared_with"])
             with patch("subtitle_dataset.cli.build_episode", side_effect=AssertionError("unnecessary rebuild")):
-                self.assertTrue(_episode(revised)[1])
+                self.assertTrue(build_episode_files(revised)[1])
             for field, message in (("source_sha256", "source changed"), ("reference_sha256", "reference changed")):
                 changed = {"zh-fansub": {**rule["zh-fansub"], field: "0" * 64}}
                 with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
-                    _episode((*job[:6], {"selection_rules": changed}, False))
+                    build_episode_files((*job[:6], {"selection_rules": changed}, False))
 
 
 if __name__ == "__main__":

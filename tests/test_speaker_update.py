@@ -1,6 +1,5 @@
 """Speaker-only updates use saved evidence and preserve alignment and public IDs."""
 
-import importlib.util
 import io
 import json
 import tempfile
@@ -10,18 +9,13 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from subtitle_dataset.cli import envelope, publish_dataset, run
+from subtitle_dataset.cli import parse_args, run, save_dataset_manifest
+from subtitle_dataset.export import export_web_dataset
 from subtitle_dataset.identities import EntryRegistry
-from subtitle_dataset.io import digest, file_digest, read_jsonl, write_json, write_jsonl
+from subtitle_dataset.io import digest, envelope, file_digest, read_jsonl, write_json, write_jsonl
 from subtitle_dataset.models import Cue, Label, Line, Track
 from subtitle_dataset.speakers import refresh_characters, speaker_decisions, subtitle_utterances
 from subtitle_dataset.validate import validate
-
-
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("build_subtitle_dataset", ROOT / "scripts/build_subtitle_dataset.py")
-script = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(script)
 
 
 class SpeakerUpdateTests(unittest.TestCase):
@@ -107,11 +101,15 @@ class SpeakerUpdateTests(unittest.TestCase):
             sources[episode] = (entry["netflix_episode"], root / "tracks/ja-cc.json")
         characters = refresh_characters(sources, labels, {}, self.characters, saved_tracks=True)
         with EntryRegistry(self.ids) as registry:
-            publish_dataset(self.output, self.web, entries, registry, characters)
+            save_dataset_manifest(self.output)
+            export_web_dataset(self.output, self.web, registry, characters)
 
-    def args(self, *extra):
-        return script.parse_args(["--update-speakers", "--output", str(self.output), "--web-output", str(self.web),
-            "--manual-rules", str(self.rules), "--corpus-config", str(self.corpus), "--update-log", str(self.history), *extra])
+    def args(self, *extra, command="update"):
+        options = [command, "--output", str(self.output), "--web-output", str(self.web),
+                   "--manual-rules", str(self.rules), "--corpus-config", str(self.corpus)]
+        if command == "update":
+            options.extend(["--update-log", str(self.history)])
+        return parse_args([*options, *extra])
 
     def update(self, *extra):
         with ExitStack() as stack:
@@ -188,7 +186,8 @@ class SpeakerUpdateTests(unittest.TestCase):
         entries = [summary if row["episode"] == 9 else row for row in dataset_manifest["episodes"]]
         characters = json.loads(self.characters.read_text())
         with EntryRegistry(self.ids) as registry:
-            publish_dataset(self.output, self.web, entries, registry, characters)
+            save_dataset_manifest(self.output)
+            export_web_dataset(self.output, self.web, registry, characters)
         with self.assertRaisesRegex(ValueError, "missing or duplicated line/target assignment"):
             validate(self.output, self.web, self.ids)
 
@@ -202,6 +201,47 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual([], rows[1]["speakers"])
         self.assertEqual("unresolved", rows[1]["speaker_source"])
         validate(self.output, self.web, self.ids)
+
+    def test_export_uses_saved_results_without_processing_or_applying_new_curation(self):
+        before = self.snapshot()
+        catalog = self.characters.read_bytes()
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:9999:L01", "speakers": ["高杉"]}])
+        with ExitStack() as stack:
+            for name in ("load_track", "build_episode", "discover_japanese", "discover_chinese", "alass_identity",
+                         "speaker_decisions", "subtitle_utterances", "refresh_characters", "load_speaker_labels", "load_overrides"):
+                stack.enter_context(patch("subtitle_dataset.cli." + name, side_effect=AssertionError("processing called: " + name)))
+            stack.enter_context(redirect_stdout(io.StringIO()))
+            self.assertEqual(0, run(self.args(command="export")))
+            self.assertEqual(0, run(self.args(command="export")))
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(catalog, self.characters.read_bytes())
+        self.assertFalse(self.history.exists())
+        validate(self.output, self.web, self.ids)
+
+    def test_export_preflight_rejects_modified_artifact_before_any_writes(self):
+        (self.output / "episodes/0010/speakers.json").write_text("{}\n")
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "saved artifacts missing or modified"):
+            run(self.args(command="export"))
+        self.assertEqual(before, self.snapshot())
+
+    def test_export_rejects_stale_processing_manifest(self):
+        path = self.output / "episodes/0010/episode.json"
+        entry = json.loads(path.read_text())
+        entry["counts"]["spoken_lines"] = 999
+        write_json(path, entry)
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "summaries differ"):
+            run(self.args(command="export"))
+        self.assertEqual(before, self.snapshot())
+
+    def test_validation_is_an_independent_command(self):
+        args = parse_args(["validate", "--output", str(self.output), "--web-output", str(self.web),
+                           "--entry-registry", str(self.ids)])
+        before = self.snapshot()
+        with patch("subtitle_dataset.cli._configuration", side_effect=AssertionError("processing config loaded")), redirect_stdout(io.StringIO()):
+            self.assertEqual(0, run(args))
+        self.assertEqual(before, self.snapshot())
 
     def test_preflight_rejects_bad_later_override_without_partial_writes(self):
         for bad in ({"line_id": "E0010:ja-cc:9999:L01", "speakers": ["高杉"]},
@@ -227,7 +267,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         first_bytes = self.history.read_bytes()
         record = read_jsonl(self.history)[0]
         self.assertEqual("success", record["result"])
-        self.assertEqual("update-speakers", record["operation"])
+        self.assertEqual("update", record["operation"])
         self.assertEqual(0, datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00")).utcoffset().total_seconds())
         self.assertEqual([{"line_id": key,
             "before": {"speakers": [], "source": "unresolved"},
@@ -276,13 +316,19 @@ class SpeakerUpdateTests(unittest.TestCase):
 
     def test_publication_failure_is_not_logged_as_success(self):
         write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
-        with patch("subtitle_dataset.cli.publish_dataset", side_effect=RuntimeError("simulated publication failure")):
+        with patch("subtitle_dataset.cli.export_web_dataset", side_effect=RuntimeError("simulated publication failure")):
             with self.assertRaisesRegex(RuntimeError, "publication failure"):
                 self.update()
         record = read_jsonl(self.history)[0]
         self.assertEqual("failure", record["result"])
         self.assertEqual(1, len(record["changes"]))
         self.assertIn("publication failure", record["error"])
+        # Processing finished: export alone repairs web publication, without
+        # rerunning the update or changing its failure audit record.
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(0, run(self.args(command="export")))
+        self.assertEqual(1, len(read_jsonl(self.history)))
+        validate(self.output, self.web, self.ids)
 
     def test_log_write_failure_preserves_original_update_error(self):
         write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"], "expected_text": "wrong"}])
@@ -313,9 +359,10 @@ class SpeakerUpdateTests(unittest.TestCase):
     def test_missing_saved_episode_and_cli_selection(self):
         with self.assertRaisesRegex(ValueError, "no saved episode"):
             self.update("--episode", "11")
-        self.assertTrue(script.parse_args(["--update-speakers"]).update_speakers)
-        self.assertTrue(script.parse_args(["--all"]).all)
+        self.assertEqual("update", parse_args(["update"]).command)
+        self.assertTrue(parse_args(["build", "--all"]).all)
         with redirect_stderr(io.StringIO()):
-            for argv in ([], ["--collect-speakers", "--update-speakers"]):
+            for argv in ([], ["--update-speakers"], ["--all"], ["build"], ["update", "--jobs", "2"],
+                         ["export", "--episode", "9"], ["collect-speakers", "--update-speakers"]):
                 with self.subTest(argv=argv), self.assertRaises(SystemExit):
-                    script.parse_args(argv)
+                    parse_args(argv)

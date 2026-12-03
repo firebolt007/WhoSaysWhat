@@ -1,11 +1,10 @@
 """Validate saved tracks, ALASS corrections, decisions, and joined exports.
 
-Usage: PYTHONPATH=src python3 -m subtitle_dataset.validate data/dataset_v3 --web-output data/views/web
+Usage: python3 scripts/subtitle_dataset.py validate
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 from collections import Counter
 from pathlib import Path
@@ -242,16 +241,3 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                  unresolved_lines=len(unresolved), alignment_review=len(review), speaker_options=len(option_counts))
     require(manifest["counts"] == {key: stats[key] for key in manifest["counts"]}, "web manifest count drift")
     return dict(stats)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--web-output", type=Path, default=Path("data/views/web"))
-    parser.add_argument("--entry-registry", type=Path, help="also verify bindings against the persistent UUID registry")
-    args = parser.parse_args()
-    print(json.dumps(validate(args.output, args.web_output, args.entry_registry), indent=2))
-
-
-if __name__ == "__main__":
-    main()

@@ -4,8 +4,8 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .identities import canonical_uuid
-from .io import read_jsonl, write_json, write_jsonl
+from .identities import EntryRegistry, canonical_uuid
+from .io import digest, file_digest, load_saved_dataset, read_jsonl, write_json, write_jsonl
 from .models import Track
 from .speakers import speaker_label_keys
 
@@ -112,3 +112,55 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
     return {"public_entries": len(seen_uuids), "canonical_characters": len(names),
             "character_references": len(character_refs), "unresolved_lines": len(speaker_review),
             "alignment_review": len(alignment_review), "speaker_options": len(name_counts)}
+
+
+def check_output(output: Path, web_output: Path, registry: EntryRegistry) -> None:
+    # An explicit path containing the v2 export is an accidental destructive migration.
+    if (output / "episodes").exists() and list((output / "episodes").glob("*.json")):
+        raise ValueError(f"{output} contains v2 episode files; choose a separate v3 output directory")
+    if (output.resolve() == web_output.resolve() or output.resolve() in web_output.resolve().parents
+            or web_output.resolve() in output.resolve().parents):
+        raise ValueError("canonical dataset and web views must use separate directories")
+    web_manifest_path = web_output / "manifest.json"
+    published_entries = []
+    if web_manifest_path.exists():
+        web_manifest = json.loads(web_manifest_path.read_text(encoding="utf-8"))
+        if web_manifest.get("schema") != "web/1":
+            raise ValueError("web output contains an unsupported manifest schema")
+        published_entries = web_manifest["episodes"]
+    registry.check_published(web_output, published_entries)
+
+
+def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, characters: dict) -> dict:
+    """Publish one web row copy, derived only from saved canonical artifacts."""
+    check_output(output, web_output, registry)
+    entries = load_saved_dataset(output)
+    web_entries = []
+    for entry in entries:
+        root = output / "episodes" / f"{entry['episode']:04d}"
+        rows = episode_web_lines(root, entry)
+        public_rows = registry.assign(entry["episode"], rows)
+        name = f"episodes/{entry['episode']:04d}/lines.jsonl"
+        write_jsonl(web_output / name, public_rows)
+        web_entries.append({
+            **{key: entry[key] for key in ("episode", "netflix_episode", "input_fingerprint", "counts")},
+            "lines": name, "sha256": file_digest(web_output / name),
+            "public_ids": {"schema": "entry_ids/1",
+                           "registry_sha256": file_digest(registry.directory / f"{entry['episode']:04d}.jsonl")},
+        })
+    indexes = rebuild_indexes(output, web_output, entries, characters)
+    exports = {"characters": "character_index.jsonl", "character_catalog": "characters.json",
+               "speaker_options": "speaker_index.json",
+               "speaker_review": "speaker_review.jsonl", "alignment_review": "alignment_review.jsonl"}
+    manifest = {
+        "schema": "web/1", "schema_version": 1,
+        "input_fingerprint": digest([web_entries, characters]),
+        "dataset_sha256": file_digest(output / "manifest.json"),
+        "character_presence": characters,
+        "identity": {"schema": "entry_ids/1", "field": "uuid"},
+        "episodes": web_entries, "exports": exports,
+        "artifacts": {name: file_digest(web_output / name) for name in exports.values()},
+        "counts": indexes,
+    }
+    write_json(web_output / "manifest.json", manifest)
+    return indexes

@@ -1,7 +1,8 @@
-"""Build/cache episode artifacts and publish joined JSONL views."""
+"""Command dispatch and coordination of saved dataset stages."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -12,18 +13,31 @@ from pathlib import Path
 
 from .config import AlignmentConfig, SelectionConfig, TimingConfig
 from .corpus import discover_chinese, discover_japanese, load_corpus_config
-from .export import episode_web_lines, rebuild_indexes
-from .io import append_jsonl, code_digest, digest, file_digest, write_json, write_jsonl
+from .export import check_output, export_web_dataset
 from .identities import EntryRegistry
+from .io import append_jsonl, artifacts_intact, code_digest, digest, envelope, file_digest, load_saved_dataset, read_episode_summaries, write_json
 from .models import Track
 from .pipeline import REFERENCE, TARGET, build_episode, load_track, split_combined_track
-from .speakers import collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
 from .rules import load_manual_rules
+from .speakers import collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
 from .timing import alass_identity
+from .validate import validate
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
-def envelope(schema: str, fingerprint: str, **values) -> dict:
-    return {"schema": schema + "/3", "schema_version": 3, "input_fingerprint": fingerprint, **values}
+def _configuration(args) -> tuple:
+    corpus = load_corpus_config(args.corpus_config)
+    return corpus, load_manual_rules(args.manual_rules, corpus.expected_episodes)
+
+
+def save_dataset_manifest(output: Path) -> list[dict]:
+    """Finish the processing stage before any web files are exported."""
+    entries = read_episode_summaries(output)
+    write_json(output / "manifest.json", envelope(
+        "dataset", digest([entry["input_fingerprint"] for entry in entries]), episodes=entries,
+    ))
+    return entries
 
 
 def _dialogue_labels(reference: Track, labels: dict[str, dict]) -> dict[str, dict]:
@@ -36,16 +50,8 @@ def _dialogue_labels(reference: Track, labels: dict[str, dict]) -> dict[str, dic
             for marker, row in labels.items() if marker in used}
 
 
-def _artifacts_intact(root: Path, summary: dict) -> bool:
-    return bool(summary.get("artifacts")) and all(
-        (root / name).is_file() and file_digest(root / name) == checksum
-        for name, checksum in summary.get("artifacts", {}).items()
-    )
-
-
-def _episode(job: tuple) -> tuple[dict, bool]:
+def build_episode_files(job: tuple) -> tuple[dict, bool]:
     episode, netflix, reference_path, target_source, output, overrides, base_inputs, force = job
-    # get the input fingerprint and the path
     reference_hash = file_digest(reference_path)
     target_hash = file_digest(target_source.path)
     timing_config = TimingConfig(**base_inputs.get("timing_config", {}))
@@ -72,7 +78,7 @@ def _episode(job: tuple) -> tuple[dict, bool]:
     alignment_cache = {}
     if not force and summary_path.exists():
         existing = json.loads(summary_path.read_text(encoding="utf-8"))
-        intact = _artifacts_intact(episode_dir, existing)
+        intact = artifacts_intact(episode_dir, existing)
         if existing.get("input_fingerprint") == fingerprint and intact:
             return existing, True
         if intact:
@@ -136,107 +142,6 @@ def _episode(job: tuple) -> tuple[dict, bool]:
     return summary, False
 
 
-def read_episode_summaries(output: Path) -> list[dict]:
-    entries = []
-    for path in sorted((output / "episodes").glob("*/episode.json")):
-        entry = json.loads(path.read_text(encoding="utf-8"))
-        if entry.get("schema") != "episode/3":
-            raise ValueError(f"mixed schemas in {path}")
-        entries.append(entry)
-    return entries
-
-
-def publish_dataset(output: Path, web_output: Path, entries: list[dict],
-                    registry: EntryRegistry, characters: dict) -> dict:
-    """Publish one web row copy, derived only from saved canonical artifacts."""
-    dataset_manifest = envelope("dataset", digest([entry["input_fingerprint"] for entry in entries]),
-                                episodes=entries)
-    web_entries = []
-    for entry in entries:
-        root = output / "episodes" / f"{entry['episode']:04d}"
-        rows = episode_web_lines(root, entry)
-        public_rows = registry.assign(entry["episode"], rows)
-        name = f"episodes/{entry['episode']:04d}/lines.jsonl"
-        write_jsonl(web_output / name, public_rows)
-        web_entries.append({
-            **{key: entry[key] for key in ("episode", "netflix_episode", "input_fingerprint", "counts")},
-            "lines": name, "sha256": file_digest(web_output / name),
-            "public_ids": {"schema": "entry_ids/1",
-                           "registry_sha256": file_digest(registry.directory / f"{entry['episode']:04d}.jsonl")},
-        })
-    indexes = rebuild_indexes(output, web_output, entries, characters)
-    write_json(output / "manifest.json", dataset_manifest)
-    exports = {"characters": "character_index.jsonl", "character_catalog": "characters.json",
-               "speaker_options": "speaker_index.json",
-               "speaker_review": "speaker_review.jsonl", "alignment_review": "alignment_review.jsonl"}
-    manifest = {
-        "schema": "web/1", "schema_version": 1,
-        "input_fingerprint": digest([web_entries, characters]),
-        "dataset_sha256": file_digest(output / "manifest.json"),
-        "character_presence": characters,
-        "identity": {"schema": "entry_ids/1", "field": "uuid"},
-        "episodes": web_entries, "exports": exports,
-        "artifacts": {name: file_digest(web_output / name) for name in exports.values()},
-        "counts": indexes,
-    }
-    write_json(web_output / "manifest.json", manifest)
-    return indexes
-
-
-def run(args) -> int:
-    if not args.update_speakers:
-        return _run_command(args)
-    record = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-              "operation": "update-speakers", "changes": []}
-    try:
-        result = _run_command(args, record["changes"])
-    except Exception as error:
-        record.update(result="failure", error=str(error))
-        try:
-            append_jsonl(args.update_log, record)
-        except OSError as log_error:
-            print(f"could not write update history: {log_error}", file=sys.stderr)
-        raise
-    record["result"] = "success"
-    append_jsonl(args.update_log, record)
-    return result
-
-
-def _run_command(args, changes: list[dict] | None = None) -> int:
-    corpus = load_corpus_config(args.corpus_config)
-    manual = load_manual_rules(args.manual_rules, corpus.expected_episodes)
-    if args.collect_speakers:
-        sources = discover_japanese(args.japanese_dir, corpus)
-        progress = collect_speaker_labels(
-            sources, manual["speaker_labels_path"],
-        )
-        refresh_characters(sources, load_speaker_labels(manual["speaker_labels_path"]),
-                           load_overrides(manual["speaker_overrides_path"]), manual["characters_path"])
-        print(json.dumps({"file": str(manual["speaker_labels_path"]), **progress}, ensure_ascii=False, indent=2))
-        return 0
-    with EntryRegistry(manual["entry_registry_path"]) as registry:
-        if args.update_speakers:
-            return _update_speakers(args, corpus, manual, registry, changes)
-        return _run(args, corpus, manual, registry)
-
-
-def _check_output(output: Path, web_output: Path, registry: EntryRegistry) -> None:
-    # An explicit path containing the v2 export is an accidental destructive migration.
-    if (output / "episodes").exists() and list((output / "episodes").glob("*.json")):
-        raise ValueError(f"{output} contains v2 episode files; choose a separate v3 output directory")
-    if (output.resolve() == web_output.resolve() or output.resolve() in web_output.resolve().parents
-            or web_output.resolve() in output.resolve().parents):
-        raise ValueError("canonical dataset and web views must use separate directories")
-    web_manifest_path = web_output / "manifest.json"
-    published_entries = []
-    if web_manifest_path.exists():
-        web_manifest = json.loads(web_manifest_path.read_text(encoding="utf-8"))
-        if web_manifest.get("schema") != "web/1":
-            raise ValueError("web output contains an unsupported manifest schema")
-        published_entries = web_manifest["episodes"]
-    registry.check_published(web_output, published_entries)
-
-
 def _group_overrides(overrides: dict[str, dict], expected_episodes: set[int]) -> dict[int, dict]:
     grouped = {}
     for line_id, row in overrides.items():
@@ -254,119 +159,220 @@ def _speaker_state(decision: dict) -> dict:
     return state
 
 
-def _update_speakers(args, corpus, manual: dict, registry: EntryRegistry, changes: list[dict]) -> int:
-    """Reapply curation to saved evidence, without raw parsing or alignment."""
-    output = args.output or Path("data/dataset_v3")
-    _check_output(output, args.web_output, registry)
-    entries = read_episode_summaries(output)
-    if not entries:
-        raise ValueError("no saved v3 episodes; build the dataset before --update-speakers")
-    built = {entry["episode"] for entry in entries}
-    if built - corpus.expected_episodes:
-        raise ValueError("saved episodes do not match the corpus configuration")
-    requested = built if args.episode is None else {args.episode}
-    if requested - built:
-        raise ValueError(f"no saved episode {args.episode}; build it before --update-speakers")
-    overrides = load_overrides(manual["speaker_overrides_path"])
-    grouped = _group_overrides(overrides, corpus.expected_episodes)
-    labels = load_speaker_labels(manual["speaker_labels_path"])
-    speaker_code = code_digest()
-    sources, updates = {}, []
-    # Preflight every saved artifact and every requested override before writes.
-    for entry in entries:
-        episode = entry["episode"]
-        root = output / "episodes" / f"{episode:04d}"
-        required = {"speakers.json", "utterances.json", f"tracks/{entry['reference_track']}.json"}
-        required.update(f"tracks/{target}.json" for target in entry["target_tracks"])
-        required.update(f"align/{entry['reference_track']}__{target}.json" for target in entry["target_tracks"])
-        if not required <= entry.get("artifacts", {}).keys() or not _artifacts_intact(root, entry):
-            raise ValueError(f"episode {episode}: saved artifacts missing or modified; run a normal build first")
-        path = root / f"tracks/{entry['reference_track']}.json"
-        sources[episode] = (entry["netflix_episode"], path)
-        reference = Track.from_dict(json.loads(path.read_text(encoding="utf-8"))["track"])
-        spoken = {line.id: line.text for cue in reference.cues if cue.kind == "dialogue"
-                  for line in cue.lines if line.text}
-        registered = {row["line_id"]: row["text"] for row in registry.records.get(episode, [])
-                      if row["line_id"] is not None}
-        if spoken != registered:
-            raise ValueError(f"episode {episode}: saved UUID bindings do not match the track; restore the registry or run a normal build")
-        if episode not in requested:
-            continue
-        inputs = {**entry["inputs"], "speaker_labels": _dialogue_labels(reference, labels),
-                  "overrides": grouped.get(episode, {}), "speaker_code_sha256": speaker_code}
-        fingerprint = digest(inputs)
-        if not args.force and entry["input_fingerprint"] == fingerprint:
-            continue
-        decisions = speaker_decisions(reference, inputs["overrides"], inputs["speaker_labels"])
-        previous = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
-        before = {row["line_id"]: _speaker_state(row) for row in previous}
-        after = {row["line_id"]: _speaker_state(row) for row in decisions}
-        line_changes = [{"line_id": key, "before": before.get(key), "after": after.get(key)}
-                        for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)]
-        updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions), line_changes))
-    for entry, inputs, fingerprint, decisions, utterances, line_changes in updates:
-        root = output / "episodes" / f"{entry['episode']:04d}"
-        artifacts = dict(entry["artifacts"])
-        for name, value in (
-            ("speakers.json", envelope("speakers", fingerprint, episode=entry["episode"], decisions=decisions)),
-            ("utterances.json", envelope("utterances", fingerprint, episode=entry["episode"],
-                                         segmentation="subtitle_speech_units", utterances=utterances)),
-        ):
-            write_json(root / name, value)
-            if name == "speakers.json":
-                # Count only completed writes, even if a later artifact or
-                # website publication fails.
-                changes.extend(line_changes)
-            artifacts[name] = file_digest(root / name)
-        updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
-                   "counts": {**entry["counts"], "spoken_lines": len(decisions),
-                              "resolved_speaker_lines": sum(bool(row["speakers"]) for row in decisions),
-                              "unresolved_speaker_lines": sum(not row["speakers"] for row in decisions)}}
-        write_json(root / "episode.json", updated)
-        print(f"episode {entry['episode']}: speakers updated", flush=True)
-    saved_overrides = {key: row for key, row in overrides.items() if int(key[1:5]) in built}
-    characters = refresh_characters(sources, labels, saved_overrides, manual["characters_path"], saved_tracks=True)
-    indexes = publish_dataset(output, args.web_output, read_episode_summaries(output), registry, characters)
-    print(f"speakers complete: {len(updates)} updated, {len(requested) - len(updates)} cached; {indexes}", flush=True)
-    return 0
+def update_dataset(args, changes: list[dict]) -> int:
+    """Apply speaker curation to saved tracks; rewrite decisions, utterances and
+    episode metadata, then export web views. Preserve tracks and alignments.
+    """
+    corpus, manual = _configuration(args)
+    with EntryRegistry(manual["entry_registry_path"]) as registry:
+        output = args.output
+        check_output(output, args.web_output, registry)
+        entries = load_saved_dataset(output)
+        built = {entry["episode"] for entry in entries}
+        if built - corpus.expected_episodes:
+            raise ValueError("saved episodes do not match the corpus configuration")
+        requested = built if args.episode is None else {args.episode}
+        if requested - built:
+            raise ValueError(f"no saved episode {args.episode}; run build before update")
+        overrides = load_overrides(manual["speaker_overrides_path"])
+        grouped = _group_overrides(overrides, corpus.expected_episodes)
+        labels = load_speaker_labels(manual["speaker_labels_path"])
+        speaker_code = code_digest()
+        sources, updates = {}, []
+        # Preflight every saved artifact and every requested override before writes.
+        for entry in entries:
+            episode = entry["episode"]
+            root = output / "episodes" / f"{episode:04d}"
+            path = root / f"tracks/{entry['reference_track']}.json"
+            sources[episode] = (entry["netflix_episode"], path)
+            reference = Track.from_dict(json.loads(path.read_text(encoding="utf-8"))["track"])
+            spoken = {line.id: line.text for cue in reference.cues if cue.kind == "dialogue"
+                      for line in cue.lines if line.text}
+            registered = {row["line_id"]: row["text"] for row in registry.records.get(episode, [])
+                          if row["line_id"] is not None}
+            if spoken != registered:
+                raise ValueError(f"episode {episode}: saved UUID bindings do not match the track; restore the registry or run a normal build")
+            if episode not in requested:
+                continue
+            inputs = {**entry["inputs"], "speaker_labels": _dialogue_labels(reference, labels),
+                      "overrides": grouped.get(episode, {}), "speaker_code_sha256": speaker_code}
+            fingerprint = digest(inputs)
+            if not args.force and entry["input_fingerprint"] == fingerprint:
+                continue
+            decisions = speaker_decisions(reference, inputs["overrides"], inputs["speaker_labels"])
+            previous = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
+            before = {row["line_id"]: _speaker_state(row) for row in previous}
+            after = {row["line_id"]: _speaker_state(row) for row in decisions}
+            line_changes = [{"line_id": key, "before": before.get(key), "after": after.get(key)}
+                            for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)]
+            updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions), line_changes))
+        for entry, inputs, fingerprint, decisions, utterances, line_changes in updates:
+            root = output / "episodes" / f"{entry['episode']:04d}"
+            artifacts = dict(entry["artifacts"])
+            for name, value in (
+                ("speakers.json", envelope("speakers", fingerprint, episode=entry["episode"], decisions=decisions)),
+                ("utterances.json", envelope("utterances", fingerprint, episode=entry["episode"],
+                                             segmentation="subtitle_speech_units", utterances=utterances)),
+            ):
+                write_json(root / name, value)
+                if name == "speakers.json":
+                    # Count only completed writes, even if a later artifact or
+                    # website publication fails.
+                    changes.extend(line_changes)
+                artifacts[name] = file_digest(root / name)
+            updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
+                       "counts": {**entry["counts"], "spoken_lines": len(decisions),
+                                  "resolved_speaker_lines": sum(bool(row["speakers"]) for row in decisions),
+                                  "unresolved_speaker_lines": sum(not row["speakers"] for row in decisions)}}
+            write_json(root / "episode.json", updated)
+            print(f"episode {entry['episode']}: speakers updated", flush=True)
+        saved_overrides = {key: row for key, row in overrides.items() if int(key[1:5]) in built}
+        characters = refresh_characters(sources, labels, saved_overrides, manual["characters_path"], saved_tracks=True)
+        save_dataset_manifest(output)
+        indexes = export_web_dataset(output, args.web_output, registry, characters)
+        print(f"speakers complete: {len(updates)} updated, {len(requested) - len(updates)} cached; {indexes}", flush=True)
+        return 0
 
 
-def _run(args, corpus, manual: dict, registry: EntryRegistry) -> int:
-    output = args.output or Path("data/dataset_v3")
-    _check_output(output, args.web_output, registry)
-    reference_sources = discover_japanese(args.japanese_dir, corpus)
-    target_sources = discover_chinese(args.chinese_dir, corpus)
-    requested = sorted(corpus.expected_episodes) if args.all else [args.episode]
-    for episode in requested:
-        if episode not in reference_sources or episode not in target_sources:
-            raise ValueError(f"episode {episode}: both configured source tracks are required")
-    overrides = load_overrides(manual["speaker_overrides_path"])
-    labels = load_speaker_labels(manual["speaker_labels_path"])
-    print("speaker labels: " + json.dumps(speaker_label_progress(labels), ensure_ascii=False), flush=True)
-    grouped = _group_overrides(overrides, corpus.expected_episodes)
-    characters = refresh_characters(reference_sources, labels, overrides, manual["characters_path"])
-    base_inputs = {
-        "code_sha256": code_digest(), "corpus_config_sha256": file_digest(args.corpus_config),
-        "speaker_labels": {marker: {"type": row["type"], "speakers": row["speakers"]} for marker, row in labels.items()},
-        **{key: manual[key] for key in ("selection_config", "timing_config", "alignment_config")},
-    }
-    jobs = [(
-        episode, *reference_sources[episode], target_sources[episode], output,
-        grouped.get(episode, {}), {**base_inputs, "selection_rules": manual["episodes"].get(episode, {})}, args.force,
-    ) for episode in requested]
-    if args.jobs < 1:
-        raise ValueError("--jobs must be positive")
-    if args.jobs == 1:
-        results = map(_episode, jobs)
-        for entry, cached in results:
-            print(f"episode {entry['episode']}: {'cached' if cached else 'built'}, {entry['counts'].get('aligned', 0)} aligned", flush=True)
-    else:
-        with ProcessPoolExecutor(max_workers=args.jobs) as executor:
-            futures = [executor.submit(_episode, job) for job in jobs]
-            for future in as_completed(futures):
-                entry, cached = future.result()
+def build_dataset(args) -> int:
+    """Process raw subtitle episodes, save dataset_v3, then export web views."""
+    corpus, manual = _configuration(args)
+    with EntryRegistry(manual["entry_registry_path"]) as registry:
+        output = args.output
+        check_output(output, args.web_output, registry)
+        reference_sources = discover_japanese(args.japanese_dir, corpus)
+        target_sources = discover_chinese(args.chinese_dir, corpus)
+        requested = sorted(corpus.expected_episodes) if args.all else [args.episode]
+        for episode in requested:
+            if episode not in reference_sources or episode not in target_sources:
+                raise ValueError(f"episode {episode}: both configured source tracks are required")
+        overrides = load_overrides(manual["speaker_overrides_path"])
+        labels = load_speaker_labels(manual["speaker_labels_path"])
+        print("speaker labels: " + json.dumps(speaker_label_progress(labels), ensure_ascii=False), flush=True)
+        grouped = _group_overrides(overrides, corpus.expected_episodes)
+        characters = refresh_characters(reference_sources, labels, overrides, manual["characters_path"])
+        base_inputs = {
+            "code_sha256": code_digest(), "corpus_config_sha256": file_digest(args.corpus_config),
+            "speaker_labels": {marker: {"type": row["type"], "speakers": row["speakers"]} for marker, row in labels.items()},
+            **{key: manual[key] for key in ("selection_config", "timing_config", "alignment_config")},
+        }
+        jobs = [(
+            episode, *reference_sources[episode], target_sources[episode], output,
+            grouped.get(episode, {}), {**base_inputs, "selection_rules": manual["episodes"].get(episode, {})}, args.force,
+        ) for episode in requested]
+        if args.jobs < 1:
+            raise ValueError("--jobs must be positive")
+        if args.jobs == 1:
+            results = map(build_episode_files, jobs)
+            for entry, cached in results:
                 print(f"episode {entry['episode']}: {'cached' if cached else 'built'}, {entry['counts'].get('aligned', 0)} aligned", flush=True)
-    entries = read_episode_summaries(output)
-    indexes = publish_dataset(output, args.web_output, entries, registry, characters)
-    print(f"v3 complete: {len(entries)} episodes; {indexes}", flush=True)
+        else:
+            with ProcessPoolExecutor(max_workers=args.jobs) as executor:
+                futures = [executor.submit(build_episode_files, job) for job in jobs]
+                for future in as_completed(futures):
+                    entry, cached = future.result()
+                    print(f"episode {entry['episode']}: {'cached' if cached else 'built'}, {entry['counts'].get('aligned', 0)} aligned", flush=True)
+        entries = save_dataset_manifest(output)
+        indexes = export_web_dataset(output, args.web_output, registry, characters)
+        print(f"v3 complete: {len(entries)} episodes; {indexes}", flush=True)
+        return 0
+
+
+def collect_labels(args) -> int:
+    """Refresh the editable speaker-label inventory and character presence."""
+    corpus, manual = _configuration(args)
+    sources = discover_japanese(args.japanese_dir, corpus)
+    progress = collect_speaker_labels(sources, manual["speaker_labels_path"])
+    refresh_characters(sources, load_speaker_labels(manual["speaker_labels_path"]),
+                       load_overrides(manual["speaker_overrides_path"]), manual["characters_path"])
+    print(json.dumps({"file": str(manual["speaker_labels_path"]), **progress}, ensure_ascii=False, indent=2))
     return 0
+
+
+def export_dataset(args) -> int:
+    """Export saved decisions as-is; do not apply fresh speaker corrections."""
+    _, manual = _configuration(args)
+    characters = json.loads(manual["characters_path"].read_text(encoding="utf-8"))
+    if not isinstance(characters, dict) or not isinstance(characters.get("characters"), list):
+        raise ValueError(f"{manual['characters_path']}: expected a character catalog")
+    with EntryRegistry(manual["entry_registry_path"]) as registry:
+        counts = export_web_dataset(args.output, args.web_output, registry, characters)
+    print(f"export complete: {counts}", flush=True)
+    return 0
+
+
+def validate_dataset(args) -> int:
+    """Verify saved dataset, browser data and UUID bindings without writes."""
+    print(json.dumps(validate(args.output, args.web_output, args.entry_registry), indent=2))
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    configuration = argparse.ArgumentParser(add_help=False)
+    configuration.add_argument("--corpus-config", type=Path, default=ROOT / "corpus_config.json")
+    configuration.add_argument("--manual-rules", type=Path, default=ROOT / "curation/manual_rules.json")
+    outputs = argparse.ArgumentParser(add_help=False)
+    outputs.add_argument("--output", type=Path, default=ROOT / "data/dataset_v3", help="saved processing dataset")
+    outputs.add_argument("--web-output", type=Path, default=ROOT / "data/views/web", help="generated browser data")
+
+    build = commands.add_parser("build", parents=[configuration, outputs], description=build_dataset.__doc__,
+                                help="process raw subtitles, save episodes, then export web data")
+    build.set_defaults(handler=build_dataset)
+    build.add_argument("--japanese-dir", type=Path, default=ROOT / "data/raw/gintama_cc")
+    build.add_argument("--chinese-dir", type=Path, default=ROOT / "data/raw/gintama_subt")
+    build.add_argument("--jobs", type=int, default=1, help="parallel episode builds")
+    update = commands.add_parser("update", parents=[configuration, outputs], description=update_dataset.__doc__,
+                                 help="apply speaker curation to saved tracks, update utterances, then export; preserve alignment")
+    update.set_defaults(handler=update_dataset)
+    update.add_argument("--update-log", type=Path, default=ROOT / "reports/dataset_updates.jsonl",
+                        help="append timestamp and changed line IDs to this history")
+    for command in (build, update):
+        scope = command.add_mutually_exclusive_group(required=command is build)
+        scope.add_argument("--episode", type=int, help="overall episode number")
+        scope.add_argument("--all", action="store_true", help="all source episodes (build) or saved episodes (update)")
+        command.add_argument("--force", action="store_true", help="ignore unchanged-input caches")
+
+    export = commands.add_parser("export", parents=[configuration, outputs], description=export_dataset.__doc__,
+                                 help="regenerate web files from saved results; no raw subtitles or ALASS")
+    export.set_defaults(handler=export_dataset)
+    collect = commands.add_parser("collect-speakers", parents=[configuration], description=collect_labels.__doc__,
+                                  help="refresh editable label inventory and character presence from Japanese sources")
+    collect.add_argument("--japanese-dir", type=Path, default=ROOT / "data/raw/gintama_cc")
+    collect.set_defaults(handler=collect_labels)
+    check = commands.add_parser("validate", parents=[outputs], description=validate_dataset.__doc__,
+                                help="verify saved dataset, web data and UUID bindings")
+    check.add_argument("--entry-registry", type=Path, default=ROOT / "curation/entry_ids")
+    check.set_defaults(handler=validate_dataset)
+    return parser.parse_args(argv)
+
+
+def run(args) -> int:
+    """Dispatch one operation; updates retain their existing audit behavior."""
+    if args.command != "update":
+        return args.handler(args)
+    record = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+              "operation": "update", "changes": []}
+    try:
+        result = args.handler(args, record["changes"])
+    except Exception as error:
+        record.update(result="failure", error=str(error))
+        try:
+            append_jsonl(args.update_log, record)
+        except OSError as log_error:
+            print(f"could not write update history: {log_error}", file=sys.stderr)
+        raise
+    record["result"] = "success"
+    append_jsonl(args.update_log, record)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        return run(args)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
