@@ -448,6 +448,10 @@ class ReaderApp {
         name,
         () => {
           collection.display[key] = !collection.display[key];
+          toggle.setAttribute(
+            "aria-checked",
+            String(collection.display[key]),
+          );
           this.persist();
           this.render();
         },
@@ -1556,7 +1560,7 @@ class ReaderApp {
       row.append(gutter);
       this.bindReorder(row, line.id);
     }
-    const avatar = this.avatar(
+    let avatar = this.avatar(
       line,
       () => this.emotionMenu(avatar, [line.id]),
       true,
@@ -1577,7 +1581,14 @@ class ReaderApp {
       speaker.onchange = () => {
         original.speaker = speaker.value;
         this.persist();
-        this.render();
+        const nextAvatar = this.avatar(
+          this.line(line.id),
+          () => this.emotionMenu(avatar, [line.id]),
+          true,
+        );
+
+        avatar.replaceWith(nextAvatar);
+        avatar = nextAvatar;
       };
       const source = element("select");
       source.setAttribute("aria-label", "自写台词来源");
