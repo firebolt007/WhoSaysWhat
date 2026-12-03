@@ -55,6 +55,8 @@ def _episode(job: tuple) -> tuple[dict, bool]:
             raise ValueError(f"episode {episode}: unknown target track {track_id}")
         if rule["source_sha256"] != target_hash:
             raise ValueError(f"episode {episode}: source changed; review manual selection rules")
+        if rule.get("reference_sha256", reference_hash) != reference_hash:
+            raise ValueError(f"episode {episode}: reference changed; review manual selection rules")
     reference = load_track(reference_path, episode, REFERENCE)
     inputs = {
         **base_inputs, "episode": episode, "netflix_episode": netflix,

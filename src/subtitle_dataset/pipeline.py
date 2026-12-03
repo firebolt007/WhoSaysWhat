@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from .alignment import align_dialogue, alignment_confidence
+from .alignment import align_dialogue, alignment_confidence, assign_translation_lines
 from .config import (
     DEFAULT_ALIGNMENT_CONFIG, DEFAULT_SELECTION_CONFIG, DEFAULT_TIMING_CONFIG,
     AlignmentConfig, SelectionConfig, TimingConfig,
@@ -57,11 +57,30 @@ def select_track(
     track: Track, config: SelectionConfig = DEFAULT_SELECTION_CONFIG, rule: dict | None = None,
 ) -> TrackSelection:
     if track.convention == "zh_fansub":
-        return select_target_dialogue(track.cues, config, rule)
-    if rule:
-        raise ValueError(f"manual run selection is unsupported for {track.convention}")
-    # Generic tracks use every nonempty, positive-duration dialogue interval.
-    return TrackSelection(eligible_reference(track))
+        selection = select_target_dialogue(track.cues, config, rule)
+    else:
+        if rule:
+            raise ValueError(f"manual selection is unsupported for {track.convention}")
+        # Generic tracks use every nonempty, positive-duration dialogue interval.
+        selection = TrackSelection(eligible_reference(track))
+    ranges = (rule or {}).get("exclude_cue_ranges", [])
+    if not ranges:
+        return selection
+    # Ranges use raw source order, not selected timestamp order. Keep raw cues.
+    positions = {cue.id: index for index, cue in enumerate(track.cues)}
+    selected_ids = {cue.id for cue in selection.cues}
+    excluded = set()
+    for span in ranges:
+        first, last = span["first"], span["last"]
+        if first not in selected_ids or last not in selected_ids:
+            raise ValueError(f"exclusion endpoints must be selected dialogue cues: {first}..{last}")
+        if positions[first] > positions[last]:
+            raise ValueError(f"exclusion range is reversed in source order: {first}..{last}")
+        excluded.update(cue.id for cue in track.cues[positions[first]:positions[last] + 1])
+    return replace(
+        selection, cues=tuple(cue for cue in selection.cues if cue.id not in excluded),
+        excluded_cue_ids=tuple(cue.id for cue in selection.cues if cue.id in excluded),
+    )
 
 
 def split_combined_track(
@@ -102,7 +121,8 @@ def alignment_input_fingerprint(
 ) -> str:
     directory = Path(__file__).parent
     return digest({
-        "reference": [(cue.id, cue.start_ms, cue.end_ms) for cue in eligible_reference(reference)],
+        "reference": [(cue.id, cue.start_ms, cue.end_ms, [line.id for line in cue.lines if line.text])
+                      for cue in eligible_reference(reference)],
         "target": [(cue.id, cue.start_ms, cue.end_ms) for cue in selection.cues],
         "timing_config": asdict(timing_config),
         "alignment_config": asdict(alignment_config),
@@ -128,6 +148,7 @@ def alignment_artifact(
             "id": link_id, "reference": ref_ids, "target": target_ids,
             "status": "aligned" if ref_ids and target_ids else "reference_only" if ref_ids else "target_only",
             "confidence": alignment_confidence(match), "cost": round(match.cost, 3),
+            "line_assignments": assign_translation_lines(match.reference, match.target),
         })
     return {
         "schema": "alignment/3", "reference_track": reference.id, "target_track": target.id,
@@ -174,6 +195,7 @@ def build_episode(
             "excluded_decorative_count": selection.excluded_decorative_count,
             "method": selection.method,
             "runs": list(selection.runs),
+            "excluded_cue_ids": list(selection.excluded_cue_ids),
         }
     decisions = speaker_decisions(reference, overrides, speaker_labels)
     return {

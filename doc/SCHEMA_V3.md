@@ -428,12 +428,30 @@ their own source timeline; v3 does not invent Japanese times for them.
 The frontend export uses reference cue times for every Japanese speech line.
 When a cue contains several speakers, each line retains that enclosing cue's
 interval; the pipeline does not fabricate more precise per-speaker timestamps.
-Translation objects include `scope: alignment_group`, a confidence value,
-target cue IDs, alignment ID, and `shared_with` line IDs. If one Chinese event
-covers multiple Japanese lines or speakers, it is exported as a shared group
-translation. It is not asserted to be the exact translation of each sub-line.
-The frontend can fetch the normalized alignment when it needs to present the
-entire group together.
+Each alignment link stores `line_assignments`: groups of Japanese line IDs
+(`reference`), Chinese cue IDs (`target`), and a `method`. Unmatched links have
+an empty list. Assignments cover every nonempty reference line and every target
+cue in the link exactly once. They reference existing content without splitting
+Chinese text or duplicating raw subtitles.
+
+One Japanese line receives the component's Chinese cues (`direct`). Multiple
+reference cues can be separated into connected components using positive
+overlap with corrected target times; independent assignments then use `timing`.
+Equal counts of lines and sequential, nonoverlapping cues can be paired by
+order (`ordered`). This is a deterministic heuristic, not semantic verification.
+Ambiguous components retain the whole translation (`shared`), including cases
+where one Chinese cue covers several Japanese lines. Japanese lines inside one
+cue have no independent timestamps, so those times are never invented.
+
+Translation objects retain their existing fields. `scope: line` means the target
+cues are assigned to that line alone, with `shared_with: []`.
+`scope: alignment_group` means a shared translation; `shared_with` lists the
+other lines in the assignment. `cue_ids` lists only the Chinese cues in that
+assignment, while `alignment_id` refers to its enclosing cue-group link.
+The existing `confidence` remains the parent group's timing agreement score,
+not confidence in the finer assignment or its meaning. No new JSONL fields or
+extra dataset files are required. The exporter only renders saved assignments.
+Existing episodes require a normal rebuild before speaker-only updates.
 
 The ASS Name field (often `NTP`) stays in format metadata and is never used as
 a character. Inline Japanese pronunciation readings remain in text; stripping

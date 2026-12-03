@@ -12,25 +12,24 @@ from .speakers import speaker_label_keys
 
 def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignments: list[dict], decisions: list[dict]) -> list[dict]:
     decisions_by_line = {row["line_id"]: row for row in decisions}
-    ref_cues = {cue.id: cue for cue in reference.cues}
     translations = {}
     for target, artifact in zip(targets, alignments, strict=True):
         target_cues = {cue.id: cue for cue in target.cues}
         for link in artifact["links"]:
             if link["status"] != "aligned":
                 continue
-            shared_lines = [
-                line.id for cue_id in link["reference"] for line in ref_cues[cue_id].lines
-                if line.id in decisions_by_line
-            ]
-            text = "\n".join(target_cues[cue_id].text for cue_id in link["target"])
-            for line_id in shared_lines:
-                translations.setdefault(line_id, {})[target.language] = {
-                    "text": text, "track_id": target.id, "cue_ids": link["target"],
-                    "alignment_id": link["id"], "confidence": link["confidence"],
-                    "scope": "alignment_group",
-                    "shared_with": [item for item in shared_lines if item != line_id],
-                }
+            if not link.get("line_assignments"):
+                raise ValueError(f"alignment {link['id']}: missing line assignments; rebuild the dataset")
+            for assignment in link["line_assignments"]:
+                shared_lines = assignment["reference"]
+                text = "\n".join(target_cues[cue_id].text for cue_id in assignment["target"])
+                for line_id in shared_lines:
+                    translations.setdefault(line_id, {})[target.language] = {
+                        "text": text, "track_id": target.id, "cue_ids": assignment["target"],
+                        "alignment_id": link["id"], "confidence": link["confidence"],
+                        "scope": "line" if len(shared_lines) == 1 else "alignment_group",
+                        "shared_with": [item for item in shared_lines if item != line_id],
+                    }
     rows = []
     for cue in reference.cues:
         for line in cue.lines:

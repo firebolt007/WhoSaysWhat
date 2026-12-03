@@ -13,6 +13,58 @@ def interval(items: Sequence[Cue]) -> tuple[int, int]:
     return min(item.start_ms for item in items), max(item.end_ms for item in items)
 
 
+def assign_translation_lines(reference: Sequence[Cue], target: Sequence[Cue]) -> list[dict]:
+    """Refine a cue group without splitting text or inventing line timestamps.
+
+    Timing separates disconnected overlap components. Equal counts of
+    sequential dialogue lines/cues are paired by order (a recorded heuristic).
+    All other multi-line components keep a shared translation.
+    """
+    line_ids = [line.id for cue in reference for line in cue.lines if line.text]
+    target_ids = [cue.id for cue in target]
+    if not line_ids or not target_ids:
+        return []
+    if len(line_ids) == 1:
+        return [{"reference": line_ids, "target": target_ids, "method": "direct"}]
+    shared = [{"reference": line_ids, "target": target_ids, "method": "shared"}]
+    if len(target_ids) == 1:
+        return shared
+    if len(reference) > 1:
+        # Connect only intervals with positive overlap, on the corrected clock.
+        neighbors = {index: set() for index in range(len(reference) + len(target))}
+        for i, ref in enumerate(reference):
+            for j, cue in enumerate(target, len(reference)):
+                if max(ref.start_ms, cue.start_ms) < min(ref.end_ms, cue.end_ms):
+                    neighbors[i].add(j)
+                    neighbors[j].add(i)
+        pending = set(neighbors)
+        components = []
+        while pending:
+            component, stack = set(), [min(pending)]
+            while stack:
+                node = stack.pop()
+                if node not in component:
+                    component.add(node)
+                    stack.extend(neighbors[node] - component)
+            pending.difference_update(component)
+            refs = [cue for i, cue in enumerate(reference) if i in component]
+            targets = [cue for j, cue in enumerate(target, len(reference)) if j in component]
+            components.append((refs, targets))
+        if any(not refs or not targets for refs, targets in components):
+            return shared
+        if len(components) > 1:
+            assignments = []
+            for refs, targets in components:
+                for assignment in assign_translation_lines(refs, targets):
+                    assignments.append({**assignment, "method": "timing" if assignment["method"] == "direct" else assignment["method"]})
+            return assignments
+    sequential = lambda cues: all(a.end_ms <= b.start_ms for a, b in zip(cues, cues[1:]))
+    if len(line_ids) == len(target_ids) and sequential(reference) and sequential(target):
+        return [{"reference": [line_id], "target": [cue_id], "method": "ordered"}
+                for line_id, cue_id in zip(line_ids, target_ids)]
+    return shared
+
+
 def match_cost(
     reference: Sequence[Cue],
     target: Sequence[Cue],

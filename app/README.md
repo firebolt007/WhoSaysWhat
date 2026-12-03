@@ -2,6 +2,11 @@
 
 A static Gintama subtitle explorer built with Vite and TypeScript.
 
+The reader now supports character perspectives, text/stage modes, local
+collections, notes, emotions and a temporary Live2D companion. See
+[IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md) for the handoff decisions,
+changed files, data limitations, verification and an execution-flow code guide.
+
 ## Local development
 
 ```bash
@@ -9,9 +14,20 @@ npm install
 npm run dev
 ```
 
-The UI lives in `app/src/main.ts`, with the dataset types it uses in
-`app/src/types.ts`. Run `npm run typecheck` to check types without building.
-Exported entries provide a persistent `uuid` for future bookmarks and user
+```bash
+npm run typecheck
+npm run test:frontend
+npm run build
+```
+
+Browser tests use installed Google Chrome locally. All reader edits stay in this
+browser; use **我的台词集 → 导出全部** for a backup. Website–floating-widget
+interaction is reserved in `src/widget-contract.ts` for a later iteration.
+
+The UI coordinator lives in `app/src/main.ts`, dataset loading in `data.ts`,
+browser data rules in `store.ts`, and record types in `types.ts` (all under
+`app/src/`). Run `npm run typecheck` to check types without building.
+Exported entries provide a persistent `uuid` for collections and user
 annotations; `id` is the internal source-line reference. UUIDs are maintained in
 `curation/entry_ids/`, outside disposable build outputs.
 `npm run build` checks types before producing the static site, so the GitHub

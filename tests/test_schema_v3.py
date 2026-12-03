@@ -198,6 +198,41 @@ class CorpusBuildTests(unittest.TestCase):
                     response = next(row for row in data["decisions"] if row["line_id"] == "E0009:ja-cc:0005:L01")
                     self.assertEqual([], response["speakers"])
 
+    def test_episode17_exclusion_realigns_cached_build_and_checks_sources(self):
+        corpus = load_corpus_config(ROOT / "corpus_config.json")
+        rule = load_manual_rules(ROOT / "curation/manual_rules.json", corpus.expected_episodes)["episodes"][17]
+        with tempfile.TemporaryDirectory() as folder:
+            job = (17, *self.japanese[17], self.chinese[17], Path(folder), {}, {}, False)
+            _episode(job)  # Existing cached alignment without exclusions.
+            revised = (*job[:6], {"selection_rules": rule}, False)
+            summary, cached = _episode(revised)
+            self.assertFalse(cached)
+            root = Path(folder) / "episodes/0017"
+            target = json.loads((root / "tracks/zh-fansub.json").read_text())
+            alignment = json.loads((root / "align/ja-cc__zh-fansub.json").read_text())
+            excluded = {f"E0017:zh-fansub:{index:06d}" for index in range(179, 204)}
+            self.assertEqual(excluded, set(target["selection"]["excluded_cue_ids"]))
+            self.assertTrue(excluded <= {cue["id"] for cue in target["track"]["cues"]})
+            self.assertFalse(excluded.intersection(alignment["timing"]["corrected_times"]))
+            for ref, expected in ((3, [30, 31]), (157, [204, 205]), (376, [398])):
+                link = next(row for row in alignment["links"] if f"E0017:ja-cc:{ref:04d}" in row["reference"])
+                self.assertEqual([f"E0017:zh-fansub:{index:06d}" for index in expected], link["target"])
+            self.assertLess(abs(102477 - alignment["timing"]["corrected_times"]["E0017:zh-fansub:000030"][0]), 250)
+            self.assertLess(abs(630004 - alignment["timing"]["corrected_times"]["E0017:zh-fansub:000204"][0]), 250)
+            rows = {row["id"]: row for row in episode_web_lines(root, summary)}
+            for suffix, target_index, text in (("L01", 30, "你是谁"), ("L02", 31, "哼哼 假发")):
+                translation = rows[f"E0017:ja-cc:0003:{suffix}"]["translations"]["zh"]
+                self.assertEqual(text, translation["text"])
+                self.assertEqual([f"E0017:zh-fansub:{target_index:06d}"], translation["cue_ids"])
+                self.assertEqual("line", translation["scope"])
+                self.assertEqual([], translation["shared_with"])
+            with patch("subtitle_dataset.cli.build_episode", side_effect=AssertionError("unnecessary rebuild")):
+                self.assertTrue(_episode(revised)[1])
+            for field, message in (("source_sha256", "source changed"), ("reference_sha256", "reference changed")):
+                changed = {"zh-fansub": {**rule["zh-fansub"], field: "0" * 64}}
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
+                    _episode((*job[:6], {"selection_rules": changed}, False))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -89,7 +89,9 @@ class SpeakerUpdateTests(unittest.TestCase):
                         "direction": "target_to_reference", "timeline": "reference_ms",
                         "corrected_times": {target_id: [1000, 3000]}},
                 links=[{"id": f"A-{episode}", "reference": [prefix + ":0001", prefix + ":0002"],
-                        "target": [target_id], "status": "aligned", "confidence": 1.0, "cost": 0}],
+                        "target": [target_id], "status": "aligned", "confidence": 1.0, "cost": 0,
+                        "line_assignments": [{"reference": [prefix + ":0001:L01", prefix + ":0002:L01"],
+                                              "target": [target_id], "method": "shared"}]}],
             ))
             decisions = speaker_decisions(reference, {}, labels)
             write_json(root / "speakers.json", envelope("speakers", fingerprint, episode=episode, decisions=decisions))
@@ -160,6 +162,35 @@ class SpeakerUpdateTests(unittest.TestCase):
         validate(self.output, self.web, self.ids)
         self.assertEqual(0, self.update("--episode", "9"))
         self.assertEqual(after, self.snapshot(), "a repeated update must be byte-identical")
+
+    def test_validation_rejects_wrong_translation_even_with_updated_checksums(self):
+        path = self.web / "episodes/0009/lines.jsonl"
+        rows = read_jsonl(path)
+        rows[0]["translations"]["zh"]["text"] = "incorrect translation copied from another line"
+        write_jsonl(path, rows)
+        manifest_path = self.web / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        next(row for row in manifest["episodes"] if row["episode"] == 9)["sha256"] = file_digest(path)
+        write_json(manifest_path, manifest)
+        with self.assertRaisesRegex(ValueError, "translation differs from saved line assignment"):
+            validate(self.output, self.web, self.ids)
+
+    def test_validation_rejects_duplicated_line_assignments(self):
+        root = self.output / "episodes/0009"
+        path = root / "align/ja-cc__zh-fansub.json"
+        artifact = json.loads(path.read_text())
+        artifact["links"][0]["line_assignments"].append(artifact["links"][0]["line_assignments"][0])
+        write_json(path, artifact)
+        summary = json.loads((root / "episode.json").read_text())
+        summary["artifacts"]["align/ja-cc__zh-fansub.json"] = file_digest(path)
+        write_json(root / "episode.json", summary)
+        dataset_manifest = json.loads((self.output / "manifest.json").read_text())
+        entries = [summary if row["episode"] == 9 else row for row in dataset_manifest["episodes"]]
+        characters = json.loads(self.characters.read_text())
+        with EntryRegistry(self.ids) as registry:
+            publish_dataset(self.output, self.web, entries, registry, characters)
+        with self.assertRaisesRegex(ValueError, "missing or duplicated line/target assignment"):
+            validate(self.output, self.web, self.ids)
 
     def test_removed_override_returns_to_unresolved(self):
         key = "E0009:ja-cc:0002:L01"

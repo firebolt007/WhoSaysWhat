@@ -100,11 +100,14 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                 spans[part["line_id"]] += 1
         require(set(spans) == eligible_lines and all(n == 1 for n in spans.values()), f"episode {episode}: overlapping/missing speech units")
         alignment_links = {}
+        expected_translations = {}
         for path in sorted((root / "align").glob("*.json")):
             artifact = json.loads(path.read_text(encoding="utf-8"))
             target = tracks[artifact["target_track"]]
             reference_ids = []
             target_ids = []
+            target_cue_ids = {cue.id for cue in target.cues}
+            reference_cue_ids = {cue.id for cue in reference.cues}
             for link in artifact["links"]:
                 require(link["id"] not in alignment_links, f"episode {episode}: duplicate alignment ID")
                 alignment_links[link["id"]] = link
@@ -113,16 +116,53 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                 target_ids.extend(link["target"])
                 for cue_id in (*link["reference"], *link["target"]):
                     require(cue_id in all_cues, f"episode {episode}: dangling alignment {cue_id}")
+                require(set(link["reference"]) <= reference_cue_ids and set(link["target"]) <= target_cue_ids,
+                        f"episode {episode}: alignment refers to the wrong track")
+                assignments = link.get("line_assignments")
+                require(isinstance(assignments, list), f"episode {episode}: missing line assignments; rebuild episode")
                 if link["status"] == "aligned":
                     require(link["reference"] and link["target"], f"episode {episode}: invalid aligned link")
+                    link_lines = {line.id for key in link["reference"] for line in all_cues[key].lines if line.text}
+                    assigned_lines, assigned_targets = [], []
+                    for assignment in assignments:
+                        require(isinstance(assignment, dict) and set(assignment) == {"reference", "target", "method"},
+                                f"episode {episode}: invalid line assignment")
+                        refs, targets = assignment["reference"], assignment["target"]
+                        require(isinstance(refs, list) and refs and all(isinstance(key, str) for key in refs)
+                                and set(refs) <= link_lines and isinstance(targets, list) and targets
+                                and all(isinstance(key, str) for key in targets) and set(targets) <= set(link["target"]),
+                                f"episode {episode}: line assignment leaves its alignment group")
+                        require(assignment["method"] in {"direct", "ordered", "timing", "shared"},
+                                f"episode {episode}: unknown line assignment method")
+                        require((assignment["method"] == "shared") == (len(refs) > 1),
+                                f"episode {episode}: invalid shared assignment")
+                        require(assignment["method"] != "ordered" or len(refs) == len(targets) == 1,
+                                f"episode {episode}: invalid ordered assignment")
+                        assigned_lines.extend(refs)
+                        assigned_targets.extend(targets)
+                        for line_id in refs:
+                            expected_translations.setdefault(line_id, {})[target.language] = {
+                                "text": "\n".join(all_cues[key].text for key in targets),
+                                "track_id": target.id, "cue_ids": targets, "alignment_id": link["id"],
+                                "confidence": link["confidence"], "scope": "line" if len(refs) == 1 else "alignment_group",
+                                "shared_with": [key for key in refs if key != line_id],
+                            }
+                    require(set(assigned_lines) == link_lines and len(assigned_lines) == len(link_lines)
+                            and set(assigned_targets) == set(link["target"]) and len(assigned_targets) == len(link["target"]),
+                            f"episode {episode}: missing or duplicated line/target assignment")
                     stats["aligned"] += 1
                     if link["confidence"] < .5:
                         expected_review.add((episode, link["id"]))
+                else:
+                    require(not assignments, f"episode {episode}: unmatched group has translations")
             require(len(reference_ids) == len(set(reference_ids)), f"episode {episode}: duplicate reference alignment")
             require(len(target_ids) == len(set(target_ids)), f"episode {episode}: duplicate target alignment")
             expected_reference = {cue.id for cue in reference.cues if cue.kind == "dialogue" and cue.text and cue.end_ms > cue.start_ms}
             require(set(reference_ids) == expected_reference, f"episode {episode}: missing reference alignment")
             require(set(target_ids) == set(selections[target.id]["dialogue_cue_ids"]), f"episode {episode}: missing target alignment")
+            excluded = selections[target.id].get("excluded_cue_ids", [])
+            require(len(excluded) == len(set(excluded)) and set(excluded) <= {cue.id for cue in target.cues}
+                    and not set(excluded).intersection(target_ids), f"episode {episode}: invalid manual cue exclusions")
             timing = artifact["timing"]
             require(timing.get("schema") == "synchronization/1" and timing.get("engine", {}).get("name") == "alass",
                     f"episode {episode}: obsolete synchronization artifact; rebuild episode")
@@ -156,10 +196,8 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
             require(row["speaker_labels"] == (list(speaker_label_keys(label.raw)) if label else []),
                     f"episode {episode}: source speaker label drift")
             require(row["utterance_id"] in utterance_map, f"episode {episode}: dangling utterance")
-            for translation in row["translations"].values():
-                require(translation["alignment_id"] in alignment_links, f"episode {episode}: dangling translation")
-                require(translation["scope"] == "alignment_group", f"episode {episode}: unqualified translation")
-                require(set(translation["shared_with"]) <= eligible_lines - {row["id"]}, f"episode {episode}: invalid shared translation")
+            require(row["translations"] == expected_translations.get(row["id"], {}),
+                    f"episode {episode}: translation differs from saved line assignment")
             if row["speakers"]:
                 expected_characters.update((name, row["id"]) for name in row["speakers"])
                 character_counts.update(row["speakers"])

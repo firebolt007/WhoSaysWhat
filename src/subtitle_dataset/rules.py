@@ -82,19 +82,36 @@ def load_manual_rules(path: Path, expected_episodes: set[int]) -> dict:
             raise ValueError(f"{path}: invalid episode rule {key}")
         effective = {}
         for track_id, rule in tracks.items():
-            if not isinstance(rule, dict) or set(rule) - {"source_sha256", "selection", "section_overrides", "available_runs", "automatic_run", "note"}:
+            if not isinstance(rule, dict) or set(rule) - {"source_sha256", "reference_sha256", "selection", "section_overrides", "available_runs", "automatic_run", "note"}:
                 raise ValueError(f"{path}: episode {key}, invalid track rule {track_id}")
             selection = rule.get("selection", {})
-            if not isinstance(selection, dict) or set(selection) - {"runs"}:
-                raise ValueError(f"{path}: episode {key}, selection supports only runs")
+            if not isinstance(selection, dict) or set(selection) - {"runs", "exclude_cue_ranges"}:
+                raise ValueError(f"{path}: episode {key}, selection supports runs and exclude_cue_ranges")
             chosen = selection.get("runs")
+            exclusions = selection.get("exclude_cue_ranges", [])
+            if not isinstance(exclusions, list):
+                raise ValueError(f"{path}: episode {key}, exclude_cue_ranges must be a list")
+            intervals = []
+            for span in exclusions:
+                pattern = rf"E{key}:{re.escape(track_id)}:[0-9]{{6}}"
+                if (not isinstance(span, dict) or set(span) != {"first", "last"}
+                        or any(not isinstance(span[name], str) or re.fullmatch(pattern, span[name]) is None
+                               for name in ("first", "last"))):
+                    raise ValueError(f"{path}: episode {key}, invalid exclusion cue IDs for {track_id}")
+                first, last = (int(span[name].rsplit(":", 1)[1]) for name in ("first", "last"))
+                if first < 1 or last < first:
+                    raise ValueError(f"{path}: episode {key}, reversed or invalid exclusion range")
+                intervals.append((first, last))
+            ordered = sorted(intervals)
+            if any(previous[1] >= current[0] for previous, current in zip(ordered, ordered[1:])):
+                raise ValueError(f"{path}: episode {key}, exclusion ranges overlap")
             sections = rule.get("section_overrides", {})
             if (not isinstance(sections, dict) or any(
                     not isinstance(line, str) or re.fullmatch(r"[1-9]\d*", line) is None
                     or section not in ("main", "song", "annotation", "unknown")
                     for line, section in sections.items())):
                 raise ValueError(f"{path}: episode {key}, invalid section_overrides")
-            if chosen is None and not sections:
+            if chosen is None and not sections and not exclusions:
                 continue  # Catalog entries are informational until explicitly edited.
             if chosen is not None and (not isinstance(chosen, list) or not chosen
                     or any(type(index) is not int or index < 1 for index in chosen)
@@ -102,8 +119,15 @@ def load_manual_rules(path: Path, expected_episodes: set[int]) -> dict:
                 raise ValueError(f"{path}: episode {key}, runs needs distinct positive run numbers")
             checksum = rule.get("source_sha256", "")
             if not isinstance(checksum, str) or re.fullmatch(r"[0-9a-f]{64}", checksum) is None:
-                raise ValueError(f"{path}: episode {key}, manual runs require source_sha256")
+                raise ValueError(f"{path}: episode {key}, manual selection requires source_sha256")
             applied = {"runs": chosen, "source_sha256": checksum, "section_overrides": sections}
+            reference_checksum = rule.get("reference_sha256")
+            if exclusions or reference_checksum is not None:
+                if not isinstance(reference_checksum, str) or re.fullmatch(r"[0-9a-f]{64}", reference_checksum) is None:
+                    raise ValueError(f"{path}: episode {key}, exclusions require reference_sha256")
+                applied["reference_sha256"] = reference_checksum
+            if exclusions:
+                applied["exclude_cue_ranges"] = exclusions
             if chosen is not None and "available_runs" in rule:
                 inventory = rule["available_runs"]
                 if not isinstance(inventory, list) or any(not isinstance(row, dict) for row in inventory):

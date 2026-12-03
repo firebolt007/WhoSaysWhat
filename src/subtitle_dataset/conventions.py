@@ -113,6 +113,7 @@ class TrackSelection:
     excluded_decorative_count: int = 0
     method: str = "dialogue"
     runs: tuple[dict, ...] = ()
+    excluded_cue_ids: tuple[str, ...] = ()
 
 
 def interpret_ja_cc(cues: Sequence[Cue]) -> tuple[Cue, ...]:

@@ -1,31 +1,89 @@
-// The web/1 fields used by this frontend. These describe downloaded data;
-// TypeScript does not validate JSON at runtime.
+export type Emotion = "happy" | "sad" | "angry" | "calm" | "none";
+export type Source = "original" | "manga" | "fan" | "other";
+export interface Display {
+  ja: boolean;
+  zh: boolean;
+  note: boolean;
+}
+export interface Character {
+  id: string;
+  name: string;
+  color: string;
+  lineCount: number;
+  episodes: number[];
+}
+export interface Episode {
+  episode: number;
+  netflix_episode: string;
+  lines: string;
+  counts: { spoken_lines: number };
+}
 export interface Manifest {
   schema: "web/1";
-  identity: { schema: "entry_ids/1"; field: "uuid" };
-  episodes: {
-    episode: number;
-    netflix_episode: string;
-    counts: {
-      spoken_lines: number;
-      resolved_speaker_lines: number;
-      aligned?: number;
-      low_confidence_alignments?: number;
-    };
-  }[];
+  identity: { field: "uuid" };
+  episodes: Episode[];
 }
-
-export interface SubtitleLine {
+export interface WebLine {
   id: string;
   uuid: string;
+  episode: number;
   start_ms: number;
+  end_ms: number;
   text: string;
   speakers: string[];
   speaker_labels: string[];
+  speaker_source: string;
   translations?: {
     zh?: {
       text: string;
       confidence: number;
+      alignment_id: string;
+      scope: "line" | "alignment_group";
+      shared_with: string[];
     };
   };
+}
+// Original text lives in memory; browser storage only holds IDs and annotations.
+export interface Line {
+  id: string;
+  sourceId?: string;
+  episode?: number;
+  start: number;
+  end: number;
+  ja: string;
+  zh: string;
+  speakers: string[];
+  speakerSource?: string;
+  rawLabels?: string[];
+  group?: string;
+  confidence?: number;
+  scene: string;
+  custom?: boolean;
+  source?: Source;
+  missing?: boolean;
+}
+export interface CustomLine {
+  id: string;
+  speaker: string;
+  ja: string;
+  zh: string;
+  source: Source;
+}
+export interface Collection {
+  id: string;
+  type: "orig" | "pool" | "user";
+  name: string;
+  character?: string;
+  lines?: string[];
+  notes: Record<string, string>;
+  emotions: Record<string, Emotion>;
+  display: Display;
+}
+export interface ReaderData {
+  version: 1;
+  collections: Collection[];
+  customLines: CustomLine[];
+  settings: { main: string; hidden: string[] };
+  // Fetch hints, never copies of original subtitles. Included in backups/shares.
+  locations: Record<string, number>;
 }
