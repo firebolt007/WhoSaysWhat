@@ -1,9 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 async function open(page: Page) {
+  const catalogResponse = page.waitForResponse("**/data/characters.json");
   await page.goto("/");
   await expect(page.locator(".reading-line").first()).toBeVisible();
+  return (await (await catalogResponse).json()).characters as {
+    name: string;
+  }[];
 }
 async function state(page: Page) {
   return page.evaluate(() =>
@@ -17,11 +22,17 @@ async function createFromSelection(page: Page, name: string) {
   await page.getByRole("button", { name: "新建", exact: true }).click();
 }
 
-test("episode 17 individual translations stay visible in reading and stage modes", async ({ page }) => {
+test("episode 17 individual translations stay visible in reading and stage modes", async ({
+  page,
+}) => {
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
-  const katsura = page.locator(".reading-line[data-id='8bf219ee-de27-4f72-83ef-6638193f2c87']");
-  const takasugi = page.locator(".reading-line[data-id='2715262b-c32e-4dd6-ba7e-b98815d2fd4f']");
+  const katsura = page.locator(
+    ".reading-line[data-id='8bf219ee-de27-4f72-83ef-6638193f2c87']",
+  );
+  const takasugi = page.locator(
+    ".reading-line[data-id='2715262b-c32e-4dd6-ba7e-b98815d2fd4f']",
+  );
   await expect(katsura.locator(".zh")).toHaveText("你是谁");
   await expect(takasugi.locator(".zh")).toHaveText("哼哼 假发");
   await expect(katsura.locator(".shared-label")).toHaveCount(0);
@@ -33,40 +44,84 @@ test("episode 17 individual translations stay visible in reading and stage modes
   await expect(page.locator(".stage-history .zh")).toHaveText("你是谁");
 });
 
-test("separate shared assignments under one parent alignment each display their translation", async ({ page }) => {
+test("full-episode stage progress fits a mobile viewport with hundreds of steps", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.getByLabel("跳到集数", { exact: true }).selectOption("317");
+  await expect(page.locator(".episode-divider")).toContainText("第 317 集");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  expect(await page.locator(".line-tick").count()).toBeGreaterThan(100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("separate shared assignments under one parent alignment each display their translation", async ({
+  page,
+}) => {
   const parent = "A-shared-parent";
   const ids = ["shared-a1", "shared-a2", "shared-b1", "shared-b2"];
   const rows = ids.map((id, i) => ({
-    id, uuid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, kind: "dialogue",
-    episode: 17, start_ms: 1000 + i * 1000, end_ms: 2000 + i * 1000,
-    text: `shared reference ${i + 1}`, speakers: [i % 2 ? "高杉" : "桂"],
-    speaker_labels: [], speaker_source: "label_registry",
-    translations: { zh: {
-      text: i < 2 ? "第一组共享翻译" : "第二组共享翻译",
-      confidence: .9, alignment_id: parent, scope: "alignment_group",
-      shared_with: [ids[i % 2 ? i - 1 : i + 1]],
-    } },
+    id,
+    uuid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    kind: "dialogue",
+    episode: 17,
+    start_ms: 1000 + i * 1000,
+    end_ms: 2000 + i * 1000,
+    text: `shared reference ${i + 1}`,
+    speakers: [i % 2 ? "高杉" : "桂"],
+    speaker_labels: [],
+    speaker_source: "label_registry",
+    translations: {
+      zh: {
+        text: i < 2 ? "第一组共享翻译" : "第二组共享翻译",
+        confidence: 0.9,
+        alignment_id: parent,
+        scope: "alignment_group",
+        shared_with: [ids[i % 2 ? i - 1 : i + 1]],
+      },
+    },
   }));
-  await page.route("**/data/episodes/0017/lines.jsonl", (route) => route.fulfill({
-    contentType: "application/x-ndjson", body: rows.map((row) => JSON.stringify(row)).join("\n"),
-  }));
+  const text = rows.map((row) => JSON.stringify(row)).join("\n");
+  await page.route("**/data/frontend/episodes/0017/reading.json", (route) =>
+    route.fulfill({
+      json: {
+        schema: "reading/1",
+        schema_version: 1,
+        episode: 17,
+        lines_sha256: createHash("sha256").update(text).digest("hex"),
+        items: rows.map((row) => ({ kind: "dialogue", members: [row.uuid] })),
+      },
+    }),
+  );
+  await page.route("**/data/episodes/0017/lines.jsonl", (route) =>
+    route.fulfill({
+      contentType: "application/x-ndjson",
+      body: text,
+    }),
+  );
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
   await expect(page.locator(".reading-line")).toHaveCount(4);
-  await expect(page.locator(".reading-line .zh")).toHaveText(["第一组共享翻译", "第二组共享翻译"]);
+  await expect(page.locator(".reading-line .zh")).toHaveText([
+    "第一组共享翻译",
+    "第二组共享翻译",
+  ]);
   await expect(page.locator(".reading-line .shared-label")).toHaveCount(2);
-  await expect(page.locator(".reading-line").nth(0).locator(".zh")).toHaveCount(0);
-  await expect(page.locator(".reading-line").nth(2).locator(".zh")).toHaveCount(0);
+  await expect(page.locator(".reading-line").nth(0).locator(".zh")).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".reading-line").nth(2).locator(".zh")).toHaveCount(
+    0,
+  );
 });
 
 test("only catalog characters, sticky header, display fallback and per-collection settings", async ({
   page,
 }) => {
-  await open(page);
+  const catalog = await open(page);
   await page.getByRole("button", { name: "角色选择" }).click();
   await expect(
     page.locator(".people-panel .people-options").first().getByRole("button"),
-  ).toHaveCount(4);
+  ).toHaveCount(catalog.length);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "显示设置" }).click();
   await page.getByRole("switch", { name: "原文" }).click();
@@ -213,10 +268,15 @@ test("line bar, stage progress, emotion confirmation and return to current recor
   page,
 }) => {
   await open(page);
+  const id = await page.locator(".reading-line").nth(1).getAttribute("data-id");
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(page.locator(".line-bar")).toHaveCount(1);
-  await page.getByRole("button", { name: "下一句", exact: true }).click();
-  await expect(page.locator(".stage-top")).toContainText("第 2 句");
+  const cell = page.getByRole("button", { name: /条对话：桂$/ }).nth(1);
+  const index = Number(await cell.getAttribute("data-index"));
+  await cell.click();
+  await expect(page.locator(".stage-top")).toContainText(
+    `第 ${index + 1} 条对话`,
+  );
   await page.locator(".stage-slot.speaking .stage-portrait").click();
   await page.locator(".emotion-option").filter({ hasText: "难过" }).hover();
   await expect(
@@ -225,7 +285,9 @@ test("line bar, stage progress, emotion confirmation and return to current recor
   await page.locator(".emotion-option").filter({ hasText: "难过" }).click();
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(page.locator(".stage")).toHaveCount(0);
-  await expect(page.locator(".reading-line").nth(1)).toHaveClass(/search-hit/);
+  await expect(page.locator(`.reading-line[data-id='${id}']`)).toHaveClass(
+    /search-hit/,
+  );
 });
 
 test("mobile layout has no horizontal overflow and browser-local collections work", async ({
@@ -271,7 +333,7 @@ test("search highlights results, opens original line and does not persist origin
 test("off-stage collections include empty catalog characters and pool actions undo", async ({
   page,
 }) => {
-  await open(page);
+  const catalog = await open(page);
   await page.locator(".bubble").first().click();
   await page.getByRole("button", { name: "台下", exact: true }).click();
   expect(
@@ -287,7 +349,7 @@ test("off-stage collections include empty catalog characters and pool actions un
     page
       .locator(".collection-menu .menu-item")
       .filter({ hasText: "的台下台词" }),
-  ).toHaveCount(4);
+  ).toHaveCount(catalog.length);
 });
 
 test("export, validated import and share round trip preserve UUID references", async ({
@@ -406,6 +468,7 @@ test("touch long press reveals metadata and supports avatar drag and swipe delet
       touchPoints: type === "touchEnd" ? [] : [{ x, y }],
     });
   };
+  await page.locator(".bubble").first().scrollIntoViewIfNeeded();
   const bubble = (await page.locator(".bubble").first().boundingBox())!;
   await touch("touchStart", bubble.x + 20, bubble.y + 20);
   await page.waitForTimeout(500); // The product's documented 450 ms long press.

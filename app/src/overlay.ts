@@ -4,12 +4,15 @@ const root = document.querySelector<HTMLElement>("#overlay-root")!;
 let trigger: HTMLElement | null = null;
 let cleanup: (() => void) | undefined;
 let panel: HTMLElement | null = null;
+export function hasOverlay() {
+  return panel !== null;
+}
 
 export function closeOverlay(restoreFocus = false) {
   root.replaceChildren();
   cleanup?.();
   cleanup = undefined;
-  trigger?.setAttribute("aria-expanded", "false");
+  if (trigger?.tagName !== "SUMMARY") trigger?.setAttribute("aria-expanded", "false");
   if (restoreFocus) trigger?.focus();
   trigger = null;
   panel = null;
@@ -26,7 +29,9 @@ export function openPopover(
   closeOverlay();
   trigger = anchor;
   cleanup = onClose;
-  anchor.setAttribute("aria-expanded", "true");
+  // A native summary's expanded state belongs to its details element, not to
+  // the temporary hover preview anchored beside it.
+  if (anchor.tagName !== "SUMMARY") anchor.setAttribute("aria-expanded", "true");
   const card = element("div", "popover");
   card.setAttribute("role", "dialog");
   card.setAttribute(

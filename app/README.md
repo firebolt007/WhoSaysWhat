@@ -7,6 +7,12 @@ collections, notes, emotions and a temporary Live2D companion. See
 [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md) for the handoff decisions,
 changed files, data limitations, verification and an execution-flow code guide.
 
+Reading uses `data/views/web/frontend/` together with atomic `lines.jsonl` data.
+Japanese groups appear as one dialogue step with the shared translation once.
+Other dialogue remains available through hover previews or click/tap context
+folds. Dataset annotations are centered and read-only; in stage mode they appear
+above the following dialogue. The stage includes every dialogue group.
+
 ## Local development
 
 ```bash

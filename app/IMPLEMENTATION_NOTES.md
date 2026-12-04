@@ -1,5 +1,83 @@
 # Frontend iteration — 2026-12-01
 
+## Reading/context update — 2026-12-04
+
+This entry supersedes the initial implementation's character-only filtering and
+missing annotation support. Source changes for this update are confined to
+`app/`. Independently changing dataset/curation files have not been edited or
+reverted by this frontend work. Build output in ignored `dist/` is regenerated
+using the existing build script; no pipeline, workflow, dependency or root
+configuration changes were needed.
+
+The execution flow is now:
+
+1. `Archive.init()` reads the web manifest, its `exports.frontend` manifest, the
+   character catalog and character index. Character choices follow the catalog's
+   current contents; they are not hard-coded to the original four characters.
+2. `Archive.load()` fetches the atomic episode lines and its complete `reading/1`
+   view. It checks the reading view's episode, original-byte line checksum,
+   complete UUID coverage, unique references and matching entry kinds before
+   caching the result. A stale/invalid view shows an explicit retryable error.
+3. `reading.ts` resolves `members` against those atomic entries. A dialogue group
+   joins Japanese in exported order and displays its shared Chinese text once.
+   It keeps the original UUIDs in `memberIds`, with no new persistent group ID.
+4. `dialogueSteps()` attaches consecutive annotations to the next dialogue step;
+   trailing annotations remain separate closing context. Only dialogue groups
+   advance the stage counter, labeled `条对话` rather than counting atomic lines
+   or pretending annotations are spoken sentences.
+5. Text mode calls `foldContext()`: selected catalog characters remain expanded,
+   while other dialogue becomes context blocks. Leading/trailing context is
+   retained. Blocks stop at annotations and existing section/episode boundaries.
+   Stage mode uses every dialogue group, including unknown-speaker dialogue.
+
+Context markers show the number of atomic lines and time range. Mouse hover
+opens a bounded preview (180 ms delay); the pointer can enter it, and leaving
+both the marker and preview closes it after 250 ms. Clicking the marker or
+`展开阅读` opens the actual lines inline. Native `details/summary` provides tap
+and Enter-key support. A clicked-open block stays open until explicitly folded;
+it therefore remains stable during copying, selection or emotion editing.
+Expanded state lasts for this tab's session and is not written into the dataset.
+Search and returning from stage mode reveal a folded target before scrolling.
+Hover previews do not render duplicate selectable rows or move page content.
+
+Annotations are always visible in centered, read-only boxes in text mode,
+including between context folds. They have no avatar, speaker, note input,
+emotion control or collection action. The original editor also renders them
+read-only. Their display is separate from the user's editable `备注` toggle.
+In stage mode the preceding annotations appear in a small box above the next
+dialogue. Going backward restores that step's context; ending annotations use
+`片尾注记`, and an annotation-only episode has context without a dialogue box.
+Annotation labels never assign a speaker to adjacent dialogue. Unknown-speaker
+dialogue activates a neutral text area, not the last known character's portrait.
+
+Group actions expand to original member UUIDs. Notes from multiple members are
+shown together; editing their individual notes remains available in the editor.
+Collections reuse a group only when all members remain consecutive and in the
+exported order; partial/reordered members stay separate and never pull omitted
+lines into a collection. Shift-selection and `全选` operate on expanded visible
+rows, so they do not silently collect folded context or annotations. The progress
+bar follows dialogue groups, including context, rather than only catalog lines.
+
+For learning, start with the pure functions in `src/reading.ts`. They transform
+input records into a reading presentation without touching the browser. Then
+follow `src/data.ts` (fetch/validate), `ReaderApp.render()` (choose the view),
+`renderText()`/`contextBlock()` (folding) and `renderStage()` (dialogue plus context).
+DOM state such as `details.open` is temporary presentation state; collection
+UUIDs and annotations in browser storage remain reader data.
+
+Verified: 27 automated tests pass, covering the real-data translation regressions
+and fixed fixtures for grouping, partial collections, read-only annotations,
+context previews, mobile expansion, unknown speakers, closing annotations,
+round-trip navigation and stale checksums. Existing collection, editor,
+inheritance, share/import and touch tests remain covered. This update adds
+`tests/reading.spec.ts` and `tests/context-reading.spec.ts` and updates existing
+tests to follow the current catalog and dialogue-group navigation.
+The production artifact was also checked for matching reading/line checksums
+across all 328 packaged episodes. Production rendering exposed the old progress
+bar's fixed-gap overflow with hundreds of steps; dense bars now remove gaps and
+allow cells to shrink, with a long-episode mobile regression. Temporary visual
+review screenshots are saved under `/private/tmp/whosayswhat-*-20261204.png`.
+
 ## Scope and precedence
 
 Implemented from the supplied `gintama-handoff.zip` specification and screenshots,
@@ -27,11 +105,11 @@ longer exists). Existing unrelated `data/dataset_v3/.DS_Store` changes were left
 
 ## Changes outside app/ — review these three files
 
-| File | Change and reason |
-| --- | --- |
-| `vite.config.ts` | Adds the plugin implemented in `app/site-data.ts`, serving `data/views/web/` read-only under `/data/` in development. The old dev server did not expose those files. Production keeps the existing data-copy step. |
-| `package.json` | Adds `@types/node` for the Vite plugin, `@playwright/test` for repeatable browser checks, and `test:frontend`. These are development dependencies. |
-| `package-lock.json` | npm's lockfile updates for those dependencies. |
+| File                | Change and reason                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vite.config.ts`    | Adds the plugin implemented in `app/site-data.ts`, serving `data/views/web/` read-only under `/data/` in development. The old dev server did not expose those files. Production keeps the existing data-copy step. |
+| `package.json`      | Adds `@types/node` for the Vite plugin, `@playwright/test` for repeatable browser checks, and `test:frontend`. These are development dependencies.                                                                 |
+| `package-lock.json` | npm's lockfile updates for those dependencies.                                                                                                                                                                     |
 
 No source edits were made to `data/`, `curation/`, `reports/`, Python code,
 pipeline scripts, the Live2D submodule, or the GitHub deployment workflow.
@@ -50,7 +128,7 @@ generated data view was needed. `src/data.ts` adapts each episode in memory:
 
 1. `uuid` becomes the public line ID for collections and annotations. The old
    `id` remains a source reference; no IDs are reassigned.
-2. Character controls and off-stage collections come exclusively from the four
+2. Character controls and off-stage collections come exclusively from the
    entries of `characters.json`, including zero-line characters. Canonical names
    currently act as character IDs because that catalog does not export separate
    IDs. Dirty `speaker_labels` never create extra character choices or inferred
@@ -72,15 +150,15 @@ generated data view was needed. `src/data.ts` adapts each episode in memory:
 - The live view contains **328 source episodes**, not a verified mapping to the
   anime's 367 episodes. The UI uses source numbering and Netflix identifiers.
   No mapping, episode titles, or manual scene titles were invented.
-- The source view has speech rows only, so sound/song rows cannot be displayed
-  yet. The frontend does not read normalized raw tracks to fabricate them.
+- The updated source view includes read-only annotation entries. Songs remain
+  excluded by the data view. The frontend does not read normalized raw tracks.
 - Episodes are loaded and navigated individually using the bar, dropdown and
   previous/next buttons, rather than rendering all 328 episodes in one enormous
   scrolling page. The current episode therefore changes by navigation. Line-bar
   visibility still follows scrolling inside a collection.
 - The original editor works one episode at a time and includes unresolved lines.
-  Original reading filters to the selected catalog characters; search can reveal
-  an unresolved result without adding a fake character to the catalog.
+  Original reading expands selected catalog characters and folds other dialogue;
+  search can reveal an unresolved result without adding a fake catalog character.
 - The sample episode-9 characters, guesses, emotions, example collection and
   notes were not seeded into the real dataset. With the current four-character
   catalog, the initial main character is 桂, the most represented entry, and the
@@ -89,7 +167,7 @@ generated data view was needed. `src/data.ts` adapts each episode in memory:
 
 ## Runtime and storage tradeoffs
 
-Startup fetches the manifest, four-character catalog, a roughly 304 KiB character
+Startup fetches the manifests, current character catalog, and the character
 index, and one episode. Episodes are fetched once per tab and retained in memory.
 Global search loads episodes lazily with three concurrent requests and stops
 starting new requests when the query changes or the dialog closes. A full-corpus
@@ -121,15 +199,15 @@ Model source: [Shizuku sample](https://github.com/guansss/pixi-live2d-display/tr
 Model artwork/runtime rights remain with their respective authors; existing
 vendor notices and licenses are preserved. Replace this temporary model with
 your selected assets and per-model expression mapping later.
-All four catalog characters currently reuse this one sample model; they are
-distinct reader characters, not four different model assets.
+Catalog characters currently reuse this one sample model; they are distinct
+reader characters, not different model assets.
 
 ## How to read the code
 
 Start at `src/main.ts` → `ReaderApp.init()`:
 
 1. `Archive.init()` reads metadata and the canonical character index.
-2. `loadData()` restores browser data or creates the original plus four pools.
+2. `loadData()` restores browser data or creates the original plus catalog pools.
 3. `refresh()` loads the current episode or resolves saved UUID references.
 4. `render()` chooses reading/editor, then text/stage rendering.
 5. User actions update `ReaderData`; `persist()` saves it. A toast keeps a small
@@ -155,7 +233,7 @@ character-dialogue index. A complete UUID-based reading view is available in
 `data/views/web/frontend/episodes/XXXX/reading.json` (indexed by the frontend/2
 manifest). It contains every entry once, grouped where eligible or individually,
 in timestamp order with source order breaking ties. The old sparse group files
-are removed. The current reader has not yet been switched to consume this view or to offer an annotation display control. Original
+are removed. The reader now consumes this view and renders annotations separately. Original
 dialogue identities and saved collections remain valid.
 
 Translation visibility update — 2026-12-03: the data adapter now respects
@@ -174,11 +252,11 @@ membership, reorder/sort, touch long-press/drag/swipe, and import rejection. The
 loaded in headless Chrome and its visible rendering inspected; network-dependent
 model loading is deliberately outside the deterministic suite.
 
-Verified this iteration: 14 automated tests passed; type checking and production
+Verified in the initial December 1 iteration: 14 automated tests passed; type checking and production
 build passed. The built app was opened under `/WhoSaysWhat/` in Chrome to verify
 GitHub project-path assets/data, the floating model and emotion controls, the
 separate tool appendix, and a 390 px layout. No browser page errors were reported.
 
 This is not a claim that every sample-specific acceptance item is unchanged:
-the episode mapping, full-series scrolling, missing sound data and unseeded
-episode-9 fixtures are explicitly listed above for review.
+the episode mapping, full-series scrolling and unseeded episode-9 fixtures
+are explicitly listed above for review. Read-only annotations are now supported.

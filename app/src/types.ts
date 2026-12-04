@@ -22,6 +22,22 @@ export interface Manifest {
   schema: "web/1";
   identity: { field: "uuid" };
   episodes: Episode[];
+  exports?: { frontend?: string };
+}
+export interface ReadingItem {
+  kind: "dialogue" | "annotation";
+  members: string[];
+}
+export interface ReadingView {
+  schema: "reading/1";
+  schema_version: 1;
+  episode: number;
+  lines_sha256: string;
+  items: ReadingItem[];
+}
+export interface FrontendManifest {
+  schema: "frontend/2";
+  episodes: { episode: number; reading: string; sha256: string }[];
 }
 export interface WebLine {
   id: string;
@@ -63,6 +79,17 @@ export interface Line {
   custom?: boolean;
   source?: Source;
   missing?: boolean;
+  // Present only on an in-memory reading group; never persisted as a new ID.
+  memberIds?: string[];
+}
+export interface ReadingUnit {
+  kind: "dialogue" | "annotation";
+  line: Line;
+  members: Line[];
+}
+export interface DialogueStep {
+  line: Line;
+  annotations: Line[];
 }
 export interface CustomLine {
   id: string;

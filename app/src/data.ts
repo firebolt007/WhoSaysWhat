@@ -1,4 +1,14 @@
-import type { Character, Episode, Line, Manifest, WebLine } from "./types";
+import type {
+  Character,
+  Episode,
+  FrontendManifest,
+  Line,
+  Manifest,
+  ReadingUnit,
+  ReadingView,
+  WebLine,
+} from "./types";
+import { resolveReading } from "./reading";
 
 const root = new URL("./data/", document.baseURI);
 const colors = ["#b55335", "#467264", "#2f556b", "#775584"];
@@ -16,6 +26,8 @@ export class Archive {
   private cache = new Map<number, Promise<Line[]>>();
   counts = new Map<number, Record<string, number>>();
   locations: Record<string, number> = {};
+  reading = new Map<number, ReadingUnit[]>();
+  private frontend!: FrontendManifest;
 
   async init() {
     const [manifest, catalog] = await Promise.all([
@@ -27,6 +39,11 @@ export class Archive {
     if (manifest.schema !== "web/1" || manifest.identity?.field !== "uuid")
       throw new Error("需要 web/1 数据与持久 UUID");
     this.manifest = manifest;
+    this.frontend = await json<FrontendManifest>(
+      manifest.exports?.frontend ?? "frontend/manifest.json",
+    );
+    if (this.frontend.schema !== "frontend/2")
+      throw new Error("需要 frontend/2 阅读视图");
     this.characters = catalog.characters.map((c, i) => ({
       id: c.name,
       name: c.name,
@@ -69,7 +86,9 @@ export class Archive {
     const response = await fetch(new URL(episode.lines, root));
     if (!response.ok)
       throw new Error(`第 ${number} 集加载失败 (${response.status})`);
-    const rows: WebLine[] = (await response.text())
+    const bytes = await response.arrayBuffer();
+    const text = new TextDecoder().decode(bytes);
+    const rows: WebLine[] = text
       .split(/\r?\n/)
       .filter(Boolean)
       .map((row) => JSON.parse(row));
@@ -88,7 +107,8 @@ export class Archive {
         previousEnd = row.end_ms;
       }
       const speakers = row.speakers.filter((name) => this.character(name));
-      for (const name of speakers) counts[name] = (counts[name] ?? 0) + 1;
+      if (row.kind === "dialogue")
+        for (const name of speakers) counts[name] = (counts[name] ?? 0) + 1;
       const t = row.translations?.zh;
       const line: Line = {
         id: row.uuid,
@@ -114,9 +134,23 @@ export class Archive {
         confidence: t?.confidence,
         scene: `片段 ${scene} · 自动分段`,
       };
-      this.lines.set(line.id, line);
       return line;
     });
+    const entry = this.frontend.episodes.find(
+      (item) => item.episode === number,
+    );
+    if (!entry) throw new Error(`第 ${number} 集缺少阅读视图`);
+    const view = await json<ReadingView>(entry.reading);
+    const hash = [
+      ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    ]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+    if (view.episode !== number || view.lines_sha256 !== hash)
+      throw new Error(`第 ${number} 集阅读视图已过期，请重新生成数据`);
+    const units = resolveReading(view, lines);
+    this.reading.set(number, units);
+    for (const line of lines) this.lines.set(line.id, line);
     this.counts.set(number, counts);
     return lines;
   }

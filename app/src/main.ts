@@ -15,6 +15,13 @@ import {
   validateData,
 } from "./store";
 import { Live2DView } from "./companion";
+import {
+  collectionUnits,
+  dialogueSteps,
+  foldContext,
+  memberIds,
+} from "./reading";
+import { hasOverlay } from "./overlay";
 import type {
   Collection,
   Display,
@@ -22,6 +29,8 @@ import type {
   Line,
   ReaderData,
   Source,
+  ReadingUnit,
+  DialogueStep,
 } from "./types";
 
 const emotions: { value: Emotion; label: string; icon: string }[] = [
@@ -62,6 +71,11 @@ class ReaderApp {
   private slotFaces = new Map<string, HTMLElement>();
   private lastOther: string | null = null;
   private progress: HTMLElement | null = null;
+  private units: ReadingUnit[] = [];
+  private steps: DialogueStep[] = [];
+  private trailingAnnotations: Line[] = [];
+  private contextOpen = new Set<string>();
+  private contextReveals = new Map<string, () => void>();
 
   async init() {
     await this.archive.init();
@@ -159,15 +173,28 @@ class ReaderApp {
   displayLines(collection = this.collection()) {
     if (collection.type !== "orig")
       return (collection.lines ?? []).map((id) => this.line(id));
-    return this.episodeLines.filter(
-      (line) =>
-        this.revealed.has(line.id) ||
-        line.speakers.some(
-          (id) =>
-            id === this.data.settings.main ||
-            !this.data.settings.hidden.includes(id),
-        ),
+    return this.episodeLines.filter((line) => line.kind !== "annotation");
+  }
+  readingUnits(): ReadingUnit[] {
+    if (this.collection().type === "orig")
+      return this.archive.reading.get(this.episode) ?? [];
+    return collectionUnits(
+      this.displayLines(),
+      [...this.archive.reading.values()].flat(),
     );
+  }
+  focused(line: Line) {
+    return (
+      memberIds(line).some((id) => this.revealed.has(id)) ||
+      line.speakers.some(
+        (id) =>
+          id === this.data.settings.main ||
+          !this.data.settings.hidden.includes(id),
+      )
+    );
+  }
+  selectionIds() {
+    return this.shown.flatMap(memberIds).filter((id) => this.selected.has(id));
   }
   async refresh(focusId?: string) {
     const request = ++this.request;
@@ -233,7 +260,14 @@ class ReaderApp {
     this.disposeModels();
     this.renderNav();
     root.replaceChildren();
-    this.shown = this.displayLines();
+    this.units = this.readingUnits();
+    const sequence = dialogueSteps(this.units);
+    this.steps = sequence.steps;
+    this.trailingAnnotations = sequence.trailing;
+    this.shown =
+      this.page === "read"
+        ? this.steps.map((step) => step.line)
+        : this.displayLines();
     if (this.page === "read") this.renderReader();
     else this.renderEditor();
     this.renderSelection();
@@ -323,7 +357,7 @@ class ReaderApp {
         "muted",
         collection.type === "orig"
           ? `第 ${this.episode} 集`
-          : `${this.shown.length} 句`,
+          : `${this.shown.length} 条对话`,
       ),
     );
     const tools = element("div", "reader-tools");
@@ -343,12 +377,12 @@ class ReaderApp {
         Number(b.id === this.data.settings.main) -
         Number(a.id === this.data.settings.main),
     );
-    for (const c of active) {
+    for (const c of active.slice(0, 5)) {
       const icon = element("span", "mini-avatar", c.name[0]);
       icon.style.background = c.color;
       people.append(icon);
     }
-    people.append(" ▾");
+    people.append(`${active.length > 5 ? ` +${active.length - 5}` : ""} ▾`);
     const search = button(
       "⌕",
       () => this.openSearch(),
@@ -408,7 +442,7 @@ class ReaderApp {
       main,
       element("hr"),
       element("h3", "", "对话角色"),
-      element("p", "muted", "显示在右边，可多选"),
+      element("p", "muted", "展开显示，可多选；其他对话折叠保留"),
     );
     const others = element("div", "people-options");
     for (const c of this.archive.characters.filter(
@@ -448,10 +482,7 @@ class ReaderApp {
         name,
         () => {
           collection.display[key] = !collection.display[key];
-          toggle.setAttribute(
-            "aria-checked",
-            String(collection.display[key]),
-          );
+          toggle.setAttribute("aria-checked", String(collection.display[key]));
           this.persist();
           this.render();
         },
@@ -566,12 +597,13 @@ class ReaderApp {
     }
     if (collection.type !== "orig" || this.mode === "stage") {
       const lineBar = element("div", "line-bar");
+      lineBar.classList.toggle("dense", this.shown.length > 100);
       for (const [index, line] of this.shown.entries()) {
         const cell = button(
           "",
           () => this.jump(line.id),
           "line-tick",
-          `第 ${index + 1} 句：${this.name(line)}`,
+          `第 ${index + 1} 条对话：${this.name(line)}`,
         );
         cell.style.background = this.color(line);
         cell.dataset.index = String(index);
@@ -614,8 +646,8 @@ class ReaderApp {
     if (label)
       label.textContent =
         this.mode === "stage"
-          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 句`
-          : `正在看第 ${this.visible.length ? this.visible[0] + 1 : 0}–${this.visible.length ? this.visible[this.visible.length - 1] + 1 : 0} 句 / 共 ${this.shown.length} 句`;
+          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 条对话`
+          : `正在看第 ${this.visible.length ? this.visible[0] + 1 : 0}–${this.visible.length ? this.visible[this.visible.length - 1] + 1 : 0} 条对话 / 共 ${this.shown.length} 条对话`;
   }
   updateVisible() {
     if (this.page !== "read" || this.mode !== "text") return;
@@ -651,7 +683,13 @@ class ReaderApp {
   }
   body(line: Line, translation = true) {
     const collection = this.collection();
-    const note = noteFor(this.data, collection, line.id);
+    const note = [
+      ...new Set(
+        memberIds(line)
+          .map((id) => noteFor(this.data, collection, id))
+          .filter(Boolean),
+      ),
+    ].join("\n");
     const display = collection.display;
     const parts: { key: keyof Display; text: string }[] = [
       { key: "ja", text: line.ja },
@@ -679,7 +717,7 @@ class ReaderApp {
       if (
         part.key === "note" &&
         collection.type !== "orig" &&
-        !(line.id in collection.notes)
+        memberIds(line).every((id) => !(id in collection.notes))
       )
         paragraph.classList.add("inherited");
       content.append(paragraph);
@@ -710,7 +748,7 @@ class ReaderApp {
         ),
       );
     }
-    if (!this.shown.length) {
+    if (!this.units.length) {
       const empty = element("div", "empty");
       empty.append(
         element("h2", "", "这里还没有相关台词"),
@@ -745,14 +783,19 @@ class ReaderApp {
       }
       section.append(empty);
     }
-    const lastInGroup = new Map<string, string>();
-    for (const line of this.shown)
-      if (line.group) lastInGroup.set(line.group, line.id);
+    this.contextReveals.clear();
+    const blocks =
+      this.collection().type === "orig"
+        ? foldContext(this.units, (line) => this.focused(line))
+        : this.units;
     let scene = "";
-    this.shown.forEach((line, index) => {
+    for (const block of blocks) {
+      const line = block.kind === "context" ? block.units[0].line : block.line;
       if (this.collection().type === "orig" && scene !== line.scene) {
         scene = line.scene;
-        const related = this.shown.filter((item) => item.scene === scene);
+        const related = this.units
+          .map((item) => item.line)
+          .filter((item) => item.scene === scene);
         section.append(
           element(
             "div",
@@ -761,72 +804,197 @@ class ReaderApp {
           ),
         );
       }
-      const row = element(
-        "article",
-        `reading-line ${this.isMain(line) ? "main-side" : "other-side"}`,
-      );
-      row.dataset.id = line.id;
-      row.dataset.index = String(index);
-      row.style.setProperty("--character", this.color(line));
-      const avatar = this.avatar(line, () => {
-        this.summoned.add(line.speakers[0] ?? "unknown");
-        this.current = index;
-        this.mode = "stage";
-        this.render();
-        window.scrollTo(0, 0);
-      });
-      const area = element("div", "line-area");
-      const nameRow = element("div", "line-name");
-      nameRow.append(element("strong", "", this.name(line)));
-      if (line.custom || line.speakerSource === "guess")
-        nameRow.append(element("small", "tag", line.custom ? "自写" : "推测"));
-      const meta = element(
-        "span",
-        "hover-meta",
-        line.custom
-          ? sources[line.source ?? "original"]
-          : `第 ${line.episode} 集 · ${line.scene} · ${time(line.start)}`,
-      );
-      const emotion = emotionFor(this.data, this.collection(), line.id);
-      const em = button(
-        emotions.find((e) => e.value === emotion)?.icon ?? "◌+",
-        () => this.emotionMenu(em, [line.id]),
-        "emotion-button hover-meta",
-        "修改表情",
-      );
-      nameRow.append(meta, em);
-      const bubble = element("div", "bubble");
-      bubble.tabIndex = 0;
-      bubble.setAttribute("role", "button");
-      bubble.setAttribute("aria-label", `选择台词：${plainJapanese(line.ja)}`);
-      const showTranslation =
-        !line.group || lastInGroup.get(line.group) === line.id;
-      bubble.append(this.body(line, showTranslation));
-      if (
-        line.group &&
-        showTranslation &&
-        this.shown.filter((l) => l.group === line.group).length > 1
-      )
-        bubble.append(element("small", "shared-label", "以上台词共享本组翻译"));
-      bubble.addEventListener("mousedown", (event) => {
-        if (event.shiftKey) event.preventDefault();
-      });
-      bubble.addEventListener("click", (event) => {
-        if (window.getSelection()?.toString()) return;
-        this.toggleSelection(line.id, event.shiftKey);
-      });
-      bubble.addEventListener("keydown", (event) => {
-        if (event.key === " " || event.key === "Enter") {
-          event.preventDefault();
-          this.toggleSelection(line.id, event.shiftKey);
-        }
-      });
-      this.longPress(area);
-      area.append(nameRow, bubble);
-      row.append(avatar, area);
-      section.append(row);
-    });
+      if (block.kind === "annotation")
+        section.append(this.annotationBox(block.members));
+      else if (block.kind === "context")
+        section.append(this.contextBlock(block.units));
+      else section.append(this.renderLine(block.line));
+    }
     root.append(section);
+  }
+  renderLine(line: Line) {
+    const index = this.shown.findIndex((item) => item.id === line.id);
+    const row = element(
+      "article",
+      `reading-line ${this.isMain(line) ? "main-side" : "other-side"}`,
+    );
+    row.dataset.id = line.id;
+    row.dataset.members = JSON.stringify(memberIds(line));
+    row.dataset.index = String(index);
+    row.style.setProperty("--character", this.color(line));
+    const avatar = this.avatar(line, () => {
+      if (line.speakers[0]) this.summoned.add(line.speakers[0]);
+      this.current = index;
+      this.mode = "stage";
+      this.render();
+      window.scrollTo(0, 0);
+    });
+    const area = element("div", "line-area");
+    const nameRow = element("div", "line-name");
+    nameRow.append(element("strong", "", this.name(line)));
+    if (line.custom || line.speakerSource === "guess")
+      nameRow.append(element("small", "tag", line.custom ? "自写" : "推测"));
+    const meta = element(
+      "span",
+      "hover-meta",
+      line.custom
+        ? sources[line.source ?? "original"]
+        : `第 ${line.episode} 集 · ${line.scene} · ${time(line.start)}`,
+    );
+    const emotion = emotionFor(this.data, this.collection(), line.id);
+    const em = button(
+      emotions.find((e) => e.value === emotion)?.icon ?? "◌+",
+      () => this.emotionMenu(em, memberIds(line)),
+      "emotion-button hover-meta",
+      "修改表情",
+    );
+    nameRow.append(meta, em);
+    const bubble = element("div", "bubble");
+    bubble.tabIndex = 0;
+    bubble.setAttribute("role", "button");
+    bubble.setAttribute("aria-label", `选择台词：${plainJapanese(line.ja)}`);
+    const showTranslation = this.translationVisible(line);
+    bubble.append(this.body(line, showTranslation));
+    if (
+      line.group &&
+      showTranslation &&
+      (memberIds(line).length > 1 ||
+        this.shown.filter((l) => l.group === line.group).length > 1)
+    )
+      bubble.append(element("small", "shared-label", "以上台词共享本组翻译"));
+    bubble.addEventListener("mousedown", (event) => {
+      if (event.shiftKey) event.preventDefault();
+    });
+    bubble.addEventListener("click", (event) => {
+      if (window.getSelection()?.toString()) return;
+      this.toggleSelection(line.id, event.shiftKey);
+    });
+    bubble.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        this.toggleSelection(line.id, event.shiftKey);
+      }
+    });
+    this.longPress(area);
+    area.append(nameRow, bubble);
+    row.append(avatar, area);
+    return row;
+  }
+  annotationBox(lines: Line[], className = "") {
+    const box = element("aside", `annotation-box ${className}`);
+    box.setAttribute("aria-label", "字幕注记（只读）");
+    for (const line of lines) {
+      const text = element("p", "");
+      text.lang = "ja";
+      text.append(ruby(line.ja));
+      box.append(text);
+    }
+    return box;
+  }
+  contextBlock(units: ReadingUnit[]) {
+    const details = element("details", "context-block");
+    const key = units[0].line.id;
+    const count = units.reduce((sum, item) => sum + item.members.length, 0);
+    const summary = element(
+      "summary",
+      "context-summary",
+      `其他对话 · ${count} 句 · ${time(units[0].line.start)}–${time(units.at(-1)!.line.end)}`,
+    );
+    const hint = element(
+      "small",
+      "context-hint",
+      matchMedia("(hover: none)").matches ? "轻触展开" : "悬停预览 · 点击展开",
+    );
+    summary.append(hint);
+    const content = element("div", "context-content");
+    let built = false;
+    const populate = () => {
+      if (!built) {
+        content.append(...units.map((item) => this.renderLine(item.line)));
+        built = true;
+        this.renderSelection();
+      }
+    };
+    const reveal = () => {
+      details.open = true;
+      this.contextOpen.add(key);
+      populate();
+    };
+    for (const item of units)
+      for (const id of memberIds(item.line))
+        this.contextReveals.set(id, reveal);
+    details.append(summary, content);
+    details.addEventListener("toggle", () => {
+      hint.textContent = details.open
+        ? "点击收起"
+        : matchMedia("(hover: none)").matches
+          ? "轻触展开"
+          : "悬停预览 · 点击展开";
+      if (details.open) {
+        this.contextOpen.add(key);
+        populate();
+      } else this.contextOpen.delete(key);
+      this.updateVisible();
+    });
+    if (this.contextOpen.has(key)) reveal();
+    let openTimer: ReturnType<typeof setTimeout>,
+      closeTimer: ReturnType<typeof setTimeout>;
+    const cancel = () => {
+      clearTimeout(openTimer);
+      clearTimeout(closeTimer);
+    };
+    const closeSoon = () => {
+      clearTimeout(openTimer);
+      closeTimer = setTimeout(() => {
+        if (
+          preview?.isConnected &&
+          !preview.contains(document.activeElement) &&
+          !getSelection()?.toString()
+        )
+          closeOverlay();
+      }, 250);
+    };
+    let preview: HTMLElement | null = null;
+    summary.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || details.open || hasOverlay()) return;
+      clearTimeout(closeTimer);
+      openTimer = setTimeout(() => {
+        if (!summary.isConnected || hasOverlay() || details.open) return;
+        preview = element("div", "context-preview");
+        preview.append(
+          button(
+            "展开阅读",
+            () => {
+              reveal();
+              closeOverlay();
+            },
+            "outlined",
+          ),
+        );
+        for (const item of units) {
+          const row = element("div", "context-preview-line");
+          row.append(
+            element(
+              "small",
+              "muted",
+              `${this.name(item.line)} · ${time(item.line.start)}`,
+            ),
+            this.body(item.line, this.translationVisible(item.line)),
+          );
+          preview.append(row);
+        }
+        preview.addEventListener("pointerenter", cancel);
+        preview.addEventListener("pointerleave", closeSoon);
+        openPopover(summary, preview, cancel);
+        preview.parentElement?.classList.add("context-popover");
+      }, 180);
+    });
+    summary.addEventListener("pointerleave", closeSoon);
+    summary.addEventListener("click", () => {
+      cancel();
+      if (preview?.isConnected) closeOverlay();
+    });
+    return details;
   }
   longPress(node: HTMLElement) {
     let timer: ReturnType<typeof setTimeout>;
@@ -867,19 +1035,35 @@ class ReaderApp {
   }
   toggleSelection(id: string, range = false) {
     if (range && this.lastSelected) {
+      const visibleIds = new Set(
+        [...document.querySelectorAll<HTMLElement>(".reading-line")]
+          .filter((row) => row.getClientRects().length)
+          .map((row) => row.dataset.id),
+      );
       const a = this.shown.findIndex((l) => l.id === this.lastSelected),
         b = this.shown.findIndex((l) => l.id === id);
       for (const line of this.shown.slice(Math.min(a, b), Math.max(a, b) + 1))
-        this.selected.add(line.id);
+        if (visibleIds.has(line.id))
+          memberIds(line).forEach((member) => this.selected.add(member));
       window.getSelection()?.removeAllRanges();
-    } else if (this.selected.has(id)) this.selected.delete(id);
-    else this.selected.add(id);
+    } else {
+      const ids = memberIds(
+        this.shown.find((line) => line.id === id) ?? this.line(id),
+      );
+      const remove = ids.every((member) => this.selected.has(member));
+      for (const member of ids) {
+        if (remove) this.selected.delete(member);
+        else this.selected.add(member);
+      }
+    }
     this.lastSelected = id;
     this.renderSelection();
   }
   renderSelection() {
     document.querySelectorAll<HTMLElement>(".reading-line").forEach((row) => {
-      const selected = this.selected.has(row.dataset.id!);
+      const ids: string[] = JSON.parse(row.dataset.members ?? "[]");
+      const selected =
+        ids.length > 0 && ids.every((id) => this.selected.has(id));
       row.classList.toggle("selected", selected);
       row
         .querySelector(".bubble")
@@ -889,9 +1073,7 @@ class ReaderApp {
     if (!this.selected.size || this.page !== "read" || this.mode !== "text")
       return;
     const actions = element("div", "selection-actions");
-    const ids = this.shown
-      .filter((l) => this.selected.has(l.id))
-      .map((l) => l.id);
+    const ids = this.selectionIds();
     const collections = button(
       "＋台词集",
       () => this.addMenu(collections, ids),
@@ -916,7 +1098,14 @@ class ReaderApp {
       button(
         "全选",
         () => {
-          this.selected = new Set(this.shown.map((l) => l.id));
+          const visibleRows = [
+            ...document.querySelectorAll<HTMLElement>(".reading-line"),
+          ].filter((row) => row.getClientRects().length);
+          this.selected = new Set(
+            visibleRows.flatMap(
+              (row) => JSON.parse(row.dataset.members ?? "[]") as string[],
+            ),
+          );
           this.renderSelection();
         },
         "bar-button",
@@ -1145,6 +1334,7 @@ class ReaderApp {
   }
   setMode(mode: "text" | "stage") {
     if (mode === this.mode) return;
+    this.updateVisible();
     const id =
       this.mode === "stage"
         ? this.shown[this.current]?.id
@@ -1161,7 +1351,7 @@ class ReaderApp {
     else window.scrollTo(0, 0);
   }
   jump(id: string) {
-    const index = this.shown.findIndex((line) => line.id === id);
+    const index = this.shown.findIndex((line) => memberIds(line).includes(id));
     if (index < 0) return;
     this.current = index;
     if (this.mode === "stage") {
@@ -1170,9 +1360,10 @@ class ReaderApp {
       this.renderStage();
       this.updateProgress();
     } else {
+      this.contextReveals.get(id)?.();
       const row = [
         ...document.querySelectorAll<HTMLElement>(".reading-line"),
-      ].find((r) => r.dataset.id === id);
+      ].find((r) => r.dataset.id === this.shown[index].id);
       row?.scrollIntoView({ block: "center", behavior: "instant" });
       row?.classList.add("search-hit");
       setTimeout(() => row?.classList.remove("search-hit"), 1600);
@@ -1188,15 +1379,17 @@ class ReaderApp {
     this.current = Math.min(this.current, Math.max(0, this.shown.length - 1));
     const line = this.shown[this.current];
     if (!line) {
-      stage.append(
-        element("p", "empty", "这里还没有台词，请切换角色、集数或台词集。"),
-      );
+      if (this.trailingAnnotations.length)
+        stage.append(
+          this.annotationBox(this.trailingAnnotations, "stage-annotations"),
+        );
+      stage.append(element("p", "empty", "本段没有对白。"));
       root.append(stage);
       return;
     }
     const top = element("div", "stage-top");
     top.append(
-      element("span", "", `${line.scene}　·　第 ${this.current + 1} 句`),
+      element("span", "", `${line.scene}　·　第 ${this.current + 1} 条对话`),
     );
     const controls = element("div");
     const previous = button(
@@ -1220,8 +1413,9 @@ class ReaderApp {
     const nextOther = this.shown
       .slice(this.current + 1)
       .find((l) => l.speakers[0] && !l.speakers.includes(main));
-    const other =
-      previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "unknown";
+    const other = !line.speakers.length
+      ? "unknown"
+      : (previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "unknown");
     if (this.lastOther && this.lastOther !== other)
       this.summoned.delete(this.lastOther);
     this.lastOther = other;
@@ -1249,6 +1443,9 @@ class ReaderApp {
       this.stageSlot(other, line, "right"),
     );
     stage.append(middle);
+    const annotations = this.steps[this.current]?.annotations ?? [];
+    if (annotations.length)
+      stage.append(this.annotationBox(annotations, "stage-annotations"));
     const box = element(
       "div",
       `dialogue-box ${this.isMain(line) ? "speaking-left" : "speaking-right"}`,
@@ -1257,10 +1454,10 @@ class ReaderApp {
     const namePlate = element("div", "name-plate", this.name(line));
     const organising = element("div", "stage-organise");
     const pool = button(
-      this.inPools([line.id]) ? "移出台下" : "台下",
+      this.inPools(memberIds(line)) ? "移出台下" : "台下",
       (event) => {
         event.stopPropagation();
-        this.togglePools([line.id]);
+        this.togglePools(memberIds(line));
       },
       "bar-button",
     );
@@ -1268,7 +1465,7 @@ class ReaderApp {
       "＋台词集",
       (event) => {
         event.stopPropagation();
-        this.addMenu(add, [line.id], true);
+        this.addMenu(add, memberIds(line), true);
       },
       "bar-button",
     );
@@ -1310,6 +1507,17 @@ class ReaderApp {
     );
     this.longPress(box);
     stage.append(box);
+    if (
+      this.current === this.shown.length - 1 &&
+      this.trailingAnnotations.length
+    ) {
+      const ending = this.annotationBox(
+        this.trailingAnnotations,
+        "trailing-annotations",
+      );
+      ending.prepend(element("small", "muted", "片尾注记"));
+      stage.append(ending);
+    }
     root.append(stage);
   }
   stageSlot(characterId: string, line: Line, side: string) {
@@ -1331,11 +1539,19 @@ class ReaderApp {
       `stage-slot ${side} ${speaking ? "speaking" : ""}`,
     );
     slot.style.setProperty("--character", character?.color ?? "#686966");
+    if (!character) {
+      slot.classList.add("neutral-speaker");
+      slot.append(
+        element("span", "neutral-speaker-icon", "…"),
+        element("strong", "", speaking ? "未标注对白" : "其他对白"),
+      );
+      return slot;
+    }
     const portrait = button(
       "",
       () => {
         if (speaking)
-          this.emotionMenu(portrait, [line.id], false, (em) =>
+          this.emotionMenu(portrait, memberIds(line), false, (em) =>
             this.previewFace(characterId, em),
           );
       },
@@ -1539,6 +1755,11 @@ class ReaderApp {
     root.append(page);
   }
   editorRow(line: Line, collection: Collection) {
+    if (line.kind === "annotation") {
+      const annotation = this.annotationBox([line], "editor-annotation");
+      annotation.dataset.id = line.id;
+      return annotation;
+    }
     const row = element("article", "editor-row");
     row.dataset.id = line.id;
     if (collection.type !== "orig") {
@@ -2300,6 +2521,7 @@ class ReaderApp {
             if (token !== generation || !content.isConnected) return;
             const hits = lines.filter(
               (line) =>
+                line.kind !== "annotation" &&
                 (!selectedOnly ||
                   line.speakers.some(
                     (id) => !this.data.settings.hidden.includes(id),
