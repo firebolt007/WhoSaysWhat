@@ -148,6 +148,16 @@ UI behavior explicit without adding a frontend framework.
 
 ## Verification
 
+Dataset view update — 2026-12-03: `lines.jsonl` now distinguishes dialogue and
+annotation entries using `kind`; the archive adapter preserves that field.
+Annotations carry no canonical speakers or translations and do not enter the
+character-dialogue index. A complete UUID-based reading view is available in
+`data/views/web/frontend/episodes/XXXX/reading.json` (indexed by the frontend/2
+manifest). It contains every entry once, grouped where eligible or individually,
+in timestamp order with source order breaking ties. The old sparse group files
+are removed. The current reader has not yet been switched to consume this view or to offer an annotation display control. Original
+dialogue identities and saved collections remain valid.
+
 Translation visibility update — 2026-12-03: the data adapter now respects
 `scope: line` and identifies shared translations by their actual member line
 IDs. Sharing an alignment ID alone no longer hides a translation. Added browser

@@ -9,10 +9,12 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from .conventions import clean_srt_text
+from .export import reading_items
 from .io import file_digest, read_jsonl
 from .models import Track
 from .identities import canonical_uuid, load_entry_registry
-from .speakers import canonical_speakers, speaker_label_keys
+from .speakers import canonical_speakers, curated_annotation, speaker_label_keys
 
 
 def require(condition, message):
@@ -42,6 +44,13 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
     web_episodes = {row["episode"]: row for row in manifest["episodes"]}
     require(len(web_episodes) == len(manifest["episodes"]), "duplicate web episode")
     require(set(web_episodes) == {row["episode"] for row in dataset_manifest["episodes"]}, "missing/extra web episodes")
+    require(manifest["exports"].get("frontend") == "frontend/manifest.json", "missing frontend reading manifest")
+    frontend = json.loads((web_output / "frontend/manifest.json").read_text(encoding="utf-8"))
+    require(frontend.get("schema") == "frontend/2" and frontend.get("schema_version") == 2, "invalid frontend reading schema")
+    frontend_episodes = {row["episode"]: row for row in frontend["episodes"]}
+    require(len(frontend_episodes) == len(frontend["episodes"]) and set(frontend_episodes) == set(web_episodes),
+            "missing/duplicate frontend reading episodes")
+    item_counts, grouped_counts = Counter(), Counter()
     stats = Counter()
     for entry in dataset_manifest["episodes"]:
         episode = entry["episode"]
@@ -70,18 +79,34 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         reference = tracks[summary["reference_track"]]
         all_cues = {cue.id: cue for track in tracks.values() for cue in track.cues}
         all_lines = {line.id: line for track in tracks.values() for cue in track.cues for line in cue.lines}
+        reference_line_cues = {line.id: cue for cue in reference.cues for line in cue.lines}
         require(len(all_cues) == sum(len(track.cues) for track in tracks.values()), f"episode {episode}: duplicate cue ID")
         require(len(all_lines) == sum(len(cue.lines) for track in tracks.values() for cue in track.cues), f"episode {episode}: duplicate line ID")
         decisions = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
         decision_map = {row["line_id"]: row for row in decisions}
         require(len(decision_map) == len(decisions), f"episode {episode}: duplicate decision")
-        eligible_lines = {
+        source_dialogue = {
             line.id for cue in reference.cues if cue.kind == "dialogue"
             for line in cue.lines if line.text
         }
-        require(set(decision_map) == eligible_lines, f"episode {episode}: missing/extra decisions")
+        labels = summary["inputs"].get("speaker_labels", {})
+        curated_annotations = {key for key in source_dialogue if curated_annotation(all_lines[key].label, labels)}
+        eligible_lines = source_dialogue - curated_annotations
+        annotation_lines = {
+            line.id: clean_srt_text(line.raw)
+            for cue in reference.cues if cue.kind != "song" for line in cue.lines
+            if line.id not in source_dialogue and clean_srt_text(line.raw)
+            and (cue.kind in {"annotation", "sound"} or (line.label and line.label.type == "annotation"))
+        }
+        annotation_lines.update({key: all_lines[key].text for key in curated_annotations})
+        expected_entries = eligible_lines | annotation_lines.keys()
+        require(set(decision_map) == source_dialogue, f"episode {episode}: missing/extra decisions")
         for decision in decisions:
             line = all_lines[decision["line_id"]]
+            if decision["line_id"] in curated_annotations:
+                require(decision == {"line_id": line.id, "speakers": [], "source": "annotation"},
+                        f"episode {episode}: curated annotation treated as speech")
+                continue
             if decision["source"] in {"label_registry", "unresolved"}:
                 names = canonical_speakers(line.label, summary["inputs"].get("speaker_labels", {}))
                 require(decision["speakers"] == names
@@ -139,12 +164,13 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                                 f"episode {episode}: invalid ordered assignment")
                         assigned_lines.extend(refs)
                         assigned_targets.extend(targets)
-                        for line_id in refs:
+                        spoken_refs = [key for key in refs if key in eligible_lines]
+                        for line_id in spoken_refs:
                             expected_translations.setdefault(line_id, {})[target.language] = {
                                 "text": "\n".join(all_cues[key].text for key in targets),
                                 "track_id": target.id, "cue_ids": targets, "alignment_id": link["id"],
-                                "confidence": link["confidence"], "scope": "line" if len(refs) == 1 else "alignment_group",
-                                "shared_with": [key for key in refs if key != line_id],
+                                "confidence": link["confidence"], "scope": "line" if len(spoken_refs) == 1 else "alignment_group",
+                                "shared_with": [key for key in spoken_refs if key != line_id],
                             }
                     require(set(assigned_lines) == link_lines and len(assigned_lines) == len(link_lines)
                             and set(assigned_targets) == set(link["target"]) and len(assigned_targets) == len(link["target"]),
@@ -177,8 +203,11 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         web_path = web_output / web_entry["lines"]
         require(file_digest(web_path) == web_entry["sha256"], f"episode {episode}: modified web lines")
         exported = read_jsonl(web_path)
-        require(len(exported) == len(eligible_lines), f"episode {episode}: duplicate/missing web rows")
-        require({row["id"] for row in exported} == eligible_lines, f"episode {episode}: incomplete web export")
+        require(len(exported) == len(expected_entries), f"episode {episode}: duplicate/missing web rows")
+        require({row["id"] for row in exported} == expected_entries, f"episode {episode}: incomplete web export")
+        source_order = [line.id for cue in reference.cues for line in cue.lines]
+        require([row["id"] for row in exported] == [key for key in source_order if key in expected_entries],
+                f"episode {episode}: web rows changed source order")
         for row in exported:
             require(row["id"] not in public_ids, f"duplicate export line {row['id']}")
             public_id = canonical_uuid(row.get("uuid"))
@@ -189,11 +218,23 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                 record = registered.get(row["id"])
                 require(record is not None and record["uuid"] == public_id and record["text"] == row["text"],
                         f"episode {episode}: exported UUID differs from its registry binding")
-            require(row["text"] == all_lines[row["id"]].text, f"episode {episode}: exported text drift")
-            require(row["speakers"] == decision_map[row["id"]]["speakers"], f"episode {episode}: speaker drift")
+            dialogue = row["id"] in eligible_lines
+            cue = reference_line_cues[row["id"]]
+            require(row["track_id"] == reference.id and row["cue_id"] == cue.id
+                    and row["start_ms"] == cue.start_ms and row["end_ms"] == cue.end_ms,
+                    f"episode {episode}: exported source interval drift")
+            require(row.get("kind") == ("dialogue" if dialogue else "annotation"), f"episode {episode}: incorrect entry kind")
+            require(row["text"] == (all_lines[row["id"]].text if dialogue else annotation_lines[row["id"]]),
+                    f"episode {episode}: exported text drift")
             label = all_lines[row["id"]].label
             require(row["speaker_labels"] == (list(speaker_label_keys(label.raw)) if label else []),
                     f"episode {episode}: source speaker label drift")
+            if not dialogue:
+                require(row["speakers"] == [] and row["speaker_source"] == "annotation" and row["translations"] == {}
+                        and row["utterance_id"] is None, f"episode {episode}: annotation treated as speech")
+                stats["annotation_entries"] += 1
+                continue
+            require(row["speakers"] == decision_map[row["id"]]["speakers"], f"episode {episode}: speaker drift")
             require(row["utterance_id"] in utterance_map, f"episode {episode}: dangling utterance")
             require(row["translations"] == expected_translations.get(row["id"], {}),
                     f"episode {episode}: translation differs from saved line assignment")
@@ -207,8 +248,37 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
             for name in set(row["speakers"]) | set(row["speaker_labels"]):
                 option_counts[name] += 1
                 option_episodes.setdefault(name, set()).add(episode)
+        reading_entry = frontend_episodes[episode]
+        require(reading_entry["reading"] == f"frontend/episodes/{episode:04d}/reading.json", f"episode {episode}: invalid reading path")
+        reading_path = web_output / reading_entry["reading"]
+        require(file_digest(reading_path) == reading_entry["sha256"], f"episode {episode}: modified reading view")
+        reading = json.loads(reading_path.read_text(encoding="utf-8"))
+        items = reading.get("items")
+        require(isinstance(items, list), f"episode {episode}: missing reading items")
+        by_uuid = {row["uuid"]: row for row in exported}
+        flattened = []
+        for item in items:
+            require(isinstance(item, dict) and set(item) == {"kind", "members"}
+                    and isinstance(item["members"], list) and item["members"], f"episode {episode}: invalid reading item")
+            require(all(isinstance(key, str) and key in by_uuid and by_uuid[key]["kind"] == item["kind"]
+                        for key in item["members"]), f"episode {episode}: invalid reading members")
+            flattened.extend(item["members"])
+        positions = {key: index for index, key in enumerate(source_order)}
+        expected_order = [row["uuid"] for row in sorted(exported, key=lambda row: (row["start_ms"], positions[row["id"]]))]
+        require(flattened == expected_order, f"episode {episode}: missing, duplicated or misordered reading members")
+        require(reading == {
+            "schema": "reading/1", "schema_version": 1, "episode": episode,
+            "lines_sha256": web_entry["sha256"], "items": reading_items(exported, source_order),
+        }, f"episode {episode}: unsafe or stale reading items")
+        item_counts.update(item["kind"] for item in items)
+        grouped_counts.update(item["kind"] for item in items if len(item["members"]) > 1)
+        speech_counts = {"spoken_lines": len(eligible_lines),
+                         "resolved_speaker_lines": sum(bool(decision_map[key]["speakers"]) for key in eligible_lines),
+                         "unresolved_speaker_lines": sum(not decision_map[key]["speakers"] for key in eligible_lines)}
+        require(all(summary["counts"][key] == value for key, value in speech_counts.items() if key in summary["counts"]),
+                f"episode {episode}: speech count drift")
         stats["episodes"] += 1
-        stats["spoken_lines"] += len(exported)
+        stats["spoken_lines"] += len(eligible_lines)
         stats["parse_issues"] += len(summary["parse_issues"])
     characters = read_jsonl(web_output / "character_index.jsonl")
     require(all(row.get("uuid") == public_ids.get(row["line_id"]) for row in characters), "character-index UUID drift")
@@ -237,7 +307,14 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
     require(len(unresolved) == len(expected_unknown) and {row["line_id"] for row in unresolved} == expected_unknown, "speaker-review index drift")
     review = read_jsonl(web_output / "alignment_review.jsonl")
     require(len(review) == len(expected_review) and {(row["episode"], row["id"]) for row in review} == expected_review, "alignment-review index drift")
-    stats.update(public_entries=len(seen_uuids), canonical_characters=len(names), character_references=len(characters),
+    require(frontend["counts"] == {"items": sum(item_counts.values()), "dialogue_items": item_counts["dialogue"],
+                                  "annotation_items": item_counts["annotation"], "grouped_dialogue_items": grouped_counts["dialogue"],
+                                  "grouped_annotation_items": grouped_counts["annotation"]}, "frontend reading counts drift")
+    require(set((web_output / "frontend/episodes").glob("*/*.json")) ==
+            {web_output / row["reading"] for row in frontend["episodes"]}, "obsolete or missing generated reading files")
+    stats.setdefault("annotation_entries", 0)
+    stats.update(public_entries=len(seen_uuids), dialogue_entries=stats["spoken_lines"],
+                 canonical_characters=len(names), character_references=len(characters),
                  unresolved_lines=len(unresolved), alignment_review=len(review), speaker_options=len(option_counts))
     require(manifest["counts"] == {key: stats[key] for key in manifest["counts"]}, "web manifest count drift")
     return dict(stats)

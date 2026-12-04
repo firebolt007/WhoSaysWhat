@@ -83,14 +83,17 @@ export class Archive {
         typeof row.text !== "string"
       )
         throw new Error(`第 ${number} 集格式无效`);
-      if (previousEnd && row.start_ms - previousEnd > 20000) scene++;
-      previousEnd = row.end_ms;
+      if (row.kind === "dialogue") {
+        if (previousEnd && row.start_ms - previousEnd > 20000) scene++;
+        previousEnd = row.end_ms;
+      }
       const speakers = row.speakers.filter((name) => this.character(name));
       for (const name of speakers) counts[name] = (counts[name] ?? 0) + 1;
       const t = row.translations?.zh;
       const line: Line = {
         id: row.uuid,
         sourceId: row.id,
+        kind: row.kind,
         episode: number,
         start: row.start_ms,
         end: row.end_ms,

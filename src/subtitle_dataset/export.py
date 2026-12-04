@@ -4,14 +4,38 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .conventions import clean_srt_text
 from .identities import EntryRegistry, canonical_uuid
 from .io import digest, file_digest, load_saved_dataset, read_jsonl, write_json, write_jsonl
 from .models import Track
 from .speakers import speaker_label_keys
 
 
+def source_rows(reference: Track) -> list[dict]:
+    """Exportable source entries, independent of speakers and translations."""
+    rows = []
+    for cue in reference.cues:
+        if cue.kind == "song":
+            continue
+        for line in cue.lines:
+            if cue.kind == "dialogue" and line.text:
+                kind, text = "dialogue", line.text
+            elif cue.kind in {"annotation", "sound"} or (line.label and line.label.type == "annotation"):
+                kind, text = "annotation", clean_srt_text(line.raw)
+            else:
+                continue
+            if text:
+                rows.append({
+                    "id": line.id, "track_id": reference.id,
+                    "cue_id": cue.id, "kind": kind, "start_ms": cue.start_ms, "end_ms": cue.end_ms,
+                    "text": text, "speaker_labels": list(speaker_label_keys(line.label.raw)) if line.label else [],
+                })
+    return rows
+
+
 def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignments: list[dict], decisions: list[dict]) -> list[dict]:
     decisions_by_line = {row["line_id"]: row for row in decisions}
+    annotations = {row["line_id"] for row in decisions if row["source"] == "annotation"}
     translations = {}
     for target, artifact in zip(targets, alignments, strict=True):
         target_cues = {cue.id: cue for cue in target.cues}
@@ -21,7 +45,7 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
             if not link.get("line_assignments"):
                 raise ValueError(f"alignment {link['id']}: missing line assignments; rebuild the dataset")
             for assignment in link["line_assignments"]:
-                shared_lines = assignment["reference"]
+                shared_lines = [key for key in assignment["reference"] if key not in annotations]
                 text = "\n".join(target_cues[cue_id].text for cue_id in assignment["target"])
                 for line_id in shared_lines:
                     translations.setdefault(line_id, {})[target.language] = {
@@ -31,24 +55,21 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
                         "shared_with": [item for item in shared_lines if item != line_id],
                     }
     rows = []
-    for cue in reference.cues:
-        for line in cue.lines:
-            if line.id not in decisions_by_line:
-                continue
-            decision = decisions_by_line[line.id]
-            rows.append({
-                "id": line.id, "episode": episode, "track_id": reference.id,
-                "cue_id": cue.id, "start_ms": cue.start_ms, "end_ms": cue.end_ms,
-                "text": line.text, "speakers": decision["speakers"],
-                "speaker_labels": list(speaker_label_keys(line.label.raw)) if line.label else [],
-                "speaker_source": decision["source"],
-                **({"channel": decision["channel"]} if "channel" in decision else {}),
-                "translations": translations.get(line.id, {}), "utterance_id": line.id + ":U",
-            })
+    for row in source_rows(reference):
+        if row["id"] in annotations:
+            row["kind"] = "annotation"
+        dialogue = row["kind"] == "dialogue"
+        decision = decisions_by_line[row["id"]] if dialogue else {"speakers": [], "source": "annotation"}
+        rows.append({
+            **row, "episode": episode, "speakers": decision["speakers"], "speaker_source": decision["source"],
+            **({"channel": decision["channel"]} if "channel" in decision else {}),
+            "translations": translations.get(row["id"], {}) if dialogue else {},
+            "utterance_id": row["id"] + ":U" if dialogue else None,
+        })
     return rows
 
 
-def episode_web_lines(root: Path, summary: dict) -> list[dict]:
+def load_episode_web_data(root: Path, summary: dict) -> dict:
     tracks = {
         path.stem: Track.from_dict(json.loads(path.read_text(encoding="utf-8"))["track"])
         for path in sorted((root / "tracks").glob("*.json"))
@@ -58,12 +79,48 @@ def episode_web_lines(root: Path, summary: dict) -> list[dict]:
     alignments = [json.loads((root / f"align/{reference.id}__{target.id}.json").read_text(encoding="utf-8"))
                   for target in targets]
     decisions = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
-    return web_lines(summary["episode"], reference, targets, alignments, decisions)
+    return {"episode": summary["episode"], "reference": reference, "targets": targets,
+            "alignments": alignments, "decisions": decisions}
+
+
+def episode_web_lines(root: Path, summary: dict) -> list[dict]:
+    return web_lines(**load_episode_web_data(root, summary))
+
+
+def reading_items(rows: list[dict], source_order: list[str]) -> list[dict]:
+    """A complete timeline: timestamp order, then source order for ties.
+
+    Every entry appears once. Merge only adjacent eligible entries in both
+    timeline and original source order; never infer or combine speakers.
+    """
+    positions = {key: index for index, key in enumerate(source_order)}
+    items = []
+    previous_key, previous_position = None, -2
+    for row in sorted(rows, key=lambda row: (row["start_ms"], positions[row["id"]])):
+        key = None
+        if row["kind"] == "annotation":
+            key = ("annotation",)
+        elif len(row["speakers"]) == 1 and row["translations"]:
+            translations = row["translations"]
+            if all(tr["scope"] == "alignment_group" and tr["shared_with"] for tr in translations.values()):
+                key = ("dialogue", row["speakers"][0], tuple(
+                    (language, tr["alignment_id"], tr["track_id"], tuple(tr["cue_ids"]),
+                     tuple(sorted([row["id"], *tr["shared_with"]])))
+                    for language, tr in sorted(translations.items())
+                ))
+        position = positions[row["id"]]
+        if key is not None and key == previous_key and position == previous_position + 1:
+            items[-1]["members"].append(row["uuid"])
+        else:
+            items.append({"kind": row["kind"], "members": [row["uuid"]]})
+        previous_key, previous_position = key, position
+    return items
 
 
 def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters: dict) -> dict:
     character_refs, speaker_review, alignment_review = [], [], []
     seen_uuids, seen_lines = set(), set()
+    entry_kinds = Counter()
     name_counts, character_counts = Counter(), Counter()
     name_episodes, character_episodes = defaultdict(set), defaultdict(set)
     for entry in entries:
@@ -74,6 +131,9 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
                 raise ValueError(f"duplicate exported UUID or source line ID: {row['id']}")
             seen_uuids.add(public_id)
             seen_lines.add(row["id"])
+            entry_kinds[row["kind"]] += 1
+            if row["kind"] != "dialogue":
+                continue
             ref = {key: row[key] for key in ("uuid", "episode", "track_id", "cue_id", "start_ms", "end_ms")}
             ref["line_id"] = row["id"]
             if not row["speakers"]:
@@ -109,7 +169,8 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
     write_jsonl(output / "character_index.jsonl", character_refs)
     write_jsonl(output / "speaker_review.jsonl", speaker_review)
     write_jsonl(output / "alignment_review.jsonl", alignment_review)
-    return {"public_entries": len(seen_uuids), "canonical_characters": len(names),
+    return {"public_entries": len(seen_uuids), "dialogue_entries": entry_kinds["dialogue"],
+            "annotation_entries": entry_kinds["annotation"], "canonical_characters": len(names),
             "character_references": len(character_refs), "unresolved_lines": len(speaker_review),
             "alignment_review": len(alignment_review), "speaker_options": len(name_counts)}
 
@@ -136,25 +197,47 @@ def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, 
     check_output(output, web_output, registry)
     entries = load_saved_dataset(output)
     web_entries = []
+    frontend_entries, item_counts, grouped_counts = [], Counter(), Counter()
     for entry in entries:
         root = output / "episodes" / f"{entry['episode']:04d}"
-        rows = episode_web_lines(root, entry)
+        data = load_episode_web_data(root, entry)
+        rows = web_lines(**data)
         public_rows = registry.assign(entry["episode"], rows)
         name = f"episodes/{entry['episode']:04d}/lines.jsonl"
         write_jsonl(web_output / name, public_rows)
+        lines_hash = file_digest(web_output / name)
+        source_order = [line.id for cue in data["reference"].cues for line in cue.lines]
+        items = reading_items(public_rows, source_order)
+        item_counts.update(item["kind"] for item in items)
+        grouped_counts.update(item["kind"] for item in items if len(item["members"]) > 1)
+        reading_path = f"frontend/episodes/{entry['episode']:04d}/reading.json"
+        write_json(web_output / reading_path, {
+            "schema": "reading/1", "schema_version": 1, "episode": entry["episode"],
+            "lines_sha256": lines_hash, "items": items,
+        })
+        frontend_entries.append({"episode": entry["episode"], "reading": reading_path,
+                                 "sha256": file_digest(web_output / reading_path)})
         web_entries.append({
             **{key: entry[key] for key in ("episode", "netflix_episode", "input_fingerprint", "counts")},
-            "lines": name, "sha256": file_digest(web_output / name),
+            "lines": name, "sha256": lines_hash,
             "public_ids": {"schema": "entry_ids/1",
                            "registry_sha256": file_digest(registry.directory / f"{entry['episode']:04d}.jsonl")},
         })
     indexes = rebuild_indexes(output, web_output, entries, characters)
+    write_json(web_output / "frontend/manifest.json", {
+        "schema": "frontend/2", "schema_version": 2,
+        "episodes": frontend_entries,
+        "counts": {"items": sum(item_counts.values()), "dialogue_items": item_counts["dialogue"],
+                   "annotation_items": item_counts["annotation"], "grouped_dialogue_items": grouped_counts["dialogue"],
+                   "grouped_annotation_items": grouped_counts["annotation"]},
+    })
     exports = {"characters": "character_index.jsonl", "character_catalog": "characters.json",
                "speaker_options": "speaker_index.json",
-               "speaker_review": "speaker_review.jsonl", "alignment_review": "alignment_review.jsonl"}
+               "speaker_review": "speaker_review.jsonl", "alignment_review": "alignment_review.jsonl",
+               "frontend": "frontend/manifest.json"}
     manifest = {
         "schema": "web/1", "schema_version": 1,
-        "input_fingerprint": digest([web_entries, characters]),
+        "input_fingerprint": digest([web_entries, characters, file_digest(web_output / "frontend/manifest.json")]),
         "dataset_sha256": file_digest(output / "manifest.json"),
         "character_presence": characters,
         "identity": {"schema": "entry_ids/1", "field": "uuid"},
@@ -163,4 +246,10 @@ def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, 
         "counts": indexes,
     }
     write_json(web_output / "manifest.json", manifest)
+    # This directory contains generated views only. Prune replaced files and
+    # episodes after the replacement manifests have been published.
+    expected = {web_output / entry["reading"] for entry in frontend_entries}
+    for path in (web_output / "frontend/episodes").glob("*/*.json"):
+        if path not in expected:
+            path.unlink()
     return indexes

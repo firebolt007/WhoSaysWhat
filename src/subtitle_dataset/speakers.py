@@ -23,6 +23,13 @@ def speaker_label_keys(marker: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(prefix + name for name in names))
 
 
+def curated_annotation(label: Label | None, labels: dict[str, dict]) -> bool:
+    """Reclassify only when every name in the marker is reviewed as annotation."""
+    return label is not None and all(
+        labels.get(key, {}).get("type") == "annotation" for key in speaker_label_keys(label.raw)
+    )
+
+
 def canonical_speakers(label: Label | None, labels: dict[str, dict]) -> list[str]:
     """Resolve every source name before publishing a complete speaker list."""
     if label is None or label.type == "annotation":
@@ -204,7 +211,7 @@ def speaker_decisions(
         line = lines[actual_id]
         if "expected_text" in row and row["expected_text"] != line.text:
             raise ValueError(f"override text no longer matches {actual_id}")
-        if actual_id not in dialogue_lines or not line.text:
+        if actual_id not in dialogue_lines or not line.text or curated_annotation(line.label, speaker_labels):
             raise ValueError(f"override refers to a non-spoken line: {supplied_id}")
         resolved_overrides[actual_id] = row
     decisions = []
@@ -215,6 +222,9 @@ def speaker_decisions(
             # A stage-direction marker can precede spoken text inside a mixed
             # cue (for example an announcement). Keep that text unresolved.
             if not line.text:
+                continue
+            if curated_annotation(line.label, speaker_labels):
+                decisions.append({"line_id": line.id, "speakers": [], "source": "annotation"})
                 continue
             # Only same-line labels can identify speech. Standalone annotations
             # never transfer a reviewed identity to the next physical row.
@@ -234,7 +244,7 @@ def speaker_decisions(
 
 def subtitle_utterances(reference: Track, decisions: Sequence[dict]) -> list[dict]:
     """Conservative speech units; no unlabelled speaker/sentence inference."""
-    decision_by_line = {row["line_id"]: row for row in decisions}
+    decision_by_line = {row["line_id"]: row for row in decisions if row["source"] != "annotation"}
     units = []
     for cue in reference.cues:
         for line in cue.lines:

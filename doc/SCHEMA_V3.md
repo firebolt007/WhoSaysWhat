@@ -143,7 +143,9 @@ data/dataset_v3/
     utterances.json                # conservative subtitle speech units
 data/views/web/
   manifest.json                    # web/1; hashes, episode files, UUID registry hashes
-  episodes/0009/lines.jsonl         # one frontend row per speech entry, with public UUID
+  episodes/0009/lines.jsonl         # atomic dialogue/annotation entries, with persistent UUIDs
+  frontend/manifest.json           # frontend/2; paths and hashes for complete episode reading views
+  frontend/episodes/0009/reading.json # reading/1; all entries as ordered UUID-based items
   character_index.jsonl            # canonical name -> episode/line UUID references
   characters.json                  # canonical names, confirmed counts and episode lists
   speaker_index.json               # unified text options from canonical and source names
@@ -379,14 +381,32 @@ in the file with zero counts so earlier review work is not lost.
 Collection and builds print active-label totals, reviewed/unreviewed counts,
 and the number of unique canonical names mapped in active labels.
 
-After editing, run the usual episode/all build. Only reviewed names enter
+After editing, run `python3 scripts/subtitle_dataset.py update` (optionally
+`--episode 17`) to apply curation to saved data and regenerate web views.
+`export` alone uses saved decisions and does not apply new curation.
+Only reviewed names enter
 exported `speakers` arrays; missing/unreviewed labels remain unresolved.
 For joint markers, every member must have a reviewed nonempty canonical mapping
 before the line receives its complete speaker list. Repeated canonical names
 are deduplicated. A joint line remains one exported entry with one UUID; the
 character index contains one reference to that same entry per canonical speaker.
-Line-specific overrides take precedence and must use canonical names too.
-An annotation classification does not delete nonempty dialogue text.
+Line-specific overrides take precedence for dialogue and must use canonical names too.
+A reviewed `annotation` reclassifies inline entries as annotations. For a joint
+marker, every component must be reviewed as annotation; mixed or unreviewed
+components leave the entry as dialogue. A conflicting line override is rejected
+before update writes, because annotations cannot receive speaker assignments.
+Classification never transfers to an unlabeled following row.
+
+The classification is saved as a decision with `source: annotation` and empty
+`speakers`. Such decisions do not produce utterances or count as unresolved
+speech. Export uses these saved decisions for `kind: annotation`, empty speakers
+and translations, and `utterance_id: null`. Text, source IDs, timestamps and
+UUID bindings stay unchanged, so reclassifying back to a speaker restores the
+entry without reallocating its UUID. Source tracks and timing/line-assignment
+artifacts remain unchanged; annotations are removed only from the exported
+translation references. Remaining dialogue receives the same saved Chinese
+text, with `shared_with` and `scope` based on the remaining dialogue members.
+If all members become annotations, that assignment has no web translation.
 The generated web `characters.json` contains `count` and a sorted `characters`
 array. Each record has `name`, confirmed `line_count`, `episode_count`, confirmed
 `episodes`, and `marker_episodes`. The last field comes from
@@ -451,6 +471,70 @@ No LLM is called automatically. A future LLM can propose these same records;
 its model, prompt version, evidence, and reviewer fields remain in provenance.
 
 ## Translation scope and timelines
+
+Every exported row has `kind: dialogue` or `kind: annotation`. Songs remain
+excluded. Standalone sound/annotation cues and empty marker rows inside mixed
+dialogue cues are exported with cleaned original marker text (including its
+parentheses) and the enclosing cue's original timestamps. Annotation rows have
+`speakers: []`, `speaker_source: annotation`, `translations: {}` and
+`utterance_id: null`. Their source labels are preserved but never identify the
+speaker of following dialogue. They do not enter alignment, speaker decisions,
+dialogue counts, speaker review, character-line indexes or speaker dropdowns.
+Character marker-presence metadata remains available as before. Curated
+inline annotations follow the same web rules, but retain their existing line
+text and have saved annotation decisions as described above. Their original
+alignment evidence remains available in the canonical dataset.
+
+Existing dialogue UUIDs and UUID registry records are preserved. Export adds
+UUID bindings only for newly included annotation entries. The update command
+accepts registered annotations while still requiring every saved dialogue
+binding; it never reallocates a missing published UUID binding.
+
+### Complete UUID-based reading view
+
+`data/views/web/frontend/` is a derived view of the atomic `lines.jsonl` data.
+Each episode has `reading.json` with schema `reading/1`, `schema_version: 1`,
+`episode`, `lines_sha256`, and a complete ordered `items` list:
+
+```json
+{
+  "items": [
+    {"kind": "dialogue", "members": ["member-uuid-1", "member-uuid-2"]},
+    {"kind": "annotation", "members": ["annotation-uuid"]},
+    {"kind": "dialogue", "members": ["member-uuid-3"]}
+  ]
+}
+```
+
+Every exported entry UUID occurs exactly once, either in an eligible group or
+an individual item. No subtitle text, timestamps, speaker names or new group
+UUIDs are duplicated in this view. Consumers resolve the member UUIDs against
+`lines.jsonl`. The item kind distinguishes speaker dialogue from annotations;
+an eventual UI can center annotations without speaker names or avatars, while
+unknown-speaker dialogue remains dialogue. UI styling is not stored here.
+
+Entries sort by `start_ms`; original source order breaks timestamp ties.
+Only consecutive entries in both this timeline and original source order can
+combine. Consecutive annotations can form one item. Dialogue can combine only
+with the same single resolved speaker and the same shared translation
+assignment for every target language. Different, unresolved or multiple
+speakers, individual translations and different shared-assignment subsets do
+not combine. An intervening annotation or omitted song prevents a dialogue
+merge. Each member retains its original timestamp and identity in the line data.
+
+`frontend/manifest.json` uses schema `frontend/2` and lists each episode's
+`reading` path and `sha256`; paths are relative to the web root
+(`data/views/web/`). Counts distinguish all items by kind and items with multiple
+members. Each reading file binds to its `lines.jsonl` checksum. The parent web
+manifest references this manifest under `exports.frontend`. Validation checks
+complete, unique membership, chronology, safe grouping and freshness.
+
+Export and update regenerate the reading view. Later speaker review can split
+or combine items without changing original line UUIDs. Consumers should still
+split an item when filtering or reordering removes its consecutive members.
+The current reader has not been changed to consume this view. This replaces
+the sparse group-only format; export removes stale generated JSON files under
+`frontend/episodes/`, including the previous `groups.json` files.
 
 The canonical alignment artifact contains references only, including unmatched
 reference cues and unmatched target events. Unmatched target events retain

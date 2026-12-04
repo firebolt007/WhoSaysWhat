@@ -141,7 +141,7 @@ class SpeakerRegistryTests(unittest.TestCase):
             for episode, names_by_line in ((9, [["志村妙"], ["志村妙", "坂田銀時"], []]), (10, [["志村妙"]])):
                 write_jsonl(output / f"episodes/{episode:04d}/lines.jsonl", [
                     {"uuid": str(uuid4()), "id": f"{episode}:{index}", "cue_id": f"cue:{index}",
-                     "track_id": "ja-cc", "episode": episode, "start_ms": index, "end_ms": index + 1,
+                     "track_id": "ja-cc", "kind": "dialogue", "episode": episode, "start_ms": index, "end_ms": index + 1,
                      "speakers": names, "speaker_labels": ["志村妙"] if index == 2 else []}
                     for index, names in enumerate(names_by_line)
                 ])
@@ -175,7 +175,10 @@ class SpeakerRegistryTests(unittest.TestCase):
             self.assertEqual([{"name": "桂", "note": "keep this", "episodes": [9]}], catalog["characters"])
             track = Track("ja-cc", "ja", "reference", "srt", "ja_cc", interpret_ja_cc(read_srt(source, "E0009:ja-cc")))
             self.assertEqual([], speaker_decisions(track, {}, labels)[0]["speakers"])
-            self.assertEqual([], web_lines(9, track, (), [], speaker_decisions(track, {}, labels))[0]["speaker_labels"])
+            exported = web_lines(9, track, (), [], speaker_decisions(track, {}, labels))
+            self.assertEqual("annotation", exported[0]["kind"])
+            self.assertEqual(["桂の笑い声"], exported[0]["speaker_labels"])
+            self.assertEqual([], exported[1]["speaker_labels"])
 
 
 if __name__ == "__main__":

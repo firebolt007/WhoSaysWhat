@@ -91,6 +91,10 @@ class EntryRegistry:
             available = {record["uuid"] for record in self.records.get(episode, [])}
             if (marker and not path.is_file()) or published - available:
                 raise ValueError(f"episode {episode}: public UUID registry was lost or changed; restore it before rebuilding")
+            bindings = {record["line_id"]: record for record in self.records.get(episode, []) if record["line_id"] is not None}
+            if any(row.get("id") not in bindings or bindings[row["id"]]["uuid"] != row.get("uuid")
+                   or bindings[row["id"]]["text"] != row.get("text") for row in rows):
+                raise ValueError(f"episode {episode}: public UUID registry was lost or changed; UUID bindings do not match published rows")
 
     def assign(self, episode: int, rows: list[dict]) -> list[dict]:
         records = self.records.get(episode, [])

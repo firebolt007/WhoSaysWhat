@@ -26,6 +26,7 @@ export interface Manifest {
 export interface WebLine {
   id: string;
   uuid: string;
+  kind: "dialogue" | "annotation";
   episode: number;
   start_ms: number;
   end_ms: number;
@@ -46,6 +47,7 @@ export interface WebLine {
 // Original text lives in memory; browser storage only holds IDs and annotations.
 export interface Line {
   id: string;
+  kind?: "dialogue" | "annotation";
   sourceId?: string;
   episode?: number;
   start: number;

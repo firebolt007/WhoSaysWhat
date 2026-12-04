@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .config import AlignmentConfig, SelectionConfig, TimingConfig
 from .corpus import discover_chinese, discover_japanese, load_corpus_config
-from .export import check_output, export_web_dataset
+from .export import check_output, export_web_dataset, source_rows
 from .identities import EntryRegistry
 from .io import append_jsonl, artifacts_intact, code_digest, digest, envelope, file_digest, load_saved_dataset, read_episode_summaries, write_json
 from .models import Track
@@ -123,11 +123,12 @@ def build_episode_files(job: tuple) -> tuple[dict, bool]:
         {"track_id": track.id, "cue_id": cue.id, "issue": cue.source["parse_issue"]}
         for track in (reference, target) for cue in track.cues if "parse_issue" in cue.source
     ]
+    speech = [row for row in data["decisions"] if row["source"] != "annotation"]
     counts = {
         "reference_cues": len(reference.cues), "target_cues": len(target.cues),
-        "spoken_lines": len(data["decisions"]),
-        "resolved_speaker_lines": sum(bool(row["speakers"]) for row in data["decisions"]),
-        "unresolved_speaker_lines": sum(not row["speakers"] for row in data["decisions"]),
+        "spoken_lines": len(speech),
+        "resolved_speaker_lines": sum(bool(row["speakers"]) for row in speech),
+        "unresolved_speaker_lines": sum(not row["speakers"] for row in speech),
         **dict(Counter(link["status"] for link in links)),
         "low_confidence_alignments": sum(link["status"] == "aligned" and link["confidence"] < .5 for link in links),
     }
@@ -160,7 +161,7 @@ def _speaker_state(decision: dict) -> dict:
 
 
 def update_dataset(args, changes: list[dict]) -> int:
-    """Apply speaker curation to saved tracks; rewrite decisions, utterances and
+    """Apply speaker and annotation curation to saved tracks; rewrite decisions, utterances and
     episode metadata, then export web views. Preserve tracks and alignments.
     """
     corpus, manual = _configuration(args)
@@ -190,7 +191,9 @@ def update_dataset(args, changes: list[dict]) -> int:
                       for line in cue.lines if line.text}
             registered = {row["line_id"]: row["text"] for row in registry.records.get(episode, [])
                           if row["line_id"] is not None}
-            if spoken != registered:
+            exportable = {row["id"]: row["text"] for row in source_rows(reference)}
+            if (spoken != {key: value for key, value in registered.items() if key in spoken}
+                    or any(exportable.get(key) != value for key, value in registered.items())):
                 raise ValueError(f"episode {episode}: saved UUID bindings do not match the track; restore the registry or run a normal build")
             if episode not in requested:
                 continue
@@ -220,10 +223,11 @@ def update_dataset(args, changes: list[dict]) -> int:
                     # website publication fails.
                     changes.extend(line_changes)
                 artifacts[name] = file_digest(root / name)
+            speech = [row for row in decisions if row["source"] != "annotation"]
             updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
-                       "counts": {**entry["counts"], "spoken_lines": len(decisions),
-                                  "resolved_speaker_lines": sum(bool(row["speakers"]) for row in decisions),
-                                  "unresolved_speaker_lines": sum(not row["speakers"] for row in decisions)}}
+                       "counts": {**entry["counts"], "spoken_lines": len(speech),
+                                  "resolved_speaker_lines": sum(bool(row["speakers"]) for row in speech),
+                                  "unresolved_speaker_lines": sum(not row["speakers"] for row in speech)}}
             write_json(root / "episode.json", updated)
             print(f"episode {entry['episode']}: speakers updated", flush=True)
         saved_overrides = {key: row for key, row in overrides.items() if int(key[1:5]) in built}

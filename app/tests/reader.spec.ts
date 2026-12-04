@@ -37,7 +37,7 @@ test("separate shared assignments under one parent alignment each display their 
   const parent = "A-shared-parent";
   const ids = ["shared-a1", "shared-a2", "shared-b1", "shared-b2"];
   const rows = ids.map((id, i) => ({
-    id, uuid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    id, uuid: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, kind: "dialogue",
     episode: 17, start_ms: 1000 + i * 1000, end_ms: 2000 + i * 1000,
     text: `shared reference ${i + 1}`, speakers: [i % 2 ? "高杉" : "桂"],
     speaker_labels: [], speaker_source: "label_registry",

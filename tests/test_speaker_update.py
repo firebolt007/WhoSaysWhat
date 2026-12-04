@@ -137,7 +137,7 @@ class SpeakerUpdateTests(unittest.TestCase):
             if "/tracks/" in path or "/align/" in path or path.startswith("curation/entry_ids/") or "dataset/episodes/0010/" in path:
                 self.assertEqual(content, after[path], path)
         rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
-        self.assertEqual([["桂小太郎"], ["高杉"]], [row["speakers"] for row in rows])
+        self.assertEqual([["桂小太郎"], ["高杉"]], [row["speakers"] for row in rows if row["kind"] == "dialogue"])
         changes = {row["line_id"]: row for row in read_jsonl(self.history)[0]["changes"]}
         self.assertEqual(2, len(changes))
         self.assertEqual(["桂"], changes["E0009:ja-cc:0001:L01"]["before"]["speakers"])
@@ -234,6 +234,136 @@ class SpeakerUpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "summaries differ"):
             run(self.args(command="export"))
         self.assertEqual(before, self.snapshot())
+
+    def test_annotations_are_not_unresolved_speakers_or_character_dialogue(self):
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        annotation = next(row for row in rows if row["kind"] == "annotation")
+        self.assertEqual("（高杉の笑い声）", annotation["text"])
+        self.assertNotIn(annotation["id"], {row["line_id"] for row in read_jsonl(self.web / "speaker_review.jsonl")})
+        self.assertNotIn(annotation["id"], {row["line_id"] for row in read_jsonl(self.web / "character_index.jsonl")})
+        counts = json.loads((self.web / "manifest.json").read_text())["counts"]
+        self.assertEqual((6, 4, 2), (counts["public_entries"], counts["dialogue_entries"], counts["annotation_entries"]))
+        validate(self.output, self.web, self.ids)
+
+    def test_curated_annotation_updates_kind_views_and_can_be_reversed_without_new_ids(self):
+        before = self.snapshot()
+        original_rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.label_rows[0]["type"] = "annotation"
+        # A named sound may still establish character presence, but never speech.
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        self.update("--episode", "9")
+        after = self.snapshot()
+        for path, content in before.items():
+            if "/tracks/" in path or "/align/" in path or path.startswith("curation/entry_ids/") or "dataset/episodes/0010/" in path:
+                self.assertEqual(content, after[path], path)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        for old, new in zip(original_rows, rows, strict=True):
+            for key in ("uuid", "id", "text", "start_ms", "end_ms", "speaker_labels"):
+                self.assertEqual(old[key], new[key], key)
+        annotation, dialogue = rows[:2]
+        self.assertEqual(("annotation", [], "annotation", {}, None),
+                         tuple(annotation[key] for key in ("kind", "speakers", "speaker_source", "translations", "utterance_id")))
+        self.assertEqual(("dialogue", [], "unresolved"),
+                         tuple(dialogue[key] for key in ("kind", "speakers", "speaker_source")))
+        self.assertEqual(("line", [], "你好"),
+                         tuple(dialogue["translations"]["zh"][key] for key in ("scope", "shared_with", "text")))
+        reading = json.loads((self.web / "frontend/episodes/0009/reading.json").read_text())
+        self.assertEqual({"kind": "annotation", "members": [annotation["uuid"]]}, reading["items"][0])
+        review = read_jsonl(self.web / "speaker_review.jsonl")
+        self.assertNotIn(annotation["id"], {row["line_id"] for row in review})
+        summary = json.loads((self.output / "episodes/0009/episode.json").read_text())
+        self.assertEqual((1, 0, 1), tuple(summary["counts"][key] for key in
+                         ("spoken_lines", "resolved_speaker_lines", "unresolved_speaker_lines")))
+        change = read_jsonl(self.history)[-1]["changes"][0]
+        self.assertEqual(annotation["id"], change["line_id"])
+        self.assertEqual("annotation", change["after"]["source"])
+        validate(self.output, self.web, self.ids)
+        stable = self.snapshot()
+        self.update("--episode", "9")
+        self.assertEqual(stable, self.snapshot())
+        self.assertEqual([], read_jsonl(self.history)[-1]["changes"])
+        # export uses the saved classification even after curation is edited.
+        self.label_rows[0]["type"] = "speaker"
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        with redirect_stdout(io.StringIO()):
+            run(self.args(command="export"))
+        self.assertEqual(rows, read_jsonl(self.web / "episodes/0009/lines.jsonl"))
+        self.update("--episode", "9")
+        self.assertEqual(original_rows, read_jsonl(self.web / "episodes/0009/lines.jsonl"))
+        validate(self.output, self.web, self.ids)
+
+    def test_curated_annotation_conflicting_line_override_fails_before_writes(self):
+        self.label_rows[0]["type"] = "annotation"
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        write_jsonl(self.overrides, [{"line_id": "E0010:ja-cc:0001:L01", "speakers": ["桂"]}])
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "non-spoken line"):
+            self.update()
+        self.assertEqual(before, self.snapshot())
+
+    def test_speaker_review_can_create_and_split_candidates_without_changing_uuids(self):
+        path = self.web / "frontend/episodes/0009/reading.json"
+        before = {row["id"]: row["uuid"] for row in read_jsonl(self.web / "episodes/0009/lines.jsonl")}
+        self.assertEqual(3, len(json.loads(path.read_text())["items"]))
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["桂"]}])
+        self.update("--episode", "9")
+        self.assertEqual([{"kind": "dialogue", "members": [before["E0009:ja-cc:0001:L01"], before["E0009:ja-cc:0002:L01"]]}],
+                         json.loads(path.read_text())["items"][:1])
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
+        self.update("--episode", "9")
+        self.assertEqual(3, len(json.loads(path.read_text())["items"]))
+        self.assertEqual(before, {row["id"]: row["uuid"] for row in read_jsonl(self.web / "episodes/0009/lines.jsonl")})
+        validate(self.output, self.web, self.ids)
+
+    def test_validator_rejects_unsafe_candidate_with_fresh_checksums(self):
+        path = self.web / "frontend/episodes/0009/reading.json"
+        data = json.loads(path.read_text())
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        data["items"] = [{"kind": "dialogue", "members": [row["uuid"] for row in rows[:2]]},
+                         {"kind": "annotation", "members": [rows[2]["uuid"]]}]
+        write_json(path, data)
+        manifest_path = self.web / "frontend/manifest.json"
+        frontend = json.loads(manifest_path.read_text())
+        frontend["episodes"][0]["sha256"] = file_digest(path)
+        write_json(manifest_path, frontend)
+        manifest_path = self.web / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["artifacts"]["frontend/manifest.json"] = file_digest(self.web / "frontend/manifest.json")
+        write_json(manifest_path, manifest)
+        with self.assertRaisesRegex(ValueError, "unsafe or stale reading items"):
+            validate(self.output, self.web, self.ids)
+
+    def test_validator_rejects_missing_duplicated_or_misordered_reading_members(self):
+        path = self.web / "frontend/episodes/0009/reading.json"
+        original = path.read_text()
+        for mistake in ("missing", "duplicate", "order"):
+            data = json.loads(original)
+            if mistake == "missing":
+                data["items"].pop()
+            elif mistake == "duplicate":
+                data["items"][1]["members"] = data["items"][0]["members"]
+            else:
+                data["items"][0], data["items"][1] = data["items"][1], data["items"][0]
+            write_json(path, data)
+            frontend_path = self.web / "frontend/manifest.json"
+            frontend = json.loads(frontend_path.read_text())
+            frontend["episodes"][0]["sha256"] = file_digest(path)
+            write_json(frontend_path, frontend)
+            manifest_path = self.web / "manifest.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["artifacts"]["frontend/manifest.json"] = file_digest(frontend_path)
+            write_json(manifest_path, manifest)
+            with self.subTest(mistake=mistake), self.assertRaisesRegex(ValueError, "reading members"):
+                validate(self.output, self.web, self.ids)
+
+    def test_export_removes_replaced_generated_view_files(self):
+        obsolete = self.web / "frontend/episodes/0009/groups.json"
+        obsolete.write_text("obsolete generated data\n")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(0, run(self.args(command="export")))
+        self.assertFalse(obsolete.exists())
+        self.assertTrue((obsolete.parent / "reading.json").is_file())
+        validate(self.output, self.web, self.ids)
 
     def test_validation_is_an_independent_command(self):
         args = parse_args(["validate", "--output", str(self.output), "--web-output", str(self.web),
@@ -354,6 +484,17 @@ class SpeakerUpdateTests(unittest.TestCase):
         before = self.snapshot()
         with self.assertRaisesRegex(ValueError, "UUID bindings"):
             self.update()
+        self.assertEqual(before, self.snapshot())
+
+    def test_missing_annotation_uuid_binding_is_not_reallocated_on_export(self):
+        path = self.ids / "0009.jsonl"
+        records = read_jsonl(path)
+        annotation = next(row for row in records if row["line_id"] == "E0009:ja-cc:0003:L01")
+        annotation["line_id"] = None
+        write_jsonl(path, records)
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, "UUID bindings"):
+            run(self.args(command="export"))
         self.assertEqual(before, self.snapshot())
 
     def test_missing_saved_episode_and_cli_selection(self):

@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 from subtitle_dataset.corpus import discover_chinese, discover_japanese, load_corpus_config
 from subtitle_dataset.conventions import interpret_ja_cc
-from subtitle_dataset.export import episode_web_lines, web_lines
+from subtitle_dataset.export import episode_web_lines, reading_items, web_lines
+from subtitle_dataset.identities import EntryRegistry
 from subtitle_dataset.models import Cue, Label, Line, Track
 from subtitle_dataset.parsers import read_ass, read_srt
 from subtitle_dataset.pipeline import REFERENCE, TARGET, build_episode, load_track, select_track, split_combined_track
@@ -152,6 +153,18 @@ class CorpusBuildTests(unittest.TestCase):
                 self.assertEqual(first, selection.cues[0].text)
         with self.assertRaisesRegex(ValueError, "absent from the source"):
             load_track(self.chinese[104].path, 104, TARGET, section_overrides={"99999": "main"})
+
+    def test_episode3_consecutive_sound_markers_have_uuid_only_group(self):
+        reference = load_track(self.japanese[3][1], 3, REFERENCE)
+        rows = web_lines(3, reference, (), [], speaker_decisions(reference, {}))
+        with tempfile.TemporaryDirectory() as folder, EntryRegistry(Path(folder)) as registry:
+            rows = registry.assign(3, rows)
+        by_id = {row["id"]: row for row in rows}
+        ids = ["E0003:ja-cc:0368:L01", "E0003:ja-cc:0369:L01"]
+        self.assertEqual(["（噴き出す音）", "（動力の停止音）"], [by_id[key]["text"] for key in ids])
+        order = [line.id for cue in reference.cues for line in cue.lines]
+        self.assertIn({"kind": "annotation", "members": [by_id[key]["uuid"] for key in ids]},
+                      reading_items(rows, order))
 
     def test_cached_build_and_override_reuse_alignment(self):
         with tempfile.TemporaryDirectory() as folder:
