@@ -9,8 +9,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from .conventions import clean_srt_text
-from .export import reading_items
+from .conventions import clean_srt_text, leading_marker
+from .export import header_bindings, reading_items, reading_source_order
 from .io import file_digest, read_jsonl
 from .models import Track
 from .identities import canonical_uuid, load_entry_registry
@@ -82,6 +82,27 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         reference_line_cues = {line.id: cue for cue in reference.cues for line in cue.lines}
         require(len(all_cues) == sum(len(track.cues) for track in tracks.values()), f"episode {episode}: duplicate cue ID")
         require(len(all_lines) == sum(len(cue.lines) for track in tracks.values() for cue in track.cues), f"episode {episode}: duplicate line ID")
+        used_headers = set()
+        for cue in reference.cues:
+            positions = {line.id: index for index, line in enumerate(cue.lines)}
+            for line in cue.lines:
+                if line.header_line_id is None:
+                    continue
+                header = all_lines.get(line.header_line_id)
+                require(header is not None and header.id in positions and positions[line.id] == positions[header.id] + 1
+                        and not header.text and line.label is not None and header.label == line.label and header.label.type != "annotation"
+                        and line.text and cue.kind == "dialogue" and header.id not in used_headers,
+                        f"episode {episode}: invalid standalone speaker header")
+                marker, remainder = leading_marker(clean_srt_text(header.raw))
+                require(marker == line.label.raw and not remainder,
+                        f"episode {episode}: header label differs from source")
+                used_headers.add(header.id)
+        require(sorted({all_lines[key].label.raw for key in used_headers}) == summary["inputs"].get("speaker_headers", []),
+                f"episode {episode}: standalone header provenance drift")
+        if registry is not None:
+            for key, text in header_bindings(reference).items():
+                require(key not in registered or registered[key]["text"] == text,
+                        f"episode {episode}: hidden header UUID binding drift")
         decisions = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
         decision_map = {row["line_id"]: row for row in decisions}
         require(len(decision_map) == len(decisions), f"episode {episode}: duplicate decision")
@@ -205,7 +226,7 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         exported = read_jsonl(web_path)
         require(len(exported) == len(expected_entries), f"episode {episode}: duplicate/missing web rows")
         require({row["id"] for row in exported} == expected_entries, f"episode {episode}: incomplete web export")
-        source_order = [line.id for cue in reference.cues for line in cue.lines]
+        source_order = reading_source_order(reference)
         require([row["id"] for row in exported] == [key for key in source_order if key in expected_entries],
                 f"episode {episode}: web rows changed source order")
         for row in exported:

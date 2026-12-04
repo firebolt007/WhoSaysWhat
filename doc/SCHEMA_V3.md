@@ -437,8 +437,9 @@ manifest exposes this path as `exports.character_catalog`.
 
 Each web line contains both `speakers` (confirmed canonical names) and
 `speaker_labels` (original source names split from its own inline marker).
-An unlabeled line has `speaker_labels: []`, even if a separate physical header
-occurs earlier in the cue. No header inheritance is introduced. Overrides only
+An unmarked line has `speaker_labels: []` unless a recognized standalone header
+immediately supplies its label within the same cue. That relationship is recorded
+as `header_line_id` in the canonical Japanese track. There is no cross-cue inheritance. Overrides only
 change canonical assignments; the original labels remain available.
 
 `speaker_index.json` contains a sorted `options` array of
@@ -454,19 +455,53 @@ locations through episode numbers, not duplicate dialogue text.
 {"line_id":"E0009:ja-cc:0005:L01","speakers":[],"source":"unresolved"}
 ```
 
-Japanese CC labels follow physical-line layout after removing font tags and
-allowing a leading `♪`: a marker with text on the same line is interpreted as
-a speaker/group label; a marker alone is an `annotation`, even when dialogue
-follows on the next physical line. That following text stays unresolved.
-Names are not classified as sound effects by substring matching. Raw text is
-preserved, and `♪` still classifies the cue as song.
+Japanese CC interpretation uses two passes during `build`:
+
+1. Scan all discovered Japanese episodes for inline marker components. Hold only
+   unique marker evidence in memory. An enabled reviewed `speaker`/`group` type
+   also admits a marker; an enabled `annotation` type blocks it. Every component
+   of a joint marker must qualify. With no `--speaker_labels` flag, recognition
+   uses automatic inline evidence only; it does not read the curation file.
+2. Reparse each requested episode with the resulting candidate set. A recognized
+   standalone marker supplies its label to the immediately following unmarked
+   dialogue block in the same cue. Another marker, the cue boundary, or a song
+   prevents that transfer. Wrapped continuation text stays in the same logical
+   line as before. Unknown markers and headers without a following block remain
+   annotations. Inline markers retain their direct interpretation.
+
+The first pass uses the same physical marker reader as inventory collection;
+there is no second persistent dictionary and the scan never writes label review
+files. Discovery includes the entire configured Japanese corpus even when only
+one episode is requested. Workers receive a small candidate set rather than a
+copy of all raw cues. Character presence refresh reads the saved tracks after
+building, so each raw Japanese file is parsed once for the scan and once for
+its requested build. Inventory occurrence counts still describe physical layout.
+
+A supplied label is evidence for a candidate speaker marker, not a confirmed
+canonical identity. Reviewed canonical mappings and line overrides still govern
+`speakers`. Raw header rows remain in `tracks/ja-cc.json` with empty text and a
+non-annotation label when consumed; the following logical line records their
+ID in optional `header_line_id`. Its own ID, raw text, spoken text and timestamps
+are preserved. The header row is omitted from `lines.jsonl` and `reading.json`.
+Previously allocated header UUID bindings remain reserved and bound to their
+source rows, allowing later reclassification to restore the same UUID. New
+hidden headers do not need public UUID allocation. This does not change the
+`entry_ids/1` registry format or any existing dialogue UUID.
+
+Consumed headers do not interrupt reading-group adjacency; sound annotations
+and songs still do. Alignment inputs depend on dialogue IDs and timestamps,
+which this change preserves, so existing timing and line assignments are reused
+when the alignment fingerprint matches. The old header rule requires a normal
+`build` migration; `update` does not reparse tracks. Reclassifying an attached
+header as annotation also requires `build --speaker_labels`; update rejects
+that conflict before writes rather than annotating the following spoken text.
 
 Unmarked cues do not inherit a speaker. Reviewed labels use `source: label_registry`;
 confirmed overrides use `source: override` and retain the entire review record.
 The original label in the track file remains visible even when overridden.
 Pure sound-effect cues and empty annotation lines are excluded from speech
-decisions. Nonempty text following an annotation in a mixed dialogue cue is
-retained with an unresolved speaker. Unknown or unusual markers still require
+decisions. Nonempty text following an unrecognized or reviewed annotation in a
+mixed dialogue cue is retained with an unresolved speaker. Unknown or unusual markers still require
 future curated classification.
 
 `utterances.json` currently provides **subtitle speech units**, one per logical

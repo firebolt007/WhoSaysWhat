@@ -96,9 +96,13 @@ class EntryRegistry:
                    or bindings[row["id"]]["text"] != row.get("text") for row in rows):
                 raise ValueError(f"episode {episode}: public UUID registry was lost or changed; UUID bindings do not match published rows")
 
-    def assign(self, episode: int, rows: list[dict]) -> list[dict]:
+    def assign(self, episode: int, rows: list[dict], *, hidden: dict[str, str] | None = None) -> list[dict]:
         records = self.records.get(episode, [])
         by_line = {record["line_id"]: record for record in records if record["line_id"] is not None}
+        hidden = hidden or {}
+        for key, text in hidden.items():
+            if key in by_line and by_line[key]["text"] != text:
+                raise ValueError(f"{key}: hidden header text changed; reconcile its registry binding")
         seen = set()
         # Validate all existing bindings before allocating or saving anything.
         for row in rows:
@@ -111,7 +115,9 @@ class EntryRegistry:
                 raise ValueError(f"{line_id}: text changed; reconcile its registry binding while preserving the public UUID")
             if "uuid" in row and (existing is None or canonical_uuid(row["uuid"]) != existing["uuid"]):
                 raise ValueError(f"{line_id}: exported UUID differs from its saved registry binding")
-        missing = set(by_line) - seen
+        # Hidden headers still exist in the source. Keep bindings so changing a
+        # classification can restore their original UUIDs without reconciliation.
+        missing = set(by_line) - seen - hidden.keys()
         added = seen - set(by_line)
         if missing and added:
             raise ValueError(f"episode {episode}: source IDs changed; reconcile registry line_id bindings before assigning new UUIDs")

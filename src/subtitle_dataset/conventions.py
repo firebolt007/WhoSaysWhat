@@ -116,19 +116,30 @@ class TrackSelection:
     excluded_cue_ids: tuple[str, ...] = ()
 
 
-def interpret_ja_cc(cues: Sequence[Cue]) -> tuple[Cue, ...]:
-    """Use physical-line layout for labels; standalone markers never carry over."""
+def interpret_ja_cc(cues: Sequence[Cue], *, speaker_headers: frozenset[str] = frozenset()) -> tuple[Cue, ...]:
+    """Attach known standalone headers only to the next unmarked block in a cue."""
     interpreted = []
     for cue in cues:
         lines: list[Line] = []
+        pending = None
+        has_song = any("♪" in line.raw for line in cue.lines)
         for physical in cue.lines:
             visible = clean_srt_text(physical.raw)
             marker, remainder = leading_marker(visible)
             if marker is not None:
+                pending = None  # Every marker terminates a previous header.
                 lines.append(replace(
                     physical, text=remainder,
                     label=interpret_cc_label(marker) if remainder else Label(marker, "annotation"),
                 ))
+                if not remainder and marker in speaker_headers and not has_song:
+                    pending = len(lines) - 1
+            elif pending is not None and visible:
+                header = lines[pending]
+                label = interpret_cc_label(header.label.raw)
+                lines[pending] = replace(header, label=label)
+                lines.append(replace(physical, text=visible, label=label, header_line_id=header.id))
+                pending = None
             elif lines and lines[-1].text:
                 previous = lines[-1]
                 lines[-1] = replace(
@@ -137,8 +148,8 @@ def interpret_ja_cc(cues: Sequence[Cue]) -> tuple[Cue, ...]:
                     raw=f"{previous.raw}\n{physical.raw}",
                 )
             else:
+                pending = None
                 lines.append(replace(physical, text=visible))
-        has_song = any("♪" in line.raw for line in cue.lines)
         kind = (
             "song" if has_song else
             "annotation" if lines and all(line.label and line.label.type == "annotation" for line in lines) else

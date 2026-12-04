@@ -27,11 +27,13 @@ class Line:
     text: str
     raw: str
     label: Label | None = None
+    header_line_id: str | None = None  # Standalone row supplying this line's label.
 
     def to_dict(self) -> dict:
         return {
             "id": self.id, "text": self.text, "raw": self.raw,
             "label": self.label.to_dict() if self.label else None,
+            **({"header_line_id": self.header_line_id} if self.header_line_id is not None else {}),
         }
 
     @classmethod
@@ -40,6 +42,7 @@ class Line:
         return cls(
             value["id"], value["text"], value["raw"],
             Label(label["raw"], label["type"], tuple(label["names"]), label.get("channel")) if label else None,
+            value.get("header_line_id"),
         )
 
 

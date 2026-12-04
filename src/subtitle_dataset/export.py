@@ -11,6 +11,17 @@ from .models import Track
 from .speakers import speaker_label_keys
 
 
+def header_bindings(reference: Track) -> dict[str, str]:
+    """Preserve UUID bindings for source header rows hidden from the web view."""
+    headers = {line.header_line_id for cue in reference.cues for line in cue.lines if line.header_line_id}
+    return {line.id: clean_srt_text(line.raw) for cue in reference.cues for line in cue.lines if line.id in headers}
+
+
+def reading_source_order(reference: Track) -> list[str]:
+    headers = header_bindings(reference)
+    return [line.id for cue in reference.cues for line in cue.lines if line.id not in headers]
+
+
 def source_rows(reference: Track) -> list[dict]:
     """Exportable source entries, independent of speakers and translations."""
     rows = []
@@ -202,11 +213,11 @@ def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, 
         root = output / "episodes" / f"{entry['episode']:04d}"
         data = load_episode_web_data(root, entry)
         rows = web_lines(**data)
-        public_rows = registry.assign(entry["episode"], rows)
+        public_rows = registry.assign(entry["episode"], rows, hidden=header_bindings(data["reference"]))
         name = f"episodes/{entry['episode']:04d}/lines.jsonl"
         write_jsonl(web_output / name, public_rows)
         lines_hash = file_digest(web_output / name)
-        source_order = [line.id for cue in data["reference"].cues for line in cue.lines]
+        source_order = reading_source_order(data["reference"])
         items = reading_items(public_rows, source_order)
         item_counts.update(item["kind"] for item in items)
         grouped_counts.update(item["kind"] for item in items if len(item["members"]) > 1)

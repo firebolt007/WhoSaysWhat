@@ -13,13 +13,13 @@ from pathlib import Path
 
 from .config import AlignmentConfig, SelectionConfig, TimingConfig
 from .corpus import discover_chinese, discover_japanese, load_corpus_config
-from .export import check_output, export_web_dataset, source_rows
+from .export import check_output, export_web_dataset, header_bindings, source_rows
 from .identities import EntryRegistry
 from .io import append_jsonl, artifacts_intact, code_digest, digest, envelope, file_digest, load_saved_dataset, read_episode_summaries, write_json
 from .models import Track
 from .pipeline import REFERENCE, TARGET, build_episode, load_track, split_combined_track
 from .rules import load_manual_rules
-from .speakers import collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
+from .speakers import collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, scan_speaker_headers, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
 from .timing import alass_identity
 from .validate import validate
 
@@ -73,9 +73,11 @@ def build_episode_files(job: tuple) -> tuple[dict, bool]:
             raise ValueError(f"episode {episode}: source changed; review manual selection rules")
         if rule.get("reference_sha256", reference_hash) != reference_hash:
             raise ValueError(f"episode {episode}: reference changed; review manual selection rules")
-    reference = load_track(reference_path, episode, REFERENCE)
+    reference = load_track(reference_path, episode, REFERENCE,
+                           speaker_headers=frozenset(base_inputs.get("speaker_headers", [])))
     inputs = {
         **base_inputs, "episode": episode, "netflix_episode": netflix,
+        "speaker_headers": sorted({line.label.raw for cue in reference.cues for line in cue.lines if line.header_line_id}),
         "speaker_labels": _dialogue_labels(reference, base_inputs.get("speaker_labels", {})),
         "reference": {"path": str(reference_path), "sha256": reference_hash},
         "target": {"path": str(target_source.path), "sha256": target_hash, "combined_part": target_source.combined_part},
@@ -203,6 +205,7 @@ def update_dataset(args, changes: list[dict]) -> int:
             registered = {row["line_id"]: row["text"] for row in registry.records.get(episode, [])
                           if row["line_id"] is not None}
             exportable = {row["id"]: row["text"] for row in source_rows(reference)}
+            exportable.update(header_bindings(reference))
             if (spoken != {key: value for key, value in registered.items() if key in spoken}
                     or any(exportable.get(key) != value for key, value in registered.items())):
                 raise ValueError(f"episode {episode}: saved UUID bindings do not match the track; restore the registry or run a normal build")
@@ -264,8 +267,10 @@ def build_dataset(args) -> int:
         labels, overrides = _speaker_curation(args)
         print("speaker labels: " + json.dumps(speaker_label_progress(labels), ensure_ascii=False), flush=True)
         grouped = _group_overrides(overrides, corpus.expected_episodes)
-        characters = refresh_characters(reference_sources, labels, overrides, manual["characters_path"])
+        headers = scan_speaker_headers(reference_sources, labels)
+        print(f"standalone speaker candidates: {len(headers)}", flush=True)
         base_inputs = {
+            "speaker_headers": sorted(headers),
             "code_sha256": code_digest(), "corpus_config_sha256": file_digest(args.corpus_config),
             "speaker_labels": {marker: {"type": row["type"], "speakers": row["speakers"]} for marker, row in labels.items()},
             **{key: manual[key] for key in ("selection_config", "timing_config", "alignment_config")},
@@ -287,6 +292,10 @@ def build_dataset(args) -> int:
                     entry, cached = future.result()
                     print(f"episode {entry['episode']}: {'cached' if cached else 'built'}, {entry['counts'].get('aligned', 0)} aligned", flush=True)
         entries = save_dataset_manifest(output)
+        sources = {entry["episode"]: (entry["netflix_episode"], output / "episodes" / f"{entry['episode']:04d}" / f"tracks/{entry['reference_track']}.json")
+                   for entry in entries}
+        saved_overrides = {key: row for key, row in overrides.items() if int(key[1:5]) in sources}
+        characters = refresh_characters(sources, labels, saved_overrides, manual["characters_path"], saved_tracks=True)
         indexes = export_web_dataset(output, args.web_output, registry, characters)
         print(f"v3 complete: {len(entries)} episodes; {indexes}", flush=True)
         return 0
@@ -344,10 +353,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     update.add_argument("--update-log", type=Path, default=ROOT / "reports/dataset_updates.jsonl",
                         help="append timestamp and changed line IDs to this history")
     for command in (build, update):
-        command.add_argument("--speaker_overrides", nargs="?", type=Path, default=None,
+        command.add_argument("--speaker_overrides", nargs="?", type=Path, default=ROOT / "curation/speaker_overrides.jsonl",
                              const=ROOT / "curation/speaker_overrides.jsonl", metavar="PATH",
                              help="enable line overrides; no PATH uses curation/speaker_overrides.jsonl; omitted disables")
-        command.add_argument("--speaker_labels", nargs="?", type=Path, default=None,
+        command.add_argument("--speaker_labels", nargs="?", type=Path, default=ROOT / "curation/speaker_labels.json",
                              const=ROOT / "curation/speaker_labels.json", metavar="PATH",
                              help="enable label mappings; no PATH uses curation/speaker_labels.json; omitted disables")
         scope = command.add_mutually_exclusive_group(required=command is build)

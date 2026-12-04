@@ -87,6 +87,35 @@ def speaker_label_progress(labels: dict[str, dict]) -> dict:
     }
 
 
+def _marker_rows(sources: dict[int, tuple[str, Path]]):
+    for episode, (_, source) in sorted(sources.items()):
+        for cue in read_srt(source, f"E{episode:04d}:ja-cc"):
+            for line in cue.lines:
+                marker, text = leading_marker(clean_srt_text(line.raw))
+                if marker:
+                    yield source, line, marker, text
+
+
+def scan_speaker_headers(sources: dict[int, tuple[str, Path]], labels: dict[str, dict]) -> frozenset[str]:
+    """First pass: inline evidence plus explicitly enabled classification rules.
+
+    Membership establishes a possible speaker label, never a canonical identity.
+    Only unique labels are held in memory; no inventory file is rewritten.
+    """
+    inline, standalone = set(), set()
+    for _, _, marker, text in _marker_rows(sources):
+        if text:
+            inline.update(speaker_label_keys(marker))
+        else:
+            standalone.add(marker)
+
+    def speaker(key):
+        kind = labels.get(key, {}).get("type")
+        return kind in {"speaker", "group"} if kind is not None else key in inline
+
+    return frozenset(marker for marker in standalone if all(speaker(key) for key in speaker_label_keys(marker)))
+
+
 def collect_speaker_labels(sources: dict[int, tuple[str, Path]], path: Path) -> dict:
     """Refresh evidence from every physical row, preserving manual classifications."""
     if not sources:
@@ -100,23 +129,18 @@ def collect_speaker_labels(sources: dict[int, tuple[str, Path]], path: Path) -> 
                  "occurrences": {"inline": 0, "standalone": 0}, "examples": []}
         for marker, row in previous.items() if speaker_label_keys(marker) == (marker,)
     }
-    for episode, (_, source) in sorted(sources.items()):
-        for cue in read_srt(source, f"E{episode:04d}:ja-cc"):
-            for line in cue.lines:
-                marker, text = leading_marker(clean_srt_text(line.raw))
-                if marker is None or not marker:
-                    continue
-                layout = "inline" if text else "standalone"
-                for key in speaker_label_keys(marker):
-                    row = labels.setdefault(key, {
-                        "label": key, "type": None, "speakers": [],
-                        "occurrences": {"inline": 0, "standalone": 0}, "examples": [],
-                    })
-                    row["occurrences"][layout] += 1
-                    if sum(example["layout"] == layout for example in row["examples"]) < 2:
-                        row["examples"].append({
-                            "line_id": line.id, "layout": layout, "file": source.name, "raw": line.raw,
-                        })
+    for source, line, marker, text in _marker_rows(sources):
+        layout = "inline" if text else "standalone"
+        for key in speaker_label_keys(marker):
+            row = labels.setdefault(key, {
+                "label": key, "type": None, "speakers": [],
+                "occurrences": {"inline": 0, "standalone": 0}, "examples": [],
+            })
+            row["occurrences"][layout] += 1
+            if sum(example["layout"] == layout for example in row["examples"]) < 2:
+                row["examples"].append({
+                    "line_id": line.id, "layout": layout, "file": source.name, "raw": line.raw,
+                })
     write_json(path, {"schema_version": 1, "labels": [labels[key] for key in sorted(labels)]})
     return {**speaker_label_progress(labels), "new_labels": len(set(labels) - set(previous))}
 
@@ -200,6 +224,9 @@ def speaker_decisions(
 ) -> list[dict]:
     speaker_labels = speaker_labels or {}
     lines = {line.id: line for cue in reference.cues for line in cue.lines}
+    for line in lines.values():
+        if line.header_line_id and curated_annotation(line.label, speaker_labels):
+            raise ValueError(f"{line.id}: speaker header is now annotation; run build with --speaker_labels to reinterpret it")
     dialogue_lines = {line.id for cue in reference.cues if cue.kind == "dialogue" for line in cue.lines}
     resolved_overrides = {}
     for supplied_id, row in overrides.items():
