@@ -31,6 +31,16 @@ def _configuration(args) -> tuple:
     return corpus, load_manual_rules(args.manual_rules, corpus.expected_episodes)
 
 
+def _speaker_curation(args) -> tuple[dict, dict]:
+    """Speaker files are independent opt-ins; omitted flags never read them."""
+    for path in (args.speaker_labels, args.speaker_overrides):
+        if path is not None and not path.is_file():
+            raise ValueError(f"{path}: speaker curation file not found")
+    labels = load_speaker_labels(args.speaker_labels) if args.speaker_labels is not None else {}
+    overrides = load_overrides(args.speaker_overrides) if args.speaker_overrides is not None else {}
+    return labels, overrides
+
+
 def save_dataset_manifest(output: Path) -> list[dict]:
     """Finish the processing stage before any web files are exported."""
     entries = read_episode_summaries(output)
@@ -161,8 +171,10 @@ def _speaker_state(decision: dict) -> dict:
 
 
 def update_dataset(args, changes: list[dict]) -> int:
-    """Apply speaker and annotation curation to saved tracks; rewrite decisions, utterances and
-    episode metadata, then export web views. Preserve tracks and alignments.
+    """Recompute saved speaker decisions with explicitly enabled curation files.
+
+    Omitted speaker flags disable those inputs, clearing their previous generated
+    assignments. Rewrite utterances and web views; preserve tracks and alignments.
     """
     corpus, manual = _configuration(args)
     with EntryRegistry(manual["entry_registry_path"]) as registry:
@@ -175,9 +187,8 @@ def update_dataset(args, changes: list[dict]) -> int:
         requested = built if args.episode is None else {args.episode}
         if requested - built:
             raise ValueError(f"no saved episode {args.episode}; run build before update")
-        overrides = load_overrides(manual["speaker_overrides_path"])
+        labels, overrides = _speaker_curation(args)
         grouped = _group_overrides(overrides, corpus.expected_episodes)
-        labels = load_speaker_labels(manual["speaker_labels_path"])
         speaker_code = code_digest()
         sources, updates = {}, []
         # Preflight every saved artifact and every requested override before writes.
@@ -239,7 +250,7 @@ def update_dataset(args, changes: list[dict]) -> int:
 
 
 def build_dataset(args) -> int:
-    """Process raw subtitle episodes, save dataset_v3, then export web views."""
+    """Process raw subtitles with optional speaker curation, then save and export."""
     corpus, manual = _configuration(args)
     with EntryRegistry(manual["entry_registry_path"]) as registry:
         output = args.output
@@ -250,8 +261,7 @@ def build_dataset(args) -> int:
         for episode in requested:
             if episode not in reference_sources or episode not in target_sources:
                 raise ValueError(f"episode {episode}: both configured source tracks are required")
-        overrides = load_overrides(manual["speaker_overrides_path"])
-        labels = load_speaker_labels(manual["speaker_labels_path"])
+        labels, overrides = _speaker_curation(args)
         print("speaker labels: " + json.dumps(speaker_label_progress(labels), ensure_ascii=False), flush=True)
         grouped = _group_overrides(overrides, corpus.expected_episodes)
         characters = refresh_characters(reference_sources, labels, overrides, manual["characters_path"])
@@ -329,11 +339,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     build.add_argument("--chinese-dir", type=Path, default=ROOT / "data/raw/gintama_subt")
     build.add_argument("--jobs", type=int, default=1, help="parallel episode builds")
     update = commands.add_parser("update", parents=[configuration, outputs], description=update_dataset.__doc__,
-                                 help="apply speaker curation to saved tracks, update utterances, then export; preserve alignment")
+                                 help="recompute speakers with optional curation, then export; preserve alignment")
     update.set_defaults(handler=update_dataset)
     update.add_argument("--update-log", type=Path, default=ROOT / "reports/dataset_updates.jsonl",
                         help="append timestamp and changed line IDs to this history")
     for command in (build, update):
+        command.add_argument("--speaker_overrides", nargs="?", type=Path, default=None,
+                             const=ROOT / "curation/speaker_overrides.jsonl", metavar="PATH",
+                             help="enable line overrides; no PATH uses curation/speaker_overrides.jsonl; omitted disables")
+        command.add_argument("--speaker_labels", nargs="?", type=Path, default=None,
+                             const=ROOT / "curation/speaker_labels.json", metavar="PATH",
+                             help="enable label mappings; no PATH uses curation/speaker_labels.json; omitted disables")
         scope = command.add_mutually_exclusive_group(required=command is build)
         scope.add_argument("--episode", type=int, help="overall episode number")
         scope.add_argument("--all", action="store_true", help="all source episodes (build) or saved episodes (update)")

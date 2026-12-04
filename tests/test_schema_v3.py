@@ -131,10 +131,31 @@ class CorpusBuildTests(unittest.TestCase):
             for name in ("manual_rules.json", "speaker_labels.json", "speaker_overrides.jsonl", "characters.json"):
                 shutil.copy2(ROOT / "curation" / name, curation / name)
             output, web = root / "dataset", root / "web"
-            args = parse_args(["build", "--episode", "17", "--output", str(output), "--web-output", str(web),
-                               "--manual-rules", str(curation / "manual_rules.json")])
+            # Disabled curation must not even parse invalid speaker input files.
+            labels_path, overrides_path = curation / "speaker_labels.json", curation / "speaker_overrides.jsonl"
+            labels_bytes, overrides_bytes = labels_path.read_bytes(), overrides_path.read_bytes()
+            labels_path.write_text("invalid labels")
+            overrides_path.write_text("invalid overrides")
+            base = ["build", "--episode", "17", "--output", str(output), "--web-output", str(web),
+                    "--manual-rules", str(curation / "manual_rules.json")]
             with redirect_stdout(io.StringIO()):
-                self.assertEqual(0, run(args))
+                self.assertEqual(0, run(parse_args(base)))
+            inputs = json.loads((output / "episodes/0017/episode.json").read_text())["inputs"]
+            self.assertEqual({}, inputs["speaker_labels"])
+            self.assertEqual({}, inputs["overrides"])
+            self.assertEqual(1, validate(output, web, curation / "entry_ids")["episodes"])
+            # Enable both files explicitly on a second build; UUIDs stay fixed.
+            original_ids = (curation / "entry_ids/0017.jsonl").read_bytes()
+            labels_path.write_bytes(labels_bytes)
+            overrides_path.write_bytes(overrides_bytes)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(0, run(parse_args([*base, "--speaker_labels", str(labels_path),
+                                                   "--speaker_overrides", str(overrides_path)])))
+            inputs = json.loads((output / "episodes/0017/episode.json").read_text())["inputs"]
+            self.assertTrue(inputs["speaker_labels"])
+            self.assertEqual({key: value for key, value in load_overrides(overrides_path).items()
+                              if key.startswith("E0017:")}, inputs["overrides"])
+            self.assertEqual(original_ids, (curation / "entry_ids/0017.jsonl").read_bytes())
             self.assertEqual(1, validate(output, web, curation / "entry_ids")["episodes"])
             rows = {row["id"]: row for row in map(json.loads, (web / "episodes/0017/lines.jsonl").read_text().splitlines())}
             self.assertEqual("你是谁", rows["E0017:ja-cc:0003:L01"]["translations"]["zh"]["text"])

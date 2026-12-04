@@ -104,24 +104,112 @@ class SpeakerUpdateTests(unittest.TestCase):
             save_dataset_manifest(self.output)
             export_web_dataset(self.output, self.web, registry, characters)
 
-    def args(self, *extra, command="update"):
+    def args(self, *extra, command="update", curation=True):
         options = [command, "--output", str(self.output), "--web-output", str(self.web),
                    "--manual-rules", str(self.rules), "--corpus-config", str(self.corpus)]
         if command == "update":
             options.extend(["--update-log", str(self.history)])
+            if curation:
+                options.extend(["--speaker_labels", str(self.labels), "--speaker_overrides", str(self.overrides)])
         return parse_args([*options, *extra])
 
-    def update(self, *extra):
+    def update(self, *extra, curation=True):
         with ExitStack() as stack:
             for name in ("load_track", "build_episode", "discover_japanese", "discover_chinese", "alass_identity"):
                 stack.enter_context(patch("subtitle_dataset.cli." + name, side_effect=AssertionError("raw/full-build path called: " + name)))
             stack.enter_context(patch("subtitle_dataset.speakers.read_srt", side_effect=AssertionError("raw SRT parser called")))
             stack.enter_context(redirect_stdout(io.StringIO()))
-            return run(self.args(*extra))
+            return run(self.args(*extra, curation=curation))
 
     def snapshot(self):
         return {str(path.relative_to(self.root)): path.read_bytes()
                 for directory in (self.output, self.web, self.ids) for path in directory.rglob("*") if path.is_file()}
+
+    def test_optional_speaker_flags_parse_omitted_default_and_custom_paths(self):
+        with patch("subtitle_dataset.cli.ROOT", self.root):
+            for command in ("build", "update"):
+                base = [command, "--all"]
+                omitted = parse_args(base)
+                self.assertIsNone(omitted.speaker_overrides)
+                self.assertIsNone(omitted.speaker_labels)
+                defaults = parse_args([*base, "--speaker_overrides", "--speaker_labels"])
+                self.assertEqual(self.overrides, defaults.speaker_overrides)
+                self.assertEqual(self.labels, defaults.speaker_labels)
+                mixed = parse_args([*base, "--speaker_labels", "custom labels.json", "--speaker_overrides"])
+                self.assertEqual(Path("custom labels.json"), mixed.speaker_labels)
+                self.assertEqual(self.overrides, mixed.speaker_overrides)
+                for flag in ("speaker_overrides", "speaker_labels"):
+                    single = parse_args([*base, "--" + flag])
+                    self.assertIsNotNone(getattr(single, flag))
+                    other = "speaker_labels" if flag == "speaker_overrides" else "speaker_overrides"
+                    self.assertIsNone(getattr(single, other))
+
+    def test_no_flags_clear_previous_curation_without_reading_either_file(self):
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
+        self.update()
+        original = self.snapshot()
+        self.labels.write_text("invalid labels")
+        self.overrides.write_text("invalid overrides")
+        with patch("subtitle_dataset.cli.load_speaker_labels", side_effect=AssertionError("disabled labels read")), \
+             patch("subtitle_dataset.cli.load_overrides", side_effect=AssertionError("disabled overrides read")):
+            self.update(curation=False)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertTrue(all(row["speaker_source"] == "unresolved" and row["speakers"] == []
+                            for row in rows if row["kind"] == "dialogue"))
+        inputs = json.loads((self.output / "episodes/0009/episode.json").read_text())["inputs"]
+        self.assertEqual({}, inputs["speaker_labels"])
+        self.assertEqual({}, inputs["overrides"])
+        for path, content in original.items():
+            if "/tracks/" in path or "/align/" in path or path.startswith("curation/entry_ids/"):
+                self.assertEqual(content, self.snapshot()[path], path)
+        self.assertEqual("invalid labels", self.labels.read_text())
+        self.assertEqual("invalid overrides", self.overrides.read_text())
+        validate(self.output, self.web, self.ids)
+
+    def test_labels_only_ignore_override_file(self):
+        self.overrides.write_text("invalid overrides")
+        self.label_rows[0]["speakers"] = ["桂小太郎"]
+        write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
+        self.update("--speaker_labels", str(self.labels), curation=False)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([["桂小太郎"], []], [row["speakers"] for row in rows[:2]])
+        validate(self.output, self.web, self.ids)
+
+    def test_overrides_only_ignore_label_file(self):
+        self.labels.write_text("invalid labels")
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
+        self.update("--speaker_overrides", str(self.overrides), curation=False)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([[], ["高杉"]], [row["speakers"] for row in rows[:2]])
+        validate(self.output, self.web, self.ids)
+
+    def test_bare_flags_apply_default_files(self):
+        write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
+        with patch("subtitle_dataset.cli.ROOT", self.root):
+            self.update("--speaker_labels", "--speaker_overrides", curation=False)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([["桂"], ["高杉"]], [row["speakers"] for row in rows[:2]])
+        validate(self.output, self.web, self.ids)
+
+    def test_custom_paths_replace_default_inputs(self):
+        custom_labels, custom_overrides = self.root / "chosen labels.json", self.root / "chosen overrides.jsonl"
+        write_json(custom_labels, {"schema_version": 1, "labels": [
+            {"label": "桂", "type": "speaker", "speakers": ["桂小太郎"]},
+        ]})
+        write_jsonl(custom_overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["神楽"]}])
+        self.labels.write_text("invalid labels")
+        self.overrides.write_text("invalid overrides")
+        self.update("--speaker_labels", str(custom_labels), "--speaker_overrides", str(custom_overrides), curation=False)
+        rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
+        self.assertEqual([["桂小太郎"], ["神楽"]], [row["speakers"] for row in rows[:2]])
+        validate(self.output, self.web, self.ids)
+
+    def test_explicit_missing_speaker_files_fail_before_processing_writes(self):
+        for flag in ("--speaker_labels", "--speaker_overrides"):
+            before = self.snapshot()
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "speaker curation file not found"):
+                self.update(flag, str(self.root / "missing.json"), curation=False)
+            self.assertEqual(before, self.snapshot())
 
     def test_selected_update_preserves_evidence_ids_and_refreshes_views(self):
         before = self.snapshot()
@@ -504,6 +592,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertTrue(parse_args(["build", "--all"]).all)
         with redirect_stderr(io.StringIO()):
             for argv in ([], ["--update-speakers"], ["--all"], ["build"], ["update", "--jobs", "2"],
-                         ["export", "--episode", "9"], ["collect-speakers", "--update-speakers"]):
+                         ["export", "--episode", "9"], ["collect-speakers", "--update-speakers"], ["export", "--speaker_labels"],
+                         ["validate", "--speaker_overrides"], ["collect-speakers", "--speaker_labels"]):
                 with self.subTest(argv=argv), self.assertRaises(SystemExit):
                     parse_args(argv)

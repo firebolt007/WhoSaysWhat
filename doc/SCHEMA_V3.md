@@ -6,8 +6,8 @@ Use `python3 scripts/subtitle_dataset.py COMMAND` (or add `--help` to a command)
 
 | Command | Input | Result |
 | --- | --- | --- |
-| `build --episode 17` / `build --all` | Raw subtitles and curation | Save processed episodes, then export web data |
-| `update [--episode 17]` | Saved tracks and speaker curation | Rewrite speaker decisions, utterances and episode metadata, then export; preserve tracks and alignments |
+| `build --episode 17` / `build --all` | Raw subtitles and optional speaker curation | Save processed episodes, then export web data |
+| `update [--episode 17]` | Saved tracks and optional speaker curation | Rewrite speaker decisions, utterances and episode metadata, then export; preserve tracks and alignments |
 | `export` | Saved dataset, UUID registry and character catalog | Regenerate all web files; preserve processed artifacts and UUID bindings |
 | `collect-speakers` | Japanese subtitle sources | Refresh editable label inventory and character presence |
 | `validate` | Saved dataset, web files and UUID registry | Verify consistency without changing data |
@@ -17,6 +17,25 @@ or alignment. Without `--episode`, it updates all saved episodes. `--episode`
 and `--all` select scope for `build`/`update`; `--jobs` belongs only to `build`.
 Export never applies unapplied edits in speaker labels or overrides. Run `update`
 first to incorporate those corrections. The character catalog is read as-is.
+
+Speaker curation is opt-in for both `build` and `update`:
+
+| Option | Omitted | Present without a path | Present with a path |
+| --- | --- | --- | --- |
+| `--speaker_overrides [PATH]` | No line overrides | Repository `curation/speaker_overrides.jsonl` | Use that JSONL file |
+| `--speaker_labels [PATH]` | No label mappings/classifications | Repository `curation/speaker_labels.json` | Use that JSON file |
+
+The options are independent. Omitted inputs are not read, even if configured in
+`manual_rules.json`. Explicit relative paths are relative to the working
+directory; bare flags use the repository defaults. Missing explicitly enabled
+files fail instead of silently disabling curation. With neither flag, `update`
+recomputes decisions without either speaker input, clearing prior generated
+assignments and curated annotation classifications. Input files and UUIDs are
+preserved. Selection/timing/alignment rules and identity/catalog storage paths
+remain controlled by `--manual-rules`; these speaker flags do not disable them.
+The `speaker_overrides` and `speaker_labels` paths in `manual_rules.json` still
+serve `collect-speakers`, which maintains the inventory rather than processing
+episodes. `export` and `validate` use saved results and accept neither flag.
 
 The CLI parses commands and coordinates their handlers in `cli.py`; no separate
 workflow module is needed. `pipeline.py` calculates episode results.
@@ -43,7 +62,7 @@ macOS). Synchronization requires `alass-cli`; there is no alternate timing
 algorithm or silent fallback.
 
 ```bash
-python3 scripts/subtitle_dataset.py build --all --jobs 4
+python3 scripts/subtitle_dataset.py build --all --jobs 4 --speaker_labels --speaker_overrides
 python3 scripts/subtitle_dataset.py validate
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
@@ -57,13 +76,13 @@ web views. There is no global combined copy of `lines.jsonl`.
 For speaker curation changes, use:
 
 ```bash
-python3 scripts/subtitle_dataset.py update
-python3 scripts/subtitle_dataset.py update --episode 9
+python3 scripts/subtitle_dataset.py update --speaker_labels --speaker_overrides
+python3 scripts/subtitle_dataset.py update --episode 9 --speaker_labels --speaker_overrides
 ```
 
 Without `--episode`, this updates every episode already saved in the selected
-dataset directory; `update --all` is equivalent. It applies the current
-label mappings and line overrides, updates speech units and speaker counts, then
+dataset directory; `update --all` is equivalent. It applies only the explicitly
+enabled label mappings and line overrides, updates speech units and speaker counts, then
 refreshes character presence and all website views and indexes. It does not read
 raw subtitles, discover source files, call ALASS, or redo cue selection/alignment.
 Missing or modified saved artifacts are rejected before any episode is updated;
@@ -128,7 +147,7 @@ runs, so they reflect every episode currently in the v3 output directory.
 ```text
 corpus_config.json                  # human-maintained corpus mapping
 curation/manual_rules.json         # selection, timing, alignment, correction entry point
-curation/speaker_overrides.jsonl   # reviewed speaker decisions, referenced by manual_rules
+curation/speaker_overrides.jsonl   # default opt-in line overrides
 curation/speaker_labels.json       # editable source labels and canonical-name mappings
 curation/characters.json           # automatically refreshed marker-confirmed episode lists
 curation/entry_ids/0009.jsonl      # persistent public UUID bindings; keep under version control
@@ -168,8 +187,8 @@ to choose another file. Its `_help` fields explain the editable settings.
 - `timing` and `alignment`: overrides for the corresponding dataclasses in
   `src/subtitle_dataset/config.py`; `{}` uses their defaults. These parameters
   are passed to the actual algorithms, not just stored as metadata.
-- `speaker_overrides`: path to reviewed speaker JSONL, relative to the rules file.
-- `speaker_labels`: path to the editable label inventory, relative to the rules file.
+- `speaker_overrides`: inventory-maintenance path for reviewed speaker JSONL, relative to the rules file; episode processing uses `--speaker_overrides`.
+- `speaker_labels`: inventory-maintenance path for editable labels, relative to the rules file; episode processing uses `--speaker_labels`.
 - `characters`: path to the character catalog, relative to the rules file. Every
   build and `collect-speakers` run refreshes `episodes` from all mapped source
   markers (including songs, standalone headers, and named sound annotations)
@@ -381,7 +400,7 @@ in the file with zero counts so earlier review work is not lost.
 Collection and builds print active-label totals, reviewed/unreviewed counts,
 and the number of unique canonical names mapped in active labels.
 
-After editing, run `python3 scripts/subtitle_dataset.py update` (optionally
+After editing, run `python3 scripts/subtitle_dataset.py update --speaker_labels --speaker_overrides` (optionally
 `--episode 17`) to apply curation to saved data and regenerate web views.
 `export` alone uses saved decisions and does not apply new curation.
 Only reviewed names enter
@@ -462,9 +481,10 @@ Example reviewed override:
 {"line_id":"E0009:ja-cc:0005:L01","speakers":["志村妙"],"method":"manual","expected_text":"ケツ毛ごと愛します"}
 ```
 
-Store it in the speaker JSONL referenced by `manual_rules.json`, then rebuild
-episode 9. Records use `line_id` and a `speakers` array; there is no separate
-CLI override path. `speakers: []` can
+Store it in `curation/speaker_overrides.jsonl`, then run
+`update --episode 9 --speaker_labels --speaker_overrides`. A different JSONL
+file can be selected with `--speaker_overrides PATH`. Records use `line_id`
+and a `speakers` array. `speakers: []` can
 explicitly clear an incorrect source label. Unknown lines, duplicate resolved
 IDs, non-speech targets, and mismatched `expected_text` values fail validation.
 No LLM is called automatically. A future LLM can propose these same records;
