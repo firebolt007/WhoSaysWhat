@@ -1,0 +1,3634 @@
+{
+  "schema_version": 1,
+  "_help": {
+    "selection": "有正文标记取正文；没有正文标记时，按 cue 数量最多、时间跨度次之选择最大 run。rollback_ms 是分 run 的回退阈值。",
+    "episodes": "有正文标记取正文，否则自动选择最大 run。selection.runs 为 null 时自动选择；[2] 选择第 2 个 run，也支持 [1, 3]。集数条目也可记录特殊排除规则。",
+    "inventory": "automatic_run 和 available_runs 是当前源文件的只读参考，不是人工规则。source_lines 是 ASS 原文件行号，时间单位为毫秒。源文件或分块边界变化后，手动规则会报错，需要重新核对。",
+    "other_rules": "timing、alignment 可填写 config.py 中对应参数；空对象使用默认值。人物修正文件路径相对于本配置所在目录。",
+    "exclusions": "selection.exclude_cue_ranges 用 first/last cue ID 指定首尾均包含的源文件顺序范围；只排除同步和匹配输入，tracks 仍保留原 cue。范围端点必须属于选中的对白。排除规则必须同时提供 source_sha256（目标）和 reference_sha256（日文参考）；源文件改变时须重新核对。"
+  },
+  "selection": {
+    "rollback_ms": 300000,
+    "minimum_kana_count": 20,
+    "minimum_kana_ratio": 0.08
+  },
+  "timing": {},
+  "alignment": {},
+  "speaker_overrides": "speaker_overrides.jsonl",
+  "speaker_labels": "speaker_labels.json",
+  "characters": "characters.json",
+  "entry_registry": "entry_ids",
+  "episodes": {
+    "0001": {
+      "zh-fansub": {
+        "note": "[Gintama][001-002][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+        "source_sha256": "b0250c463bed66ca6732d6b2be38dc5058912859c0b2adf987ec70387d6e2f59",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 772,
+            "source_lines": [
+              28,
+              833
+            ],
+            "start_ms": 14100,
+            "end_ms": 2864420
+          }
+        ]
+      }
+    },
+    "0002": {
+      "zh-fansub": {
+        "note": "[Gintama][001-002][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+        "source_sha256": "b0250c463bed66ca6732d6b2be38dc5058912859c0b2adf987ec70387d6e2f59",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 772,
+            "source_lines": [
+              28,
+              833
+            ],
+            "start_ms": 14100,
+            "end_ms": 2864420
+          }
+        ]
+      }
+    },
+    "0017": {
+      "zh-fansub": {
+        "source_sha256": "3a056878bcddde0d13f4d0df7fa5339cd1b9e685704a2cb5560d774a4eeb1e0f",
+        "reference_sha256": "af00ad5716bc09e77105e642961df11a46939713c5c862336ec7ae2817b760d5",
+        "selection": {
+          "exclude_cue_ranges": [
+            {
+              "first": "E0017:zh-fansub:000179",
+              "last": "E0017:zh-fansub:000203"
+            }
+          ]
+        },
+        "note": "这 25 条对白不在当前日文参考版本中。保留源 cue，但从同步和匹配输入中排除；不是只排除 000190–000203。"
+      }
+    },
+    "0050": {
+      "zh-fansub": {
+        "note": "[Gintama][050][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+        "source_sha256": "9404a657262f56272a47cf4c2f94c346248f23105a31d7824d9a3189daecbbbb",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 421,
+            "source_lines": [
+              27,
+              471
+            ],
+            "start_ms": 1150,
+            "end_ms": 1469220
+          },
+          {
+            "index": 2,
+            "cue_count": 9,
+            "source_lines": [
+              472,
+              480
+            ],
+            "start_ms": 47140,
+            "end_ms": 72290
+          }
+        ]
+      }
+    },
+    "0086": {
+      "zh-fansub": {
+        "note": "[Gintama][086][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass",
+        "source_sha256": "85f56c592219ad1d80a31aeffbdfd59e87d872d74c225859bca34d8c9a88585a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 340,
+            "source_lines": [
+              33,
+              379
+            ],
+            "start_ms": 98380,
+            "end_ms": 1470000
+          }
+        ]
+      }
+    },
+    "0087": {
+      "zh-fansub": {
+        "note": "[Gintama][087][JPN][BDRIP][1440x1080][H264(ED60fps)_FLAC].chs.ass",
+        "source_sha256": "1af40f9c1f9bfe27e3ab9b9814c4ccb103d3b870da2ba4028304544fa5cd2459",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 278,
+            "source_lines": [
+              34,
+              312
+            ],
+            "start_ms": 111860,
+            "end_ms": 1469970
+          }
+        ]
+      }
+    },
+    "0104": {
+      "zh-fansub": {
+        "note": "[Gintama][104][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass — 第67行正文标记误放在Effect栏；从这里开始正文。",
+        "section_overrides": {
+          "67": "main"
+        },
+        "source_sha256": "345180560186b90e663edf1d219f93cb30e4598302ee0560158224126bca7292",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": null,
+        "available_runs": []
+      }
+    },
+    "0133": {
+      "zh-fansub": {
+        "note": "[Gintama][133][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass — 缺少正文标记；第71行开始正文，395行注释标记结束正文。",
+        "section_overrides": {
+          "71": "main"
+        },
+        "source_sha256": "4808ae415d36968899b94cf2add547ebfd32054ab0467231b566e6b2ed66fd9f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": null,
+        "available_runs": []
+      }
+    },
+    "0167": {
+      "zh-fansub": {
+        "note": "[Gintama][167][JPN][BDRIP][1440x1080][H264_FLAC].chs.ass — 第192行info标记实际引出正文；588行info标记才是片尾文字。",
+        "section_overrides": {
+          "192": "main"
+        },
+        "source_sha256": "96b32944a0933a172d79ee93a0b7cea2c673de8497e14add430f6ca5fe4bc0df",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": null,
+        "available_runs": []
+      }
+    },
+    "0202": {
+      "zh-fansub": {
+        "note": "[Gintama S2][01(202)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "526e8e13fc85f35f0a4056ae5c27616ab3d6d32c498276b3494ab5db03a0e045",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 430,
+            "source_lines": [
+              517,
+              957
+            ],
+            "start_ms": 1570,
+            "end_ms": 1423790
+          }
+        ]
+      }
+    },
+    "0203": {
+      "zh-fansub": {
+        "note": "[Gintama S2][02(203)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "6ca094a4cd1b15d8cfb7466f2fce46eb960aca769564252f08ebdbf88be28ddb",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 391,
+            "source_lines": [
+              523,
+              975
+            ],
+            "start_ms": 102530,
+            "end_ms": 1423560
+          }
+        ]
+      }
+    },
+    "0204": {
+      "zh-fansub": {
+        "note": "[Gintama S2][03(204)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "262d7b1bcfa2ccc2580b2872472ddae8b13a7e8f83b0816fa3a81cb9ba7d775b",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 429,
+            "source_lines": [
+              526,
+              989
+            ],
+            "start_ms": 102420,
+            "end_ms": 1424490
+          }
+        ]
+      }
+    },
+    "0205": {
+      "zh-fansub": {
+        "note": "[Gintama S2][04(205)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "88926de1a42426f7a7347df91e05b3870b888359260c51eee4193ca473e727fd",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 421,
+            "source_lines": [
+              525,
+              954
+            ],
+            "start_ms": 103550,
+            "end_ms": 1424630
+          }
+        ]
+      }
+    },
+    "0206": {
+      "zh-fansub": {
+        "note": "[Gintama S2][05(206)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "f77f48a593e3c8f73c72cde44fa16ebab8d987a00eadf62c43c7d210585195d7",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 300,
+            "source_lines": [
+              526,
+              853
+            ],
+            "start_ms": 11150,
+            "end_ms": 1422090
+          }
+        ]
+      }
+    },
+    "0207": {
+      "zh-fansub": {
+        "note": "[Gintama S2][06(207)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "db3878379fc3741e4e238ad248c395733ab71eb598bf971fd0888290129717a4",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 387,
+            "source_lines": [
+              522,
+              919
+            ],
+            "start_ms": 104250,
+            "end_ms": 1424100
+          }
+        ]
+      }
+    },
+    "0208": {
+      "zh-fansub": {
+        "note": "[Gintama S2][07(208)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "52678fb848d1da0ebb18276f2c42c4b5177c07fe4756d92715d21737c5e0480f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 398,
+            "source_lines": [
+              536,
+              945
+            ],
+            "start_ms": 1010,
+            "end_ms": 1333760
+          }
+        ]
+      }
+    },
+    "0209": {
+      "zh-fansub": {
+        "note": "[Gintama S2][08(209)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "f36ebec184afc1b827dbcbc9716e710c7c24fd1d292b5e2b3a8eaf5e4d9bff98",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 278,
+            "source_lines": [
+              602,
+              904
+            ],
+            "start_ms": 1010,
+            "end_ms": 1421450
+          }
+        ]
+      }
+    },
+    "0210": {
+      "zh-fansub": {
+        "note": "[Gintama S2][09(210)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "26bc6f7883f6346cb679f9bf07ab0276c339dadda04fe9bc3fcaf373d8bc8998",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 415,
+            "source_lines": [
+              541,
+              967
+            ],
+            "start_ms": 116570,
+            "end_ms": 1322980
+          }
+        ]
+      }
+    },
+    "0211": {
+      "zh-fansub": {
+        "note": "[Gintama S2][10(211)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0f11d4fd942425a724d7eb1ff43c96bd22fc49c4d18c59be2324d0847ecdc600",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 306,
+            "source_lines": [
+              534,
+              842
+            ],
+            "start_ms": 107540,
+            "end_ms": 1321580
+          }
+        ]
+      }
+    },
+    "0212": {
+      "zh-fansub": {
+        "note": "[Gintama S2][11(212)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "21ac1965e31dd8e08885ff1e7a318a95100c2f6674a6b0e9f04776669c78c984",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 342,
+            "source_lines": [
+              538,
+              880
+            ],
+            "start_ms": 107120,
+            "end_ms": 1327990
+          }
+        ]
+      }
+    },
+    "0213": {
+      "zh-fansub": {
+        "note": "[Gintama S2][12(213)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "627cb166c02f12164db92493bfd3dc581ef90b38954ed97bbdd8f19d9619dd3f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 356,
+            "source_lines": [
+              538,
+              900
+            ],
+            "start_ms": 128050,
+            "end_ms": 1330740
+          }
+        ]
+      }
+    },
+    "0214": {
+      "zh-fansub": {
+        "note": "[Gintama S2][13(214)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0bc91af2afe026b4b3aaee72d3c780f4ec41c432f498b36540c2b8dd203b7d79",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 299,
+            "source_lines": [
+              176,
+              477
+            ],
+            "start_ms": 102070,
+            "end_ms": 1424220
+          }
+        ]
+      }
+    },
+    "0215": {
+      "zh-fansub": {
+        "note": "[Gintama S2][14(215)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "9a0054e36e13f2979bf25a0a5b9189ee79ab410f0f2906022bc82aa58c702470",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 347,
+            "source_lines": [
+              208,
+              561
+            ],
+            "start_ms": 117740,
+            "end_ms": 1424890
+          }
+        ]
+      }
+    },
+    "0216": {
+      "zh-fansub": {
+        "note": "[Gintama S2][15(216)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "3cfa2f148f1e2b078f59d1086a0c4a5a4db6f11ca888d53ad8c2b2e6fdd5ebe3",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 478,
+            "source_lines": [
+              212,
+              701
+            ],
+            "start_ms": 101680,
+            "end_ms": 1424150
+          }
+        ]
+      }
+    },
+    "0217": {
+      "zh-fansub": {
+        "note": "[Gintama S2][16(217)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "28aca66b991e53fa90f915232cc42ba8c3cf8d0750553909ab7376e197384525",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 430,
+            "source_lines": [
+              215,
+              656
+            ],
+            "start_ms": 111320,
+            "end_ms": 1424380
+          }
+        ]
+      }
+    },
+    "0218": {
+      "zh-fansub": {
+        "note": "[Gintama S2][17(218)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "4652184915a8ad8f09ba0410a5cb03de643b4388e62476642508e4988ba6287c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 388,
+            "source_lines": [
+              208,
+              609
+            ],
+            "start_ms": 107550,
+            "end_ms": 1424820
+          }
+        ]
+      }
+    },
+    "0219": {
+      "zh-fansub": {
+        "note": "[Gintama S2][18(219)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "a5790dc524ba1c6fe858d72364fb707ff6af3615053430532612fbcc93e25cc1",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 458,
+            "source_lines": [
+              212,
+              684
+            ],
+            "start_ms": 102860,
+            "end_ms": 1424730
+          }
+        ]
+      }
+    },
+    "0220": {
+      "zh-fansub": {
+        "note": "[Gintama S2][19(220)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "ae80dfdc0d653fdaaa1cf7971a7d1be24bdd664f1b497d1865f715bea46aff50",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 435,
+            "source_lines": [
+              234,
+              675
+            ],
+            "start_ms": 101990,
+            "end_ms": 1424630
+          }
+        ]
+      }
+    },
+    "0221": {
+      "zh-fansub": {
+        "note": "[Gintama S2][20(221)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "5e7f6cb32b36c0723216b6a124fd3f0798c0f3710e0b17737edab03bb0c8612e",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 371,
+            "source_lines": [
+              213,
+              616
+            ],
+            "start_ms": 101970,
+            "end_ms": 1424010
+          }
+        ]
+      }
+    },
+    "0222": {
+      "zh-fansub": {
+        "note": "[Gintama S2][21(222)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "a3f2d364a2adc998c3aa7cd15a7f305615d48c1471cf7fc24b94243e8c2d44f9",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 420,
+            "source_lines": [
+              211,
+              650
+            ],
+            "start_ms": 660,
+            "end_ms": 1423290
+          }
+        ]
+      }
+    },
+    "0223": {
+      "zh-fansub": {
+        "note": "[Gintama S2][22(223)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "1ae09a93570dcc6f2edb2110213f6e96ba5d3f9515000225713e52a172b12f76",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 395,
+            "source_lines": [
+              213,
+              616
+            ],
+            "start_ms": 1820,
+            "end_ms": 1423700
+          }
+        ]
+      }
+    },
+    "0224": {
+      "zh-fansub": {
+        "note": "[Gintama S2][23(224)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "8bee900ae68fb0a236ed1ac8406f2ac071cfcae6b0f031c95391bb710c8bb8af",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 424,
+            "source_lines": [
+              211,
+              659
+            ],
+            "start_ms": 94140,
+            "end_ms": 1424180
+          }
+        ]
+      }
+    },
+    "0225": {
+      "zh-fansub": {
+        "note": "[Gintama S2][24(225)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "4c23c54f263e899138a67fe5d950db516628e3495da22bc491de461c96dc3253",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 392,
+            "source_lines": [
+              215,
+              615
+            ],
+            "start_ms": 101620,
+            "end_ms": 1424220
+          }
+        ]
+      }
+    },
+    "0226": {
+      "zh-fansub": {
+        "note": "[Gintama S2][25(226)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "99a118704f71dcd98a7d64661540154bddec0f441b4ba1fb51dc35e205b6e333",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 361,
+            "source_lines": [
+              212,
+              577
+            ],
+            "start_ms": 910,
+            "end_ms": 1424560
+          }
+        ]
+      }
+    },
+    "0227": {
+      "zh-fansub": {
+        "note": "[Gintama S2][26(227)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "055db6a7ea5f1b3d44cebe7ed7155c2c4a737e06e83380d3d3ac04a868bc3377",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 425,
+            "source_lines": [
+              212,
+              661
+            ],
+            "start_ms": 103790,
+            "end_ms": 1423440
+          }
+        ]
+      }
+    },
+    "0228": {
+      "zh-fansub": {
+        "note": "[Gintama S2][27(228)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "7311b835d7d34eb6427abef1af9c61068755d2f8b39f47be0ef40af982786aa2",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 440,
+            "source_lines": [
+              125,
+              580
+            ],
+            "start_ms": 108690,
+            "end_ms": 1424570
+          }
+        ]
+      }
+    },
+    "0229": {
+      "zh-fansub": {
+        "note": "[Gintama S2][28(229)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "91408c9cd30a7dbfbbc546652865223578410c96d262cc34e0160f3436418397",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 377,
+            "source_lines": [
+              124,
+              531
+            ],
+            "start_ms": 104210,
+            "end_ms": 1424730
+          }
+        ]
+      }
+    },
+    "0230": {
+      "zh-fansub": {
+        "note": "[Gintama S2][29(230)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "ee5d96c09fd43b31ce587e17d019425e9855d1c4cf111fbf67ba53917c1c05c7",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 382,
+            "source_lines": [
+              124,
+              535
+            ],
+            "start_ms": 102250,
+            "end_ms": 1424750
+          }
+        ]
+      }
+    },
+    "0231": {
+      "zh-fansub": {
+        "note": "[Gintama S2][30(231)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "e9da31ebbada4dbb0afed9f9cc5127e2e2fbfd4fc158c1431eb6d27095bd94dc",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 396,
+            "source_lines": [
+              126,
+              532
+            ],
+            "start_ms": 108630,
+            "end_ms": 1424050
+          }
+        ]
+      }
+    },
+    "0232": {
+      "zh-fansub": {
+        "note": "[Gintama S2][31(232)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2384df698576db25522d0011e7f3c1c11a763fff7e0b5809496e4eb607945068",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 351,
+            "source_lines": [
+              124,
+              535
+            ],
+            "start_ms": 1050,
+            "end_ms": 1424570
+          }
+        ]
+      }
+    },
+    "0233": {
+      "zh-fansub": {
+        "note": "[Gintama S2][32(233)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2e258538999855b8ae934cad6ca9e383737ddfc492ba74e0bec6a6f9322059d5",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 294,
+            "source_lines": [
+              124,
+              499
+            ],
+            "start_ms": 103780,
+            "end_ms": 1423870
+          }
+        ]
+      }
+    },
+    "0234": {
+      "zh-fansub": {
+        "note": "[Gintama S2][33(234)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "7b7e731bf2eb9b1988fbd1d2315d7fc38a647559d953a823da263799a061440e",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 248,
+            "source_lines": [
+              225,
+              485
+            ],
+            "start_ms": 103260,
+            "end_ms": 1424630
+          }
+        ]
+      }
+    },
+    "0235": {
+      "zh-fansub": {
+        "note": "[Gintama S2][34(235)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c44deb8255d0cdf1094a4e9ad1c2fb3b42259eb564ccccbe949e2679be422612",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 261,
+            "source_lines": [
+              160,
+              427
+            ],
+            "start_ms": 2390,
+            "end_ms": 1424380
+          }
+        ]
+      }
+    },
+    "0236": {
+      "zh-fansub": {
+        "note": "[Gintama S2][35(236)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "3135e3bb964407d93ffafe09570b973d342c9850c36538f2b1a9d8eaa0de942c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 255,
+            "source_lines": [
+              161,
+              421
+            ],
+            "start_ms": 101310,
+            "end_ms": 1425240
+          }
+        ]
+      }
+    },
+    "0237": {
+      "zh-fansub": {
+        "note": "[Gintama S2][36(237)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "66021c8c4f3990045c916542758eca2c6c6f4313377e2a0500a3e3ff86b164c8",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 336,
+            "source_lines": [
+              128,
+              471
+            ],
+            "start_ms": 0,
+            "end_ms": 1424680
+          }
+        ]
+      }
+    },
+    "0238": {
+      "zh-fansub": {
+        "note": "[Gintama S2][37(238)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "31a2d01c80d9e4b65708614703f0e7d0a2f9130533bed0caa824a857fce1a042",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 343,
+            "source_lines": [
+              127,
+              476
+            ],
+            "start_ms": 720,
+            "end_ms": 1424510
+          }
+        ]
+      }
+    },
+    "0239": {
+      "zh-fansub": {
+        "note": "[Gintama S2][38(239)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0ba638e6ca73a40305b9e456e0b477f0e43b76c0d1fa2fc4b8b5042514f276a5",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 386,
+            "source_lines": [
+              150,
+              546
+            ],
+            "start_ms": 107270,
+            "end_ms": 1423930
+          }
+        ]
+      }
+    },
+    "0240": {
+      "zh-fansub": {
+        "note": "[Gintama S2][39(240)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c0270af2f772fda4597b4659f168517b5a9103ffd3a4c0c432dea6481f03a6d3",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 365,
+            "source_lines": [
+              127,
+              515
+            ],
+            "start_ms": 108610,
+            "end_ms": 1422690
+          }
+        ]
+      }
+    },
+    "0241": {
+      "zh-fansub": {
+        "note": "[Gintama S2][40(241)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "00e75ac3f9d90c715afe2cfa4d191bf21c32c0c6d2f9f31bb0c5f5085f8e5f6d",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 346,
+            "source_lines": [
+              147,
+              506
+            ],
+            "start_ms": 101150,
+            "end_ms": 1424690
+          }
+        ]
+      }
+    },
+    "0242": {
+      "zh-fansub": {
+        "note": "[Gintama S2][41(242)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2c35c13b4b54a0c5f234ceafec8e0281711b753dd6cf1c5dd4e9f978d880e89c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 350,
+            "source_lines": [
+              137,
+              496
+            ],
+            "start_ms": 100820,
+            "end_ms": 1424640
+          }
+        ]
+      }
+    },
+    "0243": {
+      "zh-fansub": {
+        "note": "[Gintama S2][42(243)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0df8f6ef52e9844d65b8f2242f8b7b04cb464da29ee0a9bfc54e95678380ad66",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 376,
+            "source_lines": [
+              138,
+              546
+            ],
+            "start_ms": 101050,
+            "end_ms": 1423850
+          }
+        ]
+      }
+    },
+    "0244": {
+      "zh-fansub": {
+        "note": "[Gintama S2][43(244)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c95832a6f4235193a65b7937245cee10523a7ee0228d123589272f8378a68dc0",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 306,
+            "source_lines": [
+              138,
+              446
+            ],
+            "start_ms": 11110,
+            "end_ms": 1314750
+          }
+        ]
+      }
+    },
+    "0245": {
+      "zh-fansub": {
+        "note": "[Gintama S2][44(245)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b2aea4a9a4213c2daa52a23d711607ef156ada0983831d0e8958615c91ea91e6",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 274,
+            "source_lines": [
+              160,
+              445
+            ],
+            "start_ms": 55010,
+            "end_ms": 1326880
+          }
+        ]
+      }
+    },
+    "0246": {
+      "zh-fansub": {
+        "note": "[Gintama S2][45(246)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0e6f21b52f5b2fa98c6fed3e1a9b444e253427b0b1ef06d034f3855e534d6b0b",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 183,
+            "source_lines": [
+              207,
+              392
+            ],
+            "start_ms": 62510,
+            "end_ms": 1316280
+          }
+        ]
+      }
+    },
+    "0247": {
+      "zh-fansub": {
+        "note": "[Gintama S2][46(247)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "daa0a59f4d9500258bc3363d3fba442b53e51629af6421c0a388cf75def1e5cc",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 228,
+            "source_lines": [
+              285,
+              519
+            ],
+            "start_ms": 178740,
+            "end_ms": 1424070
+          }
+        ]
+      }
+    },
+    "0248": {
+      "zh-fansub": {
+        "note": "[Gintama S2][47(248)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "3ef3eac10b867800d107bd1f8d68a59ef65887180d2afd9902ff5c7276b6cd56",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 299,
+            "source_lines": [
+              166,
+              484
+            ],
+            "start_ms": 117120,
+            "end_ms": 1424370
+          }
+        ]
+      }
+    },
+    "0249": {
+      "zh-fansub": {
+        "note": "[Gintama S2][48(249)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "dc4e3829a0dbb3ce0761c779c02663d75e935eb881544946bcee70ab63eb3745",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 329,
+            "source_lines": [
+              238,
+              580
+            ],
+            "start_ms": 1980,
+            "end_ms": 1424010
+          }
+        ]
+      }
+    },
+    "0250": {
+      "zh-fansub": {
+        "note": "[Gintama S2][49(250)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "d54c7113abc52314fc86f368d2530dc53ad2eae12cef0f92b81224cdf071d62b",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 322,
+            "source_lines": [
+              149,
+              479
+            ],
+            "start_ms": 120440,
+            "end_ms": 1423790
+          }
+        ]
+      }
+    },
+    "0251": {
+      "zh-fansub": {
+        "note": "[Gintama S2][50(251)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "056f1c069358fc4474430feb781d4c5eae364e5fa5777f9e36889463505a0f33",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 308,
+            "source_lines": [
+              134,
+              444
+            ],
+            "start_ms": 3150,
+            "end_ms": 1327400
+          }
+        ]
+      }
+    },
+    "0252": {
+      "zh-fansub": {
+        "note": "[Gintama S2][51(252)][JPN][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "5db3a91e1ae90d7cd52958ebea968a2f068c865d83f87b9720a415545681faa2",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 328,
+            "source_lines": [
+              153,
+              493
+            ],
+            "start_ms": 1320,
+            "end_ms": 1269390
+          }
+        ]
+      }
+    },
+    "0253": {
+      "zh-fansub": {
+        "note": "[Gintama S2][52(253)][JPN][BDRIP][1080P][H264_FLAC].SOSG&Hchsoon-SC_JP.ass",
+        "source_sha256": "e59f3189dc75f518eef9c289ef90ab8cf9fec60b2a33f3b28cb0ea88d833c678",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 317,
+            "source_lines": [
+              359,
+              675
+            ],
+            "start_ms": 7100,
+            "end_ms": 1449520
+          }
+        ]
+      }
+    },
+    "0254": {
+      "zh-fansub": {
+        "note": "[Gintama S2][53(254)][JPN][BDRIP][1080P][H264_FLAC].SOSG&Hchsoon-SC_JP.ass",
+        "source_sha256": "6ba091c067eb9d466fd1ff92e2dae7609a62da2399c2f16dc4369baa9775df59",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 378,
+            "source_lines": [
+              420,
+              810
+            ],
+            "start_ms": 610,
+            "end_ms": 1453660
+          }
+        ]
+      }
+    },
+    "0255": {
+      "zh-fansub": {
+        "note": "[Gintama S2][54(255)][JPN][BDRIP][1080P][H264_FLAC].SOSG&Hchsoon-SC_JP.ass",
+        "source_sha256": "8913ffe121d77db730bcfc1bf0f32bcc6c90ebff7ad4a98a0d7e7e0ba1f1ddbc",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 324,
+            "source_lines": [
+              373,
+              698
+            ],
+            "start_ms": 560,
+            "end_ms": 1475990
+          }
+        ]
+      }
+    },
+    "0256": {
+      "zh-fansub": {
+        "note": "[Gintama S2][55(256)][JPN][BDRIP][1080P][H264_FLAC].SOSG&Hchsoon-SC_JP.ass",
+        "source_sha256": "e77ec52226067172128afbe4620e74c01991802ee9467f0edd11cbda3ab8a813",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 307,
+            "source_lines": [
+              389,
+              696
+            ],
+            "start_ms": 4750,
+            "end_ms": 1454890
+          }
+        ]
+      }
+    },
+    "0257": {
+      "zh-fansub": {
+        "note": "[Gintama S2][56(257)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "3629a2f011b79ec6cbbcce4e1f4f33ac1c6497c5b4ccdf2e8d73606b72f51178",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 391,
+            "source_lines": [
+              429,
+              819
+            ],
+            "start_ms": 102940,
+            "end_ms": 1509390
+          }
+        ]
+      }
+    },
+    "0258": {
+      "zh-fansub": {
+        "note": "[Gintama S2][57(258)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "9b0f04145f998d35f5d63a532171da7dd017e44cc8aac3953a1b4e097bb660a1",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 342,
+            "source_lines": [
+              380,
+              721
+            ],
+            "start_ms": 100580,
+            "end_ms": 1449100
+          }
+        ]
+      }
+    },
+    "0259": {
+      "zh-fansub": {
+        "note": "[Gintama S2][58(259)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "a655b1a07244c977fadf65a1854ac34771fd50a90707d0c4badfb7372ac7b3a4",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 277,
+            "source_lines": [
+              318,
+              594
+            ],
+            "start_ms": 1560,
+            "end_ms": 1449840
+          }
+        ]
+      }
+    },
+    "0260": {
+      "zh-fansub": {
+        "note": "[Gintama S2][59(260)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "4c82c66edd02f0a0c674181aa421292a72a4fea2b7037b9131bc2c2370756e15",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 288,
+            "source_lines": [
+              328,
+              617
+            ],
+            "start_ms": 5430,
+            "end_ms": 1449710
+          }
+        ]
+      }
+    },
+    "0261": {
+      "zh-fansub": {
+        "note": "[Gintama S2][60(261)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "d9c6ceb2ca7a7c32a9fee7e8cd2699ef120d2f13f6e8073a3a54796a616e568a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 297,
+            "source_lines": [
+              342,
+              638
+            ],
+            "start_ms": 106620,
+            "end_ms": 1452760
+          }
+        ]
+      }
+    },
+    "0262": {
+      "zh-fansub": {
+        "note": "[Gintama S2][61(262)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "428c60f48887a15e126053b2325492b43249132201cb4f1cf00538d300641063",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 326,
+            "source_lines": [
+              376,
+              701
+            ],
+            "start_ms": 103170,
+            "end_ms": 1452970
+          }
+        ]
+      }
+    },
+    "0263": {
+      "zh-fansub": {
+        "note": "[Gintama S2][62(263)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "8e3c33a01e0d890f001369515d050dcd6dc6dc22626b6256674a81548d592aed",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 272,
+            "source_lines": [
+              321,
+              594
+            ],
+            "start_ms": 107880,
+            "end_ms": 1454440
+          }
+        ]
+      }
+    },
+    "0264": {
+      "zh-fansub": {
+        "note": "[Gintama S2][63(264)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "aa6bf26b6d4744818f5ab1132f9f3a59e268a0cd0783cab7cb40766bb12b8df4",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 314,
+            "source_lines": [
+              368,
+              681
+            ],
+            "start_ms": 108530,
+            "end_ms": 1467810
+          }
+        ]
+      }
+    },
+    "0265": {
+      "zh-fansub": {
+        "note": "[Gintama S2][64(265)][JPN][BDRIP][1080P][H264_FLAC].Kamigami-SC_JP.ass",
+        "source_sha256": "fe2063b9e55328d9c5326bc0bbec298f45b06c0b39e5dd3628321ad7a01cc424",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 234,
+            "source_lines": [
+              278,
+              511
+            ],
+            "start_ms": 111760,
+            "end_ms": 1440420
+          }
+        ]
+      }
+    },
+    "0266": {
+      "zh-fansub": {
+        "note": "[Gintama S3][01(266)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "dd78cee27e5ef6b6c8f1b78c514df1deeea3a16d4382ca18c5e85153f8f7a393",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 21,
+            "source_lines": [
+              73,
+              101
+            ],
+            "start_ms": 700,
+            "end_ms": 1450620
+          },
+          {
+            "index": 2,
+            "cue_count": 280,
+            "source_lines": [
+              383,
+              665
+            ],
+            "start_ms": 8210,
+            "end_ms": 1440490
+          }
+        ]
+      }
+    },
+    "0267": {
+      "zh-fansub": {
+        "note": "[Gintama S3][02(267)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "f70b389a7aee38d082279afd04802d46c16576b0c6cf923e6db0d9655520628e",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 349,
+            "source_lines": [
+              76,
+              773
+            ],
+            "start_ms": 90720,
+            "end_ms": 1440620
+          }
+        ]
+      }
+    },
+    "0268": {
+      "zh-fansub": {
+        "note": "[Gintama S3][03(268)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "ca6545d49a6075284e8ccc7874ab268ca66ebf973227ec9775baf574d8ec5daf",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 11,
+            "source_lines": [
+              68,
+              88
+            ],
+            "start_ms": 90860,
+            "end_ms": 1440750
+          },
+          {
+            "index": 2,
+            "cue_count": 390,
+            "source_lines": [
+              479,
+              868
+            ],
+            "start_ms": 102480,
+            "end_ms": 1439700
+          }
+        ]
+      }
+    },
+    "0269": {
+      "zh-fansub": {
+        "note": "[Gintama S3][04(269)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b2d8e196db0c805a7d71e295ae8ad973defcc89e464afbe68b9820d60c462a81",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 10,
+            "source_lines": [
+              70,
+              101
+            ],
+            "start_ms": 90810,
+            "end_ms": 1183070
+          },
+          {
+            "index": 2,
+            "cue_count": 388,
+            "source_lines": [
+              493,
+              880
+            ],
+            "start_ms": 102100,
+            "end_ms": 1440020
+          }
+        ]
+      }
+    },
+    "0270": {
+      "zh-fansub": {
+        "note": "[Gintama S3][05(270)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "94d2622a6b31102ecc758fefac306bef03c1ebec70e2bbb5627b604e4762d04f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 8,
+            "source_lines": [
+              83,
+              103
+            ],
+            "start_ms": 89810,
+            "end_ms": 759610
+          },
+          {
+            "index": 2,
+            "cue_count": 339,
+            "source_lines": [
+              448,
+              788
+            ],
+            "start_ms": 119540,
+            "end_ms": 1439320
+          }
+        ]
+      }
+    },
+    "0271": {
+      "zh-fansub": {
+        "note": "[Gintama S3][06(271)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "4b3ad49e78c429c5103f94d3848be079f05b4ff3533606ea76482720edcfd915",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 7,
+            "source_lines": [
+              70,
+              95
+            ],
+            "start_ms": 90860,
+            "end_ms": 1431240
+          },
+          {
+            "index": 2,
+            "cue_count": 357,
+            "source_lines": [
+              454,
+              810
+            ],
+            "start_ms": 102600,
+            "end_ms": 1439870
+          }
+        ]
+      }
+    },
+    "0272": {
+      "zh-fansub": {
+        "note": "[Gintama S3][07(272)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "8373428b57bc564f300bd0e355b88db6d75678beac44c0f3b261c3232a0738d3",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 7,
+            "source_lines": [
+              70,
+              88
+            ],
+            "start_ms": 18260,
+            "end_ms": 983700
+          },
+          {
+            "index": 2,
+            "cue_count": 332,
+            "source_lines": [
+              424,
+              755
+            ],
+            "start_ms": 1560,
+            "end_ms": 1439910
+          }
+        ]
+      }
+    },
+    "0273": {
+      "zh-fansub": {
+        "note": "[Gintama S3][08(273)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "1aec50319a9cc7ca7ac06c67814e8876f721580cd518f1fe836b7a6b3e71bff6",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 374,
+            "source_lines": [
+              77,
+              458
+            ],
+            "start_ms": 90940,
+            "end_ms": 1438930
+          }
+        ]
+      }
+    },
+    "0274": {
+      "zh-fansub": {
+        "note": "[Gintama S3][09(274)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b55d4861858bc162fbc8674414b6971b2819231c5b2ac0701bbd0eb1546c582b",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 13,
+            "source_lines": [
+              20,
+              32
+            ],
+            "start_ms": 618720,
+            "end_ms": 1439990
+          },
+          {
+            "index": 2,
+            "cue_count": 5,
+            "source_lines": [
+              35,
+              44
+            ],
+            "start_ms": 214050,
+            "end_ms": 761300
+          },
+          {
+            "index": 3,
+            "cue_count": 416,
+            "source_lines": [
+              546,
+              980
+            ],
+            "start_ms": 3100,
+            "end_ms": 1330390
+          }
+        ]
+      }
+    },
+    "0275": {
+      "zh-fansub": {
+        "note": "[Gintama S3][10(275)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b207c71b1fc0594f87c171b9f34855fc7950293c2c1fdae33463ea89adc765da",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 4,
+            "source_lines": [
+              22,
+              87
+            ],
+            "start_ms": 91020,
+            "end_ms": 693560
+          },
+          {
+            "index": 2,
+            "cue_count": 2,
+            "source_lines": [
+              469,
+              470
+            ],
+            "start_ms": 104700,
+            "end_ms": 1331820
+          },
+          {
+            "index": 3,
+            "cue_count": 366,
+            "source_lines": [
+              474,
+              839
+            ],
+            "start_ms": 113150,
+            "end_ms": 1440550
+          }
+        ]
+      }
+    },
+    "0276": {
+      "zh-fansub": {
+        "note": "[Gintama S3][11(276)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "6dd7fccfcd78c0104cefaffb2406cc1ce478f775a2ef5fa88372fe5ef22f11eb",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 326,
+            "source_lines": [
+              20,
+              742
+            ],
+            "start_ms": 90970,
+            "end_ms": 1440470
+          }
+        ]
+      }
+    },
+    "0277": {
+      "zh-fansub": {
+        "note": "[Gintama S3][12(277)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "faf0d1a340d908f0df388059194d55a8e0e38f80021da1038bafea2fb657f95e",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 343,
+            "source_lines": [
+              70,
+              772
+            ],
+            "start_ms": 1640,
+            "end_ms": 1439000
+          }
+        ]
+      }
+    },
+    "0278": {
+      "zh-fansub": {
+        "note": "[Gintama S3][13(278)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "271779c0dc2deb4159fbbccad9d063ef9abfe7d4c6017b28fe4c2eb5fc58b46c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 21,
+            "source_lines": [
+              22,
+              112
+            ],
+            "start_ms": 178030,
+            "end_ms": 1438740
+          },
+          {
+            "index": 2,
+            "cue_count": 6,
+            "source_lines": [
+              114,
+              122
+            ],
+            "start_ms": 188100,
+            "end_ms": 1445920
+          },
+          {
+            "index": 3,
+            "cue_count": 313,
+            "source_lines": [
+              447,
+              766
+            ],
+            "start_ms": 2380,
+            "end_ms": 1440930
+          }
+        ]
+      }
+    },
+    "0279": {
+      "zh-fansub": {
+        "note": "[Gintama S3][14(279)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "258ef854a706524bad6b1b113b916736db6298a7cdf30456f3e291778f1080b0",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              21,
+              96
+            ],
+            "start_ms": 92100,
+            "end_ms": 1435990
+          },
+          {
+            "index": 2,
+            "cue_count": 1,
+            "source_lines": [
+              100,
+              100
+            ],
+            "start_ms": 1007780,
+            "end_ms": 1013490
+          },
+          {
+            "index": 3,
+            "cue_count": 325,
+            "source_lines": [
+              440,
+              770
+            ],
+            "start_ms": 106950,
+            "end_ms": 1341870
+          }
+        ]
+      }
+    },
+    "0280": {
+      "zh-fansub": {
+        "note": "[Gintama S3][15(280)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "1ddf16e4c8581c301397dfdd3bf559e6d2f80ba17277d65d4710dd66bc54e607",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 6,
+            "source_lines": [
+              21,
+              38
+            ],
+            "start_ms": 119050,
+            "end_ms": 1431650
+          },
+          {
+            "index": 2,
+            "cue_count": 308,
+            "source_lines": [
+              415,
+              725
+            ],
+            "start_ms": 9110,
+            "end_ms": 1439910
+          }
+        ]
+      }
+    },
+    "0281": {
+      "zh-fansub": {
+        "note": "[Gintama S3][16(281)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "457d474ca5e3f174b5fc4311e89a45456e8fb6bca6b67a9faf5317a777f1e23c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 4,
+            "source_lines": [
+              23,
+              426
+            ],
+            "start_ms": 90910,
+            "end_ms": 1344830
+          },
+          {
+            "index": 2,
+            "cue_count": 265,
+            "source_lines": [
+              427,
+              693
+            ],
+            "start_ms": 101980,
+            "end_ms": 1440650
+          }
+        ]
+      }
+    },
+    "0282": {
+      "zh-fansub": {
+        "note": "[Gintama S3][17(282)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "03308411e12a4237344224ecb0997369d3033b5deae93cb3630129d602236b37",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 6,
+            "source_lines": [
+              22,
+              109
+            ],
+            "start_ms": 92020,
+            "end_ms": 1101700
+          },
+          {
+            "index": 2,
+            "cue_count": 2,
+            "source_lines": [
+              114,
+              115
+            ],
+            "start_ms": 230040,
+            "end_ms": 1440910
+          },
+          {
+            "index": 3,
+            "cue_count": 331,
+            "source_lines": [
+              464,
+              801
+            ],
+            "start_ms": 106800,
+            "end_ms": 1439630
+          }
+        ]
+      }
+    },
+    "0283": {
+      "zh-fansub": {
+        "note": "[Gintama S3][18(283)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "8e8b98e0e3b9d1877a43a8c73223ffac7cb0603bdb09f434de209db97e25a062",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 8,
+            "source_lines": [
+              22,
+              106
+            ],
+            "start_ms": 92070,
+            "end_ms": 1433820
+          },
+          {
+            "index": 2,
+            "cue_count": 416,
+            "source_lines": [
+              536,
+              957
+            ],
+            "start_ms": 103340,
+            "end_ms": 1439320
+          }
+        ]
+      }
+    },
+    "0284": {
+      "zh-fansub": {
+        "note": "[Gintama S3][19(284)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "35190765f82b5680c887f18bc62cc7c4e06567087d4c88b1f645ab11252aa296",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 7,
+            "source_lines": [
+              22,
+              45
+            ],
+            "start_ms": 11780,
+            "end_ms": 629190
+          },
+          {
+            "index": 2,
+            "cue_count": 406,
+            "source_lines": [
+              48,
+              922
+            ],
+            "start_ms": 15450,
+            "end_ms": 1440950
+          }
+        ]
+      }
+    },
+    "0285": {
+      "zh-fansub": {
+        "note": "[Gintama S3][20(285)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "46f7cad9a372850ef5e2977ea52885eadc22a830947dbb1c1c5df5b14f51de50",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 446,
+            "source_lines": [
+              21,
+              985
+            ],
+            "start_ms": 92020,
+            "end_ms": 1440810
+          }
+        ]
+      }
+    },
+    "0286": {
+      "zh-fansub": {
+        "note": "[Gintama S3][21(286)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "cc088d197c0e726152cf520368d11272e3e597646cda7ece915922c25db2ae06",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 24,
+            "source_lines": [
+              22,
+              555
+            ],
+            "start_ms": 92020,
+            "end_ms": 1440950
+          },
+          {
+            "index": 2,
+            "cue_count": 436,
+            "source_lines": [
+              558,
+              1016
+            ],
+            "start_ms": 107680,
+            "end_ms": 1335730
+          }
+        ]
+      }
+    },
+    "0287": {
+      "zh-fansub": {
+        "note": "[Gintama S3][22(287)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "f70ec641074a16ce2c6f9a947ff61f1f8bcb3e531bf3e79fa95c704dbc593d5d",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              22,
+              100
+            ],
+            "start_ms": 174980,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 10,
+            "source_lines": [
+              102,
+              111
+            ],
+            "start_ms": 358960,
+            "end_ms": 963440
+          },
+          {
+            "index": 3,
+            "cue_count": 358,
+            "source_lines": [
+              490,
+              855
+            ],
+            "start_ms": 4710,
+            "end_ms": 1439270
+          }
+        ]
+      }
+    },
+    "0288": {
+      "zh-fansub": {
+        "note": "[Gintama S3][23(288)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "aec31c4190ca3b10fcaab98645d787f748145015b47c40c7c5d5a7148b3d81b2",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 8,
+            "source_lines": [
+              22,
+              145
+            ],
+            "start_ms": 164100,
+            "end_ms": 1117530
+          },
+          {
+            "index": 2,
+            "cue_count": 376,
+            "source_lines": [
+              530,
+              909
+            ],
+            "start_ms": 1790,
+            "end_ms": 1440720
+          },
+          {
+            "index": 3,
+            "cue_count": 1,
+            "source_lines": [
+              913,
+              913
+            ],
+            "start_ms": 174440,
+            "end_ms": 179990
+          }
+        ]
+      }
+    },
+    "0289": {
+      "zh-fansub": {
+        "note": "[Gintama S3][24(289)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c84c98ac551801a33c205be7ba4283961d54ed5208e4290b6d3aebbf7b56f639",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 9,
+            "source_lines": [
+              21,
+              104
+            ],
+            "start_ms": 161090,
+            "end_ms": 959810
+          },
+          {
+            "index": 2,
+            "cue_count": 400,
+            "source_lines": [
+              515,
+              919
+            ],
+            "start_ms": 1680,
+            "end_ms": 1440690
+          }
+        ]
+      }
+    },
+    "0290": {
+      "zh-fansub": {
+        "note": "[Gintama S3][25(290)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "535d31e5724dbf1d4c35ac92510db52a4b8ba3348e194d4840965489b8e1a082",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 6,
+            "source_lines": [
+              22,
+              108
+            ],
+            "start_ms": 10600,
+            "end_ms": 493250
+          },
+          {
+            "index": 2,
+            "cue_count": 381,
+            "source_lines": [
+              501,
+              887
+            ],
+            "start_ms": 5120,
+            "end_ms": 1439660
+          }
+        ]
+      }
+    },
+    "0291": {
+      "zh-fansub": {
+        "note": "[Gintama S3][26(291)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0b32257127cb19e4bf1ea40aa817a3b6da1e7668784b0de0579b16f0f8a66a8a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 18,
+            "source_lines": [
+              23,
+              123
+            ],
+            "start_ms": 145040,
+            "end_ms": 1381520
+          },
+          {
+            "index": 2,
+            "cue_count": 332,
+            "source_lines": [
+              480,
+              821
+            ],
+            "start_ms": 2100,
+            "end_ms": 1440910
+          }
+        ]
+      }
+    },
+    "0292": {
+      "zh-fansub": {
+        "note": "[Gintama S3][27(292)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "0a98be3a56b40d703fc88ac7da1b0864e4cbc72ab416dee4be8efb18a129dcaa",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 4,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 41,
+            "source_lines": [
+              88,
+              147
+            ],
+            "start_ms": 67040,
+            "end_ms": 1191460
+          },
+          {
+            "index": 2,
+            "cue_count": 2,
+            "source_lines": [
+              151,
+              152
+            ],
+            "start_ms": 77470,
+            "end_ms": 737500
+          },
+          {
+            "index": 3,
+            "cue_count": 10,
+            "source_lines": [
+              153,
+              168
+            ],
+            "start_ms": 134320,
+            "end_ms": 1159120
+          },
+          {
+            "index": 4,
+            "cue_count": 429,
+            "source_lines": [
+              608,
+              1043
+            ],
+            "start_ms": 2040,
+            "end_ms": 1437960
+          }
+        ]
+      }
+    },
+    "0293": {
+      "zh-fansub": {
+        "note": "[Gintama S3][28(293)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c90dc8acccb4b8dd4bc4369a4cf7018288134afe0e2b647480853567fa6d2a23",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              77,
+              98
+            ],
+            "start_ms": 122010,
+            "end_ms": 1429230
+          },
+          {
+            "index": 2,
+            "cue_count": 346,
+            "source_lines": [
+              455,
+              804
+            ],
+            "start_ms": 2410,
+            "end_ms": 1440100
+          }
+        ]
+      }
+    },
+    "0294": {
+      "zh-fansub": {
+        "note": "[Gintama S3][29(294)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b482d46e09f180a89e14dacbfb78d12c2fde2cebf2e35db190662f4da26d2425",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 11,
+            "source_lines": [
+              88,
+              127
+            ],
+            "start_ms": 91060,
+            "end_ms": 1277420
+          },
+          {
+            "index": 2,
+            "cue_count": 363,
+            "source_lines": [
+              128,
+              894
+            ],
+            "start_ms": 103490,
+            "end_ms": 1440210
+          }
+        ]
+      }
+    },
+    "0295": {
+      "zh-fansub": {
+        "note": "[Gintama S3][30(295)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "56298b280d488b0a7585edc2c31829d2e81917edeffde6a1d94912415e72e625",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 8,
+            "source_lines": [
+              88,
+              111
+            ],
+            "start_ms": 91020,
+            "end_ms": 1344400
+          },
+          {
+            "index": 2,
+            "cue_count": 423,
+            "source_lines": [
+              112,
+              963
+            ],
+            "start_ms": 103600,
+            "end_ms": 1440450
+          }
+        ]
+      }
+    },
+    "0296": {
+      "zh-fansub": {
+        "note": "[Gintama S3][31(296)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "e5ca418702c7af551a363ce78f081c8aa255efb78cb3b90957c528e843026839",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 399,
+            "source_lines": [
+              88,
+              906
+            ],
+            "start_ms": 9910,
+            "end_ms": 1439110
+          }
+        ]
+      }
+    },
+    "0297": {
+      "zh-fansub": {
+        "note": "[Gintama S3][32(297)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "5597e6ce0770d9624c87767524d2b0243b987ffb35e47bad77406d29095593c3",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 24,
+            "source_lines": [
+              89,
+              127
+            ],
+            "start_ms": 151080,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 4,
+            "source_lines": [
+              129,
+              132
+            ],
+            "start_ms": 161430,
+            "end_ms": 991010
+          },
+          {
+            "index": 3,
+            "cue_count": 339,
+            "source_lines": [
+              482,
+              837
+            ],
+            "start_ms": 2050,
+            "end_ms": 1438490
+          }
+        ]
+      }
+    },
+    "0298": {
+      "zh-fansub": {
+        "note": "[Gintama S3][33(298)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "89832002c29688912f514e2b2972ee88c1875841dab5557fb7fd0092692eeac5",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 3,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              88,
+              112
+            ],
+            "start_ms": 91060,
+            "end_ms": 767870
+          },
+          {
+            "index": 2,
+            "cue_count": 30,
+            "source_lines": [
+              114,
+              150
+            ],
+            "start_ms": 329180,
+            "end_ms": 1440850
+          },
+          {
+            "index": 3,
+            "cue_count": 414,
+            "source_lines": [
+              574,
+              1015
+            ],
+            "start_ms": 103080,
+            "end_ms": 1439240
+          }
+        ]
+      }
+    },
+    "0299": {
+      "zh-fansub": {
+        "note": "[Gintama S3][34(294)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "c7dd7715625e09b1b1cece7d7ca0e630e35a08c71740bd967c0f6dcc2f025d3a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 61,
+            "source_lines": [
+              89,
+              180
+            ],
+            "start_ms": 91020,
+            "end_ms": 1499350
+          },
+          {
+            "index": 2,
+            "cue_count": 396,
+            "source_lines": [
+              595,
+              994
+            ],
+            "start_ms": 101850,
+            "end_ms": 1498150
+          }
+        ]
+      }
+    },
+    "0300": {
+      "zh-fansub": {
+        "note": "[Gintama S3][35(300)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "5d9622dc17b3c487b5bb17166b5040adb3b52c47fc0bc00967de7a30094daad5",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              89,
+              112
+            ],
+            "start_ms": 225030,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 379,
+            "source_lines": [
+              502,
+              884
+            ],
+            "start_ms": 6650,
+            "end_ms": 1436110
+          }
+        ]
+      }
+    },
+    "0301": {
+      "zh-fansub": {
+        "note": "[Gintama S3][36(301)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "dad2305d67d3be901720b27c4943221f8e0939714f57b9df4544b5fd10df7d55",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              89,
+              127
+            ],
+            "start_ms": 91060,
+            "end_ms": 1440950
+          },
+          {
+            "index": 2,
+            "cue_count": 331,
+            "source_lines": [
+              476,
+              808
+            ],
+            "start_ms": 108220,
+            "end_ms": 1439740
+          }
+        ]
+      }
+    },
+    "0302": {
+      "zh-fansub": {
+        "note": "[Gintama S3][37(302)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "bbd562eca98cdd197b5db672f223dc15fd583cc5bb497006eefea9d0f7c4bf19",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              89,
+              129
+            ],
+            "start_ms": 174980,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 341,
+            "source_lines": [
+              491,
+              835
+            ],
+            "start_ms": 11060,
+            "end_ms": 1439860
+          }
+        ]
+      }
+    },
+    "0303": {
+      "zh-fansub": {
+        "note": "[Gintama S3][38(303)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "4f0eadf1968634e0bbc1f1a6b6ea0da16e79e4a2eabe4fab865f1e5a364ff7c9",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              89,
+              131
+            ],
+            "start_ms": 160010,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 298,
+            "source_lines": [
+              451,
+              750
+            ],
+            "start_ms": 33880,
+            "end_ms": 1440400
+          }
+        ]
+      }
+    },
+    "0304": {
+      "zh-fansub": {
+        "note": "[Gintama S3][39(304)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "74afa3612bf36f5025339c171d5a2cdfcdf74a5d88928d5f693a742c772877c4",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              21,
+              110
+            ],
+            "start_ms": 140830,
+            "end_ms": 1440710
+          },
+          {
+            "index": 2,
+            "cue_count": 289,
+            "source_lines": [
+              406,
+              697
+            ],
+            "start_ms": 3700,
+            "end_ms": 1436880
+          }
+        ]
+      }
+    },
+    "0305": {
+      "zh-fansub": {
+        "note": "[Gintama S3][40(305)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "e602e8b6f90498e253396445852639f54ac1772ff516caa7e9290fe9845a278b",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 248,
+            "source_lines": [
+              22,
+              649
+            ],
+            "start_ms": 3820,
+            "end_ms": 1341930
+          },
+          {
+            "index": 2,
+            "cue_count": 2,
+            "source_lines": [
+              651,
+              652
+            ],
+            "start_ms": 158470,
+            "end_ms": 1440710
+          }
+        ]
+      }
+    },
+    "0306": {
+      "zh-fansub": {
+        "note": "[Gintama S3][41(306)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "fc887cecfa0af540ac90cff4d8ead233d4f0a90983f0272d3c5e041213b89b43",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 287,
+            "source_lines": [
+              22,
+              674
+            ],
+            "start_ms": 1890,
+            "end_ms": 1440910
+          }
+        ]
+      }
+    },
+    "0307": {
+      "zh-fansub": {
+        "note": "[Gintama S3][42(307)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "79de28b627c481c796308c8fe80444b38428d43d563136f46a9d355171e8a69f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 278,
+            "source_lines": [
+              24,
+              692
+            ],
+            "start_ms": 90980,
+            "end_ms": 1327990
+          }
+        ]
+      }
+    },
+    "0308": {
+      "zh-fansub": {
+        "note": "[Gintama S3][43(308)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "b8ae517370689c0003d8e0b3eec87abd1b9fd237a0846f35f3121bde84a8b79f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 8,
+            "source_lines": [
+              22,
+              108
+            ],
+            "start_ms": 22050,
+            "end_ms": 1321980
+          },
+          {
+            "index": 2,
+            "cue_count": 261,
+            "source_lines": [
+              387,
+              649
+            ],
+            "start_ms": 88570,
+            "end_ms": 1438430
+          }
+        ]
+      }
+    },
+    "0309": {
+      "zh-fansub": {
+        "note": "[Gintama S3][44(309)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2da79536a5e10ebb7474548ad214ab592adebcf7d5535017b768b2a8eec9c36d",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 41,
+            "source_lines": [
+              22,
+              146
+            ],
+            "start_ms": 123970,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 318,
+            "source_lines": [
+              515,
+              862
+            ],
+            "start_ms": 4080,
+            "end_ms": 1436950
+          }
+        ]
+      }
+    },
+    "0310": {
+      "zh-fansub": {
+        "note": "[Gintama S3][45(310)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "e03350f9056f46e72dbc1c9ae7d8ebf844f927631a9b2103bf01a431eee7ff02",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 12,
+            "source_lines": [
+              22,
+              114
+            ],
+            "start_ms": 130020,
+            "end_ms": 1440950
+          },
+          {
+            "index": 2,
+            "cue_count": 283,
+            "source_lines": [
+              420,
+              705
+            ],
+            "start_ms": 4560,
+            "end_ms": 1439020
+          }
+        ]
+      }
+    },
+    "0311": {
+      "zh-fansub": {
+        "note": "[Gintama S3][46(311)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "d00fa5e721ae2854d6e711ad8d1b295b4b33003378e496d1e40571c518c30edf",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 4,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 17,
+            "source_lines": [
+              22,
+              128
+            ],
+            "start_ms": 161010,
+            "end_ms": 1418140
+          },
+          {
+            "index": 2,
+            "cue_count": 8,
+            "source_lines": [
+              136,
+              143
+            ],
+            "start_ms": 191830,
+            "end_ms": 888030
+          },
+          {
+            "index": 3,
+            "cue_count": 6,
+            "source_lines": [
+              145,
+              151
+            ],
+            "start_ms": 170940,
+            "end_ms": 1440290
+          },
+          {
+            "index": 4,
+            "cue_count": 351,
+            "source_lines": [
+              543,
+              913
+            ],
+            "start_ms": 2310,
+            "end_ms": 1444640
+          }
+        ]
+      }
+    },
+    "0312": {
+      "zh-fansub": {
+        "note": "[Gintama S3][47(312)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "cfba9283dd108d5abf24cb1b7a2581f100472c2be69538ec04cb0e816b536c8f",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 12,
+            "source_lines": [
+              22,
+              114
+            ],
+            "start_ms": 163050,
+            "end_ms": 1440910
+          },
+          {
+            "index": 2,
+            "cue_count": 317,
+            "source_lines": [
+              451,
+              770
+            ],
+            "start_ms": 4770,
+            "end_ms": 1436910
+          }
+        ]
+      }
+    },
+    "0313": {
+      "zh-fansub": {
+        "note": "[Gintama S3][48(313)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "1309ae09111b9e3cdc596f42a9cef99e7a8555a93ab3fc349ae66dd0605671fb",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 15,
+            "source_lines": [
+              22,
+              115
+            ],
+            "start_ms": 152040,
+            "end_ms": 1440870
+          },
+          {
+            "index": 2,
+            "cue_count": 311,
+            "source_lines": [
+              448,
+              762
+            ],
+            "start_ms": 1840,
+            "end_ms": 1440590
+          }
+        ]
+      }
+    },
+    "0314": {
+      "zh-fansub": {
+        "note": "[Gintama S3][49(314)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "62364e46bab598adfef42e7f1f755da1ac096998253a2a6c8030acc464ea5474",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 6,
+            "source_lines": [
+              21,
+              108
+            ],
+            "start_ms": 209020,
+            "end_ms": 1436200
+          },
+          {
+            "index": 2,
+            "cue_count": 247,
+            "source_lines": [
+              378,
+              628
+            ],
+            "start_ms": 1990,
+            "end_ms": 1440610
+          }
+        ]
+      }
+    },
+    "0315": {
+      "zh-fansub": {
+        "note": "[Gintama S3][50(315)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "f7166371e552e455c76b1faa1aac1c3edf474af5c4f0d406b95b242a350c9c5a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 14,
+            "source_lines": [
+              22,
+              121
+            ],
+            "start_ms": 124970,
+            "end_ms": 1440870
+          },
+          {
+            "index": 2,
+            "cue_count": 235,
+            "source_lines": [
+              376,
+              618
+            ],
+            "start_ms": 1880,
+            "end_ms": 1436450
+          }
+        ]
+      }
+    },
+    "0316": {
+      "zh-fansub": {
+        "note": "[Gintama S3][51(316)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2ce2061aba76867d17d994734ad765bd07267841aa8feeff6929c2e1ae335981",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 248,
+            "source_lines": [
+              24,
+              633
+            ],
+            "start_ms": 10460,
+            "end_ms": 1431470
+          }
+        ]
+      }
+    },
+    "0317": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][01(317)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "03dd4ee125c3939e963a2f7ae75dbb9dadaf1ab95296f2a4988cbc2c38c8d272",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 5,
+            "source_lines": [
+              37,
+              133
+            ],
+            "start_ms": 40970,
+            "end_ms": 1440950
+          },
+          {
+            "index": 2,
+            "cue_count": 324,
+            "source_lines": [
+              135,
+              465
+            ],
+            "start_ms": 6010,
+            "end_ms": 1440540
+          }
+        ]
+      }
+    },
+    "0318": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][02(318)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "d4edf8f3c9dbf3c6b60142d9ba88e1bf08ee424a7b893e1adea952cc5c488683",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 4,
+            "source_lines": [
+              38,
+              126
+            ],
+            "start_ms": 111080,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 329,
+            "source_lines": [
+              129,
+              460
+            ],
+            "start_ms": 2000,
+            "end_ms": 1440750
+          }
+        ]
+      }
+    },
+    "0319": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][03(319)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "ab6001edad4e744dd29930721e8970d0ce441d0f7597048dde8938f07951035c",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 4,
+            "source_lines": [
+              37,
+              122
+            ],
+            "start_ms": 174060,
+            "end_ms": 1441040
+          },
+          {
+            "index": 2,
+            "cue_count": 337,
+            "source_lines": [
+              124,
+              464
+            ],
+            "start_ms": 4100,
+            "end_ms": 1441800
+          }
+        ]
+      }
+    },
+    "0320": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][04(320)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "9d053ff6eaacf39040dff1117a1c99aabb4bd705dcce056d82c29861b0dff1e0",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              37,
+              126
+            ],
+            "start_ms": 91020,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 322,
+            "source_lines": [
+              128,
+              451
+            ],
+            "start_ms": 110040,
+            "end_ms": 1440580
+          }
+        ]
+      }
+    },
+    "0321": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][05(321)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "2b59c58eecb302afed1afe949c26271074c7d8d64afc0ee6134b9e301a2aea83",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              37,
+              123
+            ],
+            "start_ms": 108040,
+            "end_ms": 1441040
+          },
+          {
+            "index": 2,
+            "cue_count": 313,
+            "source_lines": [
+              125,
+              444
+            ],
+            "start_ms": 1800,
+            "end_ms": 1441020
+          }
+        ]
+      }
+    },
+    "0322": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][06(322)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "d3a946a0279c7be2e7294ae8bfad4cb7a618bba2b0a0123cf33c01585d673a2a",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              38,
+              124
+            ],
+            "start_ms": 124010,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 257,
+            "source_lines": [
+              126,
+              389
+            ],
+            "start_ms": 4900,
+            "end_ms": 1441080
+          }
+        ]
+      }
+    },
+    "0323": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][07(323)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "53e4f74345309f0393745e32f3a643911f4384ed7a4ab98a5e98bbb7496360c6",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              37,
+              113
+            ],
+            "start_ms": 118050,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 273,
+            "source_lines": [
+              115,
+              395
+            ],
+            "start_ms": 1800,
+            "end_ms": 1441620
+          }
+        ]
+      }
+    },
+    "0324": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][08(324)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "42a275a9d88431f37b06c5fba4db69d3564ab01a1e111ac61f3f5292151e8251",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              37,
+              120
+            ],
+            "start_ms": 154040,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 257,
+            "source_lines": [
+              122,
+              382
+            ],
+            "start_ms": 3270,
+            "end_ms": 1440950
+          }
+        ]
+      }
+    },
+    "0325": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][09(325)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "6d35660e4b7c1a9dfcfaedff7e16542a57e62b21e977bdf139fc6bf1b8c118c3",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 2,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 3,
+            "source_lines": [
+              37,
+              51
+            ],
+            "start_ms": 127060,
+            "end_ms": 1441000
+          },
+          {
+            "index": 2,
+            "cue_count": 301,
+            "source_lines": [
+              123,
+              433
+            ],
+            "start_ms": 3400,
+            "end_ms": 1441620
+          }
+        ]
+      }
+    },
+    "0326": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][10(326)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "05b6ffbe5546b9f59516211293a358a2b7c124f0335c05717a4862c425cb8dee",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 255,
+            "source_lines": [
+              37,
+              369
+            ],
+            "start_ms": 9100,
+            "end_ms": 1441400
+          }
+        ]
+      }
+    },
+    "0327": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][11(327)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "7b248c766fd372a6c5820fc2f96d7fe904f5f2ced8ba9d166c111862a0b8b856",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 282,
+            "source_lines": [
+              37,
+              416
+            ],
+            "start_ms": 16900,
+            "end_ms": 1441830
+          }
+        ]
+      }
+    },
+    "0328": {
+      "zh-fansub": {
+        "note": "[Gintama S4 Part1][12(328)][BDRIP][1080P][H264_FLAC].chs.ass",
+        "source_sha256": "e59b66372f95525c8618b1e62936d0d31b1d02eccffff38d590f9e00e8d30f60",
+        "selection": {
+          "runs": null
+        },
+        "automatic_run": 1,
+        "available_runs": [
+          {
+            "index": 1,
+            "cue_count": 276,
+            "source_lines": [
+              49,
+              420
+            ],
+            "start_ms": 4640,
+            "end_ms": 1440950
+          }
+        ]
+      }
+    }
+  }
+}
