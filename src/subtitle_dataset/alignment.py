@@ -15,14 +15,17 @@ def interval(items: Sequence[Cue]) -> tuple[int, int]:
 
 def assign_translation_lines(
     reference: Sequence[Cue], target: Sequence[Cue], *,
+    speakers: dict[str, list[str]] | None = None,
     overlap_tolerance_ms: int = DEFAULT_ALIGNMENT_CONFIG.ordered_overlap_tolerance_ms,
 ) -> list[dict]:
     """Refine a cue group without splitting text or inventing line timestamps.
 
     Timing separates disconnected overlap components. Equal counts of
-    chronologically ordered dialogue lines/cues with small overlaps are paired by order (a recorded heuristic).
+    chronologically ordered dialogue lines/cues with small overlaps are paired by
+    order only when every line has one known speaker and the group spans speakers.
     All other multi-line components keep a shared translation.
     """
+    speakers = speakers or {}
     line_ids = [line.id for cue in reference for line in cue.lines if line.text]
     target_ids = [cue.id for cue in target]
     if not line_ids or not target_ids:
@@ -58,12 +61,14 @@ def assign_translation_lines(
         if len(components) > 1:
             assignments = []
             for refs, targets in components:
-                for assignment in assign_translation_lines(refs, targets, overlap_tolerance_ms=overlap_tolerance_ms):
+                for assignment in assign_translation_lines(refs, targets, speakers=speakers, overlap_tolerance_ms=overlap_tolerance_ms):
                     assignments.append({**assignment, "method": "timing" if assignment["method"] == "direct" else assignment["method"]})
             return assignments
     sequential = lambda cues: all(a.start_ms < b.start_ms and a.end_ms <= b.start_ms + overlap_tolerance_ms
                                   for a, b in zip(cues, cues[1:]))
-    if len(line_ids) == len(target_ids) and sequential(reference) and sequential(target):
+    identities = [speakers.get(key, []) for key in line_ids]
+    different_known_speakers = all(len(names) == 1 for names in identities) and len({names[0] for names in identities}) > 1
+    if different_known_speakers and len(line_ids) == len(target_ids) and sequential(reference) and sequential(target):
         return [{"reference": [line_id], "target": [cue_id], "method": "ordered"}
                 for line_id, cue_id in zip(line_ids, target_ids)]
     return shared

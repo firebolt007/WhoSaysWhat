@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -30,17 +31,51 @@ def curated_annotation(label: Label | None, labels: dict[str, dict]) -> bool:
     )
 
 
+def resolve_speaker_labels(markers: Sequence[str], labels: dict[str, dict], *, include_annotations: bool = False) -> list[str]:
+    """Resolve assigned labels only through reviewed mappings, never by spelling."""
+    names = []
+    for marker in markers:
+        for key in speaker_label_keys(marker):
+            reviewed = labels.get(key)
+            if (not reviewed or reviewed["type"] not in ({"speaker", "group", "annotation"} if include_annotations else {"speaker", "group"})
+                    or not reviewed["speakers"]):
+                return []
+            names.extend(reviewed["speakers"])
+    return list(dict.fromkeys(names))
+
+
 def canonical_speakers(label: Label | None, labels: dict[str, dict]) -> list[str]:
-    """Resolve every source name before publishing a complete speaker list."""
     if label is None or label.type == "annotation":
         return []
-    names = []
-    for key in speaker_label_keys(label.raw):
-        reviewed = labels.get(key)
-        if not reviewed or reviewed["type"] not in {"speaker", "group"} or not reviewed["speakers"]:
-            return []
-        names.extend(reviewed["speakers"])
-    return list(dict.fromkeys(names))
+    return resolve_speaker_labels([label.raw], labels)
+
+
+def include_override_labels(labels: dict[str, dict], overrides: dict[str, dict]) -> dict[str, dict]:
+    """Prepare one shared inventory; override counts are recomputed, not accumulated."""
+    counts = Counter(key for row in overrides.values() for key in
+                     dict.fromkeys(key for marker in row["speakers"] for key in speaker_label_keys(marker)))
+    result = {}
+    for key in sorted(labels.keys() | counts.keys()):
+        row = dict(labels.get(key, {"label": key, "type": None, "speakers": [],
+                                   "occurrences": {"inline": 0, "standalone": 0}, "examples": []}))
+        occurrences = row.get("occurrences", {"inline": 0, "standalone": 0})
+        if counts[key] or "override" in occurrences:
+            row["occurrences"] = {**occurrences, "override": counts[key]}
+        result[key] = row
+    return result
+
+
+def save_speaker_labels(path: Path | None, labels: dict[str, dict]) -> None:
+    """Commit once in the parent command, after input validation succeeds."""
+    if path is not None and load_speaker_labels(path) != labels:
+        write_json(path, {"schema_version": 1, "labels": [labels[key] for key in sorted(labels)]})
+
+
+def character_website(row: dict) -> str:
+    value = row.get("website", "on")
+    if value not in ("on", "off"):
+        raise ValueError(f"{row.get('name')}: website must be on or off")
+    return value
 
 
 def load_speaker_labels(path: Path, *, missing_ok: bool = False) -> dict[str, dict]:
@@ -69,7 +104,8 @@ def load_speaker_labels(path: Path, *, missing_ok: bool = False) -> dict[str, di
         if (kind == "speaker" and not names) or (kind is None and names):
             raise ValueError(f"{path}: {marker}: speakers do not agree with type")
         counts = row.get("occurrences", {"inline": 0, "standalone": 0})
-        if (not isinstance(counts, dict) or set(counts) != {"inline", "standalone"}
+        if (not isinstance(counts, dict) or not {"inline", "standalone"} <= set(counts)
+                or set(counts) - {"inline", "standalone", "override"}
                 or any(type(value) is not int or value < 0 for value in counts.values())):
             raise ValueError(f"{path}: {marker}: invalid occurrence counts")
         labels[marker] = row
@@ -116,7 +152,7 @@ def scan_speaker_headers(sources: dict[int, tuple[str, Path]], labels: dict[str,
     return frozenset(marker for marker in standalone if all(speaker(key) for key in speaker_label_keys(marker)))
 
 
-def collect_speaker_labels(sources: dict[int, tuple[str, Path]], path: Path) -> dict:
+def collect_speaker_labels(sources: dict[int, tuple[str, Path]], path: Path, overrides: dict[str, dict] | None = None) -> dict:
     """Refresh evidence from every physical row, preserving manual classifications."""
     if not sources:
         raise ValueError("no Japanese source files found; refusing to replace label evidence")
@@ -141,6 +177,7 @@ def collect_speaker_labels(sources: dict[int, tuple[str, Path]], path: Path) -> 
                 row["examples"].append({
                     "line_id": line.id, "layout": layout, "file": source.name, "raw": line.raw,
                 })
+    labels = include_override_labels(labels, overrides or {})
     write_json(path, {"schema_version": 1, "labels": [labels[key] for key in sorted(labels)]})
     return {**speaker_label_progress(labels), "new_labels": len(set(labels) - set(previous))}
 
@@ -162,13 +199,13 @@ def refresh_characters(sources: dict[int, tuple[str, Path]], labels: dict[str, d
                     marker, _ = leading_marker(clean_srt_text(raw))
                     if marker:
                         for key in speaker_label_keys(marker):
-                            for name in labels.get(key, {}).get("speakers", []):
+                            for name in resolve_speaker_labels([key], labels, include_annotations=True):
                                 episodes[name].add(episode)
     for line_id, row in overrides.items():
         match = re.match(r"^E(\d{4}):", line_id)
         if match is None or int(match[1]) not in sources:
             raise ValueError(f"override episode has no Japanese source: {line_id}")
-        for name in row["speakers"]:
+        for name in resolve_speaker_labels(row["speakers"], labels):
             episodes.setdefault(name, set()).add(int(match[1]))
     previous = {}
     if path.exists():
@@ -178,6 +215,7 @@ def refresh_characters(sources: dict[int, tuple[str, Path]], labels: dict[str, d
         for row in old["characters"]:
             if not isinstance(row, dict) or not isinstance(row.get("name"), str) or row["name"] in previous:
                 raise ValueError(f"{path}: invalid or duplicate character")
+            character_website(row)
             previous[row["name"]] = row
             if saved_tracks:
                 # A partial saved dataset cannot replace presence evidence for
@@ -193,7 +231,8 @@ def refresh_characters(sources: dict[int, tuple[str, Path]], labels: dict[str, d
                                       if values - sources.keys()}} if saved_tracks else {}),
         }),
         "characters": [
-            {**previous.get(name, {}), "name": name, "episodes": sorted(episodes.get(name, set()))}
+            {**previous.get(name, {}), "name": name, "website": character_website(previous.get(name, {})),
+             "episodes": sorted(episodes.get(name, set()))}
             for name in sorted(set(episodes) | set(previous))
         ],
     }
@@ -253,18 +292,20 @@ def speaker_decisions(
             if curated_annotation(line.label, speaker_labels):
                 decisions.append({"line_id": line.id, "speakers": [], "source": "annotation"})
                 continue
-            # Only same-line labels can identify speech. Standalone annotations
-            # never transfer a reviewed identity to the next physical row.
-            names = canonical_speakers(line.label, speaker_labels)
+            row = resolved_overrides.get(line.id)
+            markers = list(speaker_label_keys(line.label.raw)) if line.label else []
+            if row is not None:
+                markers = list(dict.fromkeys(key for marker in row["speakers"] for key in speaker_label_keys(marker)))
+            names = resolve_speaker_labels(markers, speaker_labels) if row is not None else canonical_speakers(line.label, speaker_labels)
             decision = {
-                "line_id": line.id, "speakers": names,
+                "line_id": line.id, "speakers": names, "speaker_labels": markers,
                 "source": "label_registry" if names else "unresolved",
             }
             if line.label and line.label.channel is not None:
                 decision["channel"] = line.label.channel
             if line.id in resolved_overrides:
                 row = resolved_overrides[line.id]
-                decision.update(speakers=row["speakers"], source="override", review=row)
+                decision.update(source="override", review=row)
             decisions.append(decision)
     return decisions
 

@@ -8,7 +8,7 @@ from .conventions import clean_srt_text
 from .identities import EntryRegistry, canonical_uuid
 from .io import digest, file_digest, load_saved_dataset, read_jsonl, write_json, write_jsonl
 from .models import Track
-from .speakers import speaker_label_keys
+from .speakers import character_website, speaker_label_keys
 
 
 def header_bindings(reference: Track) -> dict[str, str]:
@@ -75,7 +75,7 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
         dialogue = row["kind"] == "dialogue"
         decision = decisions_by_line[row["id"]] if dialogue else {"speakers": [], "source": "annotation"}
         rows.append({
-            **row, "episode": episode, "speakers": decision["speakers"], "speaker_source": decision["source"],
+            **row, "episode": episode, "speaker_labels": decision.get("speaker_labels", row["speaker_labels"]), "speakers": decision["speakers"], "speaker_source": decision["source"],
             **({"channel": decision["channel"]} if "channel" in decision else {}),
             "translations": translations.get(row["id"], {}) if dialogue else {},
             "utterance_id": row["id"] + ":U" if dialogue else None,
@@ -132,6 +132,7 @@ def reading_items(rows: list[dict], source_order: list[str]) -> list[dict]:
 
 
 def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters: dict) -> dict:
+    hidden = {row["name"] for row in characters["characters"] if character_website(row) == "off"}
     character_refs, speaker_review, alignment_review = [], [], []
     seen_uuids, seen_lines = set(), set()
     entry_kinds = Counter()
@@ -153,6 +154,8 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
             if not row["speakers"]:
                 speaker_review.append(ref)
             for name in row["speakers"]:
+                if name in hidden:
+                    continue
                 character_refs.append({"character": name, **ref})
                 character_counts[name] += 1
                 character_episodes[name].add(episode)
@@ -169,7 +172,7 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
                 **link} for link in artifact["links"] if link["status"] == "aligned" and link["confidence"] < .5)
     available = {entry["episode"] for entry in entries}
     presence = {row["name"]: sorted(set(row["episodes"]) & available) for row in characters["characters"]}
-    names = set(character_counts) | {name for name, episodes in presence.items() if episodes}
+    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) - hidden
     write_json(output / "characters.json", {"count": len(names), "characters": [
         {"name": name, "line_count": character_counts[name],
          "episode_count": len(character_episodes[name]), "episodes": sorted(character_episodes[name]),
@@ -208,6 +211,8 @@ def check_output(output: Path, web_output: Path, registry: EntryRegistry) -> Non
 
 def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, characters: dict) -> dict:
     """Publish one web row copy, derived only from saved canonical artifacts."""
+    for row in characters["characters"]:
+        character_website(row)
     check_output(output, web_output, registry)
     entries = load_saved_dataset(output)
     web_entries = []

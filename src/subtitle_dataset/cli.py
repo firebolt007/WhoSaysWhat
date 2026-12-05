@@ -18,9 +18,9 @@ from .export import check_output, export_web_dataset, header_bindings, source_ro
 from .identities import EntryRegistry
 from .io import append_jsonl, artifacts_intact, code_digest, digest, envelope, file_digest, load_saved_dataset, read_episode_summaries, write_json
 from .models import Track
-from .pipeline import REFERENCE, TARGET, build_episode, load_track, split_combined_track
+from .pipeline import REFERENCE, TARGET, build_episode, load_track, refine_alignment, split_combined_track
 from .rules import load_manual_rules
-from .speakers import collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, scan_speaker_headers, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
+from .speakers import include_override_labels, save_speaker_labels, collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, scan_speaker_headers, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
 from .timing import alass_identity
 from .translation_overrides import apply_translation_overrides, load_translation_overrides
 from .validate import validate
@@ -40,6 +40,8 @@ def _speaker_curation(args) -> tuple[dict, dict]:
             raise ValueError(f"{path}: speaker curation file not found")
     labels = load_speaker_labels(args.speaker_labels) if args.speaker_labels is not None else {}
     overrides = load_overrides(args.speaker_overrides) if args.speaker_overrides is not None else {}
+    if args.speaker_labels is not None:
+        labels = include_override_labels(labels, overrides)
     return labels, overrides
 
 
@@ -52,12 +54,13 @@ def save_dataset_manifest(output: Path) -> list[dict]:
     return entries
 
 
-def _dialogue_labels(reference: Track, labels: dict[str, dict]) -> dict[str, dict]:
+def _dialogue_labels(reference: Track, labels: dict[str, dict], overrides: dict[str, dict]) -> dict[str, dict]:
     used = {
         marker for cue in reference.cues if cue.kind == "dialogue"
         for line in cue.lines if line.text and line.label and line.label.type != "annotation"
         for marker in speaker_label_keys(line.label.raw)
     }
+    used.update(key for row in overrides.values() for marker in row["speakers"] for key in speaker_label_keys(marker))
     return {marker: {"type": row["type"], "speakers": row["speakers"]}
             for marker, row in labels.items() if marker in used}
 
@@ -80,7 +83,7 @@ def build_episode_files(job: tuple) -> tuple[dict, bool]:
     inputs = {
         **base_inputs, "episode": episode, "netflix_episode": netflix,
         "speaker_headers": sorted({line.label.raw for cue in reference.cues for line in cue.lines if line.header_line_id}),
-        "speaker_labels": _dialogue_labels(reference, base_inputs.get("speaker_labels", {})),
+        "speaker_labels": _dialogue_labels(reference, base_inputs.get("speaker_labels", {}), overrides),
         "reference": {"path": str(reference_path), "sha256": reference_hash},
         "target": {"path": str(target_source.path), "sha256": target_hash, "combined_part": target_source.combined_part},
         "overrides": overrides,
@@ -175,7 +178,8 @@ def _group_overrides(overrides: dict[str, dict], expected_episodes: set[int]) ->
 
 
 def _speaker_state(decision: dict) -> dict:
-    state = {"speakers": decision["speakers"], "source": decision["source"]}
+    state = {"speakers": decision["speakers"], "source": decision["source"],
+             "speaker_labels": decision.get("speaker_labels", [])}
     review = decision.get("review", {})
     state.update({key: review[key] for key in ("confidence", "method") if key in review})
     return state
@@ -185,7 +189,7 @@ def update_dataset(args, changes: list[dict]) -> int:
     """Recompute saved speaker decisions with explicitly enabled curation files.
 
     Speaker inputs default to their curation files. Rewrite utterances and web
-    views from selected mappings; preserve tracks and alignments.
+    views from selected mappings; preserve tracks and calibration, refresh line assignments.
     """
     corpus, manual = _configuration(args)
     with EntryRegistry(manual["entry_registry_path"]) as registry:
@@ -220,7 +224,7 @@ def update_dataset(args, changes: list[dict]) -> int:
                 raise ValueError(f"episode {episode}: saved UUID bindings do not match the track; restore the registry or run a normal build")
             if episode not in requested:
                 continue
-            inputs = {**entry["inputs"], "speaker_labels": _dialogue_labels(reference, labels),
+            inputs = {**entry["inputs"], "speaker_labels": _dialogue_labels(reference, labels, grouped.get(episode, {})),
                       "overrides": grouped.get(episode, {}), "speaker_code_sha256": speaker_code}
             fingerprint = digest(inputs)
             if not args.force and entry["input_fingerprint"] == fingerprint:
@@ -229,20 +233,42 @@ def update_dataset(args, changes: list[dict]) -> int:
             spoken_ids = {row["line_id"] for row in decisions if row["source"] != "annotation"}
             if set(inputs.get("translation_overrides", {})) - spoken_ids:
                 raise ValueError(f"episode {episode}: manual translation line became annotation; remove its translation correction and rebuild before update")
+            alignment_updates = []
+            previous_translations, current_translations = {}, {}
+            for track_id in entry["target_tracks"]:
+                name = f"align/{reference.id}__{track_id}.json"
+                original = json.loads((root / name).read_text(encoding="utf-8"))
+                target = Track.from_dict(json.loads((root / f"tracks/{track_id}.json").read_text(encoding="utf-8"))["track"])
+                refined = refine_alignment(original, reference, target, decisions)
+                for artifact, state in ((original, previous_translations), (refined, current_translations)):
+                    for link in artifact["links"]:
+                        for assignment in link["line_assignments"]:
+                            for key in assignment["reference"]:
+                                state.setdefault(key, {})[track_id] = {"cue_ids": assignment["target"], "method": assignment["method"]}
+                if refined != original:
+                    alignment_updates.append((name, {**refined, "input_fingerprint": fingerprint}))
             previous = json.loads((root / "speakers.json").read_text(encoding="utf-8"))["decisions"]
-            before = {row["line_id"]: _speaker_state(row) for row in previous}
+            source_labels = {line.id: list(speaker_label_keys(line.label.raw)) if line.label else []
+                             for cue in reference.cues for line in cue.lines}
+            before = {row["line_id"]: _speaker_state({**row, "speaker_labels": row.get("speaker_labels", source_labels.get(row["line_id"], []))})
+                      for row in previous}
             after = {row["line_id"]: _speaker_state(row) for row in decisions}
+            for state, translations in ((before, previous_translations), (after, current_translations)):
+                for key in state:
+                    state[key]["translations"] = translations.get(key, {})
             line_changes = [{"line_id": key, "before": before.get(key), "after": after.get(key)}
                             for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)]
-            updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions), line_changes))
-        for entry, inputs, fingerprint, decisions, utterances, line_changes in updates:
+            updates.append((entry, inputs, fingerprint, decisions, subtitle_utterances(reference, decisions), line_changes, alignment_updates))
+        save_speaker_labels(args.speaker_labels, labels)
+        for entry, inputs, fingerprint, decisions, utterances, line_changes, alignment_updates in updates:
             root = output / "episodes" / f"{entry['episode']:04d}"
             artifacts = dict(entry["artifacts"])
-            for name, value in (
+            for name, value in [
+                *alignment_updates,
                 ("speakers.json", envelope("speakers", fingerprint, episode=entry["episode"], decisions=decisions)),
                 ("utterances.json", envelope("utterances", fingerprint, episode=entry["episode"],
                                              segmentation="subtitle_speech_units", utterances=utterances)),
-            ):
+            ]:
                 write_json(root / name, value)
                 if name == "speakers.json":
                     # Count only completed writes, even if a later artifact or
@@ -250,8 +276,12 @@ def update_dataset(args, changes: list[dict]) -> int:
                     changes.extend(line_changes)
                 artifacts[name] = file_digest(root / name)
             speech = [row for row in decisions if row["source"] != "annotation"]
+            alignment = json.loads((root / f"align/{entry['reference_track']}__{entry['target_tracks'][0]}.json").read_text())
+            alignment_counts = Counter(link["status"] for link in alignment["links"])
+            alignment_counts["low_confidence_alignments"] = sum(link["status"] == "aligned" and link["confidence"] < .5 for link in alignment["links"])
             updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
-                       "counts": {**entry["counts"], "spoken_lines": len(speech),
+                       "counts": {**{k: v for k, v in entry["counts"].items() if k not in {"aligned", "reference_only", "target_only", "low_confidence_alignments"}},
+                                  **alignment_counts, "spoken_lines": len(speech),
                                   "resolved_speaker_lines": sum(bool(row["speakers"]) for row in speech),
                                   "unresolved_speaker_lines": sum(not row["speakers"] for row in speech)}}
             write_json(root / "episode.json", updated)
@@ -315,6 +345,7 @@ def build_dataset(args) -> int:
                 for future in as_completed(futures):
                     entry, cached = future.result()
                     print(f"episode {entry['episode']}: {'cached' if cached else 'built'}, {entry['counts'].get('aligned', 0)} aligned", flush=True)
+        save_speaker_labels(args.speaker_labels, labels)
         entries = save_dataset_manifest(output)
         sources = {entry["episode"]: (entry["netflix_episode"], output / "episodes" / f"{entry['episode']:04d}" / f"tracks/{entry['reference_track']}.json")
                    for entry in entries}
@@ -329,7 +360,7 @@ def collect_labels(args) -> int:
     """Refresh the editable speaker-label inventory and character presence."""
     corpus, manual = _configuration(args)
     sources = discover_japanese(args.japanese_dir, corpus)
-    progress = collect_speaker_labels(sources, manual["speaker_labels_path"])
+    progress = collect_speaker_labels(sources, manual["speaker_labels_path"], load_overrides(manual["speaker_overrides_path"]))
     refresh_characters(sources, load_speaker_labels(manual["speaker_labels_path"]),
                        load_overrides(manual["speaker_overrides_path"]), manual["characters_path"])
     print(json.dumps({"file": str(manual["speaker_labels_path"]), **progress}, ensure_ascii=False, indent=2))
@@ -377,7 +408,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                        const=ROOT / "curation/ch_annotation_labels.json", metavar="PATH",
                        help="apply reviewed Chinese roles; no PATH uses curation/ch_annotation_labels.json; omitted uses automatic extraction only")
     update = commands.add_parser("update", parents=[configuration, outputs], description=update_dataset.__doc__,
-                                 help="recompute speakers with optional curation, then export; preserve alignment")
+                                 help="recompute speakers and line assignments, then export; reuse saved calibration")
     update.set_defaults(handler=update_dataset)
     update.add_argument("--update-log", type=Path, default=ROOT / "reports/dataset_updates.jsonl",
                         help="append timestamp and changed line IDs to this history")

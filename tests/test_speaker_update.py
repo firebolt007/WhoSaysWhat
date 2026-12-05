@@ -36,6 +36,7 @@ class SpeakerUpdateTests(unittest.TestCase):
             {"label": "桂", "type": "speaker", "speakers": ["桂"]},
             {"label": "高杉の笑い声", "type": "annotation", "speakers": ["高杉"]},
             {"label": "坂本", "type": "speaker", "speakers": ["坂本"]},
+            {"label": "高杉", "type": "speaker", "speakers": ["高杉"]},
         ]
         write_json(self.labels, {"schema_version": 1, "labels": self.label_rows})
         write_jsonl(self.overrides, [])
@@ -187,7 +188,8 @@ class SpeakerUpdateTests(unittest.TestCase):
         write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
         self.update("--speaker_overrides", str(self.overrides), curation=False)
         rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
-        self.assertEqual([[], ["高杉"]], [row["speakers"] for row in rows[:2]])
+        self.assertEqual([[], []], [row["speakers"] for row in rows[:2]])
+        self.assertEqual(["高杉"], rows[1]["speaker_labels"])
         validate(self.output, self.web, self.ids)
 
     def test_bare_flags_apply_default_files(self):
@@ -208,7 +210,8 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.overrides.write_text("invalid overrides")
         self.update("--speaker_labels", str(custom_labels), "--speaker_overrides", str(custom_overrides), curation=False)
         rows = read_jsonl(self.web / "episodes/0009/lines.jsonl")
-        self.assertEqual([["桂小太郎"], ["神楽"]], [row["speakers"] for row in rows[:2]])
+        self.assertEqual([["桂小太郎"], []], [row["speakers"] for row in rows[:2]])
+        self.assertEqual(["神楽"], rows[1]["speaker_labels"])
         validate(self.output, self.web, self.ids)
 
     def test_explicit_missing_speaker_files_fail_before_processing_writes(self):
@@ -238,7 +241,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual(["桂"], changes["E0009:ja-cc:0001:L01"]["before"]["speakers"])
         self.assertEqual(["桂小太郎"], changes["E0009:ja-cc:0001:L01"]["after"]["speakers"])
         for old, new in zip(original_rows, rows):
-            for key in ("uuid", "id", "text", "start_ms", "end_ms", "speaker_labels", "translations"):
+            for key in ("uuid", "id", "text", "start_ms", "end_ms", "translations"):
                 self.assertEqual(old[key], new[key], key)
         summary = json.loads((self.output / "episodes/0009/episode.json").read_text())
         self.assertEqual("original-full-build", summary["inputs"]["code_sha256"])
@@ -250,7 +253,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         catalog = {row["name"]: row for row in json.loads(self.characters.read_text())["characters"]}
         self.assertEqual([9, 10], catalog["高杉"]["episodes"])
         self.assertEqual([9, 10], catalog["坂本"]["episodes"])
-        self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata"}, catalog["外部"])
+        self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata", "website": "on"}, catalog["外部"])
         self.assertNotIn(override["line_id"], {row["line_id"] for row in read_jsonl(self.web / "speaker_review.jsonl")})
         validate(self.output, self.web, self.ids)
         self.assertEqual(0, self.update("--episode", "9"))
@@ -495,8 +498,11 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual("update", record["operation"])
         self.assertEqual(0, datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00")).utcoffset().total_seconds())
         self.assertEqual([{"line_id": key,
-            "before": {"speakers": [], "source": "unresolved"},
-            "after": {"speakers": ["桂"], "source": "override", "confidence": "medium", "method": "llm_consensus"}}], record["changes"])
+            "before": {"speakers": [], "source": "unresolved", "speaker_labels": [],
+                       "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}}},
+            "after": {"speakers": ["桂"], "source": "override", "speaker_labels": ["桂"],
+                      "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}},
+                      "confidence": "medium", "method": "llm_consensus"}}], record["changes"])
         self.update("--episode", "9")
         self.assertTrue(self.history.read_bytes().startswith(first_bytes))
         self.assertEqual([], read_jsonl(self.history)[1]["changes"])
@@ -515,7 +521,9 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.update("--episode", "9")
         records = read_jsonl(self.history)
         self.assertEqual(5, len(records))
-        self.assertEqual({"speakers": [], "source": "unresolved"}, records[4]["changes"][0]["after"])
+        self.assertEqual({"speakers": [], "source": "unresolved", "speaker_labels": [],
+                          "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}}},
+                         records[4]["changes"][0]["after"])
         validate(self.output, self.web, self.ids)
 
     def test_history_failure_includes_only_speaker_writes_that_completed(self):

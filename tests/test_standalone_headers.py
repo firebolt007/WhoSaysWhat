@@ -173,10 +173,14 @@ class StandaloneHeaderTests(unittest.TestCase):
         with patch("subtitle_dataset.pipeline.alass_identity", return_value={"name": "fixture"}):
             fingerprint = alignment_input_fingerprint(old, target, selection)
             self.assertEqual(fingerprint, alignment_input_fingerprint(new, target, selection))
-            cached = {"alignment_input_fingerprint": fingerprint}
+            cached = {"alignment_input_fingerprint": fingerprint,
+                      "timing": {"corrected_times": {"zh1": [1000, 3000]}},
+                      "links": [{"id": "cached", "reference": [new.cues[0].id], "target": ["zh1"],
+                                 "status": "aligned", "confidence": 1., "cost": 0.,
+                                 "line_assignments": [{"reference": [new.cues[0].lines[1].id], "target": ["zh1"], "method": "direct"}]}]}
             with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("alignment recomputed")):
                 result = build_episode(9, new, (target,), {}, {target.id: cached})
-            self.assertIs(cached, result["alignments"][0])
+            self.assertEqual(cached, result["alignments"][0])
 
 
 if __name__ == "__main__":

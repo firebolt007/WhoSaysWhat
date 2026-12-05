@@ -7,7 +7,7 @@ Use `python3 scripts/subtitle_dataset.py COMMAND` (or add `--help` to a command)
 | Command | Input | Result |
 | --- | --- | --- |
 | `build --episode 17` / `build --all` | Raw subtitles and optional speaker curation | Save processed episodes, then export web data |
-| `update [--episode 17]` | Saved tracks and optional speaker curation | Rewrite speaker decisions, utterances and episode metadata, then export; preserve tracks and alignments |
+| `update [--episode 17]` | Saved tracks and optional speaker curation | Rewrite speaker decisions, utterances and episode metadata, then export; preserve tracks and calibrated times |
 | `export` | Saved dataset, UUID registry and character catalog | Regenerate all web files; preserve processed artifacts and UUID bindings |
 | `collect-speakers` | Japanese subtitle sources | Refresh editable label inventory and character presence |
 | `validate` | Saved dataset, web files and UUID registry | Verify consistency without changing data |
@@ -75,15 +75,20 @@ python3 scripts/subtitle_dataset.py update --episode 9 --speaker_labels --speake
 ```
 
 Without `--episode`, this updates every episode already saved in the selected
-dataset directory; `update --all` is equivalent. It applies only the explicitly
-enabled label mappings and line overrides, updates speech units and speaker counts, then
+dataset directory; `update --all` is equivalent. It applies the selected
+label mappings and line overrides, updates speech units and speaker counts, then
 refreshes character presence and all website views and indexes. It does not read
-raw subtitles, discover source files, call ALASS, or redo cue selection/alignment.
+raw subtitles, discover source files, call ALASS, or redo cue selection. Speaker-dependent line assignments are refreshed
+from saved calibrated times and existing cue matches; manual translation rules
+are reapplied last. Manually reconnected groups restore their automatic DP
+groups on the saved clock before that refinement.
 Missing or modified saved artifacts are rejected before any episode is updated;
 run a normal build to repair them. Invalid selected overrides also fail before
 episode writes. `collect-speakers` is a separate command.
 
-Tracks and alignment files retain their bytes and original build fingerprints.
+Tracks retain their bytes and original build fingerprints. Alignment files are
+rewritten only when speaker-dependent assignments change; their calibrated
+times stay unchanged.
 Updated speaker artifacts and episode summaries receive a new fingerprint from
 the saved build inputs plus current speaker mappings, overrides, and
 `speaker_code_sha256`. The original full-build code and source provenance remain
@@ -479,7 +484,8 @@ For joint markers, every member must have a reviewed nonempty canonical mapping
 before the line receives its complete speaker list. Repeated canonical names
 are deduplicated. A joint line remains one exported entry with one UUID; the
 character index contains one reference to that same entry per canonical speaker.
-Line-specific overrides take precedence for dialogue and must use canonical names too.
+Line-specific overrides take precedence for dialogue; their values are assigned
+labels resolved through the same reviewed dictionary.
 A reviewed `annotation` reclassifies inline entries as annotations. For a joint
 marker, every component must be reviewed as annotation; mixed or unreviewed
 components leave the entry as dialogue. A conflicting line override is rejected
@@ -677,7 +683,10 @@ Chinese text or duplicating raw subtitles.
 One Japanese line receives the component's Chinese cues (`direct`). Multiple
 reference cues can be separated into connected components using positive
 overlap with corrected target times; independent assignments then use `timing`.
-Equal counts of lines and sequential cues can be paired by order (`ordered`).
+Equal counts of lines and sequential cues can be paired by order (`ordered`)
+only when every line has one resolved canonical speaker and there are at least
+two different speakers. Same-speaker, unresolved, or multi-speaker identities
+retain shared assignments unless independent timestamp overlap separates them.
 Small overlaps up to `alignment.ordered_overlap_tolerance_ms` (default 250 ms)
 are allowed; starts must still increase. Set the tolerance to 0 for strict
 nonoverlap. Equal start times or larger overlaps retain shared assignments. This is a deterministic heuristic, not semantic verification.
@@ -693,7 +702,8 @@ assignment, while `alignment_id` refers to its enclosing cue-group link.
 The existing `confidence` remains the parent group's timing agreement score,
 not confidence in the finer assignment or its meaning. The exporter only renders
 saved assignments; manually corrected translations additionally have `method: manual`.
-Existing episodes require a normal rebuild before running `update`.
+Existing episodes with saved line assignments can be refreshed using `update`;
+raw interpretation or cue-selection changes still require `build`.
 
 ### Incremental translation corrections
 
@@ -777,3 +787,32 @@ matching alignment artifacts, and unchanged full builds use checksums rather
 than rerunning dynamic programming. A measured unchanged 328-episode build took
 about 3.5 seconds in this workspace. The migration is verified against the v2
 data; v2 may later be archived after frontend migration is complete.
+
+## Assigned speaker labels and website selection
+
+`curation/speaker_overrides.jsonl` keeps its existing `speakers` input field,
+but its values now mean assigned labels. Both `桂` and `桂(かつら)` are allowed;
+canonical identities come exclusively from reviewed mappings in
+`speaker_labels.json`. An unmapped spelling is never assumed to be canonical.
+
+Build/update prepare one label dictionary, including labels referenced only in
+overrides. Missing labels enter the inventory with `type: null`, `speakers: []`.
+`occurrences.override` records distinct override lines using that label; inline
+and standalone counts continue to describe raw subtitle layout. Counts are
+recomputed rather than accumulated. Existing reviews are preserved. The parent
+command saves this inventory once after validation, not from episode workers.
+`collect-speakers` also includes the configured override file.
+
+Decisions and web lines store effective `speaker_labels` (override labels when
+present, otherwise source labels) and resolved canonical `speakers`. Raw tracks
+preserve original markers. An empty override clears the assigned identity.
+Character episode collection uses the same canonical lookup for override labels.
+Update logs include effective-label and translation-assignment changes.
+
+Each entry in `curation/characters.json` accepts `website: "on"` or `"off"`;
+missing values default to `"on"`. Character refresh preserves this manual flag.
+Off removes the character from exported `characters.json` and
+`character_index.jsonl`. Episode lines, reading context, source-label search and
+review data stay complete. This is a selection setting, not a content-removal
+rule. Website changes require only `export`; invalid values fail before web
+files are written. No frontend code needs to interpret the flag.

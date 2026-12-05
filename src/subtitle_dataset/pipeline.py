@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from .ch_annotation_labels import validate_ch_annotation_labels
 from .alignment import align_dialogue, alignment_confidence, assign_translation_lines
 from .config import (
     DEFAULT_ALIGNMENT_CONFIG, DEFAULT_SELECTION_CONFIG, DEFAULT_TIMING_CONFIG,
@@ -16,6 +17,7 @@ from .models import Cue, Track
 from .parsers import FORMAT_READERS
 from .speakers import speaker_decisions, subtitle_utterances
 from .timing import alass_identity, synchronize_target
+from .translation_overrides import apply_translation_overrides
 
 
 @dataclass(frozen=True)
@@ -31,17 +33,26 @@ REFERENCE = TrackSpec("ja-cc", "ja", "reference", "srt", "ja_cc")
 TARGET = TrackSpec("zh-fansub", "zh", "target", "ass", "zh_fansub")
 
 
-def load_track(path: Path, episode: int, spec: TrackSpec, *, section_overrides: dict[str, str] | None = None) -> Track:
+def load_track(
+    path: Path, episode: int, spec: TrackSpec, *, section_overrides: dict[str, str] | None = None,
+    speaker_headers: frozenset[str] = frozenset(),
+    ch_annotation_labels: dict[str, dict[str, dict]] | None = None,
+) -> Track:
     if spec.format not in FORMAT_READERS:
         raise ValueError(f"unsupported subtitle format: {spec.format}")
     cues = FORMAT_READERS[spec.format](path, f"E{episode:04d}:{spec.id}")
     if spec.convention:
         if spec.convention not in CONVENTION_INTERPRETERS:
             raise ValueError(f"unsupported subtitle convention: {spec.convention}")
-        if section_overrides:
-            if spec.convention != "zh_fansub":
-                raise ValueError("manual section boundaries require zh_fansub")
-            cues = CONVENTION_INTERPRETERS[spec.convention](cues, section_overrides=section_overrides)
+        if (section_overrides or ch_annotation_labels) and spec.convention != "zh_fansub":
+            raise ValueError("Chinese section/annotation rules require zh_fansub")
+        if spec.convention == "zh_fansub":
+            if ch_annotation_labels:
+                validate_ch_annotation_labels(cues, ch_annotation_labels, file_digest(path))
+            cues = CONVENTION_INTERPRETERS[spec.convention](
+                cues, section_overrides=section_overrides, ch_annotation_labels=ch_annotation_labels)
+        elif spec.convention == "ja_cc":
+            cues = CONVENTION_INTERPRETERS[spec.convention](cues, speaker_headers=speaker_headers)
         else:
             cues = CONVENTION_INTERPRETERS[spec.convention](cues)
     else:
@@ -131,12 +142,8 @@ def alignment_input_fingerprint(
     })
 
 
-def alignment_artifact(
-    reference: Track, target: Track, selection: TrackSelection,
-    timing_config: TimingConfig, alignment_config: AlignmentConfig,
-) -> dict:
-    reference_cues = eligible_reference(reference)
-    synchronized, timing = synchronize_target(reference_cues, selection.cues, timing_config)
+def alignment_links(reference_cues: tuple[Cue, ...], synchronized: tuple[Cue, ...], alignment_config: AlignmentConfig) -> list[dict]:
+    """Automatic matching/refinement, independent of calibration and manual rules."""
     alignments = align_dialogue(reference_cues, synchronized, alignment_config)
     links = []
     for match in alignments:
@@ -148,8 +155,19 @@ def alignment_artifact(
             "id": link_id, "reference": ref_ids, "target": target_ids,
             "status": "aligned" if ref_ids and target_ids else "reference_only" if ref_ids else "target_only",
             "confidence": alignment_confidence(match), "cost": round(match.cost, 3),
-            "line_assignments": assign_translation_lines(match.reference, match.target),
+            "line_assignments": assign_translation_lines(match.reference, match.target,
+                                                          overlap_tolerance_ms=alignment_config.ordered_overlap_tolerance_ms),
         })
+    return links
+
+
+def alignment_artifact(
+    reference: Track, target: Track, selection: TrackSelection,
+    timing_config: TimingConfig, alignment_config: AlignmentConfig,
+) -> dict:
+    reference_cues = eligible_reference(reference)
+    synchronized, timing = synchronize_target(reference_cues, selection.cues, timing_config)
+    links = alignment_links(reference_cues, synchronized, alignment_config)
     return {
         "schema": "alignment/3", "reference_track": reference.id, "target_track": target.id,
         "alignment_input_fingerprint": alignment_input_fingerprint(reference, target, selection, timing_config, alignment_config),
@@ -157,6 +175,33 @@ def alignment_artifact(
         "timing": timing,
         "links": links,
     }
+
+
+def refine_alignment(artifact: dict, reference: Track, target: Track, decisions: list[dict],
+                     *, translation_rules: dict | None = None) -> dict:
+    """Refresh speaker-dependent assignments on the saved calibrated clock.
+
+    Manual rules can reconnect DP groups. Restore automatic groups in that case,
+    refine with current identities, then reapply explicit corrections last.
+    No synchronization or new per-line timestamps are involved.
+    """
+    corrected = artifact["timing"]["corrected_times"]
+    targets = {cue.id: replace(cue, start_ms=corrected[cue.id][0], end_ms=corrected[cue.id][1])
+               if cue.id in corrected else cue for cue in target.cues}
+    references = {cue.id: cue for cue in reference.cues}
+    config = AlignmentConfig(**artifact.get("method", {}).get("alignment_config", {}))
+    rules = artifact.get("manual_overrides", {}) if translation_rules is None else translation_rules
+    links = artifact["links"]
+    if artifact.get("manual_overrides"):
+        synchronized = tuple(targets[cue.id] for cue in sorted(target.cues, key=lambda cue: (cue.start_ms, cue.end_ms, cue.id)) if cue.id in corrected)
+        links = alignment_links(eligible_reference(reference), synchronized, config)
+    identities = {row["line_id"]: row["speakers"] for row in decisions if row["source"] != "annotation"}
+    refined = [{**link, "line_assignments": assign_translation_lines(
+        tuple(references[key] for key in link["reference"]), tuple(targets[key] for key in link["target"]),
+        speakers=identities, overlap_tolerance_ms=config.ordered_overlap_tolerance_ms)} for link in links]
+    result = {key: value for key, value in artifact.items() if key != "manual_overrides"}
+    result["links"] = refined
+    return apply_translation_overrides(result, reference, target, rules, set(identities))
 
 
 def build_episode(
@@ -175,6 +220,7 @@ def build_episode(
     target_languages = [track.language for track in targets]
     if len(set(target_languages)) != len(target_languages):
         raise ValueError("web export currently supports one target track per language")
+    decisions = speaker_decisions(reference, overrides, speaker_labels)
     alignment_data = []
     selections = {}
     selection_rules = selection_rules or {}
@@ -187,7 +233,7 @@ def build_episode(
             alignment = candidate
         else:
             alignment = alignment_artifact(reference, target, selection, timing_config, alignment_config)
-        alignment_data.append(alignment)
+        alignment_data.append(refine_alignment(alignment, reference, target, decisions, translation_rules={}))
         selections[target.id] = {
             "dialogue_cue_ids": [cue.id for cue in selection.cues],
             "excluded_language_styles": list(selection.excluded_language_styles),
@@ -197,7 +243,6 @@ def build_episode(
             "runs": list(selection.runs),
             "excluded_cue_ids": list(selection.excluded_cue_ids),
         }
-    decisions = speaker_decisions(reference, overrides, speaker_labels)
     return {
         "episode": episode, "reference": reference, "targets": targets,
         "alignments": alignment_data, "selections": selections,

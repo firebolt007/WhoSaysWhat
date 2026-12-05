@@ -121,6 +121,7 @@ class SpeakerRegistryTests(unittest.TestCase):
         self.assertEqual("E0009:ja-cc:0003:L02", decisions[2]["line_id"])
         self.assertEqual("無線", decisions[3]["channel"])
         override = {decisions[0]["line_id"]: {"speakers": ["坂田銀時"], "expected_text": "一"}}
+        labels["坂田銀時"] = {"type": "speaker", "speakers": ["坂田銀時"]}
         overridden = speaker_decisions(track, override, labels)[0]
         self.assertEqual((["坂田銀時"], "override"), (overridden["speakers"], overridden["source"]))
 
@@ -172,7 +173,7 @@ class SpeakerRegistryTests(unittest.TestCase):
             characters_path = root / "characters.json"
             write_json(characters_path, {"schema_version": 1, "characters": [{"name": "桂", "note": "keep this", "episodes": []}]})
             catalog = refresh_characters({9: ("S01E09", source)}, labels, {}, characters_path)
-            self.assertEqual([{"name": "桂", "note": "keep this", "episodes": [9]}], catalog["characters"])
+            self.assertEqual([{"name": "桂", "note": "keep this", "website": "on", "episodes": [9]}], catalog["characters"])
             track = Track("ja-cc", "ja", "reference", "srt", "ja_cc", interpret_ja_cc(read_srt(source, "E0009:ja-cc")))
             self.assertEqual([], speaker_decisions(track, {}, labels)[0]["speakers"])
             exported = web_lines(9, track, (), [], speaker_decisions(track, {}, labels))

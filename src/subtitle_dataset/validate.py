@@ -15,7 +15,7 @@ from .export import header_bindings, reading_items, reading_source_order
 from .io import file_digest, read_jsonl
 from .models import Track
 from .identities import canonical_uuid, load_entry_registry
-from .speakers import canonical_speakers, curated_annotation, speaker_label_keys
+from .speakers import character_website, curated_annotation, speaker_decisions, speaker_label_keys
 from .translation_overrides import validate_translation_overrides
 
 
@@ -137,19 +137,8 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         annotation_lines.update({key: all_lines[key].text for key in curated_annotations})
         expected_entries = eligible_lines | annotation_lines.keys()
         require(set(decision_map) == source_dialogue, f"episode {episode}: missing/extra decisions")
-        for decision in decisions:
-            line = all_lines[decision["line_id"]]
-            if decision["line_id"] in curated_annotations:
-                require(decision == {"line_id": line.id, "speakers": [], "source": "annotation"},
-                        f"episode {episode}: curated annotation treated as speech")
-                continue
-            if decision["source"] in {"label_registry", "unresolved"}:
-                names = canonical_speakers(line.label, summary["inputs"].get("speaker_labels", {}))
-                require(decision["speakers"] == names
-                        and decision["source"] == ("label_registry" if names else "unresolved"),
-                        f"episode {episode}: canonical label drift")
-            else:
-                require(decision["source"] == "override" and "review" in decision, f"episode {episode}: missing override provenance")
+        expected_decisions = speaker_decisions(reference, summary["inputs"].get("overrides", {}), labels)
+        require(decisions == expected_decisions, f"episode {episode}: speaker decision/label drift")
         utterances = json.loads((root / "utterances.json").read_text(encoding="utf-8"))["utterances"]
         utterance_map = {row["id"]: row for row in utterances}
         spans = Counter()
@@ -233,6 +222,11 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                     require(set(assigned_lines) == link_lines and len(assigned_lines) == len(link_lines)
                             and set(assigned_targets) == set(link["target"]) and len(assigned_targets) == len(link["target"]),
                             f"episode {episode}: missing or duplicated line/target assignment")
+                    if any(row["method"] == "ordered" for row in assignments) and not any(row["method"] == "manual" for row in assignments):
+                        ordered_lines = {key for row in assignments if row["method"] == "ordered" for key in row["reference"]}
+                        identities = [decision_map.get(key, {}).get("speakers", []) for key in ordered_lines]
+                        require(all(len(names) == 1 for names in identities) and len({names[0] for names in identities}) > 1,
+                                f"episode {episode}: ordered pairing requires different resolved speakers")
                     stats["aligned"] += 1
                     if link["confidence"] < .5:
                         expected_review.add((episode, link["id"]))
@@ -286,7 +280,7 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
             require(row["text"] == (all_lines[row["id"]].text if dialogue else annotation_lines[row["id"]]),
                     f"episode {episode}: exported text drift")
             label = all_lines[row["id"]].label
-            require(row["speaker_labels"] == (list(speaker_label_keys(label.raw)) if label else []),
+            require(row["speaker_labels"] == decision_map.get(row["id"], {}).get("speaker_labels", (list(speaker_label_keys(label.raw)) if label else [])),
                     f"episode {episode}: source speaker label drift")
             if not dialogue:
                 require(row["speakers"] == [] and row["speaker_source"] == "annotation" and row["translations"] == {}
@@ -341,13 +335,15 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         stats["parse_issues"] += len(summary["parse_issues"])
     characters = read_jsonl(web_output / "character_index.jsonl")
     require(all(row.get("uuid") == public_ids.get(row["line_id"]) for row in characters), "character-index UUID drift")
+    hidden = {row["name"] for row in manifest["character_presence"]["characters"] if character_website(row) == "off"}
+    expected_characters = {(name, key) for name, key in expected_characters if name not in hidden}
     actual_characters = {(row["character"], row["line_id"]) for row in characters}
     require(len(characters) == len(actual_characters) and actual_characters == expected_characters, "character index drift")
     require(manifest["exports"].get("character_catalog") == "characters.json", "missing character catalog reference")
     catalog = json.loads((web_output / "characters.json").read_text(encoding="utf-8"))
     presence = {row["name"]: sorted(set(row["episodes"]) & set(web_episodes))
                 for row in manifest["character_presence"]["characters"]}
-    names = set(character_counts) | {name for name, episodes in presence.items() if episodes}
+    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) - hidden
     require(catalog == {
         "count": len(names),
         "characters": [

@@ -92,7 +92,7 @@ Dialogue: 0,0:00:04.00,0:00:05.00,Default,NTP,0,0,0,missing separator
             path = Path(folder) / "overrides.jsonl"
             path.write_text('{"line_id":"E0009:ja-cc:0005:L01","speakers":["妙"],"method":"manual","expected_text":"response"}\n', encoding="utf-8")
             overrides = load_overrides(path)
-        decisions = speaker_decisions(reference, overrides)
+        decisions = speaker_decisions(reference, overrides, {"妙": {"type": "speaker", "speakers": ["妙"]}})
         self.assertEqual(["妙"], decisions[0]["speakers"])
         self.assertEqual("override", decisions[0]["source"])
         self.assertEqual(("近藤",), cue.lines[0].label.names)
@@ -201,6 +201,7 @@ class CorpusBuildTests(unittest.TestCase):
             self.assertEqual(first, second)
             updated = list(job)
             updated[5] = {"E0009:ja-cc:0005:L01": {"speakers": ["妙"], "method": "manual"}}
+            updated[6] = {**updated[6], "speaker_labels": {"妙": {"type": "speaker", "speakers": ["妙"]}}}
             with patch("subtitle_dataset.pipeline.alignment_artifact", side_effect=AssertionError("unnecessary realignment")):
                 third, cached = build_episode_files(tuple(updated))
             self.assertFalse(cached)
@@ -262,7 +263,9 @@ class CorpusBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             job = (17, *self.japanese[17], self.chinese[17], Path(folder), {}, {}, False)
             build_episode_files(job)  # Existing cached alignment without exclusions.
-            revised = (*job[:6], {"selection_rules": rule}, False)
+            revised = (*job[:6], {"selection_rules": rule, "speaker_labels": {
+                "桂(かつら)": {"type": "speaker", "speakers": ["桂"]},
+                "高杉(たかすぎ)": {"type": "speaker", "speakers": ["高杉"]}}}, False)
             summary, cached = build_episode_files(revised)
             self.assertFalse(cached)
             root = Path(folder) / "episodes/0017"

@@ -16,7 +16,7 @@ class LineAlignmentTests(unittest.TestCase):
     def test_equal_counts_use_lines_not_cues_and_export_only_assigned_chinese(self):
         ja = cue("ja3", 102477, 106523, "誰だ？", "フフッ… ヅラ")
         zh = (cue("zh30", 102567, 103237, "你是谁"), cue("zh31", 104107, 106237, "哼哼 假发"))
-        assignments = assign_translation_lines((ja,), zh)
+        assignments = assign_translation_lines((ja,), zh, speakers={"ja3:L01": ["桂"], "ja3:L02": ["高杉"]})
         self.assertEqual([
             {"reference": ["ja3:L01"], "target": ["zh30"], "method": "ordered"},
             {"reference": ["ja3:L02"], "target": ["zh31"], "method": "ordered"},
@@ -61,11 +61,12 @@ class LineAlignmentTests(unittest.TestCase):
 
     def test_equal_counts_allow_small_overlap_but_not_simultaneous_starts(self):
         ja = (cue("j", 0, 4000, "一", "二"),)
+        speakers = {"j:L01": ["桂"], "j:L02": ["高杉"]}
         target = (cue("z1", 0, 2200, "一"), cue("z2", 2030, 4000, "二"))
-        self.assertEqual(["ordered", "ordered"], [a["method"] for a in assign_translation_lines(ja, target)])
-        self.assertEqual("shared", assign_translation_lines(ja, target, overlap_tolerance_ms=0)[0]["method"])
+        self.assertEqual(["ordered", "ordered"], [a["method"] for a in assign_translation_lines(ja, target, speakers=speakers)])
+        self.assertEqual("shared", assign_translation_lines(ja, target, speakers=speakers, overlap_tolerance_ms=0)[0]["method"])
         simultaneous = (cue("z1", 0, 200, "一"), cue("z2", 0, 200, "二"))
-        self.assertEqual("shared", assign_translation_lines(ja, simultaneous)[0]["method"])
+        self.assertEqual("shared", assign_translation_lines(ja, simultaneous, speakers=speakers)[0]["method"])
 
     def test_overlapping_equal_counts_remain_shared(self):
         self.assertEqual("shared", assign_translation_lines(
