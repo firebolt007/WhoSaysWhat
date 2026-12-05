@@ -38,7 +38,7 @@ def _parameters(model, values: dict) -> dict:
             raise ValueError(f"{model.__name__}.{name}: invalid number")
         if not math.isfinite(value):
             raise ValueError(f"{model.__name__}.{name}: expected a finite number")
-        if value < 0 or (value == 0 and name not in {"rollback_ms", "minimum_kana_count", "minimum_kana_ratio", "split_penalty", "speed_optimization"}):
+        if value < 0 or (value == 0 and name not in {"rollback_ms", "minimum_kana_count", "minimum_kana_ratio", "split_penalty", "speed_optimization", "ordered_overlap_tolerance_ms"}):
             raise ValueError(f"{model.__name__}.{name}: invalid range")
         if name in {"minimum_kana_ratio", "minimum_group_coverage", "minimum_member_coverage"} and value > 1:
             raise ValueError(f"{model.__name__}.{name}: expected a ratio between 0 and 1")
@@ -49,7 +49,7 @@ def _parameters(model, values: dict) -> dict:
 
 def load_manual_rules(path: Path, expected_episodes: set[int]) -> dict:
     raw = json.loads(path.read_text(encoding="utf-8"))
-    allowed = {"schema_version", "_help", "selection", "timing", "alignment", "speaker_overrides", "speaker_labels", "characters", "entry_registry", "episodes"}
+    allowed = {"schema_version", "_help", "selection", "timing", "alignment", "speaker_overrides", "speaker_labels", "characters", "entry_registry", "translation_overrides", "episodes"}
     if not isinstance(raw, dict) or raw.get("schema_version") != 1 or set(raw) - allowed:
         raise ValueError(f"{path}: expected manual rules schema_version 1 and known fields")
     result = {
@@ -58,6 +58,10 @@ def load_manual_rules(path: Path, expected_episodes: set[int]) -> dict:
         "alignment_config": _parameters(AlignmentConfig, raw.get("alignment", {})),
         "episodes": {},
     }
+    translation_path = raw.get("translation_overrides", "translation_overrides.json")
+    if not isinstance(translation_path, str) or not translation_path:
+        raise ValueError(f"{path}: translation_overrides needs a file path")
+    result["translation_overrides_path"] = path.parent / translation_path
     speaker_path = raw.get("speaker_overrides", "speaker_overrides.jsonl")
     if not isinstance(speaker_path, str) or not speaker_path:
         raise ValueError(f"{path}: speaker_overrides needs a file path")

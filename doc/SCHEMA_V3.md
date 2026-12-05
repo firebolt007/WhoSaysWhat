@@ -18,24 +18,18 @@ and `--all` select scope for `build`/`update`; `--jobs` belongs only to `build`.
 Export never applies unapplied edits in speaker labels or overrides. Run `update`
 first to incorporate those corrections. The character catalog is read as-is.
 
-Speaker curation is opt-in for both `build` and `update`:
+Japanese speaker files keep their current auto-loaded defaults for `build` and
+`update`: `--speaker_labels [PATH]` selects `curation/speaker_labels.json`, and
+`--speaker_overrides [PATH]` selects `curation/speaker_overrides.jsonl` when no
+path is supplied. Custom paths replace those inputs. Processing validates the
+selected files; it never rewrites label or override decisions. Selection,
+timing, alignment and UUID storage still follow `--manual-rules`.
 
-| Option | Omitted | Present without a path | Present with a path |
-| --- | --- | --- | --- |
-| `--speaker_overrides [PATH]` | No line overrides | Repository `curation/speaker_overrides.jsonl` | Use that JSONL file |
-| `--speaker_labels [PATH]` | No label mappings/classifications | Repository `curation/speaker_labels.json` | Use that JSON file |
-
-The options are independent. Omitted inputs are not read, even if configured in
-`manual_rules.json`. Explicit relative paths are relative to the working
-directory; bare flags use the repository defaults. Missing explicitly enabled
-files fail instead of silently disabling curation. With neither flag, `update`
-recomputes decisions without either speaker input, clearing prior generated
-assignments and curated annotation classifications. Input files and UUIDs are
-preserved. Selection/timing/alignment rules and identity/catalog storage paths
-remain controlled by `--manual-rules`; these speaker flags do not disable them.
-The `speaker_overrides` and `speaker_labels` paths in `manual_rules.json` still
-serve `collect-speakers`, which maintains the inventory rather than processing
-episodes. `export` and `validate` use saved results and accept neither flag.
+Chinese review is independent: `build --ch_annotation_labels [PATH]` uses the
+repository's `curation/ch_annotation_labels.json` for a bare flag, or a supplied
+file. Omitting it disables reviewed Chinese roles, while automatic leading
+marker extraction still runs. This option belongs only to `build`. `update`
+works on saved speaker decisions and `export` reads saved results.
 
 The CLI parses commands and coordinates their handlers in `cli.py`; no separate
 workflow module is needed. `pipeline.py` calculates episode results.
@@ -108,6 +102,82 @@ when present. Only changed states are listed; unchanged runs have an empty list.
 Failures include `error` and only changes already written to `speakers.json`,
 even if later episode artifacts or web publication failed. A successful record is
 appended after publication completes. Full builds do not write this history.
+
+## Chinese parenthetical marker review
+
+Chinese interpretation now extracts leading parentheses before dialogue
+selection. Ordinary parentheses inside a sentence are preserved. Multiple
+leading groups, balanced groups spanning display lines, and mixed-width
+parentheses are supported without modifying Japanese `leading_marker()`.
+Unclosed groups are collected for review and remain literal text by default.
+
+A complete unreviewed fragment is treated as a label candidate and removed from
+dialogue text. If nothing spoken remains, the cue becomes annotation and does
+not enter ALASS or cue matching. Mixed cues keep their cue ID and full original
+interval. Text after a removed fragment remains dialogue unless reviewed scope
+explicitly includes it. This automatic extraction applies even without a review
+file, so review literal parenthesized speech before rebuilding working data.
+
+The review file is JSON with `schema_version: 1`, an explanatory `_help` string,
+and a `labels` list. Each occurrence has `cue_id`, one-based `fragment` and
+`line`, `label` (inside the parentheses), `complete`, editable `role`, optional
+`scope`, `expected_text` (the complete cleaned original event text), and
+`source_sha256`. Roles are:
+
+| Role | Interpretation |
+| --- | --- |
+| `null` | Unreviewed: complete groups are label candidates; incomplete groups stay literal |
+| `speaker` | Keep marker metadata and attach it to the following dialogue inside the same cue |
+| `annotation` | Keep the annotation in raw parts, exclude its text from dialogue |
+| `text` | Keep the original parentheses and contents as part of the following dialogue |
+
+`scope` defaults to `fragment`. `scope: line` is allowed only with role
+`annotation`, for example `（注）explanation`: the explanation is also excluded,
+while later display lines remain dialogue. Conflicting explicit roles on a
+whole-line annotation fail validation. Cue IDs, fragment positions, source hash
+and expected text prevent applying decisions to a different source occurrence.
+Identical text in different cues can have different roles. Chinese speaker
+metadata does not assign canonical Japanese speakers.
+
+Run the collection utility once, before migrating the Chinese interpretation:
+
+```bash
+# One-off review-file creation; this is not a new dataset subcommand.
+python3 scripts/collect_ch_annotation_labels.py
+```
+
+It reads saved selected Chinese cues and writes
+`curation/ch_annotation_labels.json`. Repeating it preserves previous reviews,
+including records that later leave selection, and refuses to overwrite a
+reviewed occurrence whose source changed. Optional `--dataset` and `--output`
+select isolated inputs/destinations.
+
+After reviewing, the processing option is:
+
+```bash
+python3 scripts/subtitle_dataset.py build --episode 16 --ch_annotation_labels
+```
+
+Implementation: `ch_annotation_labels.py` validates review files; `load_track()`
+passes per-episode rules to `interpret_zh_fansub()`; classified parts use existing
+`Line`/`Label` types. Excluded parts have empty `Line.text` and preserved raw
+content; `Cue.source` retains the full original ASS event. `Cue.text` therefore
+contains only interpreted dialogue. Selection, matching and translation export
+all consume this same text. Style and source-order run detection retain the original layout as boundary
+evidence (`source.pre_marker_kind`), then select the interpreted dialogue. This
+prevents removing a late annotation from erasing a rollback boundary and
+admitting credits into the main run. Annotation evidence is never sent to ALASS.
+No separate export filter or frontend-only copy is
+introduced, and no Chinese-only annotation web entries are added in this step.
+
+Reviews are snapshotted in episode inputs. Changes invalidate the processing
+fingerprint. The existing alignment fingerprint changes when selected cue IDs
+or intervals change, which forces synchronization/matching to run again. A
+text-only change with identical timing inputs can reuse alignment and still
+export the newly interpreted text. Validation rechecks saved parts and ensures
+annotation-only cues never enter target alignment selection. Existing Japanese
+interpretation, speaker-header recognition, public UUIDs and models are unchanged.
+Previously saved datasets remain readable until explicitly rebuilt.
 
 ## Synchronization decision
 
@@ -607,8 +677,10 @@ Chinese text or duplicating raw subtitles.
 One Japanese line receives the component's Chinese cues (`direct`). Multiple
 reference cues can be separated into connected components using positive
 overlap with corrected target times; independent assignments then use `timing`.
-Equal counts of lines and sequential, nonoverlapping cues can be paired by
-order (`ordered`). This is a deterministic heuristic, not semantic verification.
+Equal counts of lines and sequential cues can be paired by order (`ordered`).
+Small overlaps up to `alignment.ordered_overlap_tolerance_ms` (default 250 ms)
+are allowed; starts must still increase. Set the tolerance to 0 for strict
+nonoverlap. Equal start times or larger overlaps retain shared assignments. This is a deterministic heuristic, not semantic verification.
 Ambiguous components retain the whole translation (`shared`), including cases
 where one Chinese cue covers several Japanese lines. Japanese lines inside one
 cue have no independent timestamps, so those times are never invented.
@@ -619,9 +691,66 @@ cues are assigned to that line alone, with `shared_with: []`.
 other lines in the assignment. `cue_ids` lists only the Chinese cues in that
 assignment, while `alignment_id` refers to its enclosing cue-group link.
 The existing `confidence` remains the parent group's timing agreement score,
-not confidence in the finer assignment or its meaning. No new JSONL fields or
-extra dataset files are required. The exporter only renders saved assignments.
+not confidence in the finer assignment or its meaning. The exporter only renders
+saved assignments; manually corrected translations additionally have `method: manual`.
 Existing episodes require a normal rebuild before running `update`.
+
+### Incremental translation corrections
+
+`curation/translation_overrides.json` stores explicit Japanese entry UUID to
+Chinese cue assignments. Add corrections as you encounter them; a complete
+review is unnecessary:
+
+```json
+{
+  "schema_version": 1,
+  "overrides": [
+    {
+      "uuid": "c8941c89-565c-45ba-98e6-4a434429b665",
+      "ch_cue_ids": ["E0016:zh-fansub:000289"]
+    }
+  ]
+}
+```
+
+`build --manual_timing on` applies this file by default. `--manual_timing off`
+ignores it and restores automatic matching on the next build. The path can be
+changed with `translation_overrides` in `manual_rules.json` (relative to that
+file). A missing file means no corrections. UUIDs must already exist in the
+entry registry; on a fresh corpus, build once with manual timing off first.
+Despite the option name, these rules change associations, not calibrated times.
+Keep the same speaker and Chinese review options when rebuilding an episode:
+
+```sh
+python3 scripts/subtitle_dataset.py build --episode 16 --ch_annotation_labels curation/ch_annotation_labels_gpt.json
+```
+
+Targets must be selected Chinese dialogue cues in the same episode. A Chinese
+parenthetical caption classified as annotation must first be reviewed as `text`
+in the Chinese label file if it should serve as a translation. Unknown UUIDs,
+duplicate rules, changed Japanese text, and filtered target cues are rejected.
+
+Manual assignments replace the specified Japanese line's old translation and
+remove their claimed Chinese cues from other automatic assignments. Identical
+explicit cue lists may intentionally be shared by multiple UUIDs. Partially
+overlapping lists are rejected; specify the same whole list for intentional
+sharing. This does not merge Japanese entries or change speaker grouping.
+
+Affected canonical alignment groups are reconnected, with `manual_overrides`
+recording the resolved UUID, source text, and Chinese IDs. Their assignments
+have `method: manual`; unmatched leftovers have an empty `reference` or `target`
+side and remain explicit evidence. A regrouped link has `cost: null` because it
+was not chosen by the automatic DP scorer. Its `confidence` remains a timing
+agreement score, not a probability that the manual decision is correct.
+
+The rules are snapshotted in episode inputs. `export` reads saved corrections
+without rereading curation, and `update` preserves them. An update that would
+reclassify a manually translated line as annotation is rejected before writes;
+remove that correction and rebuild first. Builds that only change
+translation rules restore automatic matching from saved calibrated times before
+applying the current rules, so stale sharing cannot accumulate and ALASS need
+not run again. Source or timing/alignment parameter changes still use the normal
+build path. UUIDs and original cue intervals are preserved.
 
 The ASS Name field (often `NTP`) stays in format metadata and is never used as
 a character. Inline Japanese pronunciation readings remain in text; stripping

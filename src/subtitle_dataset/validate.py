@@ -9,12 +9,14 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from .conventions import clean_srt_text, leading_marker
+from .ch_annotation_labels import validate_ch_annotation_labels
+from .conventions import clean_ass_text, clean_srt_text, interpret_ch_lines, leading_marker
 from .export import header_bindings, reading_items, reading_source_order
 from .io import file_digest, read_jsonl
 from .models import Track
 from .identities import canonical_uuid, load_entry_registry
 from .speakers import canonical_speakers, curated_annotation, speaker_label_keys
+from .translation_overrides import validate_translation_overrides
 
 
 def require(condition, message):
@@ -77,6 +79,19 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
             tracks[track.id] = track
             selections[track.id] = artifact["selection"]
         reference = tracks[summary["reference_track"]]
+        if "ch_annotation_labels" in summary["inputs"]:
+            reviews = summary["inputs"]["ch_annotation_labels"]
+            for track_id in summary["target_tracks"]:
+                track = tracks[track_id]
+                if track.convention != "zh_fansub":
+                    continue
+                source = json.loads((root / f"tracks/{track_id}.json").read_text(encoding="utf-8"))["source"]
+                validate_ch_annotation_labels(track.cues, reviews, source["sha256"])
+                for cue in track.cues:
+                    expected = interpret_ch_lines(cue, clean_ass_text(cue.source["text"]), reviews.get(cue.id, {}))
+                    require(cue.lines == expected, f"episode {episode}: Chinese annotation interpretation drift")
+                    require(cue.kind != "dialogue" or cue.text,
+                            f"episode {episode}: annotation-only Chinese cue treated as dialogue")
         all_cues = {cue.id: cue for track in tracks.values() for cue in track.cues}
         all_lines = {line.id: line for track in tracks.values() for cue in track.cues for line in cue.lines}
         reference_line_cues = {line.id: cue for cue in reference.cues for line in cue.lines}
@@ -149,9 +164,22 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         for path in sorted((root / "align").glob("*.json")):
             artifact = json.loads(path.read_text(encoding="utf-8"))
             target = tracks[artifact["target_track"]]
+            manual = artifact.get("manual_overrides", {})
+            expected_manual = summary["inputs"].get("translation_overrides", {}) if target.id == "zh-fansub" else {}
+            require(manual == expected_manual, f"episode {episode}: manual translation rules drift")
+            if manual:
+                validate_translation_overrides(manual, reference, target,
+                                               set(selections[target.id]["dialogue_cue_ids"]), eligible_lines)
+                if registry is not None:
+                    require(all(registered.get(key, {}).get("uuid") == row["uuid"] for key, row in manual.items()),
+                            f"episode {episode}: manual translation UUID differs from registry")
+            applied_manual = set()
             reference_ids = []
             target_ids = []
             target_cue_ids = {cue.id for cue in target.cues}
+            require(set(selections[target.id]["dialogue_cue_ids"]) <=
+                    {cue.id for cue in target.cues if cue.kind == "dialogue" and cue.text and cue.end_ms > cue.start_ms},
+                    f"episode {episode}: non-dialogue Chinese cue selected for alignment")
             reference_cue_ids = {cue.id for cue in reference.cues}
             for link in artifact["links"]:
                 require(link["id"] not in alignment_links, f"episode {episode}: duplicate alignment ID")
@@ -173,25 +201,34 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                         require(isinstance(assignment, dict) and set(assignment) == {"reference", "target", "method"},
                                 f"episode {episode}: invalid line assignment")
                         refs, targets = assignment["reference"], assignment["target"]
-                        require(isinstance(refs, list) and refs and all(isinstance(key, str) for key in refs)
-                                and set(refs) <= link_lines and isinstance(targets, list) and targets
-                                and all(isinstance(key, str) for key in targets) and set(targets) <= set(link["target"]),
+                        explicit = assignment["method"] == "manual"
+                        require(isinstance(refs, list) and all(isinstance(key, str) for key in refs)
+                                and set(refs) <= link_lines and isinstance(targets, list)
+                                and all(isinstance(key, str) for key in targets) and set(targets) <= set(link["target"])
+                                and (bool(refs and targets) or (explicit and bool(manual) and bool(refs or targets))),
                                 f"episode {episode}: line assignment leaves its alignment group")
-                        require(assignment["method"] in {"direct", "ordered", "timing", "shared"},
+                        require(assignment["method"] in {"direct", "ordered", "timing", "shared", "manual"},
                                 f"episode {episode}: unknown line assignment method")
-                        require((assignment["method"] == "shared") == (len(refs) > 1),
+                        require(explicit or (assignment["method"] == "shared") == (len(refs) > 1),
                                 f"episode {episode}: invalid shared assignment")
                         require(assignment["method"] != "ordered" or len(refs) == len(targets) == 1,
                                 f"episode {episode}: invalid ordered assignment")
+                        if explicit:
+                            require(bool(manual), f"episode {episode}: manual assignment lacks provenance")
+                            if refs and targets:
+                                require(all(key in manual and manual[key]["ch_cue_ids"] == targets for key in refs),
+                                        f"episode {episode}: manual translation assignment differs from override")
+                                applied_manual.update(refs)
                         assigned_lines.extend(refs)
                         assigned_targets.extend(targets)
                         spoken_refs = [key for key in refs if key in eligible_lines]
-                        for line_id in spoken_refs:
+                        for line_id in spoken_refs if targets else []:
                             expected_translations.setdefault(line_id, {})[target.language] = {
                                 "text": "\n".join(all_cues[key].text for key in targets),
                                 "track_id": target.id, "cue_ids": targets, "alignment_id": link["id"],
                                 "confidence": link["confidence"], "scope": "line" if len(spoken_refs) == 1 else "alignment_group",
                                 "shared_with": [key for key in spoken_refs if key != line_id],
+                                **({"method": "manual"} if explicit else {}),
                             }
                     require(set(assigned_lines) == link_lines and len(assigned_lines) == len(link_lines)
                             and set(assigned_targets) == set(link["target"]) and len(assigned_targets) == len(link["target"]),
@@ -201,6 +238,7 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
                         expected_review.add((episode, link["id"]))
                 else:
                     require(not assignments, f"episode {episode}: unmatched group has translations")
+            require(applied_manual == set(manual), f"episode {episode}: missing manual translation assignment")
             require(len(reference_ids) == len(set(reference_ids)), f"episode {episode}: duplicate reference alignment")
             require(len(target_ids) == len(set(target_ids)), f"episode {episode}: duplicate target alignment")
             expected_reference = {cue.id for cue in reference.cues if cue.kind == "dialogue" and cue.text and cue.end_ms > cue.start_ms}

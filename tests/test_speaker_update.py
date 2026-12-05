@@ -111,7 +111,14 @@ class SpeakerUpdateTests(unittest.TestCase):
             options.extend(["--update-log", str(self.history)])
             if curation:
                 options.extend(["--speaker_labels", str(self.labels), "--speaker_overrides", str(self.overrides)])
-        return parse_args([*options, *extra])
+        args = parse_args([*options, *extra])
+        if command == "update" and not curation:
+            # Test disabled inputs independently of the CLI's auto-loaded defaults.
+            if "--speaker_labels" not in extra:
+                args.speaker_labels = None
+            if "--speaker_overrides" not in extra:
+                args.speaker_overrides = None
+        return args
 
     def update(self, *extra, curation=True):
         with ExitStack() as stack:
@@ -130,8 +137,8 @@ class SpeakerUpdateTests(unittest.TestCase):
             for command in ("build", "update"):
                 base = [command, "--all"]
                 omitted = parse_args(base)
-                self.assertIsNone(omitted.speaker_overrides)
-                self.assertIsNone(omitted.speaker_labels)
+                self.assertEqual(self.overrides, omitted.speaker_overrides)
+                self.assertEqual(self.labels, omitted.speaker_labels)
                 defaults = parse_args([*base, "--speaker_overrides", "--speaker_labels"])
                 self.assertEqual(self.overrides, defaults.speaker_overrides)
                 self.assertEqual(self.labels, defaults.speaker_labels)
@@ -142,9 +149,9 @@ class SpeakerUpdateTests(unittest.TestCase):
                     single = parse_args([*base, "--" + flag])
                     self.assertIsNotNone(getattr(single, flag))
                     other = "speaker_labels" if flag == "speaker_overrides" else "speaker_overrides"
-                    self.assertIsNone(getattr(single, other))
+                    self.assertEqual(self.labels if other == "speaker_labels" else self.overrides, getattr(single, other))
 
-    def test_no_flags_clear_previous_curation_without_reading_either_file(self):
+    def test_disabled_inputs_clear_previous_curation_without_reading_either_file(self):
         write_jsonl(self.overrides, [{"line_id": "E0009:ja-cc:0002:L01", "speakers": ["高杉"]}])
         self.update()
         original = self.snapshot()

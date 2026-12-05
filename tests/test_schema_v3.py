@@ -139,7 +139,10 @@ class CorpusBuildTests(unittest.TestCase):
             base = ["build", "--episode", "17", "--output", str(output), "--web-output", str(web),
                     "--manual-rules", str(curation / "manual_rules.json")]
             with redirect_stdout(io.StringIO()):
-                self.assertEqual(0, run(parse_args(base)))
+                args = parse_args(base)
+                # Explicitly test absent input data without changing auto-loading CLI defaults.
+                args.speaker_labels = args.speaker_overrides = None
+                self.assertEqual(0, run(args))
             inputs = json.loads((output / "episodes/0017/episode.json").read_text())["inputs"]
             self.assertEqual({}, inputs["speaker_labels"])
             self.assertEqual({}, inputs["overrides"])

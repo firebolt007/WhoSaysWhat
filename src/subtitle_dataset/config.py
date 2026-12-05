@@ -21,6 +21,7 @@ class TimingConfig:
 
 @dataclass(frozen=True)
 class AlignmentConfig:
+    ordered_overlap_tolerance_ms: int = 250
     maximum_midpoint_difference_ms: int = 8_000
     minimum_group_coverage: float = 0.55
     minimum_member_coverage: float = 0.10

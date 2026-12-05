@@ -159,7 +159,87 @@ def interpret_ja_cc(cues: Sequence[Cue], *, speaker_headers: frozenset[str] = fr
     return tuple(interpreted)
 
 
-def interpret_zh_fansub(cues: Sequence[Cue], *, section_overrides: dict[str, str] | None = None) -> tuple[Cue, ...]:
+def ch_marker_fragments(text: str) -> list[dict]:
+    """Locate leading Chinese parentheses, preserving their original spans.
+
+    Width normalization is only for bracket matching; original characters stay
+    intact. An incomplete marker is collected for review but remains literal by
+    default. A complete marker can span display lines or precede another marker.
+    """
+    fragments = []
+    offset, covered = 0, 0
+    for physical in text.splitlines(keepends=True):
+        cursor = offset + len(physical) - len(physical.lstrip(" \t"))
+        offset += len(physical)
+        if cursor < covered:
+            continue
+        while cursor < len(text) and text[cursor] in "（(":
+            suffix = text[cursor:].translate(str.maketrans("（）", "()"))
+            marker, remainder = leading_marker(suffix)
+            complete = marker is not None
+            if complete:
+                end = cursor + len(suffix) - len(remainder)
+                while end > cursor and text[end - 1].isspace():
+                    end -= 1
+                label = text[cursor + 1:end - 1].strip()
+            else:
+                end = text.find("\n", cursor)
+                end = len(text) if end < 0 else end
+                label = text[cursor + 1:end].strip()
+            if not label:
+                break
+            fragments.append({"fragment": len(fragments) + 1, "start": cursor, "end": end,
+                              "line": text.count("\n", 0, cursor) + 1, "label": label, "complete": complete})
+            covered = end
+            cursor = end
+            while cursor < len(text) and text[cursor] in " \t":
+                cursor += 1
+    return fragments
+
+
+def interpret_ch_lines(cue: Cue, text: str, reviews: dict[str, dict]) -> tuple[Line, ...]:
+    """One dialogue text for selection and export; retain non-speech in raw parts."""
+    fragments = ch_marker_fragments(text)
+    if not fragments:
+        return (replace(cue.lines[0], text=text),)
+    removed, events = [], []
+    for part in fragments:
+        review = reviews.get(str(part["fragment"]), {})
+        role = review.get("role")
+        if role == "text" or (role is None and not part["complete"]):
+            continue
+        start, end = part["start"], part["end"]
+        if any(begin <= start < stop for begin, stop in removed):
+            continue
+        if review.get("scope") == "line":
+            start = text.rfind("\n", 0, start) + 1
+            end = text.find("\n", end)
+            end = len(text) if end < 0 else end
+            events = [event for event in events if not start <= event[0] < end]
+        removed.append((start, end))
+        events.append((part["start"], text[start:end],
+                       Label(part["label"], role or "unknown", (part["label"],) if role == "speaker" else ())))
+    lines, offset, event_index = [], 0, 0
+    speaker = None
+    for physical in text.splitlines(keepends=True):
+        end = offset + len(physical)
+        while event_index < len(events) and events[event_index][0] < end:
+            _, raw, label = events[event_index]
+            lines.append(Line(f"{cue.id}:L{len(lines) + 1:02d}", "", raw, label))
+            speaker = label if label.type == "speaker" else None
+            event_index += 1
+        visible = "".join(char for position, char in enumerate(physical, offset)
+                          if not any(start <= position < stop for start, stop in removed)).strip()
+        if visible:
+            lines.append(Line(f"{cue.id}:L{len(lines) + 1:02d}", visible, physical.rstrip("\n"), speaker))
+        offset = end
+    return tuple(lines)
+
+
+def interpret_zh_fansub(
+    cues: Sequence[Cue], *, section_overrides: dict[str, str] | None = None,
+    ch_annotation_labels: dict[str, dict[str, dict]] | None = None,
+) -> tuple[Cue, ...]:
     section_overrides = section_overrides or {}
     if set(section_overrides) - {cue.source.get("source_line") for cue in cues}:
         raise ValueError("manual section boundary is absent from the source")
@@ -188,9 +268,12 @@ def interpret_zh_fansub(cues: Sequence[Cue], *, section_overrides: dict[str, str
             kind = section
         else:
             kind = ass_event_kind(cue.source.get("style", ""), text)
-        interpreted.append(replace(
-            cue, lines=(replace(cue.lines[0], text=text),), kind=kind, source=source
-        ))
+        lines = interpret_ch_lines(cue, text, (ch_annotation_labels or {}).get(cue.id, {}))
+        if kind == "dialogue" and any(not line.text and line.label for line in lines):
+            source["pre_marker_kind"] = kind
+        if kind == "dialogue" and not any(line.text for line in lines):
+            kind = "annotation"
+        interpreted.append(replace(cue, lines=lines, kind=kind, source=source))
     return tuple(interpreted)
 
 
@@ -255,14 +338,27 @@ def select_target_dialogue(
         event for event in events
         if event.source.get("section") == "main"
     ] if has_main else list(events)
-    selection = _select_style_dialogue(candidates, config)
+    # Marker removal must not erase a rollback separating credits from dialogue.
+    # Use source layout for style/run evidence, then return only spoken content.
+    evidence = [replace(event, kind=event.source["pre_marker_kind"],
+                        lines=(replace(event.lines[0], text=clean_ass_text(event.source["text"])),))
+                if "pre_marker_kind" in event.source else event for event in candidates]
+    selection = _select_style_dialogue(evidence, config)
+    originals = {event.id: event for event in events}
+
+    def spoken(cues):
+        return tuple(sorted((originals[cue.id] for cue in cues
+                             if originals[cue.id].kind == "dialogue" and originals[cue.id].text),
+                            key=lambda cue: (cue.start_ms, cue.end_ms, cue.id)))
+
     chosen = (rule or {}).get("runs")
     if has_main:
         if chosen is not None:
             raise ValueError("manual run selection cannot replace explicit main sections")
         return replace(
             selection, method="main_sections",
-            cues=tuple(sorted(selection.cues, key=lambda cue: (cue.start_ms, cue.end_ms, cue.id))),
+            cues=spoken(selection.cues),
+            excluded_decorative_count=len(selection.cues) - len(spoken(selection.cues)),
         )
 
     runs: list[list[Cue]] = []
@@ -290,8 +386,8 @@ def select_target_dialogue(
             raise ValueError("manual run boundaries changed; review the configured run inventory")
     selected = [cue for index in chosen for cue in runs[index - 1]]
     return replace(
-        selection, cues=tuple(sorted(selected, key=lambda cue: (cue.start_ms, cue.end_ms, cue.id))),
-        excluded_decorative_count=len(selection.cues) - len(selected),
+        selection, cues=spoken(selected),
+        excluded_decorative_count=len(selection.cues) - len(spoken(selected)),
         method="manual_runs" if rule and rule.get("runs") is not None else "largest_run",
         runs=tuple({**report, "selected": report["index"] in chosen} for report in reports),
     )

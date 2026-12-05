@@ -59,6 +59,14 @@ class LineAlignmentTests(unittest.TestCase):
             (cue("j", 0, 4000, "一", "二", "三"),),
             (cue("z1", 0, 1000, "一"), cue("z2", 2000, 4000, "二三")))[0]["method"])
 
+    def test_equal_counts_allow_small_overlap_but_not_simultaneous_starts(self):
+        ja = (cue("j", 0, 4000, "一", "二"),)
+        target = (cue("z1", 0, 2200, "一"), cue("z2", 2030, 4000, "二"))
+        self.assertEqual(["ordered", "ordered"], [a["method"] for a in assign_translation_lines(ja, target)])
+        self.assertEqual("shared", assign_translation_lines(ja, target, overlap_tolerance_ms=0)[0]["method"])
+        simultaneous = (cue("z1", 0, 200, "一"), cue("z2", 0, 200, "二"))
+        self.assertEqual("shared", assign_translation_lines(ja, simultaneous)[0]["method"])
+
     def test_overlapping_equal_counts_remain_shared(self):
         self.assertEqual("shared", assign_translation_lines(
             (cue("j", 0, 4000, "一", "二"),),

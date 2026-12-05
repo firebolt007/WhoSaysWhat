@@ -56,6 +56,8 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
             if not link.get("line_assignments"):
                 raise ValueError(f"alignment {link['id']}: missing line assignments; rebuild the dataset")
             for assignment in link["line_assignments"]:
+                if not assignment["target"]:
+                    continue
                 shared_lines = [key for key in assignment["reference"] if key not in annotations]
                 text = "\n".join(target_cues[cue_id].text for cue_id in assignment["target"])
                 for line_id in shared_lines:
@@ -64,6 +66,7 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
                         "alignment_id": link["id"], "confidence": link["confidence"],
                         "scope": "line" if len(shared_lines) == 1 else "alignment_group",
                         "shared_with": [item for item in shared_lines if item != line_id],
+                        **({"method": "manual"} if assignment.get("method") == "manual" else {}),
                     }
     rows = []
     for row in source_rows(reference):

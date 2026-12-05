@@ -13,11 +13,14 @@ def interval(items: Sequence[Cue]) -> tuple[int, int]:
     return min(item.start_ms for item in items), max(item.end_ms for item in items)
 
 
-def assign_translation_lines(reference: Sequence[Cue], target: Sequence[Cue]) -> list[dict]:
+def assign_translation_lines(
+    reference: Sequence[Cue], target: Sequence[Cue], *,
+    overlap_tolerance_ms: int = DEFAULT_ALIGNMENT_CONFIG.ordered_overlap_tolerance_ms,
+) -> list[dict]:
     """Refine a cue group without splitting text or inventing line timestamps.
 
     Timing separates disconnected overlap components. Equal counts of
-    sequential dialogue lines/cues are paired by order (a recorded heuristic).
+    chronologically ordered dialogue lines/cues with small overlaps are paired by order (a recorded heuristic).
     All other multi-line components keep a shared translation.
     """
     line_ids = [line.id for cue in reference for line in cue.lines if line.text]
@@ -55,10 +58,11 @@ def assign_translation_lines(reference: Sequence[Cue], target: Sequence[Cue]) ->
         if len(components) > 1:
             assignments = []
             for refs, targets in components:
-                for assignment in assign_translation_lines(refs, targets):
+                for assignment in assign_translation_lines(refs, targets, overlap_tolerance_ms=overlap_tolerance_ms):
                     assignments.append({**assignment, "method": "timing" if assignment["method"] == "direct" else assignment["method"]})
             return assignments
-    sequential = lambda cues: all(a.end_ms <= b.start_ms for a, b in zip(cues, cues[1:]))
+    sequential = lambda cues: all(a.start_ms < b.start_ms and a.end_ms <= b.start_ms + overlap_tolerance_ms
+                                  for a, b in zip(cues, cues[1:]))
     if len(line_ids) == len(target_ids) and sequential(reference) and sequential(target):
         return [{"reference": [line_id], "target": [cue_id], "method": "ordered"}
                 for line_id, cue_id in zip(line_ids, target_ids)]

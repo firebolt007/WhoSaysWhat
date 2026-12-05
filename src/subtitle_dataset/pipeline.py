@@ -31,10 +31,7 @@ REFERENCE = TrackSpec("ja-cc", "ja", "reference", "srt", "ja_cc")
 TARGET = TrackSpec("zh-fansub", "zh", "target", "ass", "zh_fansub")
 
 
-def load_track(
-    path: Path, episode: int, spec: TrackSpec, *, section_overrides: dict[str, str] | None = None,
-    speaker_headers: frozenset[str] = frozenset(),
-) -> Track:
+def load_track(path: Path, episode: int, spec: TrackSpec, *, section_overrides: dict[str, str] | None = None) -> Track:
     if spec.format not in FORMAT_READERS:
         raise ValueError(f"unsupported subtitle format: {spec.format}")
     cues = FORMAT_READERS[spec.format](path, f"E{episode:04d}:{spec.id}")
@@ -45,8 +42,6 @@ def load_track(
             if spec.convention != "zh_fansub":
                 raise ValueError("manual section boundaries require zh_fansub")
             cues = CONVENTION_INTERPRETERS[spec.convention](cues, section_overrides=section_overrides)
-        elif spec.convention == "ja_cc":
-            cues = CONVENTION_INTERPRETERS[spec.convention](cues, speaker_headers=speaker_headers)
         else:
             cues = CONVENTION_INTERPRETERS[spec.convention](cues)
     else:
