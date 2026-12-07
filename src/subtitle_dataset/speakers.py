@@ -32,16 +32,27 @@ def curated_annotation(label: Label | None, labels: dict[str, dict]) -> bool:
 
 
 def resolve_speaker_labels(markers: Sequence[str], labels: dict[str, dict], *, include_annotations: bool = False) -> list[str]:
-    """Resolve assigned labels only through reviewed mappings, never by spelling."""
+    """Return every reviewed canonical identity; unresolved labels stay separate."""
     names = []
     for marker in markers:
         for key in speaker_label_keys(marker):
             reviewed = labels.get(key)
             if (not reviewed or reviewed["type"] not in ({"speaker", "group", "annotation"} if include_annotations else {"speaker", "group"})
                     or not reviewed["speakers"]):
-                return []
+                continue
             names.extend(reviewed["speakers"])
     return list(dict.fromkeys(names))
+
+
+def unresolved_speaker_labels(markers: Sequence[str], labels: dict[str, dict]) -> list[str]:
+    """Keep unknown identities available for display without declaring them canonical."""
+    return list(dict.fromkeys(key for marker in markers for key in speaker_label_keys(marker)
+                             if labels.get(key, {}).get("type") != "annotation"
+                             and not labels.get(key, {}).get("speakers")))
+
+
+def speaker_is_resolved(row: dict) -> bool:
+    return bool(row["speakers"]) and not row.get("unresolved_speaker_labels")
 
 
 def canonical_speakers(label: Label | None, labels: dict[str, dict]) -> list[str]:
@@ -301,6 +312,9 @@ def speaker_decisions(
                 "line_id": line.id, "speakers": names, "speaker_labels": markers,
                 "source": "label_registry" if names else "unresolved",
             }
+            pending = unresolved_speaker_labels(markers, speaker_labels) if row is not None or (line.label and line.label.type != "annotation") else []
+            if pending:
+                decision["unresolved_speaker_labels"] = pending
             if line.label and line.label.channel is not None:
                 decision["channel"] = line.label.channel
             if line.id in resolved_overrides:

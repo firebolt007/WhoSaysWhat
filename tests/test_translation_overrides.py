@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from subtitle_dataset.cli import parse_args, run
-from subtitle_dataset.export import web_lines
+from subtitle_dataset.export import reading_items, web_lines
 from subtitle_dataset.identities import EntryRegistry
 from subtitle_dataset.io import read_jsonl, write_json
 from subtitle_dataset.models import Cue, Line, Track
@@ -74,9 +74,9 @@ class TranslationOverrideTests(unittest.TestCase):
         self.assertTrue(all(row["translations"]["zh"]["shared_with"] == [] for row in rows))
         self.assertEqual([None, "manual", "manual"], [row["translations"]["zh"].get("method") for row in rows])
 
-    def test_one_correction_claims_cue_without_leaving_duplicate_automatic_translation(self):
+    def test_one_correction_preserves_other_lines_complete_automatic_translation(self):
         rows = self.rows(self.apply(self.rules(((self.b, [self.z[1]]),))))
-        self.assertEqual([[key] for key in self.z], [row["translations"]["zh"]["cue_ids"] for row in rows])
+        self.assertEqual([self.z[:1], self.z[1:2], self.z[1:]], [row["translations"]["zh"]["cue_ids"] for row in rows])
 
     def test_identical_manual_cue_lists_intentionally_share_one_assignment(self):
         fixed = self.apply(self.rules(((self.b, self.z[1:]), (self.c, self.z[1:]))))
@@ -87,18 +87,76 @@ class TranslationOverrideTests(unittest.TestCase):
         self.assertEqual([self.c], rows[1]["translations"]["zh"]["shared_with"])
         self.assertEqual([self.b], rows[2]["translations"]["zh"]["shared_with"])
 
-    def test_partially_overlapping_manual_lists_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "must be identical"):
-            self.apply(self.rules(((self.b, self.z[:2]), (self.c, self.z[1:]))))
+    def test_partial_overlaps_preserve_each_lines_explicit_target_list(self):
+        fixed = self.apply(self.rules(((self.b, self.z[:2]), (self.c, self.z[1:]))))
+        self.assertEqual([self.z[:1],self.z[:2],self.z[1:]], [row["translations"]["zh"]["cue_ids"] for row in self.rows(fixed)])
+        self.assertEqual(len(fixed["links"][0]["target"]),len(set(fixed["links"][0]["target"])))
 
-    def test_unmatched_leftovers_are_preserved_without_inventing_translations(self):
+    def test_shared_bindings_keep_automatic_lines_and_unused_targets_stay_explicit(self):
         fixed = self.apply(self.rules(((self.c, self.z[:1]),)))
         rows = self.rows(fixed)
-        self.assertEqual([{}, {}], [row["translations"] for row in rows[:2]])
-        self.assertEqual(self.z[:1], rows[2]["translations"]["zh"]["cue_ids"])
+        self.assertEqual([self.z[:1]]*3, [row["translations"]["zh"]["cue_ids"] for row in rows])
+        self.assertEqual([None,None,"manual"], [row["translations"]["zh"].get("method") for row in rows])
+        self.assertEqual([[],self.z[1:]], [fixed["links"][0]["line_assignments"][-1]["reference"],fixed["links"][0]["line_assignments"][-1]["target"]])
         assignments = fixed["links"][0]["line_assignments"]
         self.assertEqual(self.spoken, {key for a in assignments for key in a["reference"]})
         self.assertEqual(set(self.z), {key for a in assignments for key in a["target"]})
+
+    def test_redirecting_an_existing_owner_keeps_the_other_shared_lines(self):
+        fixed = self.apply(self.rules(((self.c,self.z[:1]),(self.b,self.z[1:2]))))
+        rows=self.rows(fixed)
+        self.assertEqual([self.z[:1],self.z[1:2],self.z[:1]], [row["translations"]["zh"]["cue_ids"] for row in rows])
+        self.assertEqual([self.c], rows[0]["translations"]["zh"]["shared_with"])
+        self.assertEqual([self.a], rows[2]["translations"]["zh"]["shared_with"])
+
+    def test_manual_and_automatic_owners_share_one_reading_item_for_same_speaker(self):
+        self.artifact["links"][1]["target"] = self.z[1:2]
+        self.artifact["links"][1]["line_assignments"][0]["target"] = self.z[1:2]
+        self.artifact["links"].append({"id":"unused", "reference":[], "target":self.z[2:],
+                                      "status":"target_only", "cost":0, "confidence":0, "line_assignments":[]})
+        self.decisions[1]["speakers"] = self.decisions[2]["speakers"] = ["桂"]
+        fixed=self.apply(self.rules(((self.b,self.z[1:2]),)))
+        rows=self.rows(fixed)
+        for i,row in enumerate(rows,1):row["uuid"]=uid(i)
+        self.assertEqual([self.z[1:2]]*2,[row["translations"]["zh"]["cue_ids"] for row in rows[1:]])
+        self.assertEqual(["manual",None],[row["translations"]["zh"].get("method") for row in rows[1:]])
+        items=reading_items(rows,[self.a,self.b,self.c])
+        self.assertIn({"kind":"dialogue","members":[uid(2),uid(3)]},items)
+        rows[2]["speakers"]=["高杉"]
+        self.assertFalse(any(len(item["members"])>1 for item in reading_items(rows,[self.a,self.b,self.c])))
+
+    def test_empty_override_clears_one_shared_line_and_preserves_every_other_binding(self):
+        rows=self.rows(self.apply(self.rules(((self.b,[]),))))
+        self.assertEqual(self.z[:1],rows[0]["translations"]["zh"]["cue_ids"])
+        self.assertEqual({},rows[1]["translations"])
+        self.assertEqual(self.z[1:],rows[2]["translations"]["zh"]["cue_ids"])
+        self.assertEqual("line",rows[0]["translations"]["zh"]["scope"])
+        self.assertEqual([],rows[0]["translations"]["zh"]["shared_with"])
+
+    def test_clearing_all_lines_retains_unassigned_chinese_evidence(self):
+        fixed=self.apply(self.rules(((self.a,[]),(self.b,[]),(self.c,[]))))
+        self.assertEqual([{}, {}, {}],[r["translations"] for r in self.rows(fixed)])
+        self.assertEqual(set(self.z),{key for link in fixed["links"] for row in link["line_assignments"] for key in row["target"]})
+
+    def test_clearing_an_already_unmatched_line_keeps_a_reference_only_link(self):
+        self.artifact["links"][0].update(target=[],status="reference_only",line_assignments=[])
+        self.artifact["links"].append({"id":"unused","reference":[],"target":self.z[:1],"status":"target_only", "line_assignments":[]})
+        fixed=self.apply(self.rules(((self.b,[]),)))
+        self.assertEqual("reference_only",fixed["links"][0]["status"])
+        self.assertEqual([],fixed["links"][0]["line_assignments"])
+        self.assertEqual([],fixed["manual_overrides"][self.b]["ch_cue_ids"])
+        self.assertEqual([{},{}],[r["translations"] for r in self.rows(fixed)[:2]])
+
+    def test_empty_list_resolves_episode_from_uuid_but_blank_ids_are_invalid(self):
+        path=self.root/"clear.json"
+        write_json(path,{"schema_version":1,"overrides":[{"uuid":uid(2),"ch_cue_ids":[]}]})
+        self.assertEqual({9:self.rules(((self.b,[]),))},load_translation_overrides(path,self.records,{9}))
+        self.assertEqual({},load_translation_overrides(path,self.records,{10}))
+        with self.assertRaisesRegex(ValueError,"unknown UUID"):
+            load_translation_overrides(path,{}, {9})
+        write_json(path,{"schema_version":1,"overrides":[{"uuid":uid(2),"ch_cue_ids":[""]}]})
+        with self.assertRaisesRegex(ValueError,r"or \[\] to clear"):
+            load_translation_overrides(path,self.records,{9})
 
     def test_unknown_non_dialogue_and_filtered_targets_fail(self):
         for rules in (self.rules(((self.b, ["E0009:zh-fansub:999999"]),)),
@@ -166,10 +224,27 @@ class TranslationOverrideTests(unittest.TestCase):
              patch("subtitle_dataset.pipeline.synchronize_target", side_effect=synchronize), redirect_stdout(io.StringIO()):
             self.assertEqual(0, run(args("off")))
             original = rows();calibration = json.loads((output / "episodes/0009/align/ja-cc__zh-fansub.json").read_text())["timing"]
+            # A new claim preserves the previous owner's full (partially overlapping) list.
+            write_json(path, {"schema_version":1,"overrides":[{"uuid":original[1]["uuid"],"ch_cue_ids":self.z[1:2]}]})
+            self.assertEqual(0,run(args("on")))
+            self.assertEqual([self.z[:1],self.z[1:2],self.z[1:]], [r["translations"]["zh"]["cue_ids"] for r in rows()])
+            # Exact automatic/manual lists normalize into one shared assignment.
+            write_json(path, {"schema_version":1,"overrides":[{"uuid":original[2]["uuid"],"ch_cue_ids":self.z[:1]}]})
+            self.assertEqual(0,run(args("on")))
+            self.assertEqual([self.z[:1]]*3, [r["translations"]["zh"]["cue_ids"] for r in rows()])
             write_json(path, {"schema_version": 1, "overrides": [
                 {"uuid": original[1]["uuid"], "ch_cue_ids": [self.z[1]]},
                 {"uuid": original[2]["uuid"], "ch_cue_ids": [self.z[2]]},
             ]})
+            self.assertEqual(0,run(args("on")))
+            write_json(path,{"schema_version":1,"overrides":[{"uuid":original[1]["uuid"],"ch_cue_ids":[]}]})
+            self.assertEqual(0,run(args("on")))
+            cleared=rows()
+            self.assertEqual({},cleared[1]["translations"])
+            self.assertEqual(original[2]["translations"]["zh"]["cue_ids"],cleared[2]["translations"]["zh"]["cue_ids"])
+            write_json(path,{"schema_version":1,"overrides":[
+                {"uuid":original[1]["uuid"],"ch_cue_ids":[self.z[1]]},
+                {"uuid":original[2]["uuid"],"ch_cue_ids":[self.z[2]]}]})
             self.assertEqual(0, run(args("on")))
             fixed = rows()
             self.assertEqual([[key] for key in self.z], [r["translations"]["zh"]["cue_ids"] for r in fixed])
@@ -192,3 +267,11 @@ class TranslationOverrideTests(unittest.TestCase):
             self.assertEqual(original, rows())
             self.assertEqual(1, len(calls))
             self.assertEqual([r["uuid"] for r in original], [r["uuid"] for r in fixed])
+            # Clearing an already unmatched cue also validates, without another ALASS call.
+            with ja.open("a",encoding="utf-8") as stream:
+                stream.write("\n3\n00:00:30,000 --> 00:00:31,000\n未訳\n")
+            self.assertEqual(0,run(args("off")))
+            unmatched=rows()[-1];self.assertEqual({},unmatched["translations"])
+            write_json(path,{"schema_version":1,"overrides":[{"uuid":unmatched["uuid"],"ch_cue_ids":[]}]})
+            self.assertEqual(0,run(args("on")))
+            self.assertEqual(unmatched,rows()[-1]);self.assertEqual(2,len(calls))

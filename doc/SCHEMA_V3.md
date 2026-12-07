@@ -242,7 +242,7 @@ data/views/web/
   frontend/episodes/0009/reading.json # reading/1; all entries as ordered UUID-based items
   character_index.jsonl            # canonical name -> episode/line UUID references
   characters.json                  # canonical names, confirmed counts and episode lists
-  speaker_index.json               # unified text options from canonical and source names
+  speaker_index.json               # enabled canonical perspective options
   speaker_review.jsonl             # unresolved speaker references
   alignment_review.jsonl           # alignment links below 0.5 confidence
 ```
@@ -480,10 +480,12 @@ After editing, run `python3 scripts/subtitle_dataset.py update --speaker_labels 
 `export` alone uses saved decisions and does not apply new curation.
 Only reviewed names enter
 exported `speakers` arrays; missing/unreviewed labels remain unresolved.
-For joint markers, every member must have a reviewed nonempty canonical mapping
-before the line receives its complete speaker list. Repeated canonical names
-are deduplicated. A joint line remains one exported entry with one UUID; the
-character index contains one reference to that same entry per canonical speaker.
+Each member of a joint marker resolves independently. Known canonical names
+remain in `speakers` even when another member is unresolved. Unknown members
+are stored in optional `unresolved_speaker_labels`; reviewed annotations never
+become speaker fallbacks. Repeated names are deduplicated. A joint line remains
+one entry with one UUID. A speaker list is fully resolved only when it has
+canonical names and no unresolved labels; partial lists stay in speaker review.
 Line-specific overrides take precedence for dialogue; their values are assigned
 labels resolved through the same reviewed dictionary.
 A reviewed `annotation` reclassifies inline entries as annotations. For a joint
@@ -511,18 +513,28 @@ lines while still appearing in the catalog. A shared line counts once for each
 named character; episode counts count distinct confirmed episodes. The web
 manifest exposes this path as `exports.character_catalog`.
 
-Each web line contains both `speakers` (confirmed canonical names) and
-`speaker_labels` (original source names split from its own inline marker).
+Each web line contains `speakers` (confirmed canonical members), `speaker_labels`
+(effective assigned labels), and `display_speakers` (canonical names followed by
+unresolved label fallbacks, deduplicated). Optional `unresolved_speaker_labels`
+identifies incomplete assignments. Source tracks preserve the original markers.
 An unmarked line has `speaker_labels: []` unless a recognized standalone header
 immediately supplies its label within the same cue. That relationship is recorded
-as `header_line_id` in the canonical Japanese track. There is no cross-cue inheritance. Overrides only
-change canonical assignments; the original labels remain available.
+as `header_line_id` in the canonical Japanese track. There is no cross-cue inheritance.
+An override changes assigned labels; their reviewed mappings determine canonical
+members and unresolved fallbacks.
 
 `speaker_index.json` contains a sorted `options` array of
 `{text, line_count, episodes}` and a total `count`. Its text options are the
-union of canonical names and original source labels. A selection matches a
-line if its text occurs in either array. A match counts once per UUID even
-when both arrays contain the same text. This index stores metadata and file
+enabled canonical names from `curation/characters.json` (`website: "on"`,
+including the default). Unregistered markers and website-off characters never
+become perspective options, even though their names remain in dialogue.
+`character_index.jsonl` indexes these selectable display identities with UUID
+references. Matching uses display names, so an unmapped marker with exactly
+the same text as an enabled canonical name is included without declaring the
+marker canonical; canonical truth stays in each line's `speakers`.
+The frontend uses `speaker_index.json` for its selector, counts and episode
+navigation, while `characters.json` remains the canonical character catalog.
+A selection counts a line once per display name and UUID. This index stores metadata and file
 locations through episode numbers, not duplicate dialogue text.
 
 `speakers.json` contains one decision per nonempty dialogue speech line:
@@ -647,10 +659,12 @@ unknown-speaker dialogue remains dialogue. UI styling is not stored here.
 Entries sort by `start_ms`; original source order breaks timestamp ties.
 Only consecutive entries in both this timeline and original source order can
 combine. Consecutive annotations can form one item. Dialogue can combine only
-with the same single resolved speaker and the same shared translation
-assignment for every target language. Different, unresolved or multiple
-speakers, individual translations and different shared-assignment subsets do
-not combine. An intervening annotation or omitted song prevents a dialogue
+with the same nonempty complete display-speaker set and the same shared
+translation assignment for every target language. Member order does not change
+that identity set. Canonical and unresolved names use the same text-based
+reading rule: raw `桂` can group with canonical `桂`, while `桂・银时` cannot
+group with solo `桂`. Unknown lines with no assigned identity, individual
+translations and different shared-assignment subsets stay separate. An intervening annotation or omitted song prevents a dialogue
 merge. Each member retains its original timestamp and identity in the line data.
 
 `frontend/manifest.json` uses schema `frontend/2` and lists each episode's
@@ -676,8 +690,9 @@ When a cue contains several speakers, each line retains that enclosing cue's
 interval; the pipeline does not fabricate more precise per-speaker timestamps.
 Each alignment link stores `line_assignments`: groups of Japanese line IDs
 (`reference`), Chinese cue IDs (`target`), and a `method`. Unmatched links have
-an empty list. Assignments cover every nonempty reference line and every target
-cue in the link exactly once. They reference existing content without splitting
+an empty list. Assignments cover every nonempty reference line exactly once and every target
+cue at least once. A Chinese cue can be referenced by multiple assignments
+when their target lists overlap; each list contains distinct cue IDs. They reference existing content without splitting
 Chinese text or duplicating raw subtitles.
 
 One Japanese line receives the component's Chinese cues (`direct`). Multiple
@@ -735,20 +750,43 @@ Keep the same speaker and Chinese review options when rebuilding an episode:
 python3 scripts/subtitle_dataset.py build --episode 16 --ch_annotation_labels curation/ch_annotation_labels_gpt.json
 ```
 
+An empty `ch_cue_ids: []` explicitly leaves that Japanese entry untranslated.
+For example:
+
+```json
+{"uuid":"602e838f-d1e8-4fa7-a4fc-ca07e26fbcb7","ch_cue_ids":[]}
+```
+
+This removes only that line's translation; other lines keep their assignments.
+Omitting the UUID from the file preserves automatic matching instead. `[""]`
+is invalid because an empty string is not a cue ID. For empty lists, the loader
+gets the episode from the UUID registry; the UUID must already be registered.
+The saved manual rule remains auditable even if the line was already unmatched.
+Cleared lines keep their text, speaker, UUID, and timestamps, export with
+`translations: {}`, and remain separate reading entries. A later update/export
+preserves the saved clearing; removing the rule or building with manual timing
+off restores automatic matching.
+
 Targets must be selected Chinese dialogue cues in the same episode. A Chinese
 parenthetical caption classified as annotation must first be reviewed as `text`
 in the Chinese label file if it should serve as a translation. Unknown UUIDs,
 duplicate rules, changed Japanese text, and filtered target cues are rejected.
 
-Manual assignments replace the specified Japanese line's old translation and
-remove their claimed Chinese cues from other automatic assignments. Identical
-explicit cue lists may intentionally be shared by multiple UUIDs. Partially
-overlapping lists are rejected; specify the same whole list for intentional
-sharing. This does not merge Japanese entries or change speaker grouping.
+Manual assignments replace only the specified Japanese line's old translation.
+Other Japanese lines retain their complete automatic assignments, including any
+Chinese cues also referenced by the correction. To move B elsewhere, add an
+explicit override for B; assigning a cue to A never silently removes it from B.
+Identical complete target lists normalize into one shared assignment, whether
+its members are automatic, manual, or both. Partially overlapping lists are
+allowed and remain separate. Chinese cue objects are still stored once in their
+track and belong to one parent alignment group. Source Japanese entries and
+speaker grouping rules are unchanged.
 
 Affected canonical alignment groups are reconnected, with `manual_overrides`
 recording the resolved UUID, source text, and Chinese IDs. Their assignments
-have `method: manual`; unmatched leftovers have an empty `reference` or `target`
+have `method: manual` when an explicit correction helped form the assignment;
+only explicitly overridden lines receive `method: manual` in web translations.
+Unmatched leftovers have an empty `reference` or `target`
 side and remain explicit evidence. A regrouped link has `cost: null` because it
 was not chosen by the automatic DP scorer. Its `confidence` remains a timing
 agreement score, not a probability that the manual decision is correct.
@@ -810,9 +848,35 @@ Character episode collection uses the same canonical lookup for override labels.
 Update logs include effective-label and translation-assignment changes.
 
 Each entry in `curation/characters.json` accepts `website: "on"` or `"off"`;
-missing values default to `"on"`. Character refresh preserves this manual flag.
+new entries and missing values default to `"on"`. Character refresh preserves this manual flag.
 Off removes the character from exported `characters.json` and
 `character_index.jsonl`. Episode lines, reading context, source-label search and
 review data stay complete. This is a selection setting, not a content-removal
 rule. Website changes require only `export`; invalid values fail before web
 files are written. No frontend code needs to interpret the flag.
+
+## Canonical-first display and partial speaker resolution
+
+For `speaker_labels: ["桂", "银时"]`, where only 桂 is reviewed, decisions
+retain `speakers: ["桂"]` and `unresolved_speaker_labels: ["银时"]`. Web export
+adds `display_speakers: ["桂", "银时"]`. Later reviewing 银时 changes the
+canonical/display names without changing the source UUID. Annotations always
+have no display speakers. Complete-resolution counts and speaker review include
+partial assignments as unresolved; known members remain available in the
+canonical character catalog and per-character episode evidence.
+
+Reading grouping uses the entire display set, adjacency in source and time
+order, and the same shared translation. It does not declare unresolved labels
+canonical. The stricter equal-count timing fallback continues to require fully
+resolved canonical identities, so a partially resolved joint line cannot be
+mistaken for one confirmed speaker.
+
+The frontend retains display identities even when a canonical name is excluded
+from website selection: the context still shows its name. Website visibility
+is checked separately when choosing focused speakers. Episode bars omit zero
+counts. Unresolved marker fallbacks remain available for dialogue display and
+grouping, but only enabled canonical registry names are selectable perspectives.
+
+Run `update --all` once after this change to refresh decisions and assignments
+on saved calibration and republish the web view. `export` alone does not apply
+new speaker-resolution semantics to previously saved decisions.

@@ -195,7 +195,8 @@ def refine_alignment(artifact: dict, reference: Track, target: Track, decisions:
     if artifact.get("manual_overrides"):
         synchronized = tuple(targets[cue.id] for cue in sorted(target.cues, key=lambda cue: (cue.start_ms, cue.end_ms, cue.id)) if cue.id in corrected)
         links = alignment_links(eligible_reference(reference), synchronized, config)
-    identities = {row["line_id"]: row["speakers"] for row in decisions if row["source"] != "annotation"}
+    identities = {row["line_id"]: row["speakers"] if not row.get("unresolved_speaker_labels") else []
+                  for row in decisions if row["source"] != "annotation"}
     refined = [{**link, "line_assignments": assign_translation_lines(
         tuple(references[key] for key in link["reference"]), tuple(targets[key] for key in link["target"]),
         speakers=identities, overlap_tolerance_ms=config.ordered_overlap_tolerance_ms)} for link in links]

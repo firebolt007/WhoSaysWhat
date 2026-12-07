@@ -29,14 +29,19 @@ def load_translation_overrides(path: Path, records: dict[int, list[dict]], episo
         if uid in seen:
             raise ValueError(f"{path}: duplicate UUID {uid}")
         seen.add(uid)
-        if (not isinstance(targets, list) or not targets
+        if (not isinstance(targets, list)
                 or any(not isinstance(key, str) or re.fullmatch(r"E[0-9]{4}:zh-fansub:[0-9]{6}", key) is None for key in targets)
-                or len(set(targets)) != len(targets) or len({key[:5] for key in targets}) != 1):
-            raise ValueError(f"{path}: {uid}: expected distinct Chinese cues in one episode")
-        episode = int(targets[0][1:5])
+                or len(set(targets)) != len(targets) or len({key[:5] for key in targets}) > 1):
+            raise ValueError(f"{path}: {uid}: expected distinct Chinese cues in one episode, or [] to clear")
+        binding = bindings.get(uid)
+        if targets:
+            episode = int(targets[0][1:5])
+        elif binding is not None:
+            episode = int(binding["line_id"][1:5])
+        else:
+            raise ValueError(f"{path}: {uid}: cannot clear translation for an unknown UUID")
         if episode not in episodes:
             continue
-        binding = bindings.get(uid)
         if binding is None or not binding["line_id"].startswith(f"E{episode:04d}:"):
             raise ValueError(f"{path}: {uid}: UUID is unknown or belongs to a different episode")
         result.setdefault(episode, {})[binding["line_id"]] = {
@@ -48,7 +53,6 @@ def load_translation_overrides(path: Path, records: dict[int, list[dict]], episo
 def validate_translation_overrides(overrides: dict, reference: Track, target: Track,
                                    selected_ids: set[str], spoken_ids: set[str]) -> None:
     lines = {line.id: line for cue in reference.cues for line in cue.lines}
-    owners = {}
     for key, row in sorted(overrides.items()):
         if key not in spoken_ids or key not in lines:
             raise ValueError(f"translation override refers to a non-dialogue or unknown line: {key}")
@@ -56,23 +60,21 @@ def validate_translation_overrides(overrides: dict, reference: Track, target: Tr
         if row["expected_text"] != lines[key].text:
             raise ValueError(f"{key}: translation override Japanese text changed")
         targets = row["ch_cue_ids"]
-        if not targets or not set(targets) <= selected_ids:
+        if not isinstance(targets, list) or len(set(targets)) != len(targets) or not set(targets) <= selected_ids:
             raise ValueError(f"{key}: overridden Chinese cue is not selected dialogue; review ch_annotation_labels")
         for cue_id in targets:
             if cue_id[:5] != key[:5] or cue_id.split(":")[1] != target.id:
                 raise ValueError(f"{key}: overridden Chinese cue belongs to a different episode or track")
-            previous = owners.setdefault(cue_id, tuple(targets))
-            if previous != tuple(targets):
-                raise ValueError("overlapping manual cue lists must be identical to share a translation")
 
 
 def apply_translation_overrides(artifact: dict, reference: Track, target: Track,
                                 overrides: dict, spoken_ids: set[str]) -> dict:
-    """Reconnect affected groups; each Chinese cue has one assignment owner.
+    """Replace only the named Japanese lines; preserve all other bindings.
 
-    Equal explicit cue lists share a translation intentionally. Claimed cues and
-    overridden Japanese lines leave their old automatic assignments. Unmatched
-    leftovers stay explicit rather than disappearing from canonical evidence.
+    An empty target list explicitly clears a line.
+    Chinese cue references can be reused. Identical target lists share one
+    assignment; partial overlaps keep separate assignments. Source cue objects
+    and calibrated times remain intact, including unmatched leftovers.
     """
     if not overrides:
         return artifact
@@ -84,6 +86,7 @@ def apply_translation_overrides(artifact: dict, reference: Track, target: Track,
     reference_cues = {cue.id: cue for cue in reference.cues}
     target_cues = {cue.id: cue for cue in target.cues}
     line_cues = {line.id: cue.id for cue in reference.cues for line in cue.lines}
+    positions = {line.id: i for i, line in enumerate(line for cue in reference.cues for line in cue.lines)}
     ref_owner = {cue_id: i for i, link in enumerate(links) for cue_id in link["reference"]}
     target_owner = {cue_id: i for i, link in enumerate(links) for cue_id in link["target"]}
     parent = list(range(len(links)))
@@ -113,8 +116,9 @@ def apply_translation_overrides(artifact: dict, reference: Track, target: Track,
             continue
         refs = [key for i in indices for key in links[i]["reference"]]
         targets = [key for i in indices for key in links[i]["target"]]
-        claimed = {key for row in rules.values() for key in row["ch_cue_ids"]}
-        assignments = []
+        # Keep every untouched Japanese line's complete automatic translation.
+        # An explicit override replaces only that line's old target list.
+        groups = defaultdict(lambda: {"reference": [], "methods": []})
         for i in indices:
             link = links[i]
             original = link["line_assignments"]
@@ -122,23 +126,32 @@ def apply_translation_overrides(artifact: dict, reference: Track, target: Track,
                 original = [{"reference": [line.id for key in link["reference"] for line in reference_cues[key].lines if line.text],
                              "target": link["target"], "method": "manual"}]
             for assignment in original:
-                remaining_refs = [key for key in assignment["reference"] if key not in rules]
-                remaining_targets = [key for key in assignment["target"] if key not in claimed]
-                if not remaining_refs and not remaining_targets:
-                    continue
-                method = ("manual" if not remaining_refs or not remaining_targets else
-                          "shared" if len(remaining_refs) > 1 else
-                          "direct" if assignment["method"] == "shared" else assignment["method"])
-                assignments.append({"reference": remaining_refs, "target": remaining_targets, "method": method})
-        shared = defaultdict(list)
+                remaining = [key for key in assignment["reference"] if key not in rules]
+                if remaining:
+                    group = groups[tuple(assignment["target"])]
+                    group["reference"].extend(remaining)
+                    group["methods"].append(assignment["method"])
         for key, row in sorted(rules.items()):
-            shared[tuple(row["ch_cue_ids"])].append(key)
-        assignments.extend({"reference": keys, "target": list(cues), "method": "manual"}
-                           for cues, keys in shared.items())
+            group = groups[tuple(row["ch_cue_ids"])]
+            group["reference"].append(key)
+            group["methods"].append("manual")
+        assignments = []
+        for cues, group in groups.items():
+            keys = sorted(group["reference"], key=positions.__getitem__)
+            methods = group["methods"]
+            method = ("manual" if "manual" in methods or not cues else
+                      "shared" if len(keys) > 1 else
+                      "direct" if methods[0] == "shared" else methods[0])
+            assignments.append({"reference": keys, "target": list(cues), "method": method})
+        assignments.sort(key=lambda row: positions[row["reference"][0]])
+        used = {key for row in assignments for key in row["target"]}
+        unused = [key for key in targets if key not in used]
+        if unused:
+            assignments.append({"reference": [], "target": unused, "method": "manual"})
         corrected = artifact["timing"]["corrected_times"]
         calibrated = tuple(replace(target_cues[key], start_ms=corrected[key][0], end_ms=corrected[key][1]) for key in targets)
         confidence = alignment_confidence(Alignment(tuple(reference_cues[key] for key in refs), calibrated, 0.0))
         result.append({"id": "A-" + digest([refs, targets])[:24], "reference": refs, "target": targets,
-                       "status": "aligned", "confidence": confidence, "cost": None,
-                       "line_assignments": assignments})
+                       "status": "aligned" if targets else "reference_only", "confidence": confidence, "cost": None,
+                       "line_assignments": assignments if targets else []})
     return {**artifact, "links": result, "manual_overrides": dict(sorted(overrides.items()))}

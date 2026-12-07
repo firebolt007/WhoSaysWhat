@@ -1,0 +1,94 @@
+"""Offline format/packaging checks. Run with a Python environment containing Pillow."""
+import importlib.util
+import base64
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+try:
+    import PIL  # noqa: F401
+except ImportError:
+    raise unittest.SkipTest("PNGTuber conversion tests require Pillow; see doc/PNGTUBER.md")
+
+ROOT = Path(__file__).resolve().parents[1]
+CONVERTER_DIR = ROOT / "live2d-widget/pngtuber"
+sys.path.insert(0, str(CONVERTER_DIR))
+spec = importlib.util.spec_from_file_location("pngtuber_convert", CONVERTER_DIR / "convert.py")
+converter = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(converter)
+
+
+class LayeredConversionTests(unittest.TestCase):
+    def test_plus_external_image_is_read_from_input_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'input'
+            (source / 'art').mkdir(parents=True)
+            layer = json.loads((ROOT / 'tests/fixtures/pngtuber/layered-demo.save').read_text())['0']
+            (source / 'art/body.png').write_bytes(base64.b64decode(layer.pop('imageData')))
+            layer['path'] = 'art/body.png'
+            model = source / 'external.save'
+            model.write_text(json.dumps({'0': layer}))
+            result = converter.convert(model, root / 'output')
+            self.assertEqual(result['layers'], 1)
+            self.assertEqual(result['unique_images'], 1)
+
+    def test_raw_remix_preserves_layers_states_and_motion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "model"
+            report = converter.convert(ROOT / "tests/fixtures/pngtuber/layered-demo.pngRemix", output)
+            model = json.loads((output / "model.json").read_text())
+            metadata = json.loads((output / model["pngtuber"]["layered_metadata"]).read_text())
+            self.assertEqual(report["layers"], 7)
+            self.assertLess(report["bytes"], 40_000)
+            self.assertEqual(metadata["emotion_mappings"]["happy"]["state_index"], 1)
+            self.assertTrue(any(layer["state"].get("xAmp") for layer in metadata["layers"]))
+            cheeks = next(layer for layer in metadata["layers"] if layer["name"] == "cheeks")
+            self.assertFalse(cheeks["states"][0]["visible"])
+            self.assertTrue(cheeks["states"][1]["visible"])
+            self.assertTrue(all((output / layer["image"]).exists() for layer in metadata["layers"]))
+            self.assertFalse((output / "idle.png").exists())
+            self.assertFalse((output / "source.pngRemix").exists())
+            self.assertFalse(metadata["runtime_features"]["mesh_deformation"])
+
+    def test_plus_and_duplicate_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "duplicate.save"
+            data = json.loads((ROOT / "tests/fixtures/pngtuber/layered-demo.save").read_text())
+            data["7"] = {**data["0"], "identification": "duplicate"}
+            source.write_text(json.dumps(data))
+            report = converter.convert(source, root / "output")
+            self.assertEqual(report["source_format"], "pngtuber_plus_save")
+            self.assertEqual(report["layers"], 8)
+            self.assertEqual(report["unique_images"], 7)
+            model = json.loads((root / "output/model.json").read_text())
+            metadata = json.loads((root / "output" / model["pngtuber"]["layered_metadata"]).read_text())
+            body = next(layer for layer in metadata["layers"] if layer["identification"] == "body")
+            head = next(layer for layer in metadata["layers"] if layer["identification"] == "head")
+            self.assertEqual(body["local_position"], [150.0, 235.0])
+            self.assertGreater(body["y"], head["y"])
+            self.assertNotIn("happy", metadata["emotion_mappings"])
+
+    def test_existing_output_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            sentinel = output / "keep.txt"
+            sentinel.write_text("keep")
+            with self.assertRaisesRegex(ValueError, "empty"):
+                converter.convert(ROOT / "tests/fixtures/pngtuber/layered-demo.pngRemix", output)
+            self.assertEqual(sentinel.read_text(), "keep")
+
+    def test_invalid_format_creates_no_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "broken.pngRemix"
+            source.write_bytes(b"not a Godot Variant")
+            with self.assertRaises(ValueError):
+                converter.convert(source, Path(tmp) / "output")
+            self.assertFalse((Path(tmp) / "output").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

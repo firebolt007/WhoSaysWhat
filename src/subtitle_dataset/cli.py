@@ -20,7 +20,7 @@ from .io import append_jsonl, artifacts_intact, code_digest, digest, envelope, f
 from .models import Track
 from .pipeline import REFERENCE, TARGET, build_episode, load_track, refine_alignment, split_combined_track
 from .rules import load_manual_rules
-from .speakers import include_override_labels, save_speaker_labels, collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, scan_speaker_headers, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
+from .speakers import speaker_is_resolved, include_override_labels, save_speaker_labels, collect_speaker_labels, load_overrides, load_speaker_labels, refresh_characters, scan_speaker_headers, speaker_decisions, speaker_label_keys, speaker_label_progress, subtitle_utterances
 from .timing import alass_identity
 from .translation_overrides import apply_translation_overrides, load_translation_overrides
 from .validate import validate
@@ -151,8 +151,8 @@ def build_episode_files(job: tuple) -> tuple[dict, bool]:
     counts = {
         "reference_cues": len(reference.cues), "target_cues": len(target.cues),
         "spoken_lines": len(speech),
-        "resolved_speaker_lines": sum(bool(row["speakers"]) for row in speech),
-        "unresolved_speaker_lines": sum(not row["speakers"] for row in speech),
+        "resolved_speaker_lines": sum(speaker_is_resolved(row) for row in speech),
+        "unresolved_speaker_lines": sum(not speaker_is_resolved(row) for row in speech),
         **dict(Counter(link["status"] for link in links)),
         "low_confidence_alignments": sum(link["status"] == "aligned" and link["confidence"] < .5 for link in links),
     }
@@ -179,7 +179,8 @@ def _group_overrides(overrides: dict[str, dict], expected_episodes: set[int]) ->
 
 def _speaker_state(decision: dict) -> dict:
     state = {"speakers": decision["speakers"], "source": decision["source"],
-             "speaker_labels": decision.get("speaker_labels", [])}
+             "speaker_labels": decision.get("speaker_labels", []),
+             "unresolved_speaker_labels": decision.get("unresolved_speaker_labels", [])}
     review = decision.get("review", {})
     state.update({key: review[key] for key in ("confidence", "method") if key in review})
     return state
@@ -282,8 +283,8 @@ def update_dataset(args, changes: list[dict]) -> int:
             updated = {**entry, "input_fingerprint": fingerprint, "inputs": inputs, "artifacts": artifacts,
                        "counts": {**{k: v for k, v in entry["counts"].items() if k not in {"aligned", "reference_only", "target_only", "low_confidence_alignments"}},
                                   **alignment_counts, "spoken_lines": len(speech),
-                                  "resolved_speaker_lines": sum(bool(row["speakers"]) for row in speech),
-                                  "unresolved_speaker_lines": sum(not row["speakers"] for row in speech)}}
+                                  "resolved_speaker_lines": sum(speaker_is_resolved(row) for row in speech),
+                                  "unresolved_speaker_lines": sum(not speaker_is_resolved(row) for row in speech)}}
             write_json(root / "episode.json", updated)
             print(f"episode {entry['episode']}: speakers updated", flush=True)
         saved_overrides = {key: row for key, row in overrides.items() if int(key[1:5]) in built}

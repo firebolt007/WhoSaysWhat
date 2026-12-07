@@ -47,7 +47,8 @@ class SpeakerRegistryTests(unittest.TestCase):
         ))
         labels = {"銀時": {"type": "speaker", "speakers": ["坂田銀時"]}}
         unresolved = speaker_decisions(track, {}, labels)
-        self.assertEqual([], unresolved[0]["speakers"])
+        self.assertEqual(["坂田銀時"], unresolved[0]["speakers"])
+        self.assertEqual(["月詠"], unresolved[0]["unresolved_speaker_labels"])
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             with EntryRegistry(root / "ids") as registry:
@@ -60,7 +61,8 @@ class SpeakerRegistryTests(unittest.TestCase):
             self.assertEqual(first[0]["uuid"], exported[0]["uuid"])
             write_jsonl(root / "episodes/0009/lines.jsonl", exported)
             self.assertEqual(["銀時", "月詠"], exported[0]["speaker_labels"])
-            counts = rebuild_indexes(root / "dataset", root, [{"episode": 9}], {"characters": []})
+            counts = rebuild_indexes(root / "dataset", root, [{"episode": 9}], {"characters": [
+                {"name": name, "episodes": [9]} for name in ("坂田銀時", "月詠")]})
             self.assertEqual((1, 2), (counts["public_entries"], counts["character_references"]))
             refs = [json.loads(row) for row in (root / "character_index.jsonl").read_text().splitlines()]
             self.assertEqual({exported[0]["uuid"]}, {row["uuid"] for row in refs})
@@ -143,11 +145,13 @@ class SpeakerRegistryTests(unittest.TestCase):
                 write_jsonl(output / f"episodes/{episode:04d}/lines.jsonl", [
                     {"uuid": str(uuid4()), "id": f"{episode}:{index}", "cue_id": f"cue:{index}",
                      "track_id": "ja-cc", "kind": "dialogue", "episode": episode, "start_ms": index, "end_ms": index + 1,
-                     "speakers": names, "speaker_labels": ["志村妙"] if index == 2 else []}
+                     "speakers": names, "speaker_labels": ["志村妙"] if index == 2 else [],
+                     **({"unresolved_speaker_labels": ["志村妙"]} if index == 2 else {})}
                     for index, names in enumerate(names_by_line)
                 ])
             counts = rebuild_indexes(output / "dataset", output, entries, {"characters": [
-                {"name": "坂本", "episodes": [9]},
+                {"name": "坂本", "website": "on", "episodes": [9]},
+                {"name": "坂田銀時", "episodes": []}, {"name": "志村妙", "episodes": []},
             ]})
             catalog = json.loads((output / "characters.json").read_text())
             self.assertEqual({"count": 3, "characters": [

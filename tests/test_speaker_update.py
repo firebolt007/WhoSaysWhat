@@ -252,6 +252,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual([["桂小太郎"], ["高杉"]], [unit["speakers"] for unit in utterances])
         catalog = {row["name"]: row for row in json.loads(self.characters.read_text())["characters"]}
         self.assertEqual([9, 10], catalog["高杉"]["episodes"])
+        self.assertEqual("on", catalog["桂小太郎"]["website"])
         self.assertEqual([9, 10], catalog["坂本"]["episodes"])
         self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata", "website": "on"}, catalog["外部"])
         self.assertNotIn(override["line_id"], {row["line_id"] for row in read_jsonl(self.web / "speaker_review.jsonl")})
@@ -498,9 +499,9 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual("update", record["operation"])
         self.assertEqual(0, datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00")).utcoffset().total_seconds())
         self.assertEqual([{"line_id": key,
-            "before": {"speakers": [], "source": "unresolved", "speaker_labels": [],
+            "before": {"speakers": [], "source": "unresolved", "speaker_labels": [], "unresolved_speaker_labels": [],
                        "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}}},
-            "after": {"speakers": ["桂"], "source": "override", "speaker_labels": ["桂"],
+            "after": {"speakers": ["桂"], "source": "override", "speaker_labels": ["桂"], "unresolved_speaker_labels": [],
                       "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}},
                       "confidence": "medium", "method": "llm_consensus"}}], record["changes"])
         self.update("--episode", "9")
@@ -521,7 +522,7 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.update("--episode", "9")
         records = read_jsonl(self.history)
         self.assertEqual(5, len(records))
-        self.assertEqual({"speakers": [], "source": "unresolved", "speaker_labels": [],
+        self.assertEqual({"speakers": [], "source": "unresolved", "speaker_labels": [], "unresolved_speaker_labels": [],
                           "translations": {"zh-fansub": {"cue_ids": ["E0009:zh-fansub:000001"], "method": "shared"}}},
                          records[4]["changes"][0]["after"])
         validate(self.output, self.web, self.ids)

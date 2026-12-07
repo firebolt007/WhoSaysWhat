@@ -95,9 +95,11 @@ class SpeakerWorkflowTests(unittest.TestCase):
     def test_website_off_filters_catalog_and_index_only_and_rejects_bad_values(self):
         write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['B(alias)']}]);self.command('update')
         before={p:p.read_bytes() for p in self.output.rglob('*.json')};rows=self.rows()
+        reading=(self.web/'frontend/episodes/0009/reading.json').read_bytes()
         chars=json.loads(self.characters.read_text());chars['characters'][0]['website']='off';write_json(self.characters,chars)
         self.command('export')
         self.assertEqual(before,{p:p.read_bytes() for p in before});self.assertEqual(rows,self.rows())
+        self.assertEqual(reading,(self.web/'frontend/episodes/0009/reading.json').read_bytes())
         self.assertEqual(['Bob'],[r['name'] for r in json.loads((self.web/'characters.json').read_text())['characters']])
         self.assertEqual({'Bob'},{r['character'] for r in read_jsonl(self.web/'character_index.jsonl')})
         self.command('update');self.assertEqual('off',json.loads(self.characters.read_text())['characters'][0]['website'])
@@ -136,6 +138,28 @@ class SpeakerWorkflowTests(unittest.TestCase):
         with EntryRegistry(self.ids) as registry:export_web_dataset(self.output,self.web,registry,json.loads(self.characters.read_text()))
         with self.assertRaisesRegex(ValueError,'ordered pairing requires different resolved speakers'):
             validate(self.output,self.web,self.ids)
+
+    def test_selector_only_includes_enabled_registry_names_but_dialogue_keeps_markers(self):
+        write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['A','银时']}]);self.command('update')
+        row=self.rows()[1]
+        self.assertEqual(['Alice'],row['speakers'])
+        self.assertEqual(['银时'],row['unresolved_speaker_labels'])
+        self.assertEqual(['Alice','银时'],row['display_speakers'])
+        refs=read_jsonl(self.web/'character_index.jsonl')
+        self.assertEqual({'Alice'},{r['character'] for r in refs if r['line_id']==self.b})
+        options=json.loads((self.web/'speaker_index.json').read_text())['options']
+        self.assertEqual({'Alice'},{r['text'] for r in options})
+        self.assertIn(self.b,{r['line_id'] for r in read_jsonl(self.web/'speaker_review.jsonl')})
+        chars=json.loads(self.characters.read_text());next(r for r in chars['characters'] if r['name']=='Alice')['website']='off';write_json(self.characters,chars)
+        self.command('export')
+        self.assertEqual([],[r['text'] for r in json.loads((self.web/'speaker_index.json').read_text())['options']])
+        self.assertEqual(['Alice','银时'],self.rows()[1]['display_speakers'])
+
+    def test_canonical_and_unreviewed_same_text_group_without_promoting_identity(self):
+        write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['Alice']}]);self.command('update')
+        rows=self.rows();self.assertEqual([],rows[1]['speakers']);self.assertEqual(['Alice'],rows[1]['display_speakers'])
+        view=json.loads((self.web/'frontend/episodes/0009/reading.json').read_text())
+        self.assertEqual([{'kind':'dialogue','members':[r['uuid'] for r in rows]}],view['items'])
 
     def test_override_collection_preserves_reviews_and_counts_each_line_once(self):
         labels={'桂':{'label':'桂','type':'speaker','speakers':['桂'],'occurrences':{'inline':2,'standalone':3}}}

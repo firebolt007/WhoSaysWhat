@@ -8,7 +8,7 @@ from .conventions import clean_srt_text
 from .identities import EntryRegistry, canonical_uuid
 from .io import digest, file_digest, load_saved_dataset, read_jsonl, write_json, write_jsonl
 from .models import Track
-from .speakers import character_website, speaker_label_keys
+from .speakers import character_website, speaker_is_resolved, speaker_label_keys
 
 
 def header_bindings(reference: Track) -> dict[str, str]:
@@ -44,6 +44,13 @@ def source_rows(reference: Track) -> list[dict]:
     return rows
 
 
+def display_speakers(row: dict) -> list[str]:
+    """Canonical names first, then unresolved labels; annotations have no speaker."""
+    if row.get("kind") == "annotation" or row.get("source") == "annotation":
+        return []
+    return list(dict.fromkeys([*row["speakers"], *row.get("unresolved_speaker_labels", [])]))
+
+
 def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignments: list[dict], decisions: list[dict]) -> list[dict]:
     decisions_by_line = {row["line_id"]: row for row in decisions}
     annotations = {row["line_id"] for row in decisions if row["source"] == "annotation"}
@@ -66,7 +73,7 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
                         "alignment_id": link["id"], "confidence": link["confidence"],
                         "scope": "line" if len(shared_lines) == 1 else "alignment_group",
                         "shared_with": [item for item in shared_lines if item != line_id],
-                        **({"method": "manual"} if assignment.get("method") == "manual" else {}),
+                        **({"method": "manual"} if line_id in artifact.get("manual_overrides", {}) else {}),
                     }
     rows = []
     for row in source_rows(reference):
@@ -76,6 +83,8 @@ def web_lines(episode: int, reference: Track, targets: tuple[Track, ...], alignm
         decision = decisions_by_line[row["id"]] if dialogue else {"speakers": [], "source": "annotation"}
         rows.append({
             **row, "episode": episode, "speaker_labels": decision.get("speaker_labels", row["speaker_labels"]), "speakers": decision["speakers"], "speaker_source": decision["source"],
+            "display_speakers": display_speakers(decision),
+            **({"unresolved_speaker_labels": decision["unresolved_speaker_labels"]} if decision.get("unresolved_speaker_labels") else {}),
             **({"channel": decision["channel"]} if "channel" in decision else {}),
             "translations": translations.get(row["id"], {}) if dialogue else {},
             "utterance_id": row["id"] + ":U" if dialogue else None,
@@ -114,10 +123,10 @@ def reading_items(rows: list[dict], source_order: list[str]) -> list[dict]:
         key = None
         if row["kind"] == "annotation":
             key = ("annotation",)
-        elif len(row["speakers"]) == 1 and row["translations"]:
+        elif display_speakers(row) and row["translations"]:
             translations = row["translations"]
             if all(tr["scope"] == "alignment_group" and tr["shared_with"] for tr in translations.values()):
-                key = ("dialogue", row["speakers"][0], tuple(
+                key = ("dialogue", tuple(sorted(display_speakers(row))), tuple(
                     (language, tr["alignment_id"], tr["track_id"], tuple(tr["cue_ids"]),
                      tuple(sorted([row["id"], *tr["shared_with"]])))
                     for language, tr in sorted(translations.items())
@@ -132,7 +141,7 @@ def reading_items(rows: list[dict], source_order: list[str]) -> list[dict]:
 
 
 def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters: dict) -> dict:
-    hidden = {row["name"] for row in characters["characters"] if character_website(row) == "off"}
+    enabled = {row["name"] for row in characters["characters"] if character_website(row) == "on"}
     character_refs, speaker_review, alignment_review = [], [], []
     seen_uuids, seen_lines = set(), set()
     entry_kinds = Counter()
@@ -151,17 +160,16 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
                 continue
             ref = {key: row[key] for key in ("uuid", "episode", "track_id", "cue_id", "start_ms", "end_ms")}
             ref["line_id"] = row["id"]
-            if not row["speakers"]:
+            if not speaker_is_resolved(row):
                 speaker_review.append(ref)
             for name in row["speakers"]:
-                if name in hidden:
-                    continue
-                character_refs.append({"character": name, **ref})
                 character_counts[name] += 1
                 character_episodes[name].add(episode)
-            # One dropdown option per text, and one match per line even if
-            # that text occurs in both source names and canonical assignments.
-            for name in set(row["speakers"]) | set(row["speaker_labels"]):
+            # Selection is limited to enabled canonical registry names; display stays complete.
+            for name in display_speakers(row):
+                if name not in enabled:
+                    continue
+                character_refs.append({"character": name, **ref})
                 name_counts[name] += 1
                 name_episodes[name].add(episode)
         root = dataset / "episodes" / f"{episode:04d}"
@@ -172,15 +180,16 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
                 **link} for link in artifact["links"] if link["status"] == "aligned" and link["confidence"] < .5)
     available = {entry["episode"] for entry in entries}
     presence = {row["name"]: sorted(set(row["episodes"]) & available) for row in characters["characters"]}
-    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) - hidden
+    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) & enabled
     write_json(output / "characters.json", {"count": len(names), "characters": [
         {"name": name, "line_count": character_counts[name],
          "episode_count": len(character_episodes[name]), "episodes": sorted(character_episodes[name]),
          "marker_episodes": presence.get(name, [])} for name in sorted(names)
     ]})
-    write_json(output / "speaker_index.json", {"count": len(name_counts), "options": [
+    option_names = sorted(set(name_counts) | names)
+    write_json(output / "speaker_index.json", {"count": len(option_names), "options": [
         {"text": name, "line_count": name_counts[name], "episodes": sorted(name_episodes[name])}
-        for name in sorted(name_counts)
+        for name in option_names
     ]})
     character_refs.sort(key=lambda row: (row["character"], row["episode"], row["start_ms"], row["line_id"]))
     write_jsonl(output / "character_index.jsonl", character_refs)
@@ -189,7 +198,7 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
     return {"public_entries": len(seen_uuids), "dialogue_entries": entry_kinds["dialogue"],
             "annotation_entries": entry_kinds["annotation"], "canonical_characters": len(names),
             "character_references": len(character_refs), "unresolved_lines": len(speaker_review),
-            "alignment_review": len(alignment_review), "speaker_options": len(name_counts)}
+            "alignment_review": len(alignment_review), "speaker_options": len(option_names)}
 
 
 def check_output(output: Path, web_output: Path, registry: EntryRegistry) -> None:

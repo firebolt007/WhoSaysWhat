@@ -81,7 +81,7 @@ class WebEntryTests(unittest.TestCase):
             with self.subTest(second_type=second_type):
                 self.assertEqual(expected, row["kind"])
                 self.assertEqual("コツコツ", row["text"])
-                self.assertEqual([], row["speakers"])
+                self.assertEqual(["桂"] if second_type == "speaker" else [], row["speakers"])
 
     def test_all_shared_members_reclassified_as_annotation_have_no_translation(self):
         from subtitle_dataset.models import Cue, Label, Line, Track
