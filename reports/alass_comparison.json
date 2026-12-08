@@ -1,0 +1,1221 @@
+{
+  "decision": "Use ALASS 2.0.0, target-to-reference direction, default split penalty and frame-rate detection; keep cue matching by dynamic programming. Remove custom timing and v2 compatibility code.",
+  "provenance": "Assistant bilingual text review of raw cues before method outputs; no audio/video or independent annotator validation. Purposive early/middle/end sample, not a random corpus-wide accuracy estimate.",
+  "baseline_code_sha256": "f733b75da07efdc183363d15eaf3bc34a18f70282c47384f40885e6743a8fb77",
+  "alass_version": "alass-cli 2.0.0",
+  "real_episode_totals": {
+    "custom_timing": {
+      "groups_checked": 59,
+      "exact_groups": 57,
+      "precision_on_checked_pairs": 0.9855072463768116,
+      "recall_on_checked_pairs": 0.9714285714285714,
+      "median_midpoint_difference_ms": 141,
+      "p95_midpoint_difference_ms": 485.5,
+      "over_1500ms": 1,
+      "sync_seconds": 0.17748554101854097,
+      "match_seconds": 10.443080875993473
+    },
+    "alass_target_to_reference": {
+      "groups_checked": 59,
+      "exact_groups": 58,
+      "precision_on_checked_pairs": 0.9857142857142858,
+      "recall_on_checked_pairs": 0.9857142857142858,
+      "median_midpoint_difference_ms": 100,
+      "p95_midpoint_difference_ms": 337,
+      "over_1500ms": 0,
+      "sync_seconds": 0.6049545829882845,
+      "match_seconds": 6.397677498986013
+    }
+  },
+  "per_episode": [
+    {
+      "episode": 9,
+      "custom_timing": {
+        "groups_checked": 9,
+        "exact_groups": 9,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 112,
+        "p95_midpoint_difference_ms": 278,
+        "over_1500ms": 0
+      },
+      "alass": {
+        "groups_checked": 9,
+        "exact_groups": 9,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 36,
+        "p95_midpoint_difference_ms": 130.5,
+        "over_1500ms": 0
+      }
+    },
+    {
+      "episode": 15,
+      "custom_timing": {
+        "groups_checked": 10,
+        "exact_groups": 10,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 105.25,
+        "p95_midpoint_difference_ms": 485.5,
+        "over_1500ms": 0
+      },
+      "alass": {
+        "groups_checked": 10,
+        "exact_groups": 10,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 98,
+        "p95_midpoint_difference_ms": 413.5,
+        "over_1500ms": 0
+      }
+    },
+    {
+      "episode": 157,
+      "custom_timing": {
+        "groups_checked": 10,
+        "exact_groups": 10,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 157.75,
+        "p95_midpoint_difference_ms": 380,
+        "over_1500ms": 0
+      },
+      "alass": {
+        "groups_checked": 10,
+        "exact_groups": 10,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 90.5,
+        "p95_midpoint_difference_ms": 234,
+        "over_1500ms": 0
+      }
+    },
+    {
+      "episode": 213,
+      "custom_timing": {
+        "groups_checked": 11,
+        "exact_groups": 11,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 142.5,
+        "p95_midpoint_difference_ms": 304,
+        "over_1500ms": 0
+      },
+      "alass": {
+        "groups_checked": 11,
+        "exact_groups": 11,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 99,
+        "p95_midpoint_difference_ms": 337,
+        "over_1500ms": 0
+      }
+    },
+    {
+      "episode": 266,
+      "custom_timing": {
+        "groups_checked": 9,
+        "exact_groups": 8,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 0.9090909090909091,
+        "median_midpoint_difference_ms": 141,
+        "p95_midpoint_difference_ms": 10113.5,
+        "over_1500ms": 1
+      },
+      "alass": {
+        "groups_checked": 9,
+        "exact_groups": 9,
+        "precision_on_checked_pairs": 1,
+        "recall_on_checked_pairs": 1,
+        "median_midpoint_difference_ms": 104.5,
+        "p95_midpoint_difference_ms": 219.5,
+        "over_1500ms": 0
+      }
+    },
+    {
+      "episode": 304,
+      "custom_timing": {
+        "groups_checked": 10,
+        "exact_groups": 9,
+        "precision_on_checked_pairs": 0.9285714285714286,
+        "recall_on_checked_pairs": 0.9285714285714286,
+        "median_midpoint_difference_ms": 186,
+        "p95_midpoint_difference_ms": 906.5,
+        "over_1500ms": 0
+      },
+      "alass": {
+        "groups_checked": 10,
+        "exact_groups": 9,
+        "precision_on_checked_pairs": 0.9285714285714286,
+        "recall_on_checked_pairs": 0.9285714285714286,
+        "median_midpoint_difference_ms": 124.5,
+        "p95_midpoint_difference_ms": 808.5,
+        "over_1500ms": 0
+      }
+    }
+  ],
+  "controlled_inputs": {
+    "source": "400 speech cues from Japanese episode 9; target timestamps are known mathematical transforms. Deleted-scene case retains 387 target cues.",
+    "original_direction_results": {
+      "constant_shift": {
+        "current": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.03415258400491439
+        },
+        "alass_default": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.12287875000038184
+        },
+        "alass_no_fps": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.06462250000913627
+        }
+      },
+      "fps_25_over_24": {
+        "current": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 1723.75,
+          "max_absolute_midpoint_error_ms": 35761,
+          "over_500ms": 328,
+          "correct_pairs": 189,
+          "extra_pairs": 209,
+          "missing_pairs": 211,
+          "sync_seconds": 0.0333646250073798
+        },
+        "alass_default": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0.5,
+          "max_absolute_midpoint_error_ms": 1,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.11444620900147129
+        },
+        "alass_no_fps": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 909,
+          "max_absolute_midpoint_error_ms": 4208.5,
+          "over_500ms": 281,
+          "correct_pairs": 289,
+          "extra_pairs": 129,
+          "missing_pairs": 111,
+          "sync_seconds": 0.07393258399679326
+        }
+      },
+      "insert_10_seconds_at_500s": {
+        "current": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 10000,
+          "over_500ms": 1,
+          "correct_pairs": 399,
+          "extra_pairs": 0,
+          "missing_pairs": 1,
+          "sync_seconds": 0.03477370899054222
+        },
+        "alass_default": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.11108041599800345
+        },
+        "alass_no_fps": {
+          "cues_with_known_times": 400,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 400,
+          "extra_pairs": 0,
+          "missing_pairs": 0,
+          "sync_seconds": 0.06638729199767113
+        }
+      },
+      "remove_scene_400_to_430s": {
+        "current": {
+          "cues_with_known_times": 387,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 0,
+          "over_500ms": 0,
+          "correct_pairs": 384,
+          "extra_pairs": 6,
+          "missing_pairs": 3,
+          "sync_seconds": 0.03276662500866223
+        },
+        "alass_default": {
+          "cues_with_known_times": 387,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 30000,
+          "over_500ms": 75,
+          "correct_pairs": 312,
+          "extra_pairs": 79,
+          "missing_pairs": 75,
+          "sync_seconds": 0.11778412498824764
+        },
+        "alass_no_fps": {
+          "cues_with_known_times": 387,
+          "median_absolute_midpoint_error_ms": 0,
+          "max_absolute_midpoint_error_ms": 30000,
+          "over_500ms": 75,
+          "correct_pairs": 312,
+          "extra_pairs": 79,
+          "missing_pairs": 75,
+          "sync_seconds": 0.0677009169885423
+        }
+      }
+    },
+    "target_to_reference_results": {
+      "constant_shift": {
+        "median_error_ms": 0,
+        "max_error_ms": 0,
+        "over_500ms": 0,
+        "sync_seconds": 0.13512479099154007
+      },
+      "fps_25_over_24": {
+        "median_error_ms": 0.5,
+        "max_error_ms": 1,
+        "over_500ms": 0,
+        "sync_seconds": 0.11765274999197572
+      },
+      "insert_10_seconds_at_500s": {
+        "median_error_ms": 0,
+        "max_error_ms": 0,
+        "over_500ms": 0,
+        "sync_seconds": 0.10680137500457931
+      },
+      "remove_scene_400_to_430s": {
+        "median_error_ms": 0,
+        "max_error_ms": 0,
+        "over_500ms": 0,
+        "sync_seconds": 0.10628087499935646
+      }
+    }
+  },
+  "exploratory_tuning_on_wrong_direction": {
+    "exact": {
+      "max_error_ms": 30000,
+      "over_500ms": 75,
+      "sync_seconds": 0.2686706660024356
+    },
+    "p1": {
+      "max_error_ms": 30697,
+      "over_500ms": 43,
+      "sync_seconds": 0.11541100000613369
+    },
+    "p3": {
+      "max_error_ms": 29988,
+      "over_500ms": 43,
+      "sync_seconds": 0.11291141599940602
+    },
+    "p10": {
+      "max_error_ms": 30000,
+      "over_500ms": 75,
+      "sync_seconds": 0.11274116698768921
+    },
+    "p20": {
+      "max_error_ms": 30000,
+      "over_500ms": 75,
+      "sync_seconds": 0.10672250000061467
+    }
+  },
+  "limitations": [
+    "Small purposive, assistant-reviewed sample; results are not corpus-wide accuracy.",
+    "Timing agreement cannot prove translation equivalence.",
+    "Both methods misassign the 高杉 fragment in episode 304 cue 181.",
+    "ALASS reference-to-target direction has a severe deleted-scene regression; the selected direction passed that control.",
+    "Recorded runtimes are single warm-machine runs, not a statistically controlled speed benchmark."
+  ],
+  "sources": {
+    "9": {
+      "reference_sha256": "f8ad8d7ae443c2af7d4e20c8e1f4328e8cabe2bd7f2fd50be2be27a9ca44cc90",
+      "target_sha256": "27d84b7e72ad68c0d855270558d21b6c3ab52bdd6d6f8af97b96221f0e38d129",
+      "reference_cues": 400,
+      "target_cues": 379
+    },
+    "15": {
+      "reference_sha256": "9b4700a776e77e272c02e91231a69f6dad844b5a1ebcef9ef49b8aa7b58d6ec9",
+      "target_sha256": "b0446c53a1eaa6e10c35acab2520737ebc449c5bfc2cf91bfa248745f99c5da0",
+      "reference_cues": 382,
+      "target_cues": 350
+    },
+    "157": {
+      "reference_sha256": "357f78f9303de63ebc97b426ee958d6700de72c1657e4b5d16361a1bc223da57",
+      "target_sha256": "c7cd872969e1c934026c3b8baaf45cf8d96de3b00fd2aec9101a6dd0f2dc6e98",
+      "reference_cues": 326,
+      "target_cues": 365
+    },
+    "213": {
+      "reference_sha256": "936936ae668cae692df2a03b43c7f2a56f82d51f41978da4343f44ee838796e4",
+      "target_sha256": "627cb166c02f12164db92493bfd3dc581ef90b38954ed97bbdd8f19d9619dd3f",
+      "reference_cues": 393,
+      "target_cues": 356
+    },
+    "266": {
+      "reference_sha256": "4586c4a73d9d240d82b6bd14df6075d5d263673421f099d582259ddbcad1d7a6",
+      "target_sha256": "dd78cee27e5ef6b6c8f1b78c514df1deeea3a16d4382ca18c5e85153f8f7a393",
+      "reference_cues": 355,
+      "target_cues": 280
+    },
+    "304": {
+      "reference_sha256": "6144722db82d99a3757813de733a78fa99d4ded3f35b463f394871893aebb723",
+      "target_sha256": "74afa3612bf36f5025339c171d5a2cdfcdf74a5d88928d5f693a742c772877c4",
+      "reference_cues": 356,
+      "target_cues": 289
+    }
+  },
+  "references": [
+    "https://github.com/kaegi/alass",
+    "https://formulae.brew.sh/formula/alass"
+  ],
+  "group_checks": [
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0001",
+        "E0009:ja-cc:0002"
+      ],
+      "target": [
+        "E0009:zh-fansub:000030"
+      ],
+      "custom_midpoint_difference_ms": 278,
+      "alass_midpoint_difference_ms": 102,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0004"
+      ],
+      "target": [
+        "E0009:zh-fansub:000032"
+      ],
+      "custom_midpoint_difference_ms": 67,
+      "alass_midpoint_difference_ms": 109,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0005"
+      ],
+      "target": [
+        "E0009:zh-fansub:000033"
+      ],
+      "custom_midpoint_difference_ms": 169.5,
+      "alass_midpoint_difference_ms": 6.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0207"
+      ],
+      "target": [
+        "E0009:zh-fansub:000233"
+      ],
+      "custom_midpoint_difference_ms": 112,
+      "alass_midpoint_difference_ms": 2,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0208"
+      ],
+      "target": [
+        "E0009:zh-fansub:000234"
+      ],
+      "custom_midpoint_difference_ms": 112,
+      "alass_midpoint_difference_ms": 2,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0209"
+      ],
+      "target": [
+        "E0009:zh-fansub:000235"
+      ],
+      "custom_midpoint_difference_ms": 74,
+      "alass_midpoint_difference_ms": 36,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0210"
+      ],
+      "target": [
+        "E0009:zh-fansub:000236"
+      ],
+      "custom_midpoint_difference_ms": 70,
+      "alass_midpoint_difference_ms": 40,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0412"
+      ],
+      "target": [
+        "E0009:zh-fansub:000407"
+      ],
+      "custom_midpoint_difference_ms": 175.5,
+      "alass_midpoint_difference_ms": 130.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 9,
+      "reference": [
+        "E0009:ja-cc:0413"
+      ],
+      "target": [
+        "E0009:zh-fansub:000408"
+      ],
+      "custom_midpoint_difference_ms": 74,
+      "alass_midpoint_difference_ms": 29,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0001"
+      ],
+      "target": [
+        "E0015:zh-fansub:000030"
+      ],
+      "custom_midpoint_difference_ms": 99.5,
+      "alass_midpoint_difference_ms": 107.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0002"
+      ],
+      "target": [
+        "E0015:zh-fansub:000031"
+      ],
+      "custom_midpoint_difference_ms": 96.5,
+      "alass_midpoint_difference_ms": 88.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0201"
+      ],
+      "target": [
+        "E0015:zh-fansub:000208"
+      ],
+      "custom_midpoint_difference_ms": 117,
+      "alass_midpoint_difference_ms": 130,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0202"
+      ],
+      "target": [
+        "E0015:zh-fansub:000209"
+      ],
+      "custom_midpoint_difference_ms": 159,
+      "alass_midpoint_difference_ms": 172,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0203"
+      ],
+      "target": [
+        "E0015:zh-fansub:000210"
+      ],
+      "custom_midpoint_difference_ms": 29,
+      "alass_midpoint_difference_ms": 42,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0204"
+      ],
+      "target": [
+        "E0015:zh-fansub:000211",
+        "E0015:zh-fansub:000212"
+      ],
+      "custom_midpoint_difference_ms": 62.5,
+      "alass_midpoint_difference_ms": 49.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0400"
+      ],
+      "target": [
+        "E0015:zh-fansub:000373"
+      ],
+      "custom_midpoint_difference_ms": 2,
+      "alass_midpoint_difference_ms": 74,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0401"
+      ],
+      "target": [
+        "E0015:zh-fansub:000374"
+      ],
+      "custom_midpoint_difference_ms": 111,
+      "alass_midpoint_difference_ms": 39,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0402"
+      ],
+      "target": [
+        "E0015:zh-fansub:000375"
+      ],
+      "custom_midpoint_difference_ms": 485.5,
+      "alass_midpoint_difference_ms": 413.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 15,
+      "reference": [
+        "E0015:ja-cc:0404"
+      ],
+      "target": [
+        "E0015:zh-fansub:000378"
+      ],
+      "custom_midpoint_difference_ms": 303,
+      "alass_midpoint_difference_ms": 231,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0023"
+      ],
+      "target": [
+        "E0157:zh-fansub:000167"
+      ],
+      "custom_midpoint_difference_ms": 290.5,
+      "alass_midpoint_difference_ms": 163.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0025"
+      ],
+      "target": [
+        "E0157:zh-fansub:000171",
+        "E0157:zh-fansub:000172"
+      ],
+      "custom_midpoint_difference_ms": 205,
+      "alass_midpoint_difference_ms": 78,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0026"
+      ],
+      "target": [
+        "E0157:zh-fansub:000173"
+      ],
+      "custom_midpoint_difference_ms": 60,
+      "alass_midpoint_difference_ms": 187,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0028"
+      ],
+      "target": [
+        "E0157:zh-fansub:000175"
+      ],
+      "custom_midpoint_difference_ms": 208,
+      "alass_midpoint_difference_ms": 81,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0030"
+      ],
+      "target": [
+        "E0157:zh-fansub:000177"
+      ],
+      "custom_midpoint_difference_ms": 146.5,
+      "alass_midpoint_difference_ms": 19.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0032"
+      ],
+      "target": [
+        "E0157:zh-fansub:000179"
+      ],
+      "custom_midpoint_difference_ms": 165.5,
+      "alass_midpoint_difference_ms": 38.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0220"
+      ],
+      "target": [
+        "E0157:zh-fansub:000341"
+      ],
+      "custom_midpoint_difference_ms": 18,
+      "alass_midpoint_difference_ms": 164,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0221"
+      ],
+      "target": [
+        "E0157:zh-fansub:000342"
+      ],
+      "custom_midpoint_difference_ms": 150,
+      "alass_midpoint_difference_ms": 4,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0379"
+      ],
+      "target": [
+        "E0157:zh-fansub:000518"
+      ],
+      "custom_midpoint_difference_ms": 380,
+      "alass_midpoint_difference_ms": 234,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 157,
+      "reference": [
+        "E0157:ja-cc:0380"
+      ],
+      "target": [
+        "E0157:zh-fansub:000519"
+      ],
+      "custom_midpoint_difference_ms": 46,
+      "alass_midpoint_difference_ms": 100,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0009"
+      ],
+      "target": [
+        "E0213:zh-fansub:000538"
+      ],
+      "custom_midpoint_difference_ms": 10.5,
+      "alass_midpoint_difference_ms": 43.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0010",
+        "E0213:ja-cc:0011"
+      ],
+      "target": [
+        "E0213:zh-fansub:000539"
+      ],
+      "custom_midpoint_difference_ms": 235,
+      "alass_midpoint_difference_ms": 268,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0012"
+      ],
+      "target": [
+        "E0213:zh-fansub:000540"
+      ],
+      "custom_midpoint_difference_ms": 271,
+      "alass_midpoint_difference_ms": 304,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0016"
+      ],
+      "target": [
+        "E0213:zh-fansub:000541",
+        "E0213:zh-fansub:000542"
+      ],
+      "custom_midpoint_difference_ms": 51,
+      "alass_midpoint_difference_ms": 84,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0017"
+      ],
+      "target": [
+        "E0213:zh-fansub:000543"
+      ],
+      "custom_midpoint_difference_ms": 304,
+      "alass_midpoint_difference_ms": 337,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0200"
+      ],
+      "target": [
+        "E0213:zh-fansub:000699"
+      ],
+      "custom_midpoint_difference_ms": 176,
+      "alass_midpoint_difference_ms": 107,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0201"
+      ],
+      "target": [
+        "E0213:zh-fansub:000700"
+      ],
+      "custom_midpoint_difference_ms": 142.5,
+      "alass_midpoint_difference_ms": 73.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0202"
+      ],
+      "target": [
+        "E0213:zh-fansub:000701"
+      ],
+      "custom_midpoint_difference_ms": 88,
+      "alass_midpoint_difference_ms": 19,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0203"
+      ],
+      "target": [
+        "E0213:zh-fansub:000702"
+      ],
+      "custom_midpoint_difference_ms": 158,
+      "alass_midpoint_difference_ms": 227,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0402"
+      ],
+      "target": [
+        "E0213:zh-fansub:000899"
+      ],
+      "custom_midpoint_difference_ms": 12,
+      "alass_midpoint_difference_ms": 99,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 213,
+      "reference": [
+        "E0213:ja-cc:0403"
+      ],
+      "target": [
+        "E0213:zh-fansub:000900"
+      ],
+      "custom_midpoint_difference_ms": 28,
+      "alass_midpoint_difference_ms": 59,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0001"
+      ],
+      "target": [
+        "E0266:zh-fansub:000383"
+      ],
+      "custom_midpoint_difference_ms": 37,
+      "alass_midpoint_difference_ms": 58,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0002"
+      ],
+      "target": [
+        "E0266:zh-fansub:000384"
+      ],
+      "custom_midpoint_difference_ms": 132.5,
+      "alass_midpoint_difference_ms": 37.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0004"
+      ],
+      "target": [
+        "E0266:zh-fansub:000385"
+      ],
+      "custom_midpoint_difference_ms": 10113.5,
+      "alass_midpoint_difference_ms": 196.5,
+      "custom_exact_group": false,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0006"
+      ],
+      "target": [
+        "E0266:zh-fansub:000386"
+      ],
+      "custom_midpoint_difference_ms": 236.5,
+      "alass_midpoint_difference_ms": 219.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0191"
+      ],
+      "target": [
+        "E0266:zh-fansub:000538"
+      ],
+      "custom_midpoint_difference_ms": 141,
+      "alass_midpoint_difference_ms": 70,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0192"
+      ],
+      "target": [
+        "E0266:zh-fansub:000539"
+      ],
+      "custom_midpoint_difference_ms": 50,
+      "alass_midpoint_difference_ms": 121,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0193",
+        "E0266:ja-cc:0194"
+      ],
+      "target": [
+        "E0266:zh-fansub:000540"
+      ],
+      "custom_midpoint_difference_ms": 47,
+      "alass_midpoint_difference_ms": 24,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0369"
+      ],
+      "target": [
+        "E0266:zh-fansub:000662"
+      ],
+      "custom_midpoint_difference_ms": 198.5,
+      "alass_midpoint_difference_ms": 127.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 266,
+      "reference": [
+        "E0266:ja-cc:0372"
+      ],
+      "target": [
+        "E0266:zh-fansub:000664",
+        "E0266:zh-fansub:000665"
+      ],
+      "custom_midpoint_difference_ms": 175.5,
+      "alass_midpoint_difference_ms": 104.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0001",
+        "E0304:ja-cc:0002"
+      ],
+      "target": [
+        "E0304:zh-fansub:000406"
+      ],
+      "custom_midpoint_difference_ms": 302.5,
+      "alass_midpoint_difference_ms": 173.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0003"
+      ],
+      "target": [
+        "E0304:zh-fansub:000407"
+      ],
+      "custom_midpoint_difference_ms": 262,
+      "alass_midpoint_difference_ms": 133,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0178"
+      ],
+      "target": [
+        "E0304:zh-fansub:000544"
+      ],
+      "custom_midpoint_difference_ms": 228,
+      "alass_midpoint_difference_ms": 116,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0179"
+      ],
+      "target": [
+        "E0304:zh-fansub:000545"
+      ],
+      "custom_midpoint_difference_ms": 28.5,
+      "alass_midpoint_difference_ms": 140.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0181"
+      ],
+      "target": [
+        "E0304:zh-fansub:000546",
+        "E0304:zh-fansub:000547"
+      ],
+      "custom_midpoint_difference_ms": 74,
+      "alass_midpoint_difference_ms": 38,
+      "custom_exact_group": false,
+      "alass_exact_group": false
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0182"
+      ],
+      "target": [
+        "E0304:zh-fansub:000548"
+      ],
+      "custom_midpoint_difference_ms": 248,
+      "alass_midpoint_difference_ms": 136,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0183"
+      ],
+      "target": [
+        "E0304:zh-fansub:000549"
+      ],
+      "custom_midpoint_difference_ms": 91,
+      "alass_midpoint_difference_ms": 21,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0358"
+      ],
+      "target": [
+        "E0304:zh-fansub:000695"
+      ],
+      "custom_midpoint_difference_ms": 11.5,
+      "alass_midpoint_difference_ms": 109.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0359",
+        "E0304:ja-cc:0360"
+      ],
+      "target": [
+        "E0304:zh-fansub:000696"
+      ],
+      "custom_midpoint_difference_ms": 144,
+      "alass_midpoint_difference_ms": 46,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    },
+    {
+      "episode": 304,
+      "reference": [
+        "E0304:ja-cc:0361",
+        "E0304:ja-cc:0362"
+      ],
+      "target": [
+        "E0304:zh-fansub:000697"
+      ],
+      "custom_midpoint_difference_ms": 906.5,
+      "alass_midpoint_difference_ms": 808.5,
+      "custom_exact_group": true,
+      "alass_exact_group": true
+    }
+  ],
+  "integrated_control_pair_checks": {
+    "constant_shift": {
+      "correct_pairs": 400,
+      "extra_pairs": 0,
+      "missing_pairs": 0,
+      "known_pairs": 400
+    },
+    "fps_25_over_24": {
+      "correct_pairs": 400,
+      "extra_pairs": 0,
+      "missing_pairs": 0,
+      "known_pairs": 400
+    },
+    "insert_10_seconds_at_500s": {
+      "correct_pairs": 400,
+      "extra_pairs": 0,
+      "missing_pairs": 0,
+      "known_pairs": 400
+    },
+    "remove_scene_400_to_430s": {
+      "correct_pairs": 387,
+      "extra_pairs": 0,
+      "missing_pairs": 0,
+      "known_pairs": 387
+    }
+  },
+  "integration_validation": {
+    "output": "/private/tmp/whosayswhat-alass-build-l31si0z9",
+    "validation": {
+      "aligned": 878,
+      "episodes": 3,
+      "spoken_lines": 1131,
+      "parse_issues": 0,
+      "character_references": 375,
+      "unresolved_lines": 766,
+      "alignment_review": 3
+    }
+  },
+  "verification": {
+    "unit_and_corpus_tests_passed": 15,
+    "canonical_dataset_regenerated": false,
+    "alass_identity": {
+      "name": "alass",
+      "version": "alass-cli 2.0.0",
+      "binary_sha256": "694ff384a4ec4545769e0e1085c57f6937efd675d75eb240732455361cad23d8"
+    },
+    "tests_command": "PYTHONPATH=src python3 -B -m unittest discover -s tests -v"
+  }
+}

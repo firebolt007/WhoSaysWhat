@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -10,6 +11,18 @@ export default defineConfig({
       'untitled-pixi-live2d-engine/import',
       'untitled-pixi-live2d-engine/pngtuber',
     ],
+=======
+import { defineConfig } from "vite";
+import { siteData } from "./app/site-data";
+
+export default defineConfig({
+  root: "app",
+  base: "./",
+  plugins: [siteData()],
+  build: {
+    outDir: "../dist",
+    emptyOutDir: true,
+>>>>>>> frontend
   },
   build: {
     outDir: '../dist',

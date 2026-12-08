@@ -1,0 +1,177 @@
+import type { Character, Collection, Emotion, ReaderData } from "./types";
+
+const KEY = "whosayswhat.reader.v1";
+export const defaultDisplay = () => ({ ja: true, zh: true, note: true });
+export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
+export function newCollection(name: string): Collection {
+  return {
+    id: newId("c"),
+    type: "user",
+    name,
+    lines: [],
+    notes: {},
+    emotions: {},
+    display: defaultDisplay(),
+  };
+}
+export function initialData(characters: Character[]): ReaderData {
+  const main =
+    [...characters].sort((a, b) => b.lineCount - a.lineCount)[0]?.id ?? "";
+  return {
+    version: 1,
+    collections: [
+      {
+        id: "orig",
+        type: "orig",
+        name: "原作台词",
+        notes: {},
+        emotions: {},
+        display: defaultDisplay(),
+      },
+      ...characters.map((c): Collection => ({
+        id: `pool_${c.id}`,
+        type: "pool",
+        character: c.id,
+        name: `${c.name}的台下台词`,
+        lines: [],
+        notes: {},
+        emotions: {},
+        display: defaultDisplay(),
+      })),
+    ],
+    customLines: [],
+    settings: { main, hidden: [] },
+    locations: {},
+  };
+}
+const emotions = new Set(["happy", "sad", "angry", "calm", "none"]);
+const sources = new Set(["original", "manga", "fan", "other"]);
+const forbiddenKeys = new Set(["__proto__", "constructor", "prototype"]);
+function safeRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).every((key) => !forbiddenKeys.has(key))
+  );
+}
+export function validateData(value: unknown): ReaderData {
+  if (
+    !safeRecord(value) ||
+    value.version !== 1 ||
+    !Array.isArray(value.collections) ||
+    !Array.isArray(value.customLines) ||
+    !safeRecord(value.settings) ||
+    typeof value.settings.main !== "string" ||
+    !Array.isArray(value.settings.hidden) ||
+    !value.settings.hidden.every((v) => typeof v === "string")
+  )
+    throw new Error("不是有效的台词集备份");
+  const ids = new Set<string>();
+  for (const c of value.collections) {
+    if (
+      !safeRecord(c) ||
+      typeof c.id !== "string" ||
+      ids.has(c.id) ||
+      typeof c.name !== "string" ||
+      !["orig", "pool", "user"].includes(String(c.type)) ||
+      !safeRecord(c.notes) ||
+      !safeRecord(c.emotions) ||
+      !safeRecord(c.display) ||
+      !Object.values(c.notes).every((v) => typeof v === "string") ||
+      !Object.values(c.emotions).every((v) => emotions.has(String(v))) ||
+      !Object.values(c.display).every((v) => typeof v === "boolean") ||
+      (c.type === "orig"
+        ? c.id !== "orig"
+        : !Array.isArray(c.lines) ||
+          !c.lines.every((v) => typeof v === "string")) ||
+      (c.type === "pool" && typeof c.character !== "string")
+    )
+      throw new Error("台词集格式无效");
+    ids.add(c.id);
+    c.display = { ...defaultDisplay(), ...c.display };
+  }
+  const customIds = new Set<string>();
+  for (const l of value.customLines) {
+    if (
+      !safeRecord(l) ||
+      typeof l.id !== "string" ||
+      !l.id.startsWith("U_") ||
+      customIds.has(l.id) ||
+      typeof l.ja !== "string" ||
+      typeof l.zh !== "string" ||
+      typeof l.speaker !== "string" ||
+      !sources.has(String(l.source))
+    )
+      throw new Error("自写台词格式无效");
+    customIds.add(l.id);
+  }
+  if (!value.collections.some((c) => c.type === "orig"))
+    throw new Error("缺少原作台词集");
+  value.locations ??= {};
+  if (
+    !safeRecord(value.locations) ||
+    !Object.values(value.locations).every(
+      (v) => Number.isInteger(v) && Number(v) > 0,
+    )
+  )
+    throw new Error("集数索引格式无效");
+  return value as unknown as ReaderData;
+}
+export function loadData(characters: Character[]): {
+  data: ReaderData;
+  warning?: string;
+} {
+  const defaults = initialData(characters);
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (!saved) return { data: defaults };
+    const data = validateData(JSON.parse(saved));
+    for (const pool of defaults.collections.filter((c) => c.type === "pool")) {
+      if (!data.collections.some((c) => c.id === pool.id))
+        data.collections.push(pool);
+    }
+    if (!characters.some((c) => c.id === data.settings.main))
+      data.settings.main = defaults.settings.main;
+    return { data };
+  } catch {
+    return {
+      data: defaults,
+      warning: "无法读取本地备份。原记录仍保留，请先导出或检查浏览器存储。",
+    };
+  }
+}
+export function saveData(data: ReaderData) {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+export function emotionFor(
+  data: ReaderData,
+  collection: Collection,
+  id: string,
+): Emotion {
+  return (
+    collection.emotions[id] ??
+    data.collections.find((c) => c.id === "orig")?.emotions[id] ??
+    "none"
+  );
+}
+export function noteFor(data: ReaderData, collection: Collection, id: string) {
+  return (
+    collection.notes[id] ??
+    data.collections.find((c) => c.id === "orig")?.notes[id] ??
+    ""
+  );
+}
+export function sortedWithCustomAnchors(
+  ids: string[],
+  order: (id: string) => number,
+) {
+  const blocks: { anchor: number; ids: string[] }[] = [{ anchor: -1, ids: [] }];
+  for (const id of ids) {
+    if (!id.startsWith("U_")) blocks.push({ anchor: order(id), ids: [id] });
+    else blocks[blocks.length - 1].ids.push(id);
+  }
+  return blocks
+    .sort((a, b) => a.anchor - b.anchor)
+    .flatMap((block) => block.ids);
+}

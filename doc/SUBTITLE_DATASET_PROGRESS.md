@@ -1,3 +1,6 @@
+> Historical progress record: commands below describe earlier dataset versions.
+> Current commands and stage interfaces are documented in [SCHEMA_V3.md](SCHEMA_V3.md).
+
 # Gintama Subtitle Dataset — Progress Summary
 
 ## Current schema: v3

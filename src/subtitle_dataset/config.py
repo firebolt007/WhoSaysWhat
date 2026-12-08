@@ -1,32 +1,27 @@
-"""Named parameters; defaults preserve the v2 timing algorithm."""
+"""Parameters for cue selection, ALASS synchronization, and cue matching."""
 
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
+class SelectionConfig:
+    rollback_ms: int = 300_000
+    minimum_kana_count: int = 20
+    minimum_kana_ratio: float = 0.08
+
+
+@dataclass(frozen=True)
 class TimingConfig:
-    global_search_radius_ms: int = 300_000
-    offset_bin_ms: int = 100
-    refinement_radius_ms: int = 700
-    minimum_refinements: int = 5
-    window_ms: int = 30_000
-    step_ms: int = 15_000
-    local_search_radius_ms: int = 30_000
-    minimum_window_cues: int = 2
-    candidate_mode_count: int = 20
-    local_onset_tolerance_ms: int = 600
-    local_onset_decay_ms: int = 400
-    duration_smoothing_ms: int = 300
-    support_tolerance_ms: int = 250
-    state_tolerance_ms: int = 1_500
-    global_state_distance_ms: int = 12_000
-    minimum_persistent_windows: int = 3
-    minimum_far_persistent_windows: int = 4
-    minimum_edge_windows: int = 2
-    minimum_cold_open_support: int = 2
+    executable: str = "alass-cli"
+    split_penalty: float = 7.0
+    interval_ms: int = 1
+    speed_optimization: float = 1.0
+    guess_fps: bool = True
+    timeout_seconds: int = 120
 
 
 @dataclass(frozen=True)
 class AlignmentConfig:
+    ordered_overlap_tolerance_ms: int = 250
     maximum_midpoint_difference_ms: int = 8_000
     minimum_group_coverage: float = 0.55
     minimum_member_coverage: float = 0.10
@@ -43,6 +38,7 @@ class AlignmentConfig:
     )
 
 
+DEFAULT_SELECTION_CONFIG = SelectionConfig()
 DEFAULT_TIMING_CONFIG = TimingConfig()
 DEFAULT_ALIGNMENT_CONFIG = AlignmentConfig()
 ALIGNMENT_REVIEW_CONFIDENCE = 0.5

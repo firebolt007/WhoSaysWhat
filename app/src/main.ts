@@ -1,157 +1,2647 @@
 import "./style.css";
-import type { Manifest, SubtitleLine } from "./types";
+import { Archive, plainJapanese, time } from "./data";
+import { button, element, highlighted, ruby } from "./dom";
+import { closeOverlay, notify, openModal, openPopover } from "./overlay";
+import {
+  defaultDisplay,
+  emotionFor,
+  initialData,
+  loadData,
+  newCollection,
+  newId,
+  noteFor,
+  saveData,
+  sortedWithCustomAnchors,
+  validateData,
+} from "./store";
+import { Live2DView } from "./companion";
+import {
+  collectionUnits,
+  dialogueSteps,
+  foldContext,
+  memberIds,
+} from "./reading";
+import { hasOverlay } from "./overlay";
+import type {
+  Collection,
+  Display,
+  Emotion,
+  Line,
+  ReaderData,
+  Source,
+  ReadingUnit,
+  DialogueStep,
+} from "./types";
 
-const DATA_ROOT = "./data";
-const PAGE_SIZE = 40;
-const state: {
-  manifest: Manifest | null;
-  lines: SubtitleLine[];
-  filtered: SubtitleLine[];
-  visible: number;
-  request: number;
-} = { manifest: null, lines: [], filtered: [], visible: PAGE_SIZE, request: 0 };
-
-function getElement<T extends HTMLElement = HTMLElement>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (!element) throw new Error(`Missing element: ${selector}`);
-  return element;
-}
-
-const elements = {
-  episodeSelect: getElement<HTMLSelectElement>("#episode-select"),
-  searchInput: getElement<HTMLInputElement>("#search-input"),
-  resolvedOnly: getElement<HTMLInputElement>("#resolved-only"),
-  lines: getElement("#lines"),
-  resultCount: getElement("#result-count"),
-  episodeSummary: getElement("#episode-summary"),
-  loadMore: getElement<HTMLButtonElement>("#load-more"),
+const emotions: { value: Emotion; label: string; icon: string }[] = [
+  { value: "happy", label: "开心", icon: "☺" },
+  { value: "sad", label: "难过", icon: "☹" },
+  { value: "angry", label: "生气", icon: "♨" },
+  { value: "calm", label: "平静", icon: "◡" },
+];
+const sources: Record<Source, string> = {
+  original: "原创",
+  manga: "漫画",
+  fan: "同人",
+  other: "其他",
 };
+const root = document.querySelector<HTMLElement>("#app")!;
+const nav = document.querySelector<HTMLElement>("#nav")!;
+const bar = document.querySelector<HTMLElement>("#action-bar")!;
 
-const formatNumber = new Intl.NumberFormat("en-US");
+class ReaderApp {
+  archive = new Archive();
+  data!: ReaderData;
+  page: "read" | "edit" = "read";
+  mode: "text" | "stage" = "text";
+  reading = "orig";
+  editing = "orig";
+  episode = 1;
+  episodeLines: Line[] = [];
+  shown: Line[] = [];
+  selected = new Set<string>();
+  lastSelected: string | null = null;
+  current = 0;
+  visible: number[] = [];
+  revealed = new Set<string>();
+  request = 0;
+  storageWritable = true;
+  private modelViews = new Map<string, Live2DView>();
+  private summoned = new Set<string>();
+  private slotFaces = new Map<string, HTMLElement>();
+  private lastOther: string | null = null;
+  private progress: HTMLElement | null = null;
+  private units: ReadingUnit[] = [];
+  private steps: DialogueStep[] = [];
+  private trailingAnnotations: Line[] = [];
+  private contextOpen = new Set<string>();
+  private contextReveals = new Map<string, () => void>();
 
-function formatTime(milliseconds: number) {
-  const totalSeconds = Math.floor(milliseconds / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
+  async init() {
+    await this.archive.init();
+    const saved = loadData(this.archive.characters);
+    this.data = saved.data;
+    if (saved.warning) {
+      this.storageWritable = false;
+      notify(saved.warning);
+    }
+    this.episode =
+      this.archive.character(this.data.settings.main)?.episodes[0] ??
+      this.archive.episodes[0].episode;
+    await this.readShare();
+    await this.refresh();
+    window.addEventListener("scroll", () => this.updateVisible(), {
+      passive: true,
+    });
+    window.addEventListener("resize", () => {
+      closeOverlay();
+      this.updateVisible();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        this.selected.clear();
+        this.renderSelection();
+      }
+    });
+    document
+      .querySelector<HTMLInputElement>("#import-file")!
+      .addEventListener("change", (event) => this.importFile(event));
+    this.renderCompanion();
+  }
+  collection(id = this.page === "read" ? this.reading : this.editing) {
+    return (
+      this.data.collections.find((c) => c.id === id) ?? this.data.collections[0]
+    );
+  }
+  persist() {
+    if (!this.storageWritable) {
+      notify("本地存储尚未恢复；请导出备份后再刷新。");
+      return;
+    }
+    try {
+      saveData(this.data);
+    } catch {
+      notify("浏览器未能保存，请导出备份以保留修改。");
+    }
+  }
+  remember(ids: string[]) {
+    for (const id of ids) {
+      const line = this.archive.lines.get(id);
+      if (line?.episode) this.data.locations[id] = line.episode;
+    }
+  }
+  line(id: string): Line {
+    const custom = this.data.customLines.find((l) => l.id === id);
+    if (custom)
+      return {
+        id,
+        ja: custom.ja,
+        zh: custom.zh,
+        speakers: [custom.speaker],
+        start: 0,
+        end: 0,
+        scene: "自写",
+        custom: true,
+        source: custom.source,
+      };
+    return (
+      this.archive.lines.get(id) ?? {
+        id,
+        ja: "这句台词已不存在",
+        zh: "",
+        speakers: [],
+        start: 0,
+        end: 0,
+        scene: "",
+        missing: true,
+      }
+    );
+  }
+  name(line: Line) {
+    return (
+      line.speakers
+        .map((id) => this.archive.character(id)?.name ?? "未标注")
+        .join("・") || "未标注"
+    );
+  }
+  color(line: Line) {
+    return this.archive.character(line.speakers[0])?.color ?? "#686966";
+  }
+  isMain(line: Line) {
+    return line.speakers.includes(this.data.settings.main);
+  }
+  displayLines(collection = this.collection()) {
+    if (collection.type !== "orig")
+      return (collection.lines ?? []).map((id) => this.line(id));
+    return this.episodeLines.filter((line) => line.kind !== "annotation");
+  }
+  readingUnits(): ReadingUnit[] {
+    if (this.collection().type === "orig")
+      return this.archive.reading.get(this.episode) ?? [];
+    return collectionUnits(
+      this.displayLines(),
+      [...this.archive.reading.values()].flat(),
+    );
+  }
+  focused(line: Line) {
+    return (
+      memberIds(line).some((id) => this.revealed.has(id)) ||
+      line.speakers.some(
+        (id) =>
+          id === this.data.settings.main ||
+          !this.data.settings.hidden.includes(id),
+      )
+    );
+  }
+  selectionIds() {
+    return this.shown.flatMap(memberIds).filter((id) => this.selected.has(id));
+  }
+  async refresh(focusId?: string) {
+    const request = ++this.request;
+    closeOverlay();
+    try {
+      const collection = this.collection();
+      if (collection.type === "orig")
+        this.episodeLines = await this.archive.load(this.episode);
+      else
+        await this.archive.resolve(collection.lines ?? [], this.data.locations);
+      if (request !== this.request) return;
+      this.render();
+      if (focusId) requestAnimationFrame(() => this.jump(focusId));
+    } catch (error) {
+      if (request !== this.request) return;
+      this.renderNav();
+      root.replaceChildren(element("p", "empty error", String(error)));
+      root.append(
+        button(
+          "重试",
+          () => {
+            void this.refresh();
+          },
+          "primary",
+        ),
+      );
+    }
+  }
+  renderNav() {
+    nav.replaceChildren();
+    const brand = element("a", "brand", "銀魂台詞");
+    brand.href = "#";
+    brand.onclick = (event) => {
+      event.preventDefault();
+      this.page = "read";
+      void this.refresh();
+    };
+    const read = button(
+      "阅读",
+      () => this.navigate("read"),
+      `nav-link ${this.page === "read" ? "active" : ""}`,
+    );
+    const edit = button(
+      `我的台词集 ${this.data.collections.length}`,
+      () => this.navigate("edit"),
+      `nav-link ${this.page === "edit" ? "active" : ""}`,
+    );
+    nav.append(
+      brand,
+      read,
+      edit,
+      element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
+    );
+  }
+  navigate(page: "read" | "edit") {
+    this.page = page;
+    this.selected.clear();
+    this.disposeModels();
+    window.scrollTo(0, 0);
+    void this.refresh();
+  }
+  render() {
+    this.disposeModels();
+    this.renderNav();
+    root.replaceChildren();
+    this.units = this.readingUnits();
+    const sequence = dialogueSteps(this.units);
+    this.steps = sequence.steps;
+    this.trailingAnnotations = sequence.trailing;
+    this.shown =
+      this.page === "read"
+        ? this.steps.map((step) => step.line)
+        : this.displayLines();
+    if (this.page === "read") this.renderReader();
+    else this.renderEditor();
+    this.renderSelection();
+    requestAnimationFrame(() => this.updateVisible());
+  }
+  avatar(line: Line, onClick: (event: MouseEvent) => void, editing = false) {
+    const avatar = button(
+      this.name(line).slice(0, 1),
+      onClick,
+      `avatar ${line.custom || line.speakerSource === "guess" ? "dashed" : ""}`,
+      `${this.name(line)}${editing ? "：修改表情" : "：逐句阅读"}`,
+    );
+    avatar.style.setProperty("--character", this.color(line));
+    if (editing) {
+      const emotion = emotionFor(this.data, this.collection(), line.id);
+      const inherited =
+        this.collection().type !== "orig" &&
+        !(line.id in this.collection().emotions);
+      const badge = element(
+        "span",
+        `emotion-badge ${emotion === "none" ? "unset" : ""}`,
+        emotions.find((e) => e.value === emotion)?.icon ?? "+",
+      );
+      badge.title = inherited && emotion !== "none" ? "继承自原作" : "表情";
+      avatar.append(badge);
+    }
+    return avatar;
+  }
+  collectionMenu(anchor: HTMLElement, editing: boolean) {
+    const menu = element("div", "collection-menu");
+    const current = editing ? this.editing : this.reading;
+    for (const [type, title] of [
+      ["orig", "原作"],
+      ["pool", "台下台词"],
+      ["user", "我的台词集"],
+    ]) {
+      menu.append(element("p", "menu-heading", title));
+      const collections = this.data.collections.filter(
+        (c) =>
+          c.type === type && (editing || c.type !== "pool" || c.lines?.length),
+      );
+      for (const c of collections) {
+        const count =
+          c.type === "orig"
+            ? this.archive.episodes.reduce(
+                (n, e) => n + e.counts.spoken_lines,
+                0,
+              )
+            : (c.lines?.length ?? 0);
+        const pick = button(
+          `${c.name}　${count}`,
+          () => {
+            if (editing) this.editing = c.id;
+            else this.reading = c.id;
+            this.current = 0;
+            this.selected.clear();
+            this.revealed.clear();
+            window.scrollTo(0, 0);
+            void this.refresh();
+          },
+          "menu-item",
+        );
+        pick.setAttribute("aria-current", String(c.id === current));
+        menu.append(pick);
+      }
+    }
+    if (editing)
+      menu.append(
+        button("＋ 新建台词集", () => this.createCollection(), "menu-item"),
+      );
+    openPopover(anchor, menu);
+  }
+  renderReader() {
+    const collection = this.collection();
+    const header = element("header", "reader-header");
+    const row = element("div", "reader-title-row");
+    const titleGroup = element("div", "title-group");
+    const title = button(
+      `${collection.name} ▾`,
+      () => this.collectionMenu(title, false),
+      "collection-title",
+    );
+    titleGroup.append(
+      title,
+      element(
+        "span",
+        "muted",
+        collection.type === "orig"
+          ? `第 ${this.episode} 集`
+          : `${this.shown.length} 条对话`,
+      ),
+    );
+    const tools = element("div", "reader-tools");
+    const people = button(
+      "",
+      () => this.peoplePanel(people),
+      "tool people-trigger",
+      "角色选择",
+    );
+    const active = this.archive.characters.filter(
+      (c) =>
+        c.id === this.data.settings.main ||
+        !this.data.settings.hidden.includes(c.id),
+    );
+    active.sort(
+      (a, b) =>
+        Number(b.id === this.data.settings.main) -
+        Number(a.id === this.data.settings.main),
+    );
+    for (const c of active.slice(0, 5)) {
+      const icon = element("span", "mini-avatar", c.name[0]);
+      icon.style.background = c.color;
+      people.append(icon);
+    }
+    people.append(`${active.length > 5 ? ` +${active.length - 5}` : ""} ▾`);
+    const search = button(
+      "⌕",
+      () => this.openSearch(),
+      "tool search-trigger",
+      "搜索台词",
+    );
+    const display = button(
+      "Aa",
+      () => this.displayPanel(display),
+      "tool",
+      "显示设置",
+    );
+    const switcher = element("div", "mode-switch");
+    const text = button("☰", () => this.setMode("text"), "tool", "文字模式");
+    const stage = button("▣", () => this.setMode("stage"), "tool", "逐句模式");
+    text.setAttribute("aria-pressed", String(this.mode === "text"));
+    stage.setAttribute("aria-pressed", String(this.mode === "stage"));
+    switcher.append(text, stage);
+    tools.append(people, search, display, switcher);
+    row.append(titleGroup, tools);
+    header.append(row);
+    this.progress = element("div", "progress");
+    header.append(this.progress);
+    root.append(header);
+    this.renderProgress();
+    if (this.mode === "stage") this.renderStage();
+    else this.renderText();
+  }
+  peoplePanel(anchor: HTMLElement) {
+    const content = element("div", "people-panel");
+    content.append(
+      element("h3", "", "主视角"),
+      element("p", "muted", "显示在左边"),
+    );
+    const main = element("div", "people-options");
+    for (const c of this.archive.characters) {
+      const pick = button(
+        c.name,
+        () => {
+          this.data.settings.main = c.id;
+          this.data.settings.hidden = this.data.settings.hidden.filter(
+            (id) => id !== c.id,
+          );
+          this.persist();
+          this.render();
+        },
+        "person",
+      );
+      pick.style.setProperty("--character", c.color);
+      pick.setAttribute(
+        "aria-pressed",
+        String(c.id === this.data.settings.main),
+      );
+      main.append(pick);
+    }
+    content.append(
+      main,
+      element("hr"),
+      element("h3", "", "对话角色"),
+      element("p", "muted", "展开显示，可多选；其他对话折叠保留"),
+    );
+    const others = element("div", "people-options");
+    for (const c of this.archive.characters.filter(
+      (c) => c.id !== this.data.settings.main,
+    )) {
+      const pick = button(
+        c.name,
+        () => {
+          const hidden = this.data.settings.hidden;
+          this.data.settings.hidden = hidden.includes(c.id)
+            ? hidden.filter((id) => id !== c.id)
+            : [...hidden, c.id];
+          this.persist();
+          this.render();
+        },
+        "person",
+      );
+      pick.style.setProperty("--character", c.color);
+      pick.setAttribute(
+        "aria-pressed",
+        String(!this.data.settings.hidden.includes(c.id)),
+      );
+      others.append(pick);
+    }
+    content.append(others);
+    openPopover(anchor, content);
+  }
+  displayPanel(anchor: HTMLElement) {
+    const content = element("div", "display-panel");
+    const collection = this.collection();
+    for (const [key, name] of [
+      ["ja", "原文"],
+      ["zh", "翻译"],
+      ["note", "备注"],
+    ] as const) {
+      const toggle = button(
+        name,
+        () => {
+          collection.display[key] = !collection.display[key];
+          toggle.setAttribute("aria-checked", String(collection.display[key]));
+          this.persist();
+          this.render();
+        },
+        "toggle-row",
+      );
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", String(collection.display[key]));
+      toggle.append(element("span", "switch"));
+      content.append(toggle);
+    }
+    openPopover(anchor, content);
+  }
+  renderProgress() {
+    if (!this.progress) return;
+    this.progress.replaceChildren();
+    const collection = this.collection();
+    if (collection.type === "orig") {
+      const episodeBar = element("div", "episode-bar");
+      episodeBar.setAttribute("aria-label", "按集数浏览");
+      const activeCharacters = this.archive.characters.filter(
+        (c) =>
+          c.id === this.data.settings.main ||
+          !this.data.settings.hidden.includes(c.id),
+      );
+      const maximum = Math.max(
+        1,
+        ...this.archive.episodes.map((ep) =>
+          activeCharacters.reduce(
+            (sum, c) =>
+              sum + (this.archive.counts.get(ep.episode)?.[c.id] ?? 0),
+            0,
+          ),
+        ),
+      );
+      for (const ep of this.archive.episodes) {
+        const counts = this.archive.counts.get(ep.episode) ?? {};
+        const pick = button(
+          "",
+          () => {
+            void this.setEpisode(ep.episode);
+          },
+          "episode-tick",
+          `第 ${ep.episode} 集`,
+        );
+        pick.dataset.episode = String(ep.episode);
+        pick.style.setProperty(
+          "--label-shift",
+          ep.episode >
+            this.archive.episodes[this.archive.episodes.length - 1].episode *
+              0.85
+            ? "-100%"
+            : "0%",
+        );
+        pick.setAttribute("aria-current", String(ep.episode === this.episode));
+        for (const c of activeCharacters) {
+          const part = element("span");
+          part.style.height = `${((counts[c.id] ?? 0) / maximum) * 46}px`;
+          part.style.background = c.color;
+          pick.append(part);
+        }
+        episodeBar.append(pick);
+      }
+      let dragging = false;
+      episodeBar.addEventListener("pointerdown", () => {
+        dragging = true;
+      });
+      episodeBar.addEventListener("pointerover", (event) => {
+        if (!dragging || event.buttons !== 1) return;
+        const target = (event.target as HTMLElement).closest<HTMLElement>(
+          "[data-episode]",
+        );
+        if (target) {
+          this.episode = Number(target.dataset.episode);
+          this.updateEpisodeLabel();
+        }
+      });
+      episodeBar.addEventListener("pointerup", () => {
+        if (dragging) {
+          dragging = false;
+          void this.setEpisode(this.episode);
+        }
+      });
+      this.progress.append(episodeBar);
+      const legend = element("div", "progress-legend");
+      const previous = button(
+        "上一集",
+        () => this.adjacentEpisode(-1),
+        "text-button",
+      );
+      const select = element("select", "episode-select");
+      select.setAttribute("aria-label", "跳到集数");
+      for (const ep of this.archive.episodes) {
+        const opt = element(
+          "option",
+          "",
+          `第 ${ep.episode} 集 · ${ep.netflix_episode}`,
+        );
+        opt.value = String(ep.episode);
+        opt.selected = ep.episode === this.episode;
+        select.append(opt);
+      }
+      select.onchange = () => {
+        void this.setEpisode(Number(select.value));
+      };
+      legend.append(
+        previous,
+        select,
+        element("span", "progress-caption", "柱高 = 所选角色的已标注台词量"),
+        button("下一集", () => this.adjacentEpisode(1), "text-button"),
+      );
+      this.progress.append(legend);
+    }
+    if (collection.type !== "orig" || this.mode === "stage") {
+      const lineBar = element("div", "line-bar");
+      lineBar.classList.toggle("dense", this.shown.length > 100);
+      for (const [index, line] of this.shown.entries()) {
+        const cell = button(
+          "",
+          () => this.jump(line.id),
+          "line-tick",
+          `第 ${index + 1} 条对话：${this.name(line)}`,
+        );
+        cell.style.background = this.color(line);
+        cell.dataset.index = String(index);
+        lineBar.append(cell);
+      }
+      this.progress.append(
+        lineBar,
+        element("div", "line-progress-label muted"),
+      );
+    }
+    this.updateProgress();
+  }
+  updateEpisodeLabel() {
+    document
+      .querySelectorAll<HTMLElement>(".episode-tick")
+      .forEach((tick) =>
+        tick.setAttribute(
+          "aria-current",
+          String(Number(tick.dataset.episode) === this.episode),
+        ),
+      );
+  }
+  updateProgress() {
+    this.progress
+      ?.querySelectorAll<HTMLElement>(".line-tick")
+      .forEach((cell) => {
+        const index = Number(cell.dataset.index);
+        cell.classList.toggle(
+          "current",
+          this.mode === "stage"
+            ? index === this.current
+            : this.visible.includes(index),
+        );
+        cell.classList.toggle(
+          "past",
+          this.mode === "stage" && index < this.current,
+        );
+      });
+    const label = this.progress?.querySelector(".line-progress-label");
+    if (label)
+      label.textContent =
+        this.mode === "stage"
+          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 条对话`
+          : `正在看第 ${this.visible.length ? this.visible[0] + 1 : 0}–${this.visible.length ? this.visible[this.visible.length - 1] + 1 : 0} 条对话 / 共 ${this.shown.length} 条对话`;
+  }
+  updateVisible() {
+    if (this.page !== "read" || this.mode !== "text") return;
+    const top =
+      document.querySelector(".reader-header")?.getBoundingClientRect()
+        .bottom ?? 0;
+    this.visible = [
+      ...document.querySelectorAll<HTMLElement>(".reading-line"),
+    ].flatMap((row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.top >= top && rect.top < innerHeight && rect.bottom > top
+        ? [Number(row.dataset.index)]
+        : [];
+    });
+    this.updateProgress();
+  }
+  async setEpisode(number: number) {
+    this.episode = number;
+    this.selected.clear();
+    this.current = 0;
+    this.revealed.clear();
+    this.reading = "orig";
+    this.page = "read";
+    await this.refresh();
+    window.scrollTo(0, 0);
+  }
+  adjacentEpisode(delta: number) {
+    const index = this.archive.episodes.findIndex(
+      (e) => e.episode === this.episode,
+    );
+    const next = this.archive.episodes[index + delta];
+    if (next) void this.setEpisode(next.episode);
+  }
+  body(line: Line, translation = true) {
+    const collection = this.collection();
+    const note = [
+      ...new Set(
+        memberIds(line)
+          .map((id) => noteFor(this.data, collection, id))
+          .filter(Boolean),
+      ),
+    ].join("\n");
+    const display = collection.display;
+    const parts: { key: keyof Display; text: string }[] = [
+      { key: "ja", text: line.ja },
+      { key: "zh", text: translation ? line.zh : "" },
+      { key: "note", text: note },
+    ];
+    let visible = parts.filter((p) => p.text && display[p.key]);
+    if (!visible.length) {
+      const fallback = parts.find((p) => p.text);
+      if (fallback) visible = [fallback];
+    }
+    const content = element("div", "line-body");
+    for (const part of visible) {
+      const paragraph = element(
+        "p",
+        `${part.key} ${part.key === "zh" && !visible.some((p) => p.key === "ja") ? "primary-text" : ""}`,
+      );
+      paragraph.lang = part.key === "ja" ? "ja" : "zh-CN";
+      if (part.key === "ja") paragraph.append(ruby(part.text));
+      else paragraph.textContent = part.text;
+      if (part.key === "zh" && (line.confidence ?? 1) < 0.5) {
+        paragraph.classList.add("doubtful");
+        paragraph.append(element("small", "alignment-warning", "翻译对齐可疑"));
+      }
+      if (
+        part.key === "note" &&
+        collection.type !== "orig" &&
+        memberIds(line).every((id) => !(id in collection.notes))
+      )
+        paragraph.classList.add("inherited");
+      content.append(paragraph);
+    }
+    return content;
+  }
+  translationVisible(line: Line) {
+    return (
+      !line.group ||
+      this.shown.filter((item) => item.group === line.group).at(-1)?.id ===
+        line.id
+    );
+  }
+  renderText() {
+    const section = element(
+      "main",
+      `reading-content ${this.archive.characters.filter((c) => !this.data.settings.hidden.includes(c.id)).length <= 1 ? "single-speaker" : ""}`,
+    );
+    if (this.collection().type === "orig") {
+      const info = this.archive.episodes.find(
+        (e) => e.episode === this.episode,
+      )!;
+      section.append(
+        element(
+          "div",
+          "episode-divider",
+          `第 ${this.episode} 集　${info.netflix_episode}`,
+        ),
+      );
+    }
+    if (!this.units.length) {
+      const empty = element("div", "empty");
+      empty.append(
+        element("h2", "", "这里还没有相关台词"),
+        element(
+          "p",
+          "muted",
+          this.collection().type === "orig"
+            ? "此集没有所选角色的已标注台词。可以切换集数或角色。"
+            : "在阅读页选择台词加入，或到「我的台词集」自己写一句。",
+        ),
+      );
+      if (this.collection().type === "orig") {
+        const next = this.archive.episodes.find(
+          (e) =>
+            e.episode > this.episode &&
+            this.archive.characters.some(
+              (c) =>
+                !this.data.settings.hidden.includes(c.id) &&
+                c.episodes.includes(e.episode),
+            ),
+        );
+        if (next)
+          empty.append(
+            button(
+              `下一集相关对话 · 第 ${next.episode} 集`,
+              () => {
+                void this.setEpisode(next.episode);
+              },
+              "primary",
+            ),
+          );
+      }
+      section.append(empty);
+    }
+    this.contextReveals.clear();
+    const blocks =
+      this.collection().type === "orig"
+        ? foldContext(this.units, (line) => this.focused(line))
+        : this.units;
+    let scene = "";
+    for (const block of blocks) {
+      const line = block.kind === "context" ? block.units[0].line : block.line;
+      if (this.collection().type === "orig" && scene !== line.scene) {
+        scene = line.scene;
+        const related = this.units
+          .map((item) => item.line)
+          .filter((item) => item.scene === scene);
+        section.append(
+          element(
+            "div",
+            "scene-divider",
+            `${scene}　${time(related[0].start)} – ${time(related[related.length - 1].end)}`,
+          ),
+        );
+      }
+      if (block.kind === "annotation")
+        section.append(this.annotationBox(block.members));
+      else if (block.kind === "context")
+        section.append(this.contextBlock(block.units));
+      else section.append(this.renderLine(block.line));
+    }
+    root.append(section);
+  }
+  renderLine(line: Line) {
+    const index = this.shown.findIndex((item) => item.id === line.id);
+    const row = element(
+      "article",
+      `reading-line ${this.isMain(line) ? "main-side" : "other-side"}`,
+    );
+    row.dataset.id = line.id;
+    row.dataset.members = JSON.stringify(memberIds(line));
+    row.dataset.index = String(index);
+    row.style.setProperty("--character", this.color(line));
+    const avatar = this.avatar(line, () => {
+      if (line.speakers[0]) this.summoned.add(line.speakers[0]);
+      this.current = index;
+      this.mode = "stage";
+      this.render();
+      window.scrollTo(0, 0);
+    });
+    const area = element("div", "line-area");
+    const nameRow = element("div", "line-name");
+    nameRow.append(element("strong", "", this.name(line)));
+    if (line.custom || line.speakerSource === "guess")
+      nameRow.append(element("small", "tag", line.custom ? "自写" : "推测"));
+    const meta = element(
+      "span",
+      "hover-meta",
+      line.custom
+        ? sources[line.source ?? "original"]
+        : `第 ${line.episode} 集 · ${line.scene} · ${time(line.start)}`,
+    );
+    const emotion = emotionFor(this.data, this.collection(), line.id);
+    const em = button(
+      emotions.find((e) => e.value === emotion)?.icon ?? "◌+",
+      () => this.emotionMenu(em, memberIds(line)),
+      "emotion-button hover-meta",
+      "修改表情",
+    );
+    nameRow.append(meta, em);
+    const bubble = element("div", "bubble");
+    bubble.tabIndex = 0;
+    bubble.setAttribute("role", "button");
+    bubble.setAttribute("aria-label", `选择台词：${plainJapanese(line.ja)}`);
+    const showTranslation = this.translationVisible(line);
+    bubble.append(this.body(line, showTranslation));
+    if (
+      line.group &&
+      showTranslation &&
+      (memberIds(line).length > 1 ||
+        this.shown.filter((l) => l.group === line.group).length > 1)
+    )
+      bubble.append(element("small", "shared-label", "以上台词共享本组翻译"));
+    bubble.addEventListener("mousedown", (event) => {
+      if (event.shiftKey) event.preventDefault();
+    });
+    bubble.addEventListener("click", (event) => {
+      if (window.getSelection()?.toString()) return;
+      this.toggleSelection(line.id, event.shiftKey);
+    });
+    bubble.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        this.toggleSelection(line.id, event.shiftKey);
+      }
+    });
+    this.longPress(area);
+    area.append(nameRow, bubble);
+    row.append(avatar, area);
+    return row;
+  }
+  annotationBox(lines: Line[], className = "") {
+    const box = element("aside", `annotation-box ${className}`);
+    box.setAttribute("aria-label", "字幕注记（只读）");
+    for (const line of lines) {
+      const text = element("p", "");
+      text.lang = "ja";
+      text.append(ruby(line.ja));
+      box.append(text);
+    }
+    return box;
+  }
+  contextBlock(units: ReadingUnit[]) {
+    const details = element("details", "context-block");
+    const key = units[0].line.id;
+    const count = units.reduce((sum, item) => sum + item.members.length, 0);
+    const summary = element(
+      "summary",
+      "context-summary",
+      `其他对话 · ${count} 句 · ${time(units[0].line.start)}–${time(units.at(-1)!.line.end)}`,
+    );
+    const hint = element(
+      "small",
+      "context-hint",
+      matchMedia("(hover: none)").matches ? "轻触展开" : "悬停预览 · 点击展开",
+    );
+    summary.append(hint);
+    const content = element("div", "context-content");
+    let built = false;
+    const populate = () => {
+      if (!built) {
+        content.append(...units.map((item) => this.renderLine(item.line)));
+        built = true;
+        this.renderSelection();
+      }
+    };
+    const reveal = () => {
+      details.open = true;
+      this.contextOpen.add(key);
+      populate();
+    };
+    for (const item of units)
+      for (const id of memberIds(item.line))
+        this.contextReveals.set(id, reveal);
+    details.append(summary, content);
+    details.addEventListener("toggle", () => {
+      hint.textContent = details.open
+        ? "点击收起"
+        : matchMedia("(hover: none)").matches
+          ? "轻触展开"
+          : "悬停预览 · 点击展开";
+      if (details.open) {
+        this.contextOpen.add(key);
+        populate();
+      } else this.contextOpen.delete(key);
+      this.updateVisible();
+    });
+    if (this.contextOpen.has(key)) reveal();
+    let openTimer: ReturnType<typeof setTimeout>,
+      closeTimer: ReturnType<typeof setTimeout>;
+    const cancel = () => {
+      clearTimeout(openTimer);
+      clearTimeout(closeTimer);
+    };
+    const closeSoon = () => {
+      clearTimeout(openTimer);
+      closeTimer = setTimeout(() => {
+        if (
+          preview?.isConnected &&
+          !preview.contains(document.activeElement) &&
+          !getSelection()?.toString()
+        )
+          closeOverlay();
+      }, 250);
+    };
+    let preview: HTMLElement | null = null;
+    summary.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || details.open || hasOverlay()) return;
+      clearTimeout(closeTimer);
+      openTimer = setTimeout(() => {
+        if (!summary.isConnected || hasOverlay() || details.open) return;
+        preview = element("div", "context-preview");
+        preview.append(
+          button(
+            "展开阅读",
+            () => {
+              reveal();
+              closeOverlay();
+            },
+            "outlined",
+          ),
+        );
+        for (const item of units) {
+          const row = element("div", "context-preview-line");
+          row.append(
+            element(
+              "small",
+              "muted",
+              `${this.name(item.line)} · ${time(item.line.start)}`,
+            ),
+            this.body(item.line, this.translationVisible(item.line)),
+          );
+          preview.append(row);
+        }
+        preview.addEventListener("pointerenter", cancel);
+        preview.addEventListener("pointerleave", closeSoon);
+        openPopover(summary, preview, cancel);
+        preview.parentElement?.classList.add("context-popover");
+      }, 180);
+    });
+    summary.addEventListener("pointerleave", closeSoon);
+    summary.addEventListener("click", () => {
+      cancel();
+      if (preview?.isConnected) closeOverlay();
+    });
+    return details;
+  }
+  longPress(node: HTMLElement) {
+    let timer: ReturnType<typeof setTimeout>;
+    let consumed = false;
+    let x = 0,
+      y = 0;
+    node.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      x = event.clientX;
+      y = event.clientY;
+      consumed = false;
+      timer = setTimeout(() => {
+        consumed = true;
+        node.classList.add("peek");
+        setTimeout(() => node.classList.remove("peek"), 3500);
+      }, 450);
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (Math.hypot(event.clientX - x, event.clientY - y) > 10)
+        clearTimeout(timer);
+    });
+    node.addEventListener("pointerup", () => clearTimeout(timer));
+    node.addEventListener("pointercancel", () => clearTimeout(timer));
+    node.addEventListener(
+      "click",
+      (event) => {
+        if (consumed) {
+          consumed = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+    node.addEventListener("contextmenu", (event) => {
+      if (consumed) event.preventDefault();
+    });
+  }
+  toggleSelection(id: string, range = false) {
+    if (range && this.lastSelected) {
+      const visibleIds = new Set(
+        [...document.querySelectorAll<HTMLElement>(".reading-line")]
+          .filter((row) => row.getClientRects().length)
+          .map((row) => row.dataset.id),
+      );
+      const a = this.shown.findIndex((l) => l.id === this.lastSelected),
+        b = this.shown.findIndex((l) => l.id === id);
+      for (const line of this.shown.slice(Math.min(a, b), Math.max(a, b) + 1))
+        if (visibleIds.has(line.id))
+          memberIds(line).forEach((member) => this.selected.add(member));
+      window.getSelection()?.removeAllRanges();
+    } else {
+      const ids = memberIds(
+        this.shown.find((line) => line.id === id) ?? this.line(id),
+      );
+      const remove = ids.every((member) => this.selected.has(member));
+      for (const member of ids) {
+        if (remove) this.selected.delete(member);
+        else this.selected.add(member);
+      }
+    }
+    this.lastSelected = id;
+    this.renderSelection();
+  }
+  renderSelection() {
+    document.querySelectorAll<HTMLElement>(".reading-line").forEach((row) => {
+      const ids: string[] = JSON.parse(row.dataset.members ?? "[]");
+      const selected =
+        ids.length > 0 && ids.every((id) => this.selected.has(id));
+      row.classList.toggle("selected", selected);
+      row
+        .querySelector(".bubble")
+        ?.setAttribute("aria-pressed", String(selected));
+    });
+    bar.replaceChildren();
+    if (!this.selected.size || this.page !== "read" || this.mode !== "text")
+      return;
+    const actions = element("div", "selection-actions");
+    const ids = this.selectionIds();
+    const collections = button(
+      "＋台词集",
+      () => this.addMenu(collections, ids),
+      "bar-button",
+    );
+    const emotion = button(
+      "表情",
+      () => this.emotionMenu(emotion, ids, true),
+      "bar-button",
+    );
+    actions.append(
+      button(
+        "✕",
+        () => {
+          this.selected.clear();
+          this.renderSelection();
+        },
+        "bar-button",
+        "取消选择",
+      ),
+      element("span", "selection-count", `已选 ${ids.length} 句`),
+      button(
+        "全选",
+        () => {
+          const visibleRows = [
+            ...document.querySelectorAll<HTMLElement>(".reading-line"),
+          ].filter((row) => row.getClientRects().length);
+          this.selected = new Set(
+            visibleRows.flatMap(
+              (row) => JSON.parse(row.dataset.members ?? "[]") as string[],
+            ),
+          );
+          this.renderSelection();
+        },
+        "bar-button",
+      ),
+      element("span", "bar-divider"),
+      button(
+        this.inPools(ids) ? "移出台下" : "台下",
+        () => this.togglePools(ids),
+        "bar-button",
+      ),
+      collections,
+      emotion,
+      element("span", "bar-divider"),
+      button(
+        "复制",
+        () => {
+          void this.copyLines(ids);
+        },
+        "bar-button",
+      ),
+    );
+    bar.append(actions);
+  }
+  snapshot() {
+    return structuredClone(this.data);
+  }
+  undo(before: ReaderData, selected: string[] = []) {
+    this.data = before;
+    this.selected = new Set(selected);
+    this.persist();
+    void this.refresh();
+  }
+  emotionMenu(
+    anchor: HTMLElement,
+    ids: string[],
+    bulk = false,
+    preview?: (emotion: Emotion) => void,
+  ) {
+    const collection = this.collection();
+    const current = emotionFor(this.data, collection, ids[0]);
+    const content = element(
+      "div",
+      preview ? "emotion-options arc-options" : "emotion-options",
+    );
+    for (const em of emotions) {
+      const pick = button(
+        "",
+        () => {
+          const before = this.snapshot();
+          const value = !bulk && current === em.value ? "none" : em.value;
+          ids.forEach((id) => {
+            collection.emotions[id] = value;
+          });
+          closeOverlay();
+          this.persist();
+          this.render();
+          notify(
+            `已${value === "none" ? "清除" : "设置"}${ids.length} 句的表情`,
+            () => this.undo(before, bulk ? ids : []),
+          );
+        },
+        "emotion-option",
+      );
+      pick.append(
+        element("span", "emotion-icon", em.icon),
+        element("span", "", em.label),
+      );
+      pick.setAttribute("aria-pressed", String(current === em.value));
+      if (preview) {
+        pick.onmouseenter = () => preview(em.value);
+        pick.onfocus = () => preview(em.value);
+      }
+      content.append(pick);
+    }
+    if (bulk)
+      content.append(
+        button(
+          "清除",
+          () => {
+            const before = this.snapshot();
+            ids.forEach((id) => {
+              collection.emotions[id] = "none";
+            });
+            closeOverlay();
+            this.persist();
+            this.render();
+            notify("已清除表情", () => this.undo(before, ids));
+          },
+          "text-button",
+        ),
+      );
+    else if (collection.type !== "orig" && ids[0] in collection.emotions)
+      content.append(
+        button(
+          "跟随原作",
+          () => {
+            delete collection.emotions[ids[0]];
+            closeOverlay();
+            this.persist();
+            this.render();
+          },
+          "text-button",
+        ),
+      );
+    openPopover(anchor, content, preview ? () => preview(current) : undefined);
+    if (preview) {
+      const panel = content.parentElement!;
+      panel.classList.add("emotion-arc");
+      const rect = anchor.getBoundingClientRect();
+      panel.style.top = `${Math.max(8, rect.top - panel.offsetHeight - 22)}px`;
+      panel.addEventListener("mouseleave", () => closeOverlay());
+    }
+  }
+  addMenu(anchor: HTMLElement, ids: string[], toggle = false) {
+    const content = element("div", "add-menu");
+    content.append(element("h3", "", `把 ${ids.length} 句加入到`));
+    for (const collection of this.data.collections.filter(
+      (c) => c.type === "user",
+    )) {
+      const checked = ids.every((id) => collection.lines?.includes(id));
+      const pick = button(
+        `${toggle ? (checked ? "☑ " : "☐ ") : ""}${collection.name}`,
+        () => this.addToCollection(collection, ids, toggle && checked),
+        "menu-item",
+      );
+      content.append(pick);
+    }
+    const form = element("form", "inline-form");
+    const input = element("input");
+    input.placeholder = "新建台词集…";
+    input.setAttribute("aria-label", "新台词集名称");
+    const create = element("button", "primary", "新建");
+    create.type = "submit";
+    form.append(input, create);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const c = newCollection(input.value.trim() || "未命名台词集");
+      this.data.collections.push(c);
+      this.addToCollection(c, ids);
+    };
+    content.append(form);
+    openPopover(anchor, content);
+  }
+  addToCollection(collection: Collection, ids: string[], remove = false) {
+    const before = this.snapshot();
+    collection.lines = remove
+      ? collection.lines?.filter((id) => !ids.includes(id))
+      : [...new Set([...(collection.lines ?? []), ...ids])];
+    this.remember(ids);
+    this.selected.clear();
+    closeOverlay();
+    this.persist();
+    this.render();
+    notify(
+      remove
+        ? `已从「${collection.name}」移除 ${ids.length} 句`
+        : `已把 ${ids.length} 句加入「${collection.name}」`,
+      () => this.undo(before, ids),
+      () => {
+        this.editing = collection.id;
+        this.navigate("edit");
+      },
+    );
+  }
+  poolTargets(ids: string[]) {
+    return ids.flatMap((id) =>
+      this.line(id).speakers.flatMap((speaker) => {
+        const pool = this.data.collections.find(
+          (c) => c.type === "pool" && c.character === speaker,
+        );
+        return pool ? [{ pool, id }] : [];
+      }),
+    );
+  }
+  inPools(ids: string[]) {
+    const targets = this.poolTargets(ids);
+    return (
+      targets.length > 0 &&
+      targets.every(({ pool, id }) => pool.lines?.includes(id))
+    );
+  }
+  togglePools(ids: string[]) {
+    const targets = this.poolTargets(ids);
+    if (!targets.length) {
+      notify("这些台词没有已确认的目录角色，暂不能加入台下台词。");
+      return;
+    }
+    const before = this.snapshot();
+    const remove = this.inPools(ids);
+    for (const { pool, id } of targets)
+      pool.lines = remove
+        ? pool.lines?.filter((item) => item !== id)
+        : [...new Set([...(pool.lines ?? []), id])];
+    this.remember(ids);
+    this.selected.clear();
+    this.persist();
+    closeOverlay();
+    this.render();
+    notify(
+      remove
+        ? "已移出台下台词"
+        : `已加入台下台词${targets.length < ids.length ? "（跳过未标注角色）" : ""}`,
+      () => this.undo(before, ids),
+      () => {
+        this.editing = targets[0].pool.id;
+        this.navigate("edit");
+      },
+    );
+  }
+  async copyLines(ids: string[]) {
+    try {
+      await navigator.clipboard.writeText(
+        ids
+          .map((id) => {
+            const l = this.line(id);
+            return `${this.name(l)}：${plainJapanese(l.ja)}${l.zh ? `\n${l.zh}` : ""}`;
+          })
+          .join("\n\n"),
+      );
+      this.selected.clear();
+      this.renderSelection();
+      notify(`已复制 ${ids.length} 句`);
+    } catch {
+      notify("复制失败，请允许浏览器访问剪贴板。");
+    }
+  }
+  setMode(mode: "text" | "stage") {
+    if (mode === this.mode) return;
+    this.updateVisible();
+    const id =
+      this.mode === "stage"
+        ? this.shown[this.current]?.id
+        : this.shown[this.visible[0] ?? 0]?.id;
+    if (mode === "stage")
+      this.current = Math.max(
+        0,
+        this.shown.findIndex((l) => l.id === id),
+      );
+    this.mode = mode;
+    this.selected.clear();
+    this.render();
+    if (mode === "text" && id) requestAnimationFrame(() => this.jump(id));
+    else window.scrollTo(0, 0);
+  }
+  jump(id: string) {
+    const index = this.shown.findIndex((line) => memberIds(line).includes(id));
+    if (index < 0) return;
+    this.current = index;
+    if (this.mode === "stage") {
+      this.disposeModels();
+      document.querySelector(".stage")?.remove();
+      this.renderStage();
+      this.updateProgress();
+    } else {
+      this.contextReveals.get(id)?.();
+      const row = [
+        ...document.querySelectorAll<HTMLElement>(".reading-line"),
+      ].find((r) => r.dataset.id === this.shown[index].id);
+      row?.scrollIntoView({ block: "center", behavior: "instant" });
+      row?.classList.add("search-hit");
+      setTimeout(() => row?.classList.remove("search-hit"), 1600);
+    }
+  }
+  disposeModels() {
+    this.modelViews.forEach((view) => view.destroy());
+    this.modelViews.clear();
+    this.slotFaces.clear();
+  }
+  renderStage() {
+    const stage = element("main", "stage");
+    this.current = Math.min(this.current, Math.max(0, this.shown.length - 1));
+    const line = this.shown[this.current];
+    if (!line) {
+      if (this.trailingAnnotations.length)
+        stage.append(
+          this.annotationBox(this.trailingAnnotations, "stage-annotations"),
+        );
+      stage.append(element("p", "empty", "本段没有对白。"));
+      root.append(stage);
+      return;
+    }
+    const top = element("div", "stage-top");
+    top.append(
+      element("span", "", `${line.scene}　·　第 ${this.current + 1} 条对话`),
+    );
+    const controls = element("div");
+    const previous = button(
+      "上一句",
+      () => this.jump(this.shown[Math.max(0, this.current - 1)].id),
+      "outlined",
+    );
+    previous.disabled = this.current === 0;
+    controls.append(
+      previous,
+      button("记录", () => this.setMode("text"), "outlined"),
+    );
+    top.append(controls);
+    stage.append(top);
+    const middle = element("div", "stage-middle");
+    const main = this.data.settings.main;
+    const previousOther = this.shown
+      .slice(0, this.current + 1)
+      .reverse()
+      .find((l) => l.speakers[0] && !l.speakers.includes(main));
+    const nextOther = this.shown
+      .slice(this.current + 1)
+      .find((l) => l.speakers[0] && !l.speakers.includes(main));
+    const other = !line.speakers.length
+      ? "unknown"
+      : (previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "unknown");
+    if (this.lastOther && this.lastOther !== other)
+      this.summoned.delete(this.lastOther);
+    this.lastOther = other;
+    // Summoning belongs to a character, not an anonymous right-hand slot.
+    const history = element("div", "stage-history");
+    this.shown
+      .slice(Math.max(0, this.current - 5), this.current)
+      .forEach((past, i, all) => {
+        const item = element(
+          "div",
+          `history-line ${this.isMain(past) ? "history-left" : "history-right"}`,
+        );
+        item.style.opacity = String((i + 1) / (all.length + 1));
+        item.style.filter = `blur(${Math.max(0, all.length - i - 3) * 0.35}px)`;
+        item.style.fontSize = `${0.75 + i * 0.05}rem`;
+        item.append(
+          element("small", "", this.name(past)),
+          this.body(past, this.translationVisible(past)),
+        );
+        history.append(item);
+      });
+    middle.append(
+      this.stageSlot(main, line, "left"),
+      history,
+      this.stageSlot(other, line, "right"),
+    );
+    stage.append(middle);
+    const annotations = this.steps[this.current]?.annotations ?? [];
+    if (annotations.length)
+      stage.append(this.annotationBox(annotations, "stage-annotations"));
+    const box = element(
+      "div",
+      `dialogue-box ${this.isMain(line) ? "speaking-left" : "speaking-right"}`,
+    );
+    box.style.setProperty("--character", this.color(line));
+    const namePlate = element("div", "name-plate", this.name(line));
+    const organising = element("div", "stage-organise");
+    const pool = button(
+      this.inPools(memberIds(line)) ? "移出台下" : "台下",
+      (event) => {
+        event.stopPropagation();
+        this.togglePools(memberIds(line));
+      },
+      "bar-button",
+    );
+    const add = button(
+      "＋台词集",
+      (event) => {
+        event.stopPropagation();
+        this.addMenu(add, memberIds(line), true);
+      },
+      "bar-button",
+    );
+    organising.append(pool, add);
+    const advance = element("div", "dialogue-text");
+    advance.tabIndex = 0;
+    advance.setAttribute("role", "button");
+    advance.setAttribute("aria-label", "下一句");
+    advance.append(this.body(line, this.translationVisible(line)));
+    const next = () => {
+      if (this.current + 1 < this.shown.length)
+        this.jump(this.shown[this.current + 1].id);
+      else notify("— 最后一句 —");
+    };
+    box.onclick = (event) => {
+      if (
+        !(event.target as HTMLElement).closest("button") &&
+        !getSelection()?.toString()
+      )
+        next();
+    };
+    advance.onkeydown = (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        next();
+      }
+    };
+    box.append(
+      namePlate,
+      organising,
+      advance,
+      element(
+        "div",
+        "advance-hint",
+        this.current + 1 === this.shown.length
+          ? "— 最后一句 —"
+          : "点击对话框，继续下一句",
+      ),
+    );
+    this.longPress(box);
+    stage.append(box);
+    if (
+      this.current === this.shown.length - 1 &&
+      this.trailingAnnotations.length
+    ) {
+      const ending = this.annotationBox(
+        this.trailingAnnotations,
+        "trailing-annotations",
+      );
+      ending.prepend(element("small", "muted", "片尾注记"));
+      stage.append(ending);
+    }
+    root.append(stage);
+  }
+  stageSlot(characterId: string, line: Line, side: string) {
+    const character = this.archive.character(characterId);
+    const speaking =
+      line.speakers.includes(characterId) ||
+      (!line.speakers.length && side === "right");
+    const previous = this.shown
+      .slice(0, this.current + 1)
+      .reverse()
+      .find((l) => l.speakers.includes(characterId));
+    const emotion = emotionFor(
+      this.data,
+      this.collection(),
+      speaking ? line.id : (previous?.id ?? ""),
+    );
+    const slot = element(
+      "div",
+      `stage-slot ${side} ${speaking ? "speaking" : ""}`,
+    );
+    slot.style.setProperty("--character", character?.color ?? "#686966");
+    if (!character) {
+      slot.classList.add("neutral-speaker");
+      slot.append(
+        element("span", "neutral-speaker-icon", "…"),
+        element("strong", "", speaking ? "未标注对白" : "其他对白"),
+      );
+      return slot;
+    }
+    const portrait = button(
+      "",
+      () => {
+        if (speaking)
+          this.emotionMenu(portrait, memberIds(line), false, (em) =>
+            this.previewFace(characterId, em),
+          );
+      },
+      "stage-portrait",
+      speaking ? "点击换表情" : `${character?.name ?? "未标注"} · 未发言`,
+    );
+    portrait.setAttribute("aria-disabled", String(!speaking));
+    portrait.title = ""; // The delayed tooltip belongs only to the speaking slot.
+    const face = element("div", "portrait-art");
+    this.slotFaces.set(characterId, face);
+    face.dataset.emotion = emotion;
+    face.append(
+      element("span", "portrait-hair"),
+      element("span", "portrait-eyes", "•  •"),
+      element(
+        "span",
+        "portrait-mouth",
+        emotions.find((e) => e.value === emotion)?.icon ?? "◡",
+      ),
+    );
+    if (this.summoned.has(characterId)) {
+      const view = new Live2DView(character?.name ?? "角色");
+      view.setEmotion(emotion);
+      this.modelViews.set(characterId, view);
+      portrait.append(view.host);
+    } else portrait.append(face);
+    if (speaking)
+      portrait.append(element("span", "character-tooltip", "点击换表情"));
+    const summon = button(
+      this.summoned.has(characterId) ? "收起" : "召唤 Q 版",
+      () => {
+        if (this.summoned.has(characterId)) this.summoned.delete(characterId);
+        else this.summoned.add(characterId);
+        this.render();
+      },
+      "outlined summon-button",
+    );
+    slot.append(
+      portrait,
+      element("strong", "", character?.name ?? "未标注"),
+      summon,
+    );
+    if (this.summoned.has(characterId))
+      slot.append(element("small", "model-caption", "Shizuku · 临时模型"));
+    return slot;
+  }
+  previewFace(id: string, emotion: Emotion) {
+    const face = this.slotFaces.get(id);
+    if (face) {
+      face.dataset.emotion = emotion;
+      const mouth = face.querySelector(".portrait-mouth");
+      if (mouth)
+        mouth.textContent =
+          emotions.find((e) => e.value === emotion)?.icon ?? "◡";
+    }
+    this.modelViews.get(id)?.setEmotion(emotion);
+  }
+  renderEditor() {
+    const collection = this.collection();
+    const page = element("main", "collection-editor");
+    const eyebrow = element("div", "editor-eyebrow");
+    const backup = element("div");
+    backup.append(
+      button(
+        "导入",
+        () => document.querySelector<HTMLInputElement>("#import-file")!.click(),
+        "text-button",
+      ),
+      button(
+        "导出全部",
+        () => this.download(this.data, "whosayswhat-backup.json"),
+        "text-button",
+      ),
+    );
+    eyebrow.append(
+      element("span", "muted", "我的台词集 · 保存在这个浏览器里"),
+      backup,
+    );
+    const titleRow = element("div", "editor-title-row");
+    if (collection.type === "user") {
+      const title = element("input", "editable-title");
+      title.value = collection.name;
+      title.setAttribute("aria-label", "台词集名称");
+      title.onchange = () => {
+        collection.name = title.value.trim() || "未命名台词集";
+        title.value = collection.name;
+        this.persist();
+      };
+      title.onkeydown = (event) => {
+        if (event.key === "Enter") title.blur();
+      };
+      titleRow.append(title);
+    } else titleRow.append(element("h1", "", collection.name));
+    const menu = button(
+      "▾",
+      () => this.collectionMenu(menu, true),
+      "tool",
+      "切换台词集",
+    );
+    titleRow.append(
+      menu,
+      button("＋", () => this.createCollection(), "tool", "新建台词集"),
+    );
+    const sub = element("div", "editor-subtitle");
+    sub.append(
+      element(
+        "span",
+        "muted",
+        `${this.shown.length} 句 · ${collection.type === "orig" ? `原作台词：可修改备注与表情 · 当前第 ${this.episode} 集` : collection.type === "pool" ? "台下台词：为浮窗的 Q 版人物准备的台词" : "拖动排序，点文字直接编辑"}`,
+      ),
+    );
+    const actions = element("div", "editor-tools");
+    actions.append(
+      button(
+        "在阅读页查看",
+        () => {
+          this.reading = collection.id;
+          this.current = 0;
+          this.navigate("read");
+        },
+        "text-button strong",
+      ),
+    );
+    if (collection.type !== "orig")
+      actions.append(
+        button("按原作排序", () => this.sortCollection(), "text-button"),
+      );
+    actions.append(button("分享", () => this.shareCollection(), "text-button"));
+    const more = button(
+      "⋯",
+      () => {
+        const content = element("div");
+        content.append(
+          button(
+            "导出这个台词集",
+            () => {
+              this.download(
+                this.exportCollection(collection),
+                `collection-${collection.id}.json`,
+              );
+              closeOverlay();
+            },
+            "menu-item",
+          ),
+        );
+        if (collection.type === "user")
+          content.append(
+            button(
+              "删除台词集",
+              () => this.confirmDelete(collection),
+              "menu-item danger",
+            ),
+          );
+        openPopover(more, content);
+      },
+      "tool",
+      "更多台词集操作",
+    );
+    actions.append(more);
+    sub.append(actions);
+    page.append(eyebrow, titleRow, sub);
+    if (collection.type === "orig") {
+      const episodeSelect = element("select", "editor-episode-select");
+      episodeSelect.setAttribute("aria-label", "编辑原作集数");
+      for (const ep of this.archive.episodes) {
+        const opt = element(
+          "option",
+          "",
+          `第 ${ep.episode} 集 · ${ep.netflix_episode}`,
+        );
+        opt.value = String(ep.episode);
+        opt.selected = ep.episode === this.episode;
+        episodeSelect.append(opt);
+      }
+      episodeSelect.onchange = () => {
+        this.episode = Number(episodeSelect.value);
+        void this.refresh();
+      };
+      page.append(episodeSelect);
+      // Editing the original exposes all speech lines, including unknown labels.
+      this.shown = this.episodeLines;
+    }
+    const rows = element("div", "editor-rows");
+    this.shown.forEach((line) => rows.append(this.editorRow(line, collection)));
+    page.append(rows);
+    if (!this.shown.length) {
+      const empty = element("div", "empty");
+      empty.append(
+        element(
+          "p",
+          "",
+          "还没有台词。在阅读页选中台词加进来，或者自己写一句。",
+        ),
+      );
+      if (collection.type !== "orig")
+        empty.append(
+          button("＋ 写一句台词", () => this.insertCustom(), "primary"),
+        );
+      page.append(empty);
+    }
+    root.append(page);
+  }
+  editorRow(line: Line, collection: Collection) {
+    if (line.kind === "annotation") {
+      const annotation = this.annotationBox([line], "editor-annotation");
+      annotation.dataset.id = line.id;
+      return annotation;
+    }
+    const row = element("article", "editor-row");
+    row.dataset.id = line.id;
+    if (collection.type !== "orig") {
+      const gutter = element("div", "row-gutter");
+      gutter.append(
+        button(
+          "＋",
+          () => this.insertCustom(line.id),
+          "row-action",
+          "在下方插入台词",
+        ),
+        button(
+          "−",
+          () => this.removeLine(line.id),
+          "row-action danger",
+          "移除台词",
+        ),
+      );
+      row.append(gutter);
+      this.bindReorder(row, line.id);
+    }
+    let avatar = this.avatar(
+      line,
+      () => this.emotionMenu(avatar, [line.id]),
+      true,
+    );
+    row.append(avatar);
+    const content = element("div", "editor-row-content");
+    const name = element("div", "editor-name");
+    if (line.custom) {
+      const original = this.data.customLines.find((c) => c.id === line.id)!;
+      const speaker = element("select");
+      speaker.setAttribute("aria-label", "说话角色");
+      for (const character of this.archive.characters) {
+        const opt = element("option", "", character.name);
+        opt.value = character.id;
+        opt.selected = character.id === original.speaker;
+        speaker.append(opt);
+      }
+      speaker.onchange = () => {
+        original.speaker = speaker.value;
+        this.persist();
+        const nextAvatar = this.avatar(
+          this.line(line.id),
+          () => this.emotionMenu(avatar, [line.id]),
+          true,
+        );
 
-function parseJsonLines(text: string): SubtitleLine[] {
-  return text.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
-}
-
-function episodePath(episode: number) {
-  return `${DATA_ROOT}/episodes/${String(episode).padStart(4, "0")}/lines.jsonl`;
-}
-
-function setStats(manifest: Manifest) {
-  const totals = manifest.episodes.reduce((sum, episode) => {
-    sum.lines += episode.counts.spoken_lines ?? 0;
-    sum.aligned += episode.counts.aligned ?? 0;
-    sum.review += episode.counts.low_confidence_alignments ?? 0;
-    return sum;
-  }, { lines: 0, aligned: 0, review: 0 });
-
-  getElement("#episode-count").textContent = formatNumber.format(manifest.episodes.length);
-  getElement("#line-count").textContent = formatNumber.format(totals.lines);
-  getElement("#aligned-count").textContent = formatNumber.format(totals.aligned);
-  getElement("#review-count").textContent = formatNumber.format(totals.review);
-}
-
-function createLineCard(line: SubtitleLine) {
-  const article = document.createElement("article");
-  article.className = "line-card";
-  const translation = line.translations?.zh;
-  const speaker = line.speakers.length ? line.speakers.join(" · ") : "Unknown speaker";
-  const confidence = translation ? `${Math.round(translation.confidence * 100)}% match` : "No translation";
-
-  article.innerHTML = `
-    <div class="line-meta">
-      <span class="speaker ${line.speakers.length ? "" : "unknown"}">${speaker}</span>
-      <span>${formatTime(line.start_ms)}</span>
-    </div>
-    <div class="line-copy">
-      <p class="japanese"></p>
-      <p class="chinese"></p>
-    </div>
-    <span class="confidence">${confidence}</span>
-  `;
-  article.querySelector<HTMLElement>(".japanese")!.textContent = line.text;
-  article.querySelector<HTMLElement>(".chinese")!.textContent = translation?.text ?? "—";
-  return article;
-}
-
-function render() {
-  const visibleLines = state.filtered.slice(0, state.visible);
-  elements.lines.replaceChildren(...visibleLines.map(createLineCard));
-  elements.lines.setAttribute("aria-busy", "false");
-  elements.resultCount.textContent = `${formatNumber.format(state.filtered.length)} lines found`;
-  elements.loadMore.hidden = state.visible >= state.filtered.length;
-}
-
-function applyFilters() {
-  const query = elements.searchInput.value.trim().toLocaleLowerCase();
-  state.filtered = state.lines.filter((line) => {
-    if (elements.resolvedOnly.checked && line.speakers.length === 0) return false;
-    if (!query) return true;
-    const searchable = [line.text, line.translations?.zh?.text, ...line.speakers].join(" ").toLocaleLowerCase();
-    return searchable.includes(query);
-  });
-  state.visible = PAGE_SIZE;
-  render();
-}
-
-async function loadEpisode(episodeNumber: number) {
-  const request = ++state.request;
-  elements.lines.setAttribute("aria-busy", "true");
-  elements.lines.innerHTML = '<p class="loading">Loading episode…</p>';
-  elements.resultCount.textContent = "Loading…";
-  elements.loadMore.hidden = true;
-
-  try {
-    const response = await fetch(episodePath(episodeNumber));
-    if (!response.ok) throw new Error(`Episode data returned ${response.status}`);
-    const lines = parseJsonLines(await response.text());
-    if (request !== state.request) return;
-    state.lines = lines;
-    const episode = state.manifest?.episodes.find((item) => item.episode === episodeNumber);
-    if (!episode) throw new Error(`Unknown episode: ${episodeNumber}`);
-    elements.episodeSummary.textContent = `${episode.netflix_episode} · ${formatNumber.format(episode.counts.resolved_speaker_lines)} named`;
-    applyFilters();
-  } catch (error) {
-    elements.lines.setAttribute("aria-busy", "false");
-    const message = error instanceof Error ? error.message : String(error);
-    elements.lines.innerHTML = `<p class="error">Could not load this episode. ${message}</p>`;
-    elements.resultCount.textContent = "Data unavailable";
+        avatar.replaceWith(nextAvatar);
+        avatar = nextAvatar;
+      };
+      const source = element("select");
+      source.setAttribute("aria-label", "自写台词来源");
+      for (const [value, label] of Object.entries(sources)) {
+        const opt = element("option", "", label);
+        opt.value = value;
+        opt.selected = value === original.source;
+        source.append(opt);
+      }
+      source.onchange = () => {
+        original.source = source.value as Source;
+        this.persist();
+      };
+      name.append(speaker, element("span", "tag", "自写"), source);
+      content.append(
+        name,
+        this.editable(
+          line.id,
+          "ja",
+          original.ja,
+          "台词（台词、翻译、备注写一项就行）",
+        ),
+        this.editable(line.id, "zh", original.zh, "添加翻译…"),
+      );
+    } else {
+      name.append(
+        element("strong", "", this.name(line)),
+        element(
+          "span",
+          "muted source-info",
+          line.missing
+            ? "引用未找到"
+            : `第 ${line.episode} 集 · ${time(line.start)}`,
+        ),
+      );
+      content.append(name);
+      const ja = element("p", "ja");
+      ja.lang = "ja";
+      ja.append(ruby(line.ja));
+      content.append(ja);
+      if (line.zh) content.append(element("p", "zh", line.zh));
+    }
+    const note = noteFor(this.data, collection, line.id);
+    const noteInput = this.editable(line.id, "note", note, "添加备注…");
+    if (collection.type !== "orig" && !(line.id in collection.notes) && note) {
+      noteInput.classList.add("inherited");
+      noteInput.title = "继承自原作的备注，修改后只影响这个台词集";
+    }
+    content.append(noteInput);
+    row.append(content);
+    row.addEventListener("focusout", () => {
+      // Focus may move to another editable field inside the same row.
+      setTimeout(() => {
+        if (!row.contains(document.activeElement))
+          this.removeEmptyCustom(line.id, collection);
+      }, 0);
+    });
+    if (collection.type !== "orig") {
+      const swipe = button(
+        "删除",
+        () => this.removeLine(line.id),
+        "swipe-delete",
+      );
+      row.append(swipe);
+      let startX = 0,
+        startY = 0;
+      row.addEventListener(
+        "touchstart",
+        (event) => {
+          startX = event.touches[0].clientX;
+          startY = event.touches[0].clientY;
+        },
+        { passive: true },
+      );
+      row.addEventListener(
+        "touchend",
+        (event) => {
+          const dx = event.changedTouches[0].clientX - startX,
+            dy = event.changedTouches[0].clientY - startY;
+          if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5)
+            row.classList.toggle("swiped", dx < 0);
+        },
+        { passive: true },
+      );
+    }
+    return row;
+  }
+  editable(
+    id: string,
+    field: "ja" | "zh" | "note",
+    value: string,
+    placeholder: string,
+  ) {
+    const input = element(
+      "input",
+      `editable-field ${field} ${value ? "" : "empty-field"}`,
+    );
+    input.value = value;
+    input.placeholder = placeholder;
+    input.dataset.field = field;
+    input.setAttribute(
+      "aria-label",
+      field === "ja" ? "台词" : field === "zh" ? "翻译" : "备注",
+    );
+    input.addEventListener("input", () => {
+      if (field === "note") this.collection().notes[id] = input.value;
+      else {
+        const custom = this.data.customLines.find((l) => l.id === id);
+        if (custom) custom[field] = input.value;
+      }
+      input.classList.toggle("empty-field", !input.value);
+      input.classList.remove("inherited");
+      this.persist();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+      if (
+        event.key === "Backspace" &&
+        field === "ja" &&
+        this.isEmptyCustom(id)
+      ) {
+        event.preventDefault();
+        const index = this.collection().lines?.indexOf(id) ?? -1;
+        const previous = this.collection()
+          .lines?.slice(0, index)
+          .reverse()
+          .find((item) => item.startsWith("U_"));
+        this.removeEmptyCustom(id);
+        if (previous) requestAnimationFrame(() => this.focusCustom(previous));
+      }
+    });
+    return input;
+  }
+  createCollection() {
+    const collection = newCollection("未命名台词集");
+    this.data.collections.push(collection);
+    this.editing = collection.id;
+    this.page = "edit";
+    this.persist();
+    closeOverlay();
+    this.render();
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>(".editable-title");
+      input?.focus();
+      input?.select();
+    });
+  }
+  insertCustom(after?: string) {
+    const collection = this.collection();
+    if (collection.type === "orig") return;
+    const line = {
+      id: newId("U"),
+      speaker: collection.character ?? this.data.settings.main,
+      ja: "",
+      zh: "",
+      source: "original" as Source,
+    };
+    this.data.customLines.push(line);
+    const index = after
+      ? (collection.lines?.indexOf(after) ?? -1) + 1
+      : (collection.lines?.length ?? 0);
+    collection.lines ??= [];
+    collection.lines.splice(index, 0, line.id);
+    this.persist();
+    this.render();
+    requestAnimationFrame(() => this.focusCustom(line.id));
+  }
+  focusCustom(id: string) {
+    const row = [...document.querySelectorAll<HTMLElement>(".editor-row")].find(
+      (r) => r.dataset.id === id,
+    );
+    row?.querySelector<HTMLInputElement>("[data-field='ja']")?.focus();
+  }
+  isEmptyCustom(id: string, collection = this.collection()) {
+    const line = this.data.customLines.find((l) => l.id === id);
+    return (
+      !!line &&
+      !line.ja.trim() &&
+      !line.zh.trim() &&
+      !noteFor(this.data, collection, id).trim()
+    );
+  }
+  removeEmptyCustom(id: string, collection = this.collection()) {
+    if (!this.isEmptyCustom(id, collection) || !collection.lines?.includes(id))
+      return;
+    collection.lines = collection.lines?.filter((item) => item !== id);
+    // Keep a custom line if another collection still references it.
+    if (!this.data.collections.some((c) => c.lines?.includes(id)))
+      this.data.customLines = this.data.customLines.filter((l) => l.id !== id);
+    this.persist();
+    if (this.collection().id === collection.id) this.render();
+  }
+  removeLine(id: string) {
+    const collection = this.collection();
+    if (collection.type === "orig") return;
+    const before = this.snapshot();
+    collection.lines = collection.lines?.filter((item) => item !== id);
+    this.persist();
+    this.render();
+    notify("已移除台词", () => this.undo(before));
+  }
+  bindReorder(row: HTMLElement, id: string) {
+    row.draggable = true;
+    let startedInText = false;
+    row.addEventListener("mousedown", (event) => {
+      startedInText = !!(event.target as HTMLElement).closest(
+        "input,select,button,p,.editor-name",
+      );
+    });
+    row.ondragstart = (event) => {
+      if (startedInText) {
+        event.preventDefault();
+        return;
+      }
+      event.dataTransfer?.setData("text/plain", id);
+      row.classList.add("dragging");
+    };
+    row.ondragend = () => {
+      row.classList.remove("dragging");
+      document
+        .querySelectorAll(".drop-target")
+        .forEach((n) => n.classList.remove("drop-target"));
+    };
+    row.ondragover = (event) => {
+      event.preventDefault();
+      row.classList.add("drop-target");
+    };
+    row.ondragleave = () => row.classList.remove("drop-target");
+    row.ondrop = (event) => {
+      event.preventDefault();
+      row.classList.remove("drop-target");
+      this.moveLine(
+        event.dataTransfer?.getData("text/plain") ?? "",
+        id,
+        event.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2,
+      );
+    };
+    // Pointer-based long-press dragging supplements native drag on touch.
+    let timer: ReturnType<typeof setTimeout>,
+      dragging = false,
+      target: string | null = null,
+      after = false,
+      consumed = false;
+    let startX = 0,
+      startY = 0;
+    row.addEventListener("pointerdown", (event) => {
+      if (
+        event.pointerType !== "touch" ||
+        !(event.target as HTMLElement).closest(".avatar")
+      )
+        return;
+      startX = event.clientX;
+      startY = event.clientY;
+      consumed = false;
+      timer = setTimeout(() => {
+        dragging = true;
+        consumed = true;
+        row.classList.add("dragging");
+        row.setPointerCapture(event.pointerId);
+      }, 450);
+    });
+    row.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!dragging) {
+          if (Math.hypot(event.clientX - startX, event.clientY - startY) > 12)
+            clearTimeout(timer);
+          return;
+        }
+        event.preventDefault();
+        document
+          .querySelectorAll(".drop-target")
+          .forEach((n) => n.classList.remove("drop-target"));
+        const over = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>(".editor-row");
+        if (over && over !== row) {
+          over.classList.add("drop-target");
+          target = over.dataset.id ?? null;
+          after =
+            event.clientY >
+            over.getBoundingClientRect().top + over.offsetHeight / 2;
+        }
+        if (event.clientY < 120) window.scrollBy(0, -12);
+        else if (event.clientY > innerHeight - 80) window.scrollBy(0, 12);
+      },
+      { passive: false },
+    );
+    row.addEventListener("pointerup", (event) => {
+      clearTimeout(timer);
+      if (!dragging) return;
+      dragging = false;
+      row.classList.remove("dragging");
+      if (row.hasPointerCapture(event.pointerId))
+        row.releasePointerCapture(event.pointerId);
+      if (target) this.moveLine(id, target, after);
+    });
+    row.addEventListener("pointercancel", () => {
+      clearTimeout(timer);
+      dragging = false;
+      row.classList.remove("dragging");
+    });
+    row.addEventListener(
+      "click",
+      (event) => {
+        if (consumed) {
+          consumed = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+  }
+  moveLine(from: string, before: string, after = false) {
+    const collection = this.collection();
+    if (!collection.lines?.includes(from) || from === before) return;
+    const snapshot = this.snapshot();
+    const lines = collection.lines.filter((id) => id !== from);
+    lines.splice(lines.indexOf(before) + Number(after), 0, from);
+    collection.lines = lines;
+    this.persist();
+    this.render();
+    notify("已调整顺序", () => this.undo(snapshot));
+  }
+  sortCollection() {
+    const collection = this.collection();
+    if (!collection.lines) return;
+    const before = this.snapshot();
+    collection.lines = sortedWithCustomAnchors(collection.lines, (id) => {
+      const line = this.line(id);
+      return (line.episode ?? 99999) * 100000000 + line.start;
+    });
+    this.persist();
+    this.render();
+    notify("已按原作排序", () => this.undo(before));
+  }
+  confirmDelete(collection: Collection) {
+    const panel = element("div", "confirm-panel");
+    panel.append(
+      element("p", "", `删除「${collection.name}」？可以撤销此操作。`),
+    );
+    panel.append(
+      button(
+        "删除台词集",
+        () => {
+          const before = this.snapshot();
+          this.data.collections = this.data.collections.filter(
+            (c) => c.id !== collection.id,
+          );
+          this.editing = "orig";
+          if (this.reading === collection.id) this.reading = "orig";
+          closeOverlay();
+          this.persist();
+          void this.refresh();
+          notify("已删除台词集", () => {
+            this.editing = collection.id;
+            this.undo(before);
+          });
+        },
+        "primary danger",
+      ),
+    );
+    openModal("删除台词集", panel);
+  }
+  exportCollection(collection: Collection): ReaderData {
+    const ids = new Set([
+      ...(collection.lines ?? []),
+      ...Object.keys(collection.notes),
+      ...Object.keys(collection.emotions),
+    ]);
+    const original = this.data.collections.find((c) => c.type === "orig")!;
+    return {
+      version: 1,
+      collections:
+        collection.type === "orig"
+          ? [collection]
+          : [
+              {
+                ...original,
+                notes: Object.fromEntries(
+                  Object.entries(original.notes).filter(([id]) => ids.has(id)),
+                ),
+                emotions: Object.fromEntries(
+                  Object.entries(original.emotions).filter(([id]) =>
+                    ids.has(id),
+                  ),
+                ),
+              },
+              collection,
+            ],
+      customLines: this.data.customLines.filter((line) => ids.has(line.id)),
+      settings: this.data.settings,
+      locations: Object.fromEntries(
+        Object.entries(this.data.locations).filter(([id]) => ids.has(id)),
+      ),
+    };
+  }
+  download(value: ReaderData, name: string) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
+    );
+    const a = element("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify("已导出台词集");
+  }
+  shareCollection() {
+    const collection = this.collection();
+    const data = this.exportCollection(collection);
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    let binary = "";
+    bytes.forEach((byte) => {
+      binary += String.fromCharCode(byte);
+    });
+    const url = new URL(location.href);
+    url.hash = `collection=${btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+    const panel = element("div", "share-panel");
+    panel.append(element("p", "muted", "原作台词只带 ID；自写台词带全文"));
+    const input = element("textarea");
+    input.readOnly = true;
+    input.value = url.href;
+    input.setAttribute("aria-label", "台词集分享链接");
+    panel.append(
+      input,
+      button(
+        "复制链接",
+        () => {
+          void navigator.clipboard.writeText(input.value).then(
+            () => notify("已复制分享链接"),
+            () => {
+              input.focus();
+              input.select();
+              notify("请手动复制选中的链接");
+            },
+          );
+        },
+        "primary",
+      ),
+    );
+    if (url.href.length > 8000)
+      panel.append(
+        element("p", "muted", "这个台词集较大，建议使用 JSON 导出文件分享。"),
+      );
+    openModal("分享台词集", panel);
+  }
+  async readShare() {
+    if (!location.hash.startsWith("#collection=")) return;
+    try {
+      const encoded = location.hash
+        .slice(12)
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      const data = validateData(JSON.parse(new TextDecoder().decode(bytes)));
+      const panel = element("div", "confirm-panel");
+      panel.append(
+        element(
+          "p",
+          "",
+          "此链接包含一个分享的台词集。导入后会保存在这个浏览器里。",
+        ),
+      );
+      panel.append(
+        button(
+          "导入台词集",
+          () => {
+            this.mergeImport(data);
+            closeOverlay();
+            void this.refresh();
+          },
+          "primary",
+        ),
+      );
+      // Refresh closes menus; show the prompt once the first render completes.
+      setTimeout(() => openModal("收到台词集", panel), 300);
+    } catch {
+      notify("分享链接格式无效");
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  async importFile(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 10 * 1024 * 1024)
+        throw new Error("备份文件不能超过 10 MB");
+      const data = validateData(JSON.parse(await file.text()));
+      const panel = element("div", "confirm-panel");
+      panel.append(
+        element(
+          "p",
+          "",
+          `导入 ${data.collections.length} 个台词集。原作备注将合并，同名用户台词集以副本导入。`,
+        ),
+      );
+      panel.append(
+        button(
+          "确认导入",
+          () => {
+            this.mergeImport(data);
+            closeOverlay();
+            void this.refresh();
+          },
+          "primary",
+        ),
+      );
+      openModal("导入备份", panel);
+    } catch (error) {
+      notify(
+        `导入失败：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    input.value = "";
+  }
+  mergeImport(imported: ReaderData) {
+    const before = this.snapshot();
+    const remap = new Map<string, string>();
+    for (const line of imported.customLines) {
+      const duplicate = this.data.customLines.find((l) => l.id === line.id);
+      if (duplicate && JSON.stringify(duplicate) !== JSON.stringify(line))
+        remap.set(line.id, newId("U"));
+      const id = remap.get(line.id) ?? line.id;
+      if (!this.data.customLines.some((l) => l.id === id))
+        this.data.customLines.push({ ...line, id });
+    }
+    for (const incoming of imported.collections) {
+      const copy = structuredClone(incoming);
+      copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
+      copy.notes = Object.fromEntries(
+        Object.entries(copy.notes).map(([id, value]) => [
+          remap.get(id) ?? id,
+          value,
+        ]),
+      );
+      copy.emotions = Object.fromEntries(
+        Object.entries(copy.emotions).map(([id, value]) => [
+          remap.get(id) ?? id,
+          value,
+        ]),
+      );
+      const existing = this.data.collections.find((c) => c.id === copy.id);
+      if (copy.type === "user") {
+        if (existing) {
+          copy.id = newId("c");
+          copy.name += "（导入）";
+        }
+        this.data.collections.push(copy);
+        this.editing = copy.id;
+      } else if (existing) {
+        existing.notes = { ...existing.notes, ...copy.notes };
+        existing.emotions = { ...existing.emotions, ...copy.emotions };
+        if (existing.type === "pool")
+          existing.lines = [
+            ...new Set([...(existing.lines ?? []), ...(copy.lines ?? [])]),
+          ];
+      } else if (copy.type === "pool" && this.archive.character(copy.character))
+        this.data.collections.push(copy);
+    }
+    this.data.locations = { ...this.data.locations, ...imported.locations };
+    this.page = "edit";
+    this.persist();
+    notify("已导入台词集", () => this.undo(before));
+  }
+  openSearch() {
+    const content = element("div", "search-content");
+    const input = element("input", "search-input");
+    input.type = "search";
+    input.placeholder = "输入日文或中文，例如：銀髪、切腹、危险";
+    input.setAttribute("aria-label", "搜索台词");
+    const scopes = element("div", "search-scopes"),
+      status = element("span", "muted");
+    let selectedOnly = false,
+      generation = 0;
+    const all = button(
+      "所有角色",
+      () => {
+        selectedOnly = false;
+        all.setAttribute("aria-pressed", "true");
+        selected.setAttribute("aria-pressed", "false");
+        void search();
+      },
+      "scope-button",
+    );
+    const selected = button(
+      `只搜 ${this.archive.characters
+        .filter((c) => !this.data.settings.hidden.includes(c.id))
+        .map((c) => c.name)
+        .join("、")}`,
+      () => {
+        selectedOnly = true;
+        all.setAttribute("aria-pressed", "false");
+        selected.setAttribute("aria-pressed", "true");
+        void search();
+      },
+      "scope-button",
+    );
+    all.setAttribute("aria-pressed", "true");
+    selected.setAttribute("aria-pressed", "false");
+    scopes.append(all, selected, status);
+    const results = element("div", "search-results");
+    results.append(
+      element("p", "empty muted", "输入关键词后，按需搜索原作各集。"),
+    );
+    content.append(input, scopes, results);
+    openModal("搜索台词", content);
+    input.focus();
+    let debounce: ReturnType<typeof setTimeout>;
+    input.oninput = () => {
+      generation++;
+      clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        void search();
+      }, 250);
+    };
+    const search = async () => {
+      const token = ++generation,
+        query = input.value.trim().toLocaleLowerCase();
+      results.replaceChildren();
+      if (!query) {
+        status.textContent = "";
+        results.append(element("p", "empty muted", "输入关键词开始搜索。"));
+        return;
+      }
+      const episodes = selectedOnly
+        ? this.archive.episodes.filter((ep) =>
+            this.archive.characters.some(
+              (c) =>
+                !this.data.settings.hidden.includes(c.id) &&
+                c.episodes.includes(ep.episode),
+            ),
+          )
+        : this.archive.episodes;
+      let count = 0,
+        loaded = 0,
+        failed = 0;
+      const queue = [...episodes];
+      const matches = new Map<number, Line[]>();
+      const paint = () => {
+        if (token !== generation || !content.isConnected) return;
+        status.textContent = `${count} 条 · 已搜索 ${loaded}/${episodes.length} 集${failed ? ` · ${failed} 集加载失败` : ""}`;
+        const nodes: HTMLElement[] = [];
+        for (const [episode, lines] of [...matches.entries()].sort(
+          (a, b) => a[0] - b[0],
+        )) {
+          nodes.push(element("h3", "search-episode", `第 ${episode} 集`));
+          for (const line of lines) {
+            const hit = button(
+              "",
+              () => {
+                this.reading = "orig";
+                this.page = "read";
+                this.mode = "text";
+                this.episode = episode;
+                this.revealed.add(line.id);
+                this.selected.clear();
+                for (const speaker of line.speakers)
+                  this.data.settings.hidden = this.data.settings.hidden.filter(
+                    (id) => id !== speaker,
+                  );
+                this.persist();
+                closeOverlay();
+                void this.refresh(line.id);
+              },
+              "search-result",
+            );
+            hit.append(
+              element(
+                "strong",
+                "",
+                `${this.name(line)} · ${line.scene} · ${time(line.start)}`,
+              ),
+            );
+            const ja = element("p", "ja"),
+              zh = element("p", "zh");
+            ja.append(highlighted(plainJapanese(line.ja), query));
+            zh.append(highlighted(line.zh, query));
+            hit.append(ja, zh);
+            nodes.push(hit);
+          }
+        }
+        results.replaceChildren(...nodes);
+        if (!count)
+          results.append(
+            element(
+              "p",
+              "empty muted",
+              loaded < episodes.length
+                ? "正在搜索…"
+                : failed
+                  ? "部分数据未能加载，可重新搜索重试。"
+                  : "没有找到相关台词。",
+            ),
+          );
+      };
+      const worker = async () => {
+        while (queue.length && token === generation && content.isConnected) {
+          const episode = queue.shift()!;
+          try {
+            const lines = await this.archive.load(episode.episode);
+            if (token !== generation || !content.isConnected) return;
+            const hits = lines.filter(
+              (line) =>
+                line.kind !== "annotation" &&
+                (!selectedOnly ||
+                  line.speakers.some(
+                    (id) => !this.data.settings.hidden.includes(id),
+                  )) &&
+                (plainJapanese(line.ja).toLocaleLowerCase().includes(query) ||
+                  line.zh.toLocaleLowerCase().includes(query)),
+            );
+            if (hits.length) matches.set(episode.episode, hits);
+            count += hits.length;
+          } catch {
+            failed++;
+          }
+          loaded++;
+          if (loaded % 6 === 0 || !queue.length) paint();
+        }
+      };
+      paint();
+      await Promise.all([worker(), worker(), worker()]);
+      paint();
+    };
+  }
+  renderCompanion() {
+    const host = document.querySelector<HTMLElement>("#companion-root")!;
+    const toggle = button(
+      "万",
+      () => {
+        if (host.querySelector(".companion-widget")) {
+          host.querySelector(".companion-widget")?.remove();
+          floating?.destroy();
+          floating = undefined;
+          return;
+        }
+        const widget = element("aside", "companion-widget");
+        widget.setAttribute("aria-label", "Live2D 浮窗");
+        const top = element("div", "widget-toolbar");
+        top.append(
+          element("strong", "", "台下 · Live2D"),
+          button(
+            "×",
+            () => {
+              widget.remove();
+              floating?.destroy();
+              floating = undefined;
+            },
+            "tool",
+            "收起浮窗",
+          ),
+        );
+        const choice = element("select");
+        choice.setAttribute("aria-label", "浮窗角色");
+        for (const c of this.archive.characters) {
+          const opt = element("option", "", c.name);
+          opt.value = c.id;
+          opt.selected = c.id === this.data.settings.main;
+          choice.append(opt);
+        }
+        const caption = element("p", "muted", "Shizuku 临时模型 · 可切换表情");
+        floating = new Live2DView(choice.value);
+        const view = floating;
+        const options = element("div", "widget-emotions");
+        for (const em of emotions)
+          options.append(
+            button(
+              em.label,
+              () => {
+                view.setEmotion(em.value);
+                options
+                  .querySelectorAll("button")
+                  .forEach((b) =>
+                    b.setAttribute(
+                      "aria-pressed",
+                      String(b.textContent === em.label),
+                    ),
+                  );
+              },
+              "text-button",
+            ),
+          );
+        const tools = element("details", "widget-appendix");
+        tools.append(
+          element("summary", "", "工具列表"),
+          element("p", "muted", "浮窗与网站的联动将在下一轮接入。"),
+        );
+        const credit = element("a", "text-button", "模型来源");
+        credit.href =
+          "https://github.com/guansss/pixi-live2d-display/tree/31317b37d5e22955a44d5b11f37f421e94a11269/test/assets/shizuku";
+        credit.target = "_blank";
+        credit.rel = "noreferrer";
+        tools.append(
+          button(
+            "重置表情",
+            () => {
+              view.setEmotion("none");
+              options
+                .querySelectorAll("button")
+                .forEach((b) => b.setAttribute("aria-pressed", "false"));
+            },
+            "text-button",
+          ),
+          credit,
+        );
+        widget.append(top, choice, view.host, caption, options, tools);
+        host.append(widget);
+      },
+      "companion-toggle",
+      "打开或收起 Live2D 浮窗",
+    );
+    let floating: Live2DView | undefined;
+    host.append(toggle);
   }
 }
 
-async function init() {
-  try {
-    const response = await fetch(`${DATA_ROOT}/manifest.json`);
-    if (!response.ok) throw new Error(`Manifest returned ${response.status}`);
-    const manifest: Manifest = await response.json();
-    state.manifest = manifest;
-    setStats(manifest);
-    elements.episodeSelect.innerHTML = manifest.episodes.map((episode) =>
-      `<option value="${episode.episode}">Episode ${episode.episode} · ${episode.netflix_episode}</option>`,
-    ).join("");
-    const firstEpisode = manifest.episodes[0];
-    if (!firstEpisode) throw new Error("The dataset contains no episodes");
-    await loadEpisode(firstEpisode.episode);
-  } catch (error) {
-    elements.resultCount.textContent = "Archive unavailable";
-    const message = error instanceof Error ? error.message : String(error);
-    elements.lines.innerHTML = `<p class="error">Could not load the dataset. ${message}</p>`;
-  }
-}
-
-elements.episodeSelect.addEventListener("change", () => loadEpisode(Number(elements.episodeSelect.value)));
-elements.searchInput.addEventListener("input", applyFilters);
-elements.resolvedOnly.addEventListener("change", applyFilters);
-elements.loadMore.addEventListener("click", () => {
-  state.visible += PAGE_SIZE;
-  render();
+const app = new ReaderApp();
+void app.init().catch((error) => {
+  root.replaceChildren(
+    element(
+      "p",
+      "empty error",
+      `台词档案加载失败：${error instanceof Error ? error.message : String(error)}`,
+    ),
+    button("重新加载", () => location.reload(), "primary"),
+  );
 });
-
-init();

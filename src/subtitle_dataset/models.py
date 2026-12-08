@@ -10,11 +10,15 @@ from typing import Mapping
 @dataclass(frozen=True)
 class Label:
     raw: str
-    type: str  # speaker, sound, or unknown; no probabilities are fabricated
+    type: str  # speaker, group, annotation, sound, or unknown
     names: tuple[str, ...] = ()
+    channel: str | None = None  # Transmission or presentation, including body swaps.
 
     def to_dict(self) -> dict:
-        return {"raw": self.raw, "type": self.type, "names": list(self.names)}
+        value = {"raw": self.raw, "type": self.type, "names": list(self.names)}
+        if self.channel is not None:
+            value["channel"] = self.channel
+        return value
 
 
 @dataclass(frozen=True)
@@ -23,11 +27,13 @@ class Line:
     text: str
     raw: str
     label: Label | None = None
+    header_line_id: str | None = None  # Standalone row supplying this line's label.
 
     def to_dict(self) -> dict:
         return {
             "id": self.id, "text": self.text, "raw": self.raw,
             "label": self.label.to_dict() if self.label else None,
+            **({"header_line_id": self.header_line_id} if self.header_line_id is not None else {}),
         }
 
     @classmethod
@@ -35,7 +41,8 @@ class Line:
         label = value.get("label")
         return cls(
             value["id"], value["text"], value["raw"],
-            Label(label["raw"], label["type"], tuple(label["names"])) if label else None,
+            Label(label["raw"], label["type"], tuple(label["names"]), label.get("channel")) if label else None,
+            value.get("header_line_id"),
         )
 
 
@@ -103,37 +110,3 @@ class Alignment:
     reference: tuple[Cue, ...]
     target: tuple[Cue, ...]
     cost: float
-
-
-@dataclass(frozen=True)
-class TimingAnchor:
-    at_ms: int
-    offset_ms: int
-    support: int
-
-
-@dataclass(frozen=True)
-class TimingModel:
-    global_offset_ms: int
-    anchors: tuple[TimingAnchor, ...] = ()
-
-    def offset_at(self, timestamp_ms: int) -> int:
-        if not self.anchors:
-            return self.global_offset_ms
-        low, high = 0, len(self.anchors)
-        while low < high:
-            middle = (low + high) // 2
-            if self.anchors[middle].at_ms < timestamp_ms:
-                low = middle + 1
-            else:
-                high = middle
-        if low == 0:
-            return self.anchors[0].offset_ms
-        if low == len(self.anchors):
-            return self.anchors[-1].offset_ms
-        before, after = self.anchors[low - 1], self.anchors[low]
-        return (
-            before.offset_ms
-            if timestamp_ms - before.at_ms <= after.at_ms - timestamp_ms
-            else after.offset_ms
-        )
