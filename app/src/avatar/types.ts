@@ -1,0 +1,65 @@
+import type {
+  ImportOptions,
+  ModelKind,
+  ModelPackage,
+  EmotionOption,
+} from 'untitled-pixi-live2d-engine/import'
+export type { ImportOptions, ModelKind, ModelPackage, EmotionOption }
+export interface AvatarLine {
+  uuid: string
+  characterId: string
+}
+export interface AvatarContext {
+  collectorId: string
+  line: AvatarLine
+  /** Each visible avatar is bound to its own line. Defaults to the active line only. */
+  visibleLines?: readonly AvatarLine[]
+}
+export interface ModelInfo {
+  id: string
+  characterId: string
+  name: string
+  kind: ModelKind
+  emotions: EmotionOption[]
+  warnings: string[]
+}
+export interface Appearance {
+  key: string
+  collectorId: string
+  lineUuid: string
+  characterId: string
+  selectedModelId: string | null
+  emotionByModel: Record<string, string>
+}
+export interface AvatarState extends AvatarLine {
+  saved: boolean
+  supportsMouseTracking: boolean
+  modelId: string | null
+  emotionId: string | null
+  status: 'empty' | 'loading' | 'ready' | 'error'
+  error: string | null
+}
+export interface AvatarSnapshot {
+  mouseTracking: boolean
+  context: AvatarContext | null
+  models: readonly ModelInfo[]
+  avatars: readonly AvatarState[]
+}
+export interface AvatarService {
+  setContext(context: AvatarContext | null): Promise<void>
+  importModel(
+    characterId: string,
+    file: File,
+    options?: ImportOptions,
+  ): Promise<ModelInfo>
+  setMouseTracking(enabled: boolean): void
+  getModels(): ModelInfo[]
+  selectModel(modelId: string | null): Promise<void>
+  setEmotion(emotionId: string | null): Promise<void>
+  deleteModel(modelId: string): Promise<void>
+  getSnapshot(): AvatarSnapshot
+  subscribe(listener: (state: AvatarSnapshot) => void): () => void
+  dispose(): void
+}
+export const appearanceKey = (collectorId: string, line: AvatarLine): string =>
+  JSON.stringify([collectorId, line.uuid, line.characterId])

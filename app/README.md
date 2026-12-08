@@ -1,35 +1,36 @@
 # WhoSaysWhat frontend
 
-A static Gintama subtitle explorer built with Vite and TypeScript.
+A static subtitle explorer built with Vite and TypeScript. The avatar module
+uses one Pixi scene for up to two Live2D, PNGTuber or image avatars. Its standalone
+preview is `/avatar-preview.html`; the subtitle interface itself is unchanged
+except for a preview link.
 
-## Local development
+## Development
 
-```bash
-npm install
+```sh
+git submodule update --init --recursive
+npm ci
+npm run setup:avatar
+npm run build:engine
 npm run dev
 ```
 
-The UI lives in `app/src/main.ts`, with the dataset types it uses in
-`app/src/types.ts`. Run `npm run typecheck` to check types without building.
-`npm run build` checks types before producing the static site, so the GitHub
-Pages workflow checks them too. The data-copy script stays plain Node.js.
+See [the avatar guide](../doc/AVATARS.md) for the frontend API, model import,
+storage, file layout, tests and fork deployment order. After engine source edits,
+rebuild the engine before previewing the website.
 
-The development server reads the source UI from `app/`. A production build also
-copies `manifest.json` and each episode's compact `lines.jsonl` export into
-`dist/data/`. It intentionally does not publish normalized tracks, diagnostics,
-or the 63 MB global export.
+`npm run build:avatar` builds the pages without subtitle data. `npm run build`
+additionally copies `data/dataset_v3/manifest.json` and each episode's compact
+`lines.jsonl` into `dist/data/`. Those exports must exist first; this worktree does
+not include them. It does not publish normalized tracks or diagnostics.
+
+The subtitle UI lives in `app/src/main.ts`, with its dataset types in
+`app/src/types.ts`. `npm run typecheck` checks the application without building.
 
 ## GitHub Pages
 
-Push `main`, then choose **GitHub Actions** under repository **Settings → Pages →
-Build and deployment → Source**. The included workflow builds and deploys the
-site. Vite uses relative asset paths, so both user/organization Pages and
-project Pages work without hard-coding the repository name.
-
-## Character widget
-
-The root `live2d-widget/` submodule contains the widget implementation. Website
-model registrations live in `app/config/widget-models.json`, and custom model
-assets live in `app/public/models/`. The offline Python converter lives in
-`live2d-widget/pngtuber/`. See [the layered PNGTuber guide](../doc/PNGTUBER.md)
-for conversion, preview, verification and the fork/submodule deployment order.
+The included workflow checks out submodules recursively, installs dependencies,
+sets up Cubism, builds the engine and then builds/deploys the site. Select
+**GitHub Actions** in repository **Settings → Pages → Build and deployment**.
+Vite uses relative asset paths for user and project Pages. Push the engine's
+committed revision before recording its submodule pointer in this repository.

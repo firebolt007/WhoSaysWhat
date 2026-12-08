@@ -1,10 +1,25 @@
-import { defineConfig } from "vite";
+import { defineConfig } from 'vite'
 
 export default defineConfig({
-  root: "app",
-  base: "./",
-  build: {
-    outDir: "../dist",
-    emptyOutDir: true,
+  root: 'app',
+  base: './',
+  resolve: { dedupe: ['pixi.js'] },
+  optimizeDeps: {
+    exclude: [
+      'untitled-pixi-live2d-engine',
+      'untitled-pixi-live2d-engine/import',
+      'untitled-pixi-live2d-engine/pngtuber',
+    ],
   },
-});
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        website: new URL('./app/index.html', import.meta.url).pathname,
+        avatarPreview: new URL('./app/avatar-preview.html', import.meta.url)
+          .pathname,
+      },
+    },
+  },
+})

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Avatar preview</title>
+    <script type="module" src="/src/avatar-preview.ts"></script>
+    <style>
+      :root {
+        font: 16px/1.5 system-ui;
+        color: #173c48;
+        background: #f5f3ed;
+      }
+      body {
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        margin-bottom: 0.3rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 0.1rem 0 0.5rem;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        padding: 0.45rem 0.8rem;
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      input,
+      select {
+        padding: 0.35rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      p {
+        margin: 0.6rem 0;
+      }
+      .context,
+      .tools,
+      .scene-bar,
+      .avatar-cards {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .context {
+        align-items: end;
+        padding: 1rem;
+        background: #e9ede8;
+        border-radius: 12px;
+      }
+      .context label {
+        flex: 1;
+        min-width: 140px;
+      }
+      .scene {
+        height: 420px;
+        position: relative;
+        background: white;
+        border: 1px solid #d5dad6;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .scene canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .scene-bar {
+        align-items: center;
+        justify-content: space-between;
+        margin: 1rem 0 0.5rem;
+      }
+      .inline {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      #scene-empty {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        pointer-events: none;
+        color: #55716f;
+      }
+      #scene-empty strong {
+        font-size: 1.1rem;
+      }
+      .avatar-cards {
+        margin: 0.7rem 0 1.5rem;
+      }
+      .avatar-card {
+        flex: 1;
+        min-width: 220px;
+        background: #e9ede8;
+        border-radius: 8px;
+        padding: 0.7rem 1rem;
+      }
+      .avatar-card[data-active='true'] {
+        outline: 2px solid #287b75;
+      }
+      .avatar-card p {
+        margin: 0.2rem 0;
+      }
+      .tools {
+        align-items: start;
+      }
+      .tools > section {
+        flex: 1;
+        min-width: 260px;
+        display: grid;
+        gap: 0.75rem;
+        background: #fff;
+        border: 1px solid #d5dad6;
+        border-radius: 12px;
+        padding: 1.2rem;
+      }
+      small {
+        display: block;
+        color: #486360;
+        overflow-wrap: anywhere;
+      }
+      #save-status {
+        padding: 0.5rem 0.7rem;
+        border-radius: 6px;
+        background: #e8f3e8;
+        font-weight: 600;
+      }
+      #save-status[data-state='empty'] {
+        background: #f1eee3;
+      }
+      #save-status[data-state='saving'] {
+        background: #fff0cf;
+      }
+      #status[data-state='error'],
+      #import-status[data-state='error'] {
+        color: #9c2a22;
+      }
+      #status {
+        white-space: pre-wrap;
+      }
+      .muted {
+        color: #486360;
+      }
+      details summary {
+        cursor: pointer;
+      }
+      details label {
+        margin-top: 0.7rem;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="./">← Website</a>
+    <h1>Avatar preview</h1>
+    <p>
+      Import a model for A or B, choose its expression, then reload to check
+      your saved choice.
+    </p>
+    <div class="context">
+      <label>Line collection<input id="collector" value="favorites" /></label>
+      <label
+        >Editing character<select id="active">
+          <option>A</option>
+          <option>B</option>
+        </select></label
+      >
+      <label>A's line UUID<input id="line-a" value="line-a" /></label>
+      <label>B's line UUID<input id="line-b" value="line-b" /></label>
+      <button id="open" disabled>Load saved choices</button>
+    </div>
+    <div class="scene-bar">
+      <strong id="editing-context">Opening preview…</strong>
+      <label class="inline"
+        ><input id="mouse-tracking" type="checkbox" checked disabled />Mouse
+        tracking</label
+      >
+    </div>
+    <div class="scene" id="avatar-host" aria-label="Two-avatar Pixi scene">
+      <div id="scene-empty">
+        <strong>No models selected</strong
+        ><span>Import a model below, or select one from the model list.</span>
+      </div>
+    </div>
+    <p id="mouse-help" class="muted">
+      Move your mouse inside the scene to control models that support it.
+    </p>
+    <div class="avatar-cards" id="avatar-cards" aria-live="polite"></div>
+    <div class="tools">
+      <section>
+        <h2 id="appearance-title">Choose appearance</h2>
+        <label
+          >Model<select id="models" disabled>
+            <option value="">No model</option>
+          </select></label
+        >
+        <label id="emotion-label"
+          >Expression / state<select id="emotions" disabled>
+            <option value="">Default</option>
+          </select></label
+        >
+        <small id="emotion-help"></small>
+        <small id="movement-info"></small>
+        <div id="save-status" data-state="empty" role="status">
+          No saved appearance yet
+        </div>
+        <small id="appearance-status"></small>
+        <button id="verify-save" disabled>
+          Reload to verify saved appearance
+        </button>
+        <button id="delete" disabled>Delete selected model</button>
+        <details id="model-notes" hidden>
+          <summary>Model compatibility notes</summary>
+          <ul id="model-warnings"></ul>
+        </details>
+      </section>
+      <section>
+        <h2 id="import-title">Import a model for A</h2>
+        <label
+          >Model file<input
+            id="model-file"
+            type="file"
+            accept=".zip,.rar,.json,.pngRemix,.save,.png,.jpg,.jpeg,.webp,.gif"
+        /></label>
+        <small
+          >Accepts Live2D, layered PNGTuber or a static image. Files stay in
+          this browser.</small
+        >
+        <details>
+          <summary>Companion files and import options</summary>
+          <label
+            >Companion folder, if the model references other files<input
+              id="model-assets"
+              type="file"
+              webkitdirectory
+              multiple
+          /></label>
+          <label
+            >Archive entry, if it contains multiple models<input
+              id="entry"
+              placeholder="folder/character.model3.json"
+          /></label>
+          <label
+            >Live2D texture limit<select id="texture-size">
+              <option value="1024">1024px</option>
+              <option value="2048" selected>2048px</option>
+              <option value="4096">4096px</option>
+              <option value="">Original</option>
+            </select></label
+          >
+        </details>
+        <button id="import" disabled>Import and select for A</button>
+        <small id="import-status" role="status">Choose a file to begin.</small>
+      </section>
+    </div>
+    <p id="status" role="status">Opening avatar storage and scene…</p>
+    <p class="muted">
+      Model and expression choices save automatically for this collection and
+      line. Mouse tracking is a temporary preview control. Storage belongs to
+      this browser and website address; clearing site data removes it.
+    </p>
+  </body>
+</html>

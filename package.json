@@ -4,14 +4,27 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "prepare:live2d": "node scripts/prepare-live2d.mjs",
-    "dev": "npm run prepare:live2d && vite",
+    "setup:avatar": "node scripts/setup-avatar.mjs",
+    "build:engine": "node node_modules/typescript/bin/tsc -p untitled-pixi-live2d-engine/cubism/tsconfig.json --skipLibCheck --types node && npm run type --workspace untitled-pixi-live2d-engine && npm run build --workspace untitled-pixi-live2d-engine",
+    "prepare:avatar": "node scripts/prepare-avatar-assets.mjs",
+    "dev": "npm run prepare:avatar && vite",
     "typecheck": "tsc --noEmit",
-    "build": "npm run prepare:live2d && npm run typecheck && vite build && node scripts/copy-site-data.mjs",
+    "test:avatar": "playwright test --config tests/avatar/playwright.config.ts",
+    "build:avatar": "npm run prepare:avatar && npm run typecheck && vite build",
+    "build": "npm run build:avatar && node scripts/copy-site-data.mjs",
     "preview": "vite preview"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
+    "typescript": "5.9.3",
     "vite": "^7.2.4"
+  },
+  "workspaces": [
+    "untitled-pixi-live2d-engine"
+  ],
+  "dependencies": {
+    "pixi.js": "8.23.0",
+    "untitled-pixi-live2d-engine": "file:./untitled-pixi-live2d-engine"
   }
 }
