@@ -87,12 +87,18 @@ test("model picker follows its replacement trigger and closes with one click", a
   expect(errors).toEqual([]);
 });
 
-test("changing a custom line speaker immediately updates character default chips", async ({
+test("editor lists all canonical characters even in empty collections and after speaker changes", async ({
   page,
 }) => {
   await open(page);
   await page.getByRole("button", { name: /^我的台词集/ }).click();
   await page.getByRole("button", { name: "新建台词集", exact: true }).click();
+  const catalog = await (
+    await page.request.get("/data/characters.json")
+  ).json();
+  await expect(
+    page.locator(".avatar-default-strip .avatar-default-chip"),
+  ).toHaveCount(catalog.characters.length);
   await page
     .getByRole("button", { name: "＋ 写一句台词", exact: true })
     .click();
@@ -101,21 +107,23 @@ test("changing a custom line speaker immediately updates character default chips
   await text.press("Enter");
   const speaker = page.getByRole("combobox", { name: "说话角色", exact: true });
   const oldValue = await speaker.inputValue();
-  const next = await speaker
-    .locator("option")
-    .evaluateAll(
-      (options, old) =>
-        options
-          .map((node) => ({
-            value: (node as HTMLOptionElement).value,
-            label: node.textContent!,
-          }))
-          .find((option) => option.value !== old)!,
-      oldValue,
-    );
+  const next = await speaker.locator("option").evaluateAll(
+    (options, old) =>
+      options
+        .map((node) => ({
+          value: (node as HTMLOptionElement).value,
+          label: node.textContent!,
+        }))
+        .find((option) => option.value !== old)!,
+    oldValue,
+  );
   await speaker.selectOption(next.value);
   await expect(
     page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(1);
+  ).toHaveCount(catalog.characters.length);
+  await expect(page.locator(".editor-row > .avatar")).toHaveAttribute(
+    "aria-label",
+    `${next.label}：模型与状态`,
+  );
   await expect(page.locator(".avatar-default-strip")).toContainText(next.label);
 });

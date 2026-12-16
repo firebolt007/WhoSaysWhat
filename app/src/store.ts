@@ -151,6 +151,11 @@ export function loadData(characters: Character[]): {
     const saved = localStorage.getItem(KEY);
     if (!saved) return { data: defaults };
     const data = validateData(JSON.parse(saved));
+    const canonicalIds = new Set(characters.map((character) => character.id));
+    data.collections = data.collections.filter(
+      (collection) =>
+        collection.type !== "pool" || canonicalIds.has(collection.character!),
+    );
     for (const pool of defaults.collections.filter((c) => c.type === "pool")) {
       if (!data.collections.some((c) => c.id === pool.id))
         data.collections.push(pool);

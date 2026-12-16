@@ -11,7 +11,7 @@ async function open(page: Page) {
 }
 async function editor(page: Page) {
   await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await expect(page.locator(".editor-row").first()).toBeVisible();
+  await expect(page.locator(".collection-editor")).toBeVisible();
 }
 async function upload(
   page: Page,

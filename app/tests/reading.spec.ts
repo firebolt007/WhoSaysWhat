@@ -76,20 +76,58 @@ test("partial and reordered collection groups never pull extra members into a co
   ).toEqual(["j2", "j1"]);
 });
 
-test("folding preserves annotations, leading/trailing context and section boundaries", () => {
+test("folding keeps annotations inside hidden content and respects section boundaries", () => {
   const units = resolveReading(view, rows);
   const blocks = foldContext(units, () => false);
-  expect(blocks.map((b) => b.kind)).toEqual([
-    "annotation",
-    "context",
-    "annotation",
-  ]);
-  expect(blocks[1].kind === "context" && blocks[1].units).toHaveLength(2);
+  expect(blocks.map((block) => block.kind)).toEqual(["context"]);
+  expect(
+    blocks[0].kind === "context" &&
+      blocks[0].units.flatMap((item) => memberIds(item.line)),
+  ).toEqual(["a", "j1", "j2", "x", "end"]);
   units[2].line.scene = "S2";
-  expect(foldContext(units, () => false).map((b) => b.kind)).toEqual([
-    "annotation",
+  expect(foldContext(units, () => false).map((block) => block.kind)).toEqual([
     "context",
     "context",
-    "annotation",
+    "context",
   ]);
+});
+
+test("situation lines show only between selected canonical dialogue, including consecutive annotations", () => {
+  const source = [
+    line("before"),
+    line("sound1", "annotation"),
+    line("sound2", "annotation"),
+    line("after"),
+  ];
+  const reading: ReadingView = {
+    ...view,
+    items: source.map((item) => ({ kind: item.kind!, members: [item.id] })),
+  };
+  const units = resolveReading(reading, source);
+  expect(foldContext(units, () => true).map((block) => block.kind)).toEqual([
+    "dialogue",
+    "annotation",
+    "annotation",
+    "dialogue",
+  ]);
+  const hidden = foldContext(units, (item) => item.id === "after");
+  expect(hidden.map((block) => block.kind)).toEqual(["context", "dialogue"]);
+  expect(
+    hidden[0].kind === "context" && hidden[0].units.map((item) => item.line.id),
+  ).toEqual(["before", "sound1", "sound2"]);
+  units[0].line.speakers = [];
+  expect(foldContext(units, () => true).map((block) => block.kind)).toEqual([
+    "dialogue",
+    "context",
+    "dialogue",
+  ]);
+  units[0].line.speakers = ["桂"];
+  // Explicit search reveals are distinct from the chosen canonical speaker set.
+  expect(
+    foldContext(
+      units,
+      () => true,
+      (item) => item.id === "after",
+    ).map((block) => block.kind),
+  ).toEqual(["dialogue", "context", "dialogue"]);
 });

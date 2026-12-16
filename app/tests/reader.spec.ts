@@ -268,14 +268,12 @@ test("line bar, stage progress, model picker and return to current record", asyn
   page,
 }) => {
   await open(page);
-  const records = await page
-    .locator(".reading-line")
-    .evaluateAll((rows) =>
-      rows.map((row) => ({
-        id: (row as HTMLElement).dataset.id,
-        index: (row as HTMLElement).dataset.index,
-      })),
-    );
+  const records = await page.locator(".reading-line").evaluateAll((rows) =>
+    rows.map((row) => ({
+      id: (row as HTMLElement).dataset.id,
+      index: (row as HTMLElement).dataset.index,
+    })),
+  );
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(page.locator(".line-bar")).toHaveCount(1);
   const cell = page.getByRole("button", { name: /条对话：桂$/ }).nth(1);
@@ -335,7 +333,7 @@ test("search highlights results, opens original line and does not persist origin
   expect(data.collections[0]).not.toHaveProperty("lines");
 });
 
-test("off-stage collections include empty catalog characters and pool actions undo", async ({
+test("off-stage pools stay stored and undoable but are absent from the editor menu", async ({
   page,
 }) => {
   const catalog = await open(page);
@@ -355,7 +353,15 @@ test("off-stage collections include empty catalog characters and pool actions un
     page
       .locator(".collection-menu .menu-item")
       .filter({ hasText: "的台下台词" }),
-  ).toHaveCount(catalog.length);
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".collection-menu .menu-heading"),
+  ).not.toContainText(["台下台词"]);
+  expect(
+    (await state(page)).collections.filter(
+      (c: { type: string }) => c.type === "pool",
+    ),
+  ).toHaveLength(catalog.length);
 });
 
 test("export, validated import and share round trip preserve UUID references", async ({

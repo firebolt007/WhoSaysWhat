@@ -100,23 +100,51 @@ export type ReaderBlock =
 export function foldContext(
   units: ReadingUnit[],
   focused: (line: Line) => boolean,
+  selected: (line: Line) => boolean = focused,
 ): ReaderBlock[] {
   const blocks: ReaderBlock[] = [];
-  for (const item of units) {
-    if (item.kind === "annotation" || focused(item.line)) {
+  const sameSection = (a: Line, b: Line) =>
+    a.scene === b.scene && a.episode === b.episode;
+  const append = (item: ReadingUnit, expanded: boolean) => {
+    if (expanded) {
       blocks.push(item);
-      continue;
+      return;
     }
     const previous = blocks.at(-1);
     const last =
       previous?.kind === "context" ? previous.units.at(-1)?.line : undefined;
-    if (
-      previous?.kind === "context" &&
-      last?.scene === item.line.scene &&
-      last?.episode === item.line.episode
-    )
+    if (previous?.kind === "context" && last && sameSection(last, item.line))
       previous.units.push(item);
     else blocks.push({ kind: "context", units: [item] });
+  };
+  let before: ReadingUnit | undefined;
+  for (let i = 0; i < units.length;) {
+    const item = units[i];
+    if (item.kind === "dialogue") {
+      append(item, focused(item.line));
+      before = item;
+      i++;
+      continue;
+    }
+    // Treat consecutive annotations together, using the nearest dialogue on each side.
+    let end = i + 1;
+    while (end < units.length && units[end].kind === "annotation") end++;
+    const after = units[end];
+    const betweenSelected = Boolean(
+      before?.line.speakers.length &&
+      after?.line.speakers.length &&
+      selected(before.line) &&
+      selected(after.line),
+    );
+    for (; i < end; i++) {
+      const annotation = units[i];
+      append(
+        annotation,
+        betweenSelected &&
+          sameSection(before!.line, annotation.line) &&
+          sameSection(annotation.line, after.line),
+      );
+    }
   }
   return blocks;
 }

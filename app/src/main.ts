@@ -90,6 +90,7 @@ class ReaderApp {
   private steps: DialogueStep[] = [];
   private trailingAnnotations: Line[] = [];
   private contextOpen = new Set<string>();
+  private editorContextOpen = new Set<string>();
   private contextReveals = new Map<string, () => void>();
 
   async init() {
@@ -115,10 +116,10 @@ class ReaderApp {
         await this.avatarLibrary.legacyAppearances(),
         this.archive.characters.map((c) => c.id),
       );
-      if (this.storageWritable) this.persist();
     } catch (error) {
       notify(`头像库未能打开：${String(error)}。台词仍可阅读。`);
     }
+    if (this.storageWritable) this.persist();
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) {
         this.avatarStage?.dispose();
@@ -222,14 +223,18 @@ class ReaderApp {
       [...this.archive.reading.values()].flat(),
     );
   }
+  hasSelectedSpeaker(line: Line) {
+    return line.speakers.some(
+      (id) =>
+        this.archive.character(id) &&
+        (id === this.data.settings.main ||
+          !this.data.settings.hidden.includes(id)),
+    );
+  }
   focused(line: Line) {
     return (
       memberIds(line).some((id) => this.revealed.has(id)) ||
-      line.speakers.some(
-        (id) =>
-          id === this.data.settings.main ||
-          !this.data.settings.hidden.includes(id),
-      )
+      this.hasSelectedSpeaker(line)
     );
   }
   selectionIds() {
@@ -277,7 +282,7 @@ class ReaderApp {
       `nav-link ${this.page === "read" ? "active" : ""}`,
     );
     const edit = button(
-      `我的台词集 ${this.data.collections.length}`,
+      `我的台词集 ${this.data.collections.filter((collection) => collection.type !== "pool").length}`,
       () => this.navigate("edit"),
       `nav-link ${this.page === "edit" ? "active" : ""}`,
     );
@@ -540,6 +545,7 @@ class ReaderApp {
       ["pool", "台下台词"],
       ["user", "我的台词集"],
     ]) {
+      if (editing && type === "pool") continue;
       menu.append(element("p", "menu-heading", title));
       const collections = this.data.collections.filter(
         (c) =>
@@ -651,6 +657,8 @@ class ReaderApp {
   }
   peoplePanel(anchor: HTMLElement) {
     const update = (group: "main" | "others", characterId: string) => {
+      this.revealed.clear();
+      this.contextOpen.clear();
       this.persist();
       this.render();
       closeOverlay();
@@ -1037,10 +1045,11 @@ class ReaderApp {
       section.append(empty);
     }
     this.contextReveals.clear();
-    const blocks =
-      this.collection().type === "orig"
-        ? foldContext(this.units, (line) => this.focused(line))
-        : this.units;
+    const blocks = foldContext(
+      this.units,
+      (line) => this.focused(line),
+      (line) => this.hasSelectedSpeaker(line),
+    );
     let scene = "";
     for (const block of blocks) {
       const line = block.kind === "context" ? block.units[0].line : block.line;
@@ -1153,11 +1162,22 @@ class ReaderApp {
   contextBlock(units: ReadingUnit[]) {
     const details = element("details", "context-block");
     const key = units[0].line.id;
-    const count = units.reduce((sum, item) => sum + item.members.length, 0);
+    const count = units.reduce(
+      (sum, item) => sum + (item.kind === "dialogue" ? item.members.length : 0),
+      0,
+    );
+    const annotations = units.reduce(
+      (sum, item) =>
+        sum + (item.kind === "annotation" ? item.members.length : 0),
+      0,
+    );
+    const label = count
+      ? `其他对话 · ${count} 句${annotations ? ` · ${annotations} 条注记` : ""}`
+      : `字幕注记 · ${annotations} 条`;
     const summary = element(
       "summary",
       "context-summary",
-      `其他对话 · ${count} 句 · ${time(units[0].line.start)}–${time(units.at(-1)!.line.end)}`,
+      `${label} · ${time(units[0].line.start)}–${time(units.at(-1)!.line.end)}`,
     );
     const hint = element(
       "small",
@@ -1169,7 +1189,13 @@ class ReaderApp {
     let built = false;
     const populate = () => {
       if (!built) {
-        content.append(...units.map((item) => this.renderLine(item.line)));
+        content.append(
+          ...units.map((item) =>
+            item.kind === "annotation"
+              ? this.annotationBox(item.members)
+              : this.renderLine(item.line),
+          ),
+        );
         built = true;
         this.renderSelection();
       }
@@ -1231,6 +1257,10 @@ class ReaderApp {
           ),
         );
         for (const item of units) {
+          if (item.kind === "annotation") {
+            preview.append(this.annotationBox(item.members));
+            continue;
+          }
           const row = element("div", "context-preview-line");
           row.append(
             element(
@@ -1488,10 +1518,6 @@ class ReaderApp {
         ? "已移出台下台词"
         : `已加入台下台词${targets.length < ids.length ? "（跳过未标注角色）" : ""}`,
       () => this.undo(before, ids),
-      () => {
-        this.editing = targets[0].pool.id;
-        this.navigate("edit");
-      },
     );
   }
   async copyLines(ids: string[]) {
@@ -1916,15 +1942,14 @@ class ReaderApp {
         void this.refresh();
       };
       page.append(episodeSelect);
-      // Editing the original exposes all speech lines, including unknown labels.
+      // Keep every original entry; unresolved speakers are grouped below.
       this.shown = this.episodeLines;
     }
     const cast = element("div", "avatar-default-strip");
     cast.append(element("small", "muted", "人物头像"));
-    const castIds = [...new Set(this.shown.flatMap((line) => line.speakers))];
-    for (const id of castIds) {
-      const character = this.archive.character(id);
-      if (!character) continue;
+    // Defaults can be configured before this character has any lines in the collection.
+    for (const character of this.archive.characters) {
+      const id = character.id;
       const model = this.avatarLibrary
         ? collectionDefault(collection, id, this.avatarLibrary)
         : undefined;
@@ -1945,7 +1970,23 @@ class ReaderApp {
     }
     page.append(cast);
     const rows = element("div", "editor-rows");
-    this.shown.forEach((line) => rows.append(this.editorRow(line, collection)));
+    const units: ReadingUnit[] = this.shown.map((line) => ({
+      kind: line.kind ?? "dialogue",
+      line,
+      members: [line],
+    }));
+    const canonical = (line: Line) =>
+      line.speakers.some((id) => this.archive.character(id));
+    for (const block of foldContext(units, canonical)) {
+      rows.append(
+        block.kind === "context"
+          ? this.editorContextBlock(
+              block.units.flatMap((item) => item.members),
+              collection,
+            )
+          : this.editorRow(block.line, collection),
+      );
+    }
     page.append(rows);
     if (!this.shown.length) {
       const empty = element("div", "empty");
@@ -1963,6 +2004,32 @@ class ReaderApp {
       page.append(empty);
     }
     root.append(page);
+  }
+  editorContextBlock(lines: Line[], collection: Collection) {
+    const details = element("details", "context-block editor-context-block");
+    const key = JSON.stringify([collection.id, lines[0].id]);
+    const dialogueCount = lines.filter(
+      (line) => line.kind !== "annotation",
+    ).length;
+    const annotationCount = lines.length - dialogueCount;
+    const label = dialogueCount
+      ? `未标注对话 · ${dialogueCount} 句${annotationCount ? ` · ${annotationCount} 条注记` : ""}`
+      : `字幕注记 · ${annotationCount} 条`;
+    const summary = element("summary", "context-summary", label);
+    const hint = element("small", "context-hint");
+    summary.append(hint);
+    const content = element("div", "context-content editor-context-content");
+    content.append(...lines.map((line) => this.editorRow(line, collection)));
+    details.append(summary, content);
+    const update = () => {
+      hint.textContent = details.open ? "点击收起" : "点击展开编辑";
+      if (details.open) this.editorContextOpen.add(key);
+      else this.editorContextOpen.delete(key);
+    };
+    details.open = this.editorContextOpen.has(key);
+    details.addEventListener("toggle", update);
+    update();
+    return details;
   }
   editorRow(line: Line, collection: Collection) {
     if (line.kind === "annotation") {
@@ -2569,6 +2636,11 @@ class ReaderApp {
         this.data.customLines.push({ ...line, id });
     }
     for (const incoming of imported.collections) {
+      if (
+        incoming.type === "pool" &&
+        !this.archive.character(incoming.character)
+      )
+        continue;
       const copy = structuredClone(incoming);
       copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
       copy.notes = Object.fromEntries(

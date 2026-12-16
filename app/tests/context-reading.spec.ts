@@ -22,7 +22,7 @@ const rows = [
   episode: 1,
   start_ms: i * 1000,
   end_ms: i * 1000 + 900,
-  speaker_labels: row.speakers,
+  speaker_labels: row.uuid === "context-1" ? ["冲田"] : row.speakers,
   speaker_source: row.kind === "annotation" ? "annotation" : "cc_label",
   translations:
     row.kind === "annotation"
@@ -75,6 +75,7 @@ async function fixture(page: Page, stale = false) {
         characters: [
           { name: "桂", line_count: 2, episodes: [1] },
           { name: "高杉", line_count: 1, episodes: [1] },
+          { name: "冲田", line_count: 0, episodes: [] },
         ],
       },
       "frontend/manifest.json": {
@@ -113,12 +114,10 @@ test("text mode groups Japanese and shows read-only centered annotations around 
 }) => {
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
-  await expect(page.locator(".context-block")).toHaveCount(2);
-  await expect(page.locator(".annotation-box")).toHaveText([
-    "（鍵の音）",
-    "（足音）",
-    "（扉が閉まる音）",
-  ]);
+  await expect(page.locator(".context-block")).toHaveCount(3);
+  await expect(page.locator(".reading-content > .annotation-box")).toHaveCount(
+    0,
+  );
   const group = page.locator(".reading-line[data-id='jp-1']");
   await expect(group.locator(".ja")).toHaveText(
     "一つ目の日本語\n二つ目の日本語",
@@ -129,12 +128,28 @@ test("text mode groups Japanese and shows read-only centered annotations around 
       ".annotation-box button, .annotation-box input, .annotation-box .avatar",
     ),
   ).toHaveCount(0);
-  await page.locator(".context-summary").first().click();
-  await expect(page.locator(".reading-line")).toHaveCount(4);
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .click();
+  await expect(page.locator(".reading-line")).toHaveCount(5);
+  await expect(page.locator(".context-content .annotation-box")).toHaveText(
+    "（足音）",
+  );
+  await expect(
+    page.locator(
+      ".annotation-box button, .annotation-box input, .annotation-box .avatar",
+    ),
+  ).toHaveCount(0);
   await expect(
     page.locator(".reading-line[data-id='context-1']"),
   ).toBeVisible();
-  await page.locator(".context-summary").first().click();
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .click();
   await expect(page.locator(".reading-line[data-id='context-1']")).toBeHidden();
 });
 
@@ -142,20 +157,34 @@ test("hover preview can be entered, closes on leave and can pin a block open", a
   page,
 }) => {
   await fixture(page);
-  await page.locator(".context-summary").first().hover();
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .hover();
   await expect(page.locator(".context-preview")).toBeVisible();
   await page.locator(".context-preview").hover();
   await expect(page.locator(".context-preview")).toContainText("他の人の返事");
   await page.mouse.move(0, 0);
   await expect(page.locator(".context-preview")).toHaveCount(0);
-  await page.locator(".context-summary").first().hover();
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .hover();
   await page.getByRole("button", { name: "展开阅读", exact: true }).click();
-  await expect(page.locator(".context-summary").first()).not.toHaveAttribute("aria-expanded", "false");
+  await expect(
+    page.locator(".context-summary").filter({ hasText: "其他对话" }).first(),
+  ).not.toHaveAttribute("aria-expanded", "false");
   await page.mouse.move(0, 0);
   await expect(
     page.locator(".reading-line[data-id='context-1']"),
   ).toBeVisible();
-  await page.locator(".context-summary").first().focus();
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".reading-line[data-id='context-1']")).toBeHidden();
 });
@@ -228,7 +257,11 @@ test("mobile context expands by tap and stale view is rejected", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);
-  await page.locator(".context-summary").first().click();
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .click();
   await expect(
     page.locator(".reading-line[data-id='context-2']"),
   ).toBeVisible();
@@ -245,4 +278,168 @@ test("a stale reading checksum produces an explicit retryable error", async ({
   await expect(
     page.getByRole("button", { name: "重试", exact: true }),
   ).toBeVisible();
+});
+
+test("reading respects chosen canonical speakers and expands raw labels and situation lines together", async ({
+  page,
+}) => {
+  await fixture(page);
+  const trigger = page.getByRole("button", { name: "角色选择", exact: true });
+  await trigger.click();
+  await page
+    .locator(".people-options")
+    .first()
+    .getByRole("button", { name: "高杉", exact: true })
+    .click();
+  for (const name of ["桂", "冲田"])
+    await page
+      .locator(".people-options")
+      .last()
+      .getByRole("button", { name, exact: true })
+      .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.locator(".reading-content > .reading-line .line-name strong"),
+  ).toHaveText("高杉");
+  await expect(page.locator(".reading-content > .annotation-box")).toHaveCount(
+    0,
+  );
+  const folded = page.locator(".context-block").filter({
+    has: page.locator(".context-summary").filter({ hasText: "其他对话" }),
+  });
+  await expect(folded).toHaveCount(1);
+  await folded.locator("summary").click();
+  await expect(folded.locator(".annotation-box")).toHaveText([
+    "（鍵の音）",
+    "（足音）",
+  ]);
+  await expect(
+    folded.locator('.reading-line[data-id="context-1"] .line-name strong'),
+  ).toHaveText("未标注");
+  await expect(folded.locator(".reading-line")).toHaveCount(4);
+  await expect(
+    folded.locator(".annotation-box button, .annotation-box .avatar"),
+  ).toHaveCount(0);
+  await trigger.click();
+  await page
+    .locator(".people-options")
+    .last()
+    .getByRole("button", { name: "桂", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  // A changed selection resets previously expanded context blocks.
+  await expect(page.locator('.reading-line[data-id="context-1"]')).toHaveCount(
+    0,
+  );
+  await expect(
+    page.locator(".reading-content > .reading-line .line-name strong"),
+  ).toHaveText(["桂", "高杉"]);
+});
+
+test("user collections follow the same selected-speaker folding rules", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.locator(".bubble").first().click();
+  await page.locator(".bubble").last().click();
+  await page.getByRole("button", { name: "＋台词集", exact: true }).click();
+  await page.getByRole("textbox", { name: "新台词集名称" }).fill("人物筛选");
+  await page.getByRole("button", { name: "新建", exact: true }).click();
+  await page.getByRole("button", { name: "去编辑", exact: true }).click();
+  await expect(
+    page.locator(".avatar-default-strip .avatar-default-chip"),
+  ).toHaveCount(3);
+  await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
+  await page.getByRole("button", { name: "角色选择", exact: true }).click();
+  await page
+    .locator(".people-options")
+    .first()
+    .getByRole("button", { name: "高杉", exact: true })
+    .click();
+  for (const name of ["桂", "冲田"])
+    await page
+      .locator(".people-options")
+      .last()
+      .getByRole("button", { name, exact: true })
+      .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.locator(".reading-content > .reading-line .line-name strong"),
+  ).toHaveText("高杉");
+  await expect(page.locator(".context-block")).toHaveCount(1);
+  await page.locator(".context-summary").click();
+  await expect(page.locator(".context-content .line-name strong")).toHaveText(
+    "桂",
+  );
+});
+
+test("editor folds unresolved dialogue with situation lines and preserves editing across redraws", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.getByRole("button", { name: /^我的台词集/ }).click();
+  const folded = page
+    .locator(".editor-context-block")
+    .filter({
+      has: page.locator(".context-summary").filter({ hasText: "未标注对话" }),
+    });
+  await expect(folded).toHaveCount(1);
+  await expect(folded.locator("summary")).toContainText("3 句 · 1 条注记");
+  const unresolved = folded.locator('.editor-row[data-id="context-1"]');
+  await expect(unresolved).toBeHidden();
+  await expect(page.locator('.editor-row[data-id="jp-1"]')).toBeVisible();
+  await expect(page.locator('.editor-row[data-id="jp-3"]')).toBeVisible();
+  await folded.locator("summary").click();
+  await expect(unresolved).toBeVisible();
+  await expect(folded.locator(".editor-annotation")).toHaveText("（足音）");
+  await expect(
+    folded.locator(".editor-annotation input, .editor-annotation button"),
+  ).toHaveCount(0);
+  const note = unresolved.getByRole("textbox", { name: "备注", exact: true });
+  await note.fill("未标注台词的备注");
+  await note.press("Enter");
+  const data = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+  );
+  expect(data.collections[0].notes["context-1"]).toBe("未标注台词的备注");
+  await page
+    .getByRole("button", { name: "桂 的默认模型", exact: true })
+    .click();
+  await page
+    .locator(".avatar-picker")
+    .getByRole("button", { name: "网站默认", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(unresolved).toBeVisible();
+  await expect(note).toHaveValue("未标注台词的备注");
+  await folded.locator("summary").click();
+  await expect(unresolved).toBeHidden();
+});
+
+test("unresolved dialogue in a user collection remains removable and undoable inside its fold", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page
+    .locator(".context-summary")
+    .filter({ hasText: "其他对话" })
+    .first()
+    .click();
+  await page.locator('.reading-line[data-id="context-1"] .bubble').click();
+  await page.getByRole("button", { name: "＋台词集", exact: true }).click();
+  await page.getByRole("textbox", { name: "新台词集名称" }).fill("未标注收藏");
+  await page.getByRole("button", { name: "新建", exact: true }).click();
+  await page.getByRole("button", { name: "去编辑", exact: true }).click();
+  const folded = page.locator(".editor-context-block");
+  const row = folded.locator('.editor-row[data-id="context-1"]');
+  await expect(row).toBeHidden();
+  await folded.locator("summary").click();
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "移除台词", exact: true }).click();
+  await expect(page.locator(".editor-context-block")).toHaveCount(0);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(row).toBeVisible();
+  await expect(
+    page.locator(".avatar-default-strip .avatar-default-chip"),
+  ).toHaveCount(3);
 });
