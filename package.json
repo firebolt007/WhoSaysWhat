@@ -9,24 +9,16 @@
     "prepare:avatar": "node scripts/prepare-avatar-assets.mjs",
     "dev": "npm run prepare:avatar && vite",
     "typecheck": "tsc --noEmit",
-<<<<<<< HEAD
     "test:avatar": "playwright test --config tests/avatar/playwright.config.ts",
     "build:avatar": "npm run prepare:avatar && npm run typecheck && vite build",
     "build": "npm run build:avatar && node scripts/copy-site-data.mjs",
-=======
-    "test:frontend": "playwright test --config app/playwright.config.ts",
-    "build": "npm run prepare:live2d && npm run typecheck && vite build && node scripts/copy-site-data.mjs",
->>>>>>> frontend
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:frontend": "playwright test --config app/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
-<<<<<<< HEAD
     "typescript": "5.9.3",
-=======
-    "typescript": "^7.0.2",
->>>>>>> frontend
     "vite": "^7.2.4"
   },
   "workspaces": [

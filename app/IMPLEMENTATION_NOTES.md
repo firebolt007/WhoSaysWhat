@@ -1,5 +1,13 @@
 # Frontend iteration — 2026-12-01
 
+> Avatar integration update: the temporary Shizuku iframe renderer, four-emotion
+> avatar controls and in-page floating widget described in the historical notes
+> below have been replaced. The reader now uses the shared Pixi avatar module,
+> model-native states, collection defaults and per-line model inheritance.
+> See [AVATARS.md](../doc/AVATARS.md) for current behavior, interfaces and storage.
+> Notes/emotions in old backups remain preserved; PiP integration is deferred.
+
+
 ## Reading/context update — 2026-12-04
 
 This entry supersedes the initial implementation's character-only filtering and

@@ -1,10 +1,15 @@
 import "./style.css";
 import { Archive, plainJapanese, time } from "./data";
 import { button, element, highlighted, ruby } from "./dom";
-import { closeOverlay, notify, openModal, openPopover } from "./overlay";
+import {
+  closeOverlay,
+  notify,
+  openModal,
+  openPopover,
+  refreshPopoverAnchor,
+} from "./overlay";
 import {
   defaultDisplay,
-  emotionFor,
   initialData,
   loadData,
   newCollection,
@@ -14,7 +19,21 @@ import {
   sortedWithCustomAnchors,
   validateData,
 } from "./store";
-import { Live2DView } from "./companion";
+import { AvatarLibrary } from "./avatar/library";
+import type { AvatarStage, StageAvatar } from "./avatar-ui/stage";
+import {
+  avatarPreferences,
+  collectionDefault,
+  migrateAppearances,
+  removeModelReferences,
+  resolveAppearances,
+  resolveAppearance,
+  selectLineModel,
+  selectLineState,
+} from "./avatar/appearance";
+import type { ResolvedAppearance } from "./avatar/appearance";
+import { appearanceLabel, openAvatarPicker } from "./avatar-ui/picker";
+import { thumbnail } from "./avatar-ui/thumbnails";
 import {
   collectionUnits,
   dialogueSteps,
@@ -25,7 +44,6 @@ import { hasOverlay } from "./overlay";
 import type {
   Collection,
   Display,
-  Emotion,
   Line,
   ReaderData,
   Source,
@@ -33,12 +51,6 @@ import type {
   DialogueStep,
 } from "./types";
 
-const emotions: { value: Emotion; label: string; icon: string }[] = [
-  { value: "happy", label: "开心", icon: "☺" },
-  { value: "sad", label: "难过", icon: "☹" },
-  { value: "angry", label: "生气", icon: "♨" },
-  { value: "calm", label: "平静", icon: "◡" },
-];
 const sources: Record<Source, string> = {
   original: "原创",
   manga: "漫画",
@@ -66,10 +78,13 @@ class ReaderApp {
   revealed = new Set<string>();
   request = 0;
   storageWritable = true;
-  private modelViews = new Map<string, Live2DView>();
-  private summoned = new Set<string>();
-  private slotFaces = new Map<string, HTMLElement>();
-  private lastOther: string | null = null;
+  private avatarResolutions = new Map<
+    string,
+    Map<string, ResolvedAppearance>
+  >();
+  private avatarLibrary?: AvatarLibrary;
+  private avatarStage?: AvatarStage;
+  private openingStage?: Promise<AvatarStage>;
   private progress: HTMLElement | null = null;
   private units: ReadingUnit[] = [];
   private steps: DialogueStep[] = [];
@@ -88,6 +103,31 @@ class ReaderApp {
     this.episode =
       this.archive.character(this.data.settings.main)?.episodes[0] ??
       this.archive.episodes[0].episode;
+    try {
+      this.avatarLibrary = await AvatarLibrary.open();
+      this.avatarLibrary.subscribe((change) => {
+        this.avatarResolutions.clear();
+        if (change === "states") this.render();
+        else this.refreshAvatarThumbnails();
+      });
+      migrateAppearances(
+        this.data,
+        await this.avatarLibrary.legacyAppearances(),
+        this.archive.characters.map((c) => c.id),
+      );
+      if (this.storageWritable) this.persist();
+    } catch (error) {
+      notify(`头像库未能打开：${String(error)}。台词仍可阅读。`);
+    }
+    window.addEventListener("pagehide", (event) => {
+      if (!event.persisted) {
+        this.avatarStage?.dispose();
+        this.avatarLibrary?.dispose();
+      } else this.avatarStage?.hide();
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) this.render();
+    });
     await this.readShare();
     await this.refresh();
     window.addEventListener("scroll", () => this.updateVisible(), {
@@ -106,7 +146,6 @@ class ReaderApp {
     document
       .querySelector<HTMLInputElement>("#import-file")!
       .addEventListener("change", (event) => this.importFile(event));
-    this.renderCompanion();
   }
   collection(id = this.page === "read" ? this.reading : this.editing) {
     return (
@@ -257,6 +296,7 @@ class ReaderApp {
     void this.refresh();
   }
   render() {
+    this.avatarResolutions.clear();
     this.disposeModels();
     this.renderNav();
     root.replaceChildren();
@@ -271,30 +311,226 @@ class ReaderApp {
     if (this.page === "read") this.renderReader();
     else this.renderEditor();
     this.renderSelection();
+    refreshPopoverAnchor();
     requestAnimationFrame(() => this.updateVisible());
   }
   avatar(line: Line, onClick: (event: MouseEvent) => void, editing = false) {
+    const characterId = line.speakers[0];
+    const appearance =
+      characterId && this.avatarLibrary
+        ? this.resolveAvatar(line.id, characterId)
+        : undefined;
+    const library = this.avatarLibrary;
+    const defaultModel = library
+      ? collectionDefault(this.collection(), characterId, library)
+      : undefined;
     const avatar = button(
-      this.name(line).slice(0, 1),
+      "",
       onClick,
       `avatar ${line.custom || line.speakerSource === "guess" ? "dashed" : ""}`,
-      `${this.name(line)}${editing ? "：修改表情" : "：逐句阅读"}`,
+      `${this.name(line)}${editing ? "：模型与状态" : "：逐句阅读"}`,
     );
+    if (editing) avatar.dataset.uiKey = `editor-avatar:${line.id}`;
     avatar.style.setProperty("--character", this.color(line));
+    avatar.append(
+      thumbnail(
+        editing ? appearance?.model : defaultModel,
+        this.name(line).slice(0, 1),
+      ),
+    );
     if (editing) {
-      const emotion = emotionFor(this.data, this.collection(), line.id);
-      const inherited =
-        this.collection().type !== "orig" &&
-        !(line.id in this.collection().emotions);
-      const badge = element(
-        "span",
-        `emotion-badge ${emotion === "none" ? "unset" : ""}`,
-        emotions.find((e) => e.value === emotion)?.icon ?? "+",
+      const state = appearance?.model?.states.find(
+        (item) => item.id === appearance.stateId,
       );
-      badge.title = inherited && emotion !== "none" ? "继承自原作" : "表情";
+      const badge = element("span", "emotion-badge", state?.emoji ?? "◌");
+      badge.title = state?.label ?? "模型默认状态";
       avatar.append(badge);
     }
     return avatar;
+  }
+  avatarOrder(characterId: string): string[] {
+    if (this.collection().type === "orig")
+      return (this.archive.characterLines.get(characterId) ?? []).map(
+        (line) => line.uuid,
+      );
+    return this.collection().lines ?? [];
+  }
+  resolveAvatar(uuid: string, characterId: string): ResolvedAppearance {
+    let resolved = this.avatarResolutions.get(characterId);
+    if (!resolved) {
+      const ids = this.avatarOrder(characterId);
+      resolved = resolveAppearances(
+        this.collection(),
+        characterId,
+        ids,
+        this.avatarLibrary!,
+      );
+      this.avatarResolutions.set(characterId, resolved);
+    }
+    return (
+      resolved.get(uuid) ??
+      resolveAppearance(
+        this.collection(),
+        uuid,
+        characterId,
+        [],
+        this.avatarLibrary!,
+      )
+    );
+  }
+  refreshAvatarThumbnails() {
+    document
+      .querySelectorAll<HTMLElement>(".avatar-thumbnail[data-model-id]")
+      .forEach((face) => {
+        const model = this.avatarLibrary?.get(face.dataset.modelId);
+        if (model?.thumbnail && !face.querySelector("img"))
+          face.replaceWith(thumbnail(model, ""));
+      });
+  }
+  openAppearance(
+    anchor: HTMLElement,
+    ids: string[],
+    options: {
+      characterId?: string;
+      side?: "left" | "right";
+      rings?: boolean;
+      defaults?: boolean;
+    } = {},
+  ) {
+    const library = this.avatarLibrary;
+    if (!library) {
+      notify("头像库不可用，请检查浏览器存储后重试。");
+      return;
+    }
+    const characters = options.characterId
+      ? [options.characterId]
+      : [...new Set(ids.flatMap((id) => this.line(id).speakers))];
+    if (!characters.length) {
+      notify("未标注角色的台词不能设置人物模型。");
+      return;
+    }
+    if (characters.length > 1) {
+      const choices = element("div", "avatar-picker");
+      choices.append(element("p", "muted", "选择要设置的角色"));
+      for (const id of characters)
+        choices.append(
+          button(
+            this.archive.character(id)?.name ?? id,
+            () => {
+              closeOverlay();
+              this.openAppearance(anchor, ids, { ...options, characterId: id });
+            },
+            "menu-item",
+          ),
+        );
+      openPopover(anchor, choices);
+      return;
+    }
+    const characterId = characters[0],
+      collection = this.collection();
+    const relevant = ids.filter((id) =>
+      this.line(id).speakers.includes(characterId),
+    );
+    const uuid = relevant[0] ?? ids[0] ?? "";
+    const read = () =>
+      options.defaults
+        ? {
+            ...this.resolveAvatar(uuid, characterId),
+            model: collectionDefault(collection, characterId, library),
+            source: collection.avatars?.defaults[characterId]
+              ? ("collection" as const)
+              : ("site" as const),
+          }
+        : this.resolveAvatar(uuid, characterId);
+    const commit = (operation: () => void) => {
+      operation();
+      this.persist();
+      this.render();
+    };
+    openAvatarPicker(
+      anchor,
+      library,
+      {
+        name: this.archive.character(characterId)?.name ?? characterId,
+        characterId,
+        side: options.side,
+        defaultModel: options.defaults,
+        original: collection.type === "orig",
+        read,
+        selectModel: (modelId) =>
+          commit(() => {
+            if (modelId && library.get(modelId)?.characterId !== characterId)
+              throw new Error("模型属于其他角色");
+            if (options.defaults) {
+              const defaults = avatarPreferences(collection).defaults;
+              if (modelId) defaults[characterId] = modelId;
+              else delete defaults[characterId];
+            } else
+              for (const id of relevant)
+                selectLineModel(collection, id, characterId, modelId);
+          }),
+        selectState: (stateId) => {
+          const model = read().model;
+          if (
+            !model ||
+            (stateId && !model.states.some((state) => state.id === stateId))
+          )
+            return;
+          commit(() => {
+            for (const id of relevant)
+              if (this.resolveAvatar(id, characterId).model?.id === model.id)
+                selectLineState(collection, id, characterId, model.id, stateId);
+          });
+        },
+        preview: (stateId) => {
+          void this.avatarStage
+            ?.previewState(characterId, stateId)
+            .catch((error) => notify(String(error)));
+        },
+        clearPreview: () => {
+          void this.avatarStage?.clearPreview(characterId).catch(() => {});
+        },
+        bulk: async (scope, modelId) => {
+          const model = library.get(modelId);
+          if (!model || model.characterId !== characterId) return;
+          const episode = this.line(uuid).episode;
+          if (scope === "episode" && !episode) {
+            notify("自写台词没有所属集数。");
+            return;
+          }
+          const targets =
+            collection.type === "orig"
+              ? (this.archive.characterLines.get(characterId) ?? [])
+                  .filter(
+                    (line) => scope !== "episode" || line.episode === episode,
+                  )
+                  .map((line) => line.uuid)
+              : (collection.lines ?? []).filter(
+                  (id) =>
+                    this.line(id).speakers.includes(characterId) &&
+                    (scope !== "episode" || this.line(id).episode === episode),
+                );
+          const before = this.snapshot();
+          for (const id of targets)
+            selectLineModel(collection, id, characterId, modelId);
+          closeOverlay();
+          this.persist();
+          this.render();
+          notify(`已为 ${targets.length} 句设置「${model.name}」`, () =>
+            this.undo(before),
+          );
+        },
+        remove: async (modelId) => {
+          await library.delete(modelId);
+          removeModelReferences(this.data, modelId);
+          closeOverlay();
+          this.persist();
+          this.render();
+          notify("已删除模型及其引用");
+        },
+      },
+      options.rings,
+    );
   }
   collectionMenu(anchor: HTMLElement, editing: boolean) {
     const menu = element("div", "collection-menu");
@@ -367,6 +603,7 @@ class ReaderApp {
       "tool people-trigger",
       "角色选择",
     );
+    people.dataset.uiKey = "people";
     const active = this.archive.characters.filter(
       (c) =>
         c.id === this.data.settings.main ||
@@ -395,6 +632,7 @@ class ReaderApp {
       "tool",
       "显示设置",
     );
+    display.dataset.uiKey = "display";
     const switcher = element("div", "mode-switch");
     const text = button("☰", () => this.setMode("text"), "tool", "文字模式");
     const stage = button("▣", () => this.setMode("stage"), "tool", "逐句模式");
@@ -412,12 +650,26 @@ class ReaderApp {
     else this.renderText();
   }
   peoplePanel(anchor: HTMLElement) {
+    const update = (group: "main" | "others", characterId: string) => {
+      this.persist();
+      this.render();
+      closeOverlay();
+      this.peoplePanel(root.querySelector<HTMLElement>(".people-trigger")!);
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          `.people-panel [data-people-group="${group}"] button`,
+        ),
+      )
+        .find((node) => node.dataset.characterId === characterId)
+        ?.focus({ preventScroll: true });
+    };
     const content = element("div", "people-panel");
     content.append(
       element("h3", "", "主视角"),
       element("p", "muted", "显示在左边"),
     );
     const main = element("div", "people-options");
+    main.dataset.peopleGroup = "main";
     for (const c of this.archive.characters) {
       const pick = button(
         c.name,
@@ -426,11 +678,11 @@ class ReaderApp {
           this.data.settings.hidden = this.data.settings.hidden.filter(
             (id) => id !== c.id,
           );
-          this.persist();
-          this.render();
+          update("main", c.id);
         },
         "person",
       );
+      pick.dataset.characterId = c.id;
       pick.style.setProperty("--character", c.color);
       pick.setAttribute(
         "aria-pressed",
@@ -445,6 +697,7 @@ class ReaderApp {
       element("p", "muted", "展开显示，可多选；其他对话折叠保留"),
     );
     const others = element("div", "people-options");
+    others.dataset.peopleGroup = "others";
     for (const c of this.archive.characters.filter(
       (c) => c.id !== this.data.settings.main,
     )) {
@@ -455,11 +708,11 @@ class ReaderApp {
           this.data.settings.hidden = hidden.includes(c.id)
             ? hidden.filter((id) => id !== c.id)
             : [...hidden, c.id];
-          this.persist();
-          this.render();
+          update("others", c.id);
         },
         "person",
       );
+      pick.dataset.characterId = c.id;
       pick.style.setProperty("--character", c.color);
       pick.setAttribute(
         "aria-pressed",
@@ -823,7 +1076,6 @@ class ReaderApp {
     row.dataset.index = String(index);
     row.style.setProperty("--character", this.color(line));
     const avatar = this.avatar(line, () => {
-      if (line.speakers[0]) this.summoned.add(line.speakers[0]);
       this.current = index;
       this.mode = "stage";
       this.render();
@@ -841,13 +1093,20 @@ class ReaderApp {
         ? sources[line.source ?? "original"]
         : `第 ${line.episode} 集 · ${line.scene} · ${time(line.start)}`,
     );
-    const emotion = emotionFor(this.data, this.collection(), line.id);
-    const em = button(
-      emotions.find((e) => e.value === emotion)?.icon ?? "◌+",
-      () => this.emotionMenu(em, memberIds(line)),
-      "emotion-button hover-meta",
-      "修改表情",
+    const stateAppearance =
+      line.speakers[0] && this.avatarLibrary
+        ? this.resolveAvatar(line.id, line.speakers[0])
+        : undefined;
+    const state = stateAppearance?.model?.states.find(
+      (state) => state.id === stateAppearance.stateId,
     );
+    const em = button(
+      state?.emoji ?? "◌",
+      () => this.openAppearance(em, memberIds(line)),
+      "emotion-button hover-meta",
+      "选择模型状态",
+    );
+    em.dataset.uiKey = `line-state:${line.id}`;
     nameRow.append(meta, em);
     const bubble = element("div", "bubble");
     bubble.tabIndex = 0;
@@ -1080,10 +1339,11 @@ class ReaderApp {
       "bar-button",
     );
     const emotion = button(
-      "表情",
-      () => this.emotionMenu(emotion, ids, true),
+      "模型 / 状态",
+      () => this.openAppearance(emotion, ids),
       "bar-button",
     );
+    emotion.dataset.uiKey = "selection-state";
     actions.append(
       button(
         "✕",
@@ -1137,87 +1397,6 @@ class ReaderApp {
     this.selected = new Set(selected);
     this.persist();
     void this.refresh();
-  }
-  emotionMenu(
-    anchor: HTMLElement,
-    ids: string[],
-    bulk = false,
-    preview?: (emotion: Emotion) => void,
-  ) {
-    const collection = this.collection();
-    const current = emotionFor(this.data, collection, ids[0]);
-    const content = element(
-      "div",
-      preview ? "emotion-options arc-options" : "emotion-options",
-    );
-    for (const em of emotions) {
-      const pick = button(
-        "",
-        () => {
-          const before = this.snapshot();
-          const value = !bulk && current === em.value ? "none" : em.value;
-          ids.forEach((id) => {
-            collection.emotions[id] = value;
-          });
-          closeOverlay();
-          this.persist();
-          this.render();
-          notify(
-            `已${value === "none" ? "清除" : "设置"}${ids.length} 句的表情`,
-            () => this.undo(before, bulk ? ids : []),
-          );
-        },
-        "emotion-option",
-      );
-      pick.append(
-        element("span", "emotion-icon", em.icon),
-        element("span", "", em.label),
-      );
-      pick.setAttribute("aria-pressed", String(current === em.value));
-      if (preview) {
-        pick.onmouseenter = () => preview(em.value);
-        pick.onfocus = () => preview(em.value);
-      }
-      content.append(pick);
-    }
-    if (bulk)
-      content.append(
-        button(
-          "清除",
-          () => {
-            const before = this.snapshot();
-            ids.forEach((id) => {
-              collection.emotions[id] = "none";
-            });
-            closeOverlay();
-            this.persist();
-            this.render();
-            notify("已清除表情", () => this.undo(before, ids));
-          },
-          "text-button",
-        ),
-      );
-    else if (collection.type !== "orig" && ids[0] in collection.emotions)
-      content.append(
-        button(
-          "跟随原作",
-          () => {
-            delete collection.emotions[ids[0]];
-            closeOverlay();
-            this.persist();
-            this.render();
-          },
-          "text-button",
-        ),
-      );
-    openPopover(anchor, content, preview ? () => preview(current) : undefined);
-    if (preview) {
-      const panel = content.parentElement!;
-      panel.classList.add("emotion-arc");
-      const rect = anchor.getBoundingClientRect();
-      panel.style.top = `${Math.max(8, rect.top - panel.offsetHeight - 22)}px`;
-      panel.addEventListener("mouseleave", () => closeOverlay());
-    }
   }
   addMenu(anchor: HTMLElement, ids: string[], toggle = false) {
     const content = element("div", "add-menu");
@@ -1355,7 +1534,6 @@ class ReaderApp {
     if (index < 0) return;
     this.current = index;
     if (this.mode === "stage") {
-      this.disposeModels();
       document.querySelector(".stage")?.remove();
       this.renderStage();
       this.updateProgress();
@@ -1370,11 +1548,30 @@ class ReaderApp {
     }
   }
   disposeModels() {
-    this.modelViews.forEach((view) => view.destroy());
-    this.modelViews.clear();
-    this.slotFaces.clear();
+    this.avatarStage?.hide();
+  }
+  async updateAvatarStage(middle: HTMLElement, avatars: StageAvatar[]) {
+    if (!this.avatarLibrary) return;
+    try {
+      this.openingStage ??= import("./avatar-ui/stage").then(
+        ({ AvatarStage }) => {
+          const stage = new AvatarStage(this.avatarLibrary!, document, () =>
+            this.refreshAvatarThumbnails(),
+          );
+          this.avatarStage = stage;
+          return stage;
+        },
+      );
+      const stage = await this.openingStage;
+      if (!middle.isConnected) return;
+      stage.mount(middle);
+      stage.update(avatars);
+    } catch (error) {
+      notify(`头像场景未能打开：${String(error)}`);
+    }
   }
   renderStage() {
+    this.avatarResolutions.clear();
     const stage = element("main", "stage");
     this.current = Math.min(this.current, Math.max(0, this.shown.length - 1));
     const line = this.shown[this.current];
@@ -1416,10 +1613,6 @@ class ReaderApp {
     const other = !line.speakers.length
       ? "unknown"
       : (previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "unknown");
-    if (this.lastOther && this.lastOther !== other)
-      this.summoned.delete(this.lastOther);
-    this.lastOther = other;
-    // Summoning belongs to a character, not an anonymous right-hand slot.
     const history = element("div", "stage-history");
     this.shown
       .slice(Math.max(0, this.current - 5), this.current)
@@ -1437,10 +1630,11 @@ class ReaderApp {
         );
         history.append(item);
       });
+    const stageAvatars: StageAvatar[] = [];
     middle.append(
-      this.stageSlot(main, line, "left"),
+      this.stageSlot(main, line, "left", stageAvatars),
       history,
-      this.stageSlot(other, line, "right"),
+      this.stageSlot(other, line, "right", stageAvatars),
     );
     stage.append(middle);
     const annotations = this.steps[this.current]?.annotations ?? [];
@@ -1519,8 +1713,15 @@ class ReaderApp {
       stage.append(ending);
     }
     root.append(stage);
+    refreshPopoverAnchor();
+    void this.updateAvatarStage(middle, stageAvatars);
   }
-  stageSlot(characterId: string, line: Line, side: string) {
+  stageSlot(
+    characterId: string,
+    line: Line,
+    side: "left" | "right",
+    avatars: StageAvatar[],
+  ) {
     const character = this.archive.character(characterId);
     const speaking =
       line.speakers.includes(characterId) ||
@@ -1528,12 +1729,8 @@ class ReaderApp {
     const previous = this.shown
       .slice(0, this.current + 1)
       .reverse()
-      .find((l) => l.speakers.includes(characterId));
-    const emotion = emotionFor(
-      this.data,
-      this.collection(),
-      speaking ? line.id : (previous?.id ?? ""),
-    );
+      .find((item) => item.speakers.includes(characterId));
+    const target = speaking ? line : previous;
     const slot = element(
       "div",
       `stage-slot ${side} ${speaking ? "speaking" : ""}`,
@@ -1543,71 +1740,59 @@ class ReaderApp {
       slot.classList.add("neutral-speaker");
       slot.append(
         element("span", "neutral-speaker-icon", "…"),
-        element("strong", "", speaking ? "未标注对白" : "其他对白"),
+        element("strong", "", "未标注对白"),
       );
       return slot;
     }
+    const appearance = this.avatarLibrary
+      ? this.resolveAvatar(target?.id ?? "", characterId)
+      : undefined;
     const portrait = button(
       "",
       () => {
         if (speaking)
-          this.emotionMenu(portrait, memberIds(line), false, (em) =>
-            this.previewFace(characterId, em),
-          );
+          this.openAppearance(portrait, memberIds(line), {
+            characterId,
+            side,
+            rings: true,
+          });
       },
-      "stage-portrait",
-      speaking ? "点击换表情" : `${character?.name ?? "未标注"} · 未发言`,
+      "stage-portrait avatar-stage-anchor",
+      speaking ? `${character.name}：模型与状态` : `${character.name} · 未发言`,
     );
+    portrait.dataset.uiKey = `stage-avatar:${characterId}`;
+    portrait.dataset.characterId = characterId;
+    portrait.dataset.modelKind = appearance?.model?.kind ?? "initial";
     portrait.setAttribute("aria-disabled", String(!speaking));
-    portrait.title = ""; // The delayed tooltip belongs only to the speaking slot.
-    const face = element("div", "portrait-art");
-    this.slotFaces.set(characterId, face);
-    face.dataset.emotion = emotion;
-    face.append(
-      element("span", "portrait-hair"),
-      element("span", "portrait-eyes", "•  •"),
-      element(
-        "span",
-        "portrait-mouth",
-        emotions.find((e) => e.value === emotion)?.icon ?? "◡",
-      ),
-    );
-    if (this.summoned.has(characterId)) {
-      const view = new Live2DView(character?.name ?? "角色");
-      view.setEmotion(emotion);
-      this.modelViews.set(characterId, view);
-      portrait.append(view.host);
-    } else portrait.append(face);
-    if (speaking)
-      portrait.append(element("span", "character-tooltip", "点击换表情"));
-    const summon = button(
-      this.summoned.has(characterId) ? "收起" : "召唤 Q 版",
-      () => {
-        if (this.summoned.has(characterId)) this.summoned.delete(characterId);
-        else this.summoned.add(characterId);
-        this.render();
-      },
-      "outlined summon-button",
-    );
+    portrait.title = "";
+    portrait.append(thumbnail(appearance?.model, character.name[0]));
+    let hover: ReturnType<typeof setTimeout>;
+    portrait.onpointerenter = (event) => {
+      if (speaking && event.pointerType === "mouse" && !hasOverlay())
+        hover = setTimeout(() => {
+          if (portrait.isConnected && !hasOverlay())
+            this.openAppearance(portrait, memberIds(line), {
+              characterId,
+              side,
+              rings: true,
+            });
+        }, 380);
+    };
+    const cancel = () => clearTimeout(hover);
+    portrait.onpointerleave = cancel;
+    portrait.onpointerdown = cancel;
+    portrait.onpointercancel = cancel;
     slot.append(
       portrait,
-      element("strong", "", character?.name ?? "未标注"),
-      summon,
+      element("strong", "", character.name),
+      element(
+        "small",
+        "avatar-model-caption",
+        appearance ? appearanceLabel(appearance) : "姓名首字",
+      ),
     );
-    if (this.summoned.has(characterId))
-      slot.append(element("small", "model-caption", "Shizuku · 临时模型"));
+    if (appearance) avatars.push({ ...appearance, anchor: portrait, speaking });
     return slot;
-  }
-  previewFace(id: string, emotion: Emotion) {
-    const face = this.slotFaces.get(id);
-    if (face) {
-      face.dataset.emotion = emotion;
-      const mouth = face.querySelector(".portrait-mouth");
-      if (mouth)
-        mouth.textContent =
-          emotions.find((e) => e.value === emotion)?.icon ?? "◡";
-    }
-    this.modelViews.get(id)?.setEmotion(emotion);
   }
   renderEditor() {
     const collection = this.collection();
@@ -1660,7 +1845,7 @@ class ReaderApp {
       element(
         "span",
         "muted",
-        `${this.shown.length} 句 · ${collection.type === "orig" ? `原作台词：可修改备注与表情 · 当前第 ${this.episode} 集` : collection.type === "pool" ? "台下台词：为浮窗的 Q 版人物准备的台词" : "拖动排序，点文字直接编辑"}`,
+        `${this.shown.length} 句 · ${collection.type === "orig" ? `原作台词：可修改备注、模型与状态 · 当前第 ${this.episode} 集` : collection.type === "pool" ? "台下台词：为浮窗的 Q 版人物准备的台词" : "拖动排序，点文字直接编辑"}`,
       ),
     );
     const actions = element("div", "editor-tools");
@@ -1734,6 +1919,31 @@ class ReaderApp {
       // Editing the original exposes all speech lines, including unknown labels.
       this.shown = this.episodeLines;
     }
+    const cast = element("div", "avatar-default-strip");
+    cast.append(element("small", "muted", "人物头像"));
+    const castIds = [...new Set(this.shown.flatMap((line) => line.speakers))];
+    for (const id of castIds) {
+      const character = this.archive.character(id);
+      if (!character) continue;
+      const model = this.avatarLibrary
+        ? collectionDefault(collection, id, this.avatarLibrary)
+        : undefined;
+      const chip = button(
+        "",
+        () =>
+          this.openAppearance(chip, [], { characterId: id, defaults: true }),
+        "avatar-default-chip",
+        `${character.name} 的默认模型`,
+      );
+      chip.dataset.uiKey = `default-avatar:${id}`;
+      chip.append(
+        thumbnail(model, character.name[0]),
+        element("strong", "", character.name),
+        element("small", "muted", model?.name ?? "姓名首字"),
+      );
+      cast.append(chip);
+    }
+    page.append(cast);
     const rows = element("div", "editor-rows");
     this.shown.forEach((line) => rows.append(this.editorRow(line, collection)));
     page.append(rows);
@@ -1781,9 +1991,9 @@ class ReaderApp {
       row.append(gutter);
       this.bindReorder(row, line.id);
     }
-    let avatar = this.avatar(
+    const avatar = this.avatar(
       line,
-      () => this.emotionMenu(avatar, [line.id]),
+      () => this.openAppearance(avatar, [line.id]),
       true,
     );
     row.append(avatar);
@@ -1802,14 +2012,11 @@ class ReaderApp {
       speaker.onchange = () => {
         original.speaker = speaker.value;
         this.persist();
-        const nextAvatar = this.avatar(
-          this.line(line.id),
-          () => this.emotionMenu(avatar, [line.id]),
-          true,
-        );
-
-        avatar.replaceWith(nextAvatar);
-        avatar = nextAvatar;
+        this.render();
+        Array.from(root.querySelectorAll<HTMLElement>(".editor-row"))
+          .find((row) => row.dataset.id === line.id)
+          ?.querySelector<HTMLSelectElement>("select")
+          ?.focus();
       };
       const source = element("select");
       source.setAttribute("aria-label", "自写台词来源");
@@ -2184,6 +2391,7 @@ class ReaderApp {
       ...(collection.lines ?? []),
       ...Object.keys(collection.notes),
       ...Object.keys(collection.emotions),
+      ...Object.keys(collection.avatars?.lines ?? {}),
     ]);
     const original = this.data.collections.find((c) => c.type === "orig")!;
     return {
@@ -2194,6 +2402,16 @@ class ReaderApp {
           : [
               {
                 ...original,
+                avatars: original.avatars
+                  ? {
+                      ...original.avatars,
+                      lines: Object.fromEntries(
+                        Object.entries(original.avatars.lines).filter(([id]) =>
+                          ids.has(id),
+                        ),
+                      ),
+                    }
+                  : undefined,
                 notes: Object.fromEntries(
                   Object.entries(original.notes).filter(([id]) => ids.has(id)),
                 ),
@@ -2234,7 +2452,13 @@ class ReaderApp {
     const url = new URL(location.href);
     url.hash = `collection=${btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
     const panel = element("div", "share-panel");
-    panel.append(element("p", "muted", "原作台词只带 ID；自写台词带全文"));
+    panel.append(
+      element(
+        "p",
+        "muted",
+        "原作台词只带 ID；自写台词带全文。模型设置包含在内，本地模型文件需另行导入",
+      ),
+    );
     const input = element("textarea");
     input.readOnly = true;
     input.value = url.href;
@@ -2359,6 +2583,13 @@ class ReaderApp {
           value,
         ]),
       );
+      if (copy.avatars)
+        copy.avatars.lines = Object.fromEntries(
+          Object.entries(copy.avatars.lines).map(([id, value]) => [
+            remap.get(id) ?? id,
+            value,
+          ]),
+        );
       const existing = this.data.collections.find((c) => c.id === copy.id);
       if (copy.type === "user") {
         if (existing) {
@@ -2370,6 +2601,12 @@ class ReaderApp {
       } else if (existing) {
         existing.notes = { ...existing.notes, ...copy.notes };
         existing.emotions = { ...existing.emotions, ...copy.emotions };
+        if (copy.avatars) {
+          const target = avatarPreferences(existing);
+          Object.assign(target.defaults, copy.avatars.defaults);
+          for (const [uuid, characters] of Object.entries(copy.avatars.lines))
+            target.lines[uuid] = { ...target.lines[uuid], ...characters };
+        }
         if (existing.type === "pool")
           existing.lines = [
             ...new Set([...(existing.lines ?? []), ...(copy.lines ?? [])]),
@@ -2542,95 +2779,6 @@ class ReaderApp {
       await Promise.all([worker(), worker(), worker()]);
       paint();
     };
-  }
-  renderCompanion() {
-    const host = document.querySelector<HTMLElement>("#companion-root")!;
-    const toggle = button(
-      "万",
-      () => {
-        if (host.querySelector(".companion-widget")) {
-          host.querySelector(".companion-widget")?.remove();
-          floating?.destroy();
-          floating = undefined;
-          return;
-        }
-        const widget = element("aside", "companion-widget");
-        widget.setAttribute("aria-label", "Live2D 浮窗");
-        const top = element("div", "widget-toolbar");
-        top.append(
-          element("strong", "", "台下 · Live2D"),
-          button(
-            "×",
-            () => {
-              widget.remove();
-              floating?.destroy();
-              floating = undefined;
-            },
-            "tool",
-            "收起浮窗",
-          ),
-        );
-        const choice = element("select");
-        choice.setAttribute("aria-label", "浮窗角色");
-        for (const c of this.archive.characters) {
-          const opt = element("option", "", c.name);
-          opt.value = c.id;
-          opt.selected = c.id === this.data.settings.main;
-          choice.append(opt);
-        }
-        const caption = element("p", "muted", "Shizuku 临时模型 · 可切换表情");
-        floating = new Live2DView(choice.value);
-        const view = floating;
-        const options = element("div", "widget-emotions");
-        for (const em of emotions)
-          options.append(
-            button(
-              em.label,
-              () => {
-                view.setEmotion(em.value);
-                options
-                  .querySelectorAll("button")
-                  .forEach((b) =>
-                    b.setAttribute(
-                      "aria-pressed",
-                      String(b.textContent === em.label),
-                    ),
-                  );
-              },
-              "text-button",
-            ),
-          );
-        const tools = element("details", "widget-appendix");
-        tools.append(
-          element("summary", "", "工具列表"),
-          element("p", "muted", "浮窗与网站的联动将在下一轮接入。"),
-        );
-        const credit = element("a", "text-button", "模型来源");
-        credit.href =
-          "https://github.com/guansss/pixi-live2d-display/tree/31317b37d5e22955a44d5b11f37f421e94a11269/test/assets/shizuku";
-        credit.target = "_blank";
-        credit.rel = "noreferrer";
-        tools.append(
-          button(
-            "重置表情",
-            () => {
-              view.setEmotion("none");
-              options
-                .querySelectorAll("button")
-                .forEach((b) => b.setAttribute("aria-pressed", "false"));
-            },
-            "text-button",
-          ),
-          credit,
-        );
-        widget.append(top, choice, view.host, caption, options, tools);
-        host.append(widget);
-      },
-      "companion-toggle",
-      "打开或收起 Live2D 浮窗",
-    );
-    let floating: Live2DView | undefined;
-    host.append(toggle);
   }
 }
 

@@ -44,14 +44,18 @@ test("episode 17 individual translations stay visible in reading and stage modes
   await expect(page.locator(".stage-history .zh")).toHaveText("你是谁");
 });
 
-test("full-episode stage progress fits a mobile viewport with hundreds of steps", async ({ page }) => {
+test("full-episode stage progress fits a mobile viewport with hundreds of steps", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("317");
   await expect(page.locator(".episode-divider")).toContainText("第 317 集");
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   expect(await page.locator(".line-tick").count()).toBeGreaterThan(100);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
 });
 
 test("separate shared assignments under one parent alignment each display their translation", async ({
@@ -148,7 +152,7 @@ test("only catalog characters, sticky header, display fallback and per-collectio
   expect((await state(page)).collections[0].display.ja).toBe(false);
 });
 
-test("range selection, outside click consumption, batch emotion, add and undo", async ({
+test("range selection, outside click consumption, model picker, add and undo", async ({
   page,
 }) => {
   await open(page);
@@ -159,15 +163,15 @@ test("range selection, outside click consumption, batch emotion, add and undo", 
     .click({ modifiers: ["Shift"] });
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
   expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
-  await page.getByRole("button", { name: "表情", exact: true }).click();
+  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
   await page.locator(".bubble").nth(4).click();
   await expect(page.locator(".popover")).toHaveCount(0);
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
-  await page.getByRole("button", { name: "表情", exact: true }).click();
+  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
-  await page.getByRole("button", { name: "表情", exact: true }).click();
-  await page.locator(".emotion-option").filter({ hasText: "生气" }).click();
+  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("测试台词集");
@@ -187,7 +191,7 @@ test("range selection, outside click consumption, batch emotion, add and undo", 
   expect(saved.customLines).toHaveLength(0);
 });
 
-test("collection custom rows, notes, emotion inheritance and reload", async ({
+test("collection custom rows, note inheritance and reload", async ({
   page,
 }) => {
   await open(page);
@@ -218,8 +222,6 @@ test("collection custom rows, notes, emotion inheritance and reload", async ({
   await original
     .getByRole("textbox", { name: "备注", exact: true })
     .fill("原作的备注");
-  await original.getByRole("button", { name: /修改表情/ }).click();
-  await page.locator(".emotion-option").filter({ hasText: "开心" }).click();
   await page.getByRole("button", { name: "切换台词集" }).click();
   await page.getByRole("button", { name: /^收藏/ }).click();
   const saved = page.locator(`.editor-row[data-id='${id}']`);
@@ -232,15 +234,13 @@ test("collection custom rows, notes, emotion inheritance and reload", async ({
   await saved
     .getByRole("textbox", { name: "备注", exact: true })
     .fill("只改收藏");
-  await saved.getByRole("button", { name: /修改表情/ }).click();
-  await page.locator(".emotion-option").filter({ hasText: "开心" }).click();
   const data = await state(page);
   expect(data.collections[0].notes[id!]).toBe("原作的备注");
   expect(
-    data.collections.find((c: { name: string }) => c.name === "收藏").emotions[
+    data.collections.find((c: { name: string }) => c.name === "收藏").notes[
       id!
     ],
-  ).toBe("none");
+  ).toBe("只改收藏");
 });
 
 test("new empty custom rows disappear, Chinese-only rows remain and Enter never inserts", async ({
@@ -264,25 +264,30 @@ test("new empty custom rows disappear, Chinese-only rows remain and Enter never 
   await expect(page.locator(".editor-row")).toHaveCount(1);
 });
 
-test("line bar, stage progress, emotion confirmation and return to current record", async ({
+test("line bar, stage progress, model picker and return to current record", async ({
   page,
 }) => {
   await open(page);
-  const id = await page.locator(".reading-line").nth(1).getAttribute("data-id");
+  const records = await page
+    .locator(".reading-line")
+    .evaluateAll((rows) =>
+      rows.map((row) => ({
+        id: (row as HTMLElement).dataset.id,
+        index: (row as HTMLElement).dataset.index,
+      })),
+    );
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(page.locator(".line-bar")).toHaveCount(1);
   const cell = page.getByRole("button", { name: /条对话：桂$/ }).nth(1);
   const index = Number(await cell.getAttribute("data-index"));
+  const id = records.find((row) => Number(row.index) === index)!.id;
   await cell.click();
   await expect(page.locator(".stage-top")).toContainText(
     `第 ${index + 1} 条对话`,
   );
   await page.locator(".stage-slot.speaking .stage-portrait").click();
-  await page.locator(".emotion-option").filter({ hasText: "难过" }).hover();
-  await expect(
-    page.locator(".stage-slot.speaking .portrait-art"),
-  ).toHaveAttribute("data-emotion", "sad");
-  await page.locator(".emotion-option").filter({ hasText: "难过" }).click();
+  await expect(page.locator(".avatar-rings")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(page.locator(".stage")).toHaveCount(0);
   await expect(page.locator(`.reading-line[data-id='${id}']`)).toHaveClass(
@@ -338,7 +343,8 @@ test("off-stage collections include empty catalog characters and pool actions un
   await page.getByRole("button", { name: "台下", exact: true }).click();
   expect(
     (await state(page)).collections.find(
-      (c: { character: string }) => c.character === "桂",
+      (c: { type: string; lines?: string[] }) =>
+        c.type === "pool" && c.lines?.length === 1,
     ).lines,
   ).toHaveLength(1);
   await page.getByRole("button", { name: "撤销", exact: true }).click();

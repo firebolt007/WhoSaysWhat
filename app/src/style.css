@@ -752,35 +752,6 @@ select {
   gap: 0.3rem;
   flex-wrap: wrap;
 }
-.emotion-option {
-  display: grid;
-  gap: 0.3rem;
-  justify-items: center;
-  border: 2px solid transparent;
-  background: none;
-  padding: 0.6rem 0.55rem;
-  font-size: 0.8rem;
-  min-width: 55px;
-}
-.emotion-option[aria-pressed="true"] {
-  border-color: var(--ink);
-}
-.emotion-option:hover {
-  background: #ebeee7;
-}
-.emotion-icon {
-  font-size: 1.6rem;
-}
-.emotion-arc {
-  overflow: visible;
-}
-.arc-options {
-  flex-wrap: nowrap;
-}
-.arc-options .emotion-option:nth-child(2),
-.arc-options .emotion-option:nth-child(3) {
-  transform: translateY(-8px);
-}
 .add-menu {
   width: 290px;
 }
@@ -988,70 +959,6 @@ select {
 .stage-portrait[aria-disabled="true"] {
   cursor: default;
 }
-.portrait-art {
-  position: absolute;
-  bottom: 0;
-  left: 20px;
-  width: 100px;
-  height: 112px;
-  background: var(--character);
-  border-radius: 45% 45% 42% 42%;
-  overflow: hidden;
-  color: #fff;
-  box-shadow: inset -12px -4px 0 #0001;
-}
-.portrait-hair {
-  display: block;
-  width: 110%;
-  height: 34px;
-  background: #0005;
-  border-radius: 0 0 70% 15%;
-}
-.portrait-eyes {
-  display: block;
-  font-size: 1.5rem;
-  white-space: pre;
-  line-height: 1.3;
-}
-.portrait-mouth {
-  display: block;
-  font-size: 2rem;
-  line-height: 1;
-}
-.portrait-art[data-emotion="angry"] .portrait-eyes {
-  transform: rotate(-8deg);
-}
-.portrait-art[data-emotion="sad"] .portrait-eyes {
-  transform: rotate(8deg);
-}
-.portrait-art[data-emotion="happy"] {
-  border-radius: 45% 45% 48% 48%;
-}
-.character-tooltip {
-  position: absolute;
-  bottom: calc(100% + 15px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  background: var(--ink);
-  color: #fff;
-  padding: 0.4rem 0.6rem;
-  border-radius: 5px;
-  font-size: 0.75rem;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s 0.25s;
-}
-.stage-portrait:hover .character-tooltip {
-  opacity: 1;
-}
-.stage-portrait[aria-expanded="true"] .character-tooltip {
-  display: none;
-}
-.model-caption {
-  font-size: 0.7rem;
-  color: var(--muted);
-}
 .stage-history {
   max-width: 470px;
   width: 100%;
@@ -1136,37 +1043,6 @@ select {
   font-size: 0.75rem;
   color: #9aa99b;
   margin-top: 1rem;
-}
-.live2d-view {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 200px;
-}
-.live2d-view iframe {
-  border: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  background: transparent;
-}
-.stage-portrait:has(.live2d-view) {
-  width: 220px;
-  height: 230px;
-}
-.model-status {
-  position: absolute;
-  bottom: 20%;
-  left: 0;
-  width: 100%;
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--muted);
-  background: #f2f1ece0;
-  padding: 0.4rem;
-}
-.stage-portrait .live2d-view {
-  min-height: 0;
 }
 .collection-editor {
   max-width: 940px;
@@ -1348,72 +1224,6 @@ select {
 .swiped .swipe-delete {
   display: block;
 }
-.companion-toggle {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--red);
-  color: #fff;
-  border: 1px solid #ffffff50;
-  font-size: 1.25rem;
-  font-weight: 800;
-  z-index: 35;
-  box-shadow: 0 3px 15px #0002;
-}
-.companion-widget {
-  position: fixed;
-  right: 20px;
-  bottom: 80px;
-  width: 275px;
-  max-width: calc(100vw - 40px);
-  padding: 1rem;
-  background: #f8faf5f5;
-  border: 1px solid #bccbb8;
-  border-radius: 12px;
-  box-shadow: 0 8px 40px #0003;
-  z-index: 34;
-  max-height: 80vh;
-  overflow: auto;
-}
-.widget-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.875rem;
-}
-.companion-widget > .live2d-view {
-  height: 235px;
-  min-height: 0;
-}
-.companion-widget > .muted {
-  font-size: 0.75rem;
-}
-.widget-emotions {
-  display: flex;
-  justify-content: space-between;
-  margin: 0.7rem 0;
-}
-.widget-emotions .text-button {
-  font-size: 0.8rem;
-  padding: 0.4rem;
-}
-.widget-emotions [aria-pressed="true"] {
-  background: var(--blue);
-}
-.widget-appendix {
-  border-top: 1px solid var(--line);
-  padding-top: 0.6rem;
-  font-size: 0.85rem;
-}
-.widget-appendix summary {
-  cursor: pointer;
-}
-.widget-appendix .muted {
-  font-size: 0.75rem;
-}
 @media (min-width: 1500px) {
   .reader-header {
     padding-inline: max(3vw, calc((100vw - 1410px) / 2));
@@ -1429,10 +1239,6 @@ select {
   .stage {
     margin: 1rem;
     min-height: 620px;
-  }
-  .stage-portrait:has(.live2d-view) {
-    width: 170px;
-    height: 190px;
   }
   .stage-middle {
     grid-template-columns: minmax(100px, 1fr) minmax(80px, 1fr) minmax(
@@ -1651,15 +1457,6 @@ select {
     width: 90px;
     height: 112px;
   }
-  .portrait-art {
-    width: 80px;
-    height: 95px;
-    left: 5px;
-  }
-  .stage-portrait:has(.live2d-view) {
-    width: 120px;
-    height: 160px;
-  }
   .stage-history {
     max-height: 200px;
   }
@@ -1672,10 +1469,6 @@ select {
   .summon-button {
     font-size: 0.7rem;
     padding: 0.4rem;
-  }
-  .model-caption {
-    font-size: 0.6rem;
-    text-align: center;
   }
   .dialogue-box {
     padding: 2.5rem 1rem 1rem;
@@ -1690,14 +1483,6 @@ select {
   .name-plate {
     font-size: 0.85rem;
     padding: 0.35rem 0.7rem;
-  }
-  .emotion-option {
-    min-width: 45px;
-    padding: 0.4rem;
-    font-size: 0.75rem;
-  }
-  .emotion-icon {
-    font-size: 1.3rem;
   }
   .modal-backdrop {
     padding: 4vh 0.5rem 1rem;
@@ -1724,19 +1509,6 @@ select {
     flex-wrap: wrap;
     justify-content: center;
   }
-  .companion-toggle {
-    right: 12px;
-    bottom: 82px;
-    width: 42px;
-    height: 42px;
-  }
-  .companion-widget {
-    bottom: 134px;
-    right: 12px;
-  }
-  .stage-portrait .character-tooltip {
-    font-size: 0.7rem;
-  }
   .stage-organise {
     opacity: 0;
   }
@@ -1750,9 +1522,6 @@ select {
   }
   .bubble {
     touch-action: pan-y;
-  }
-  .stage-portrait .character-tooltip {
-    display: none;
   }
   .emotion-badge.unset {
     opacity: 0.5;
@@ -1868,4 +1637,317 @@ select {
     width: 70px;
     height: 85px;
   }
+}
+
+/* Shared avatar controls. Thumbnails are still images; only the stage animates. */
+.avatar-thumbnail {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--character, #e9e4da);
+  color: var(--ink);
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+.avatar-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.avatar-thumbnail.pngtuber {
+  border-radius: 28%;
+}
+.avatar .avatar-thumbnail {
+  position: absolute;
+  inset: 0;
+}
+.avatar-default-strip {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem 0;
+}
+.avatar-default-chip {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+  background: #fffc;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+}
+.avatar-default-chip .avatar-thumbnail {
+  width: 30px;
+  height: 30px;
+}
+.avatar-default-chip small {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar-model-popover {
+  width: min(350px, calc(100vw - 16px));
+  max-height: 75svh;
+  overflow-y: auto;
+}
+.avatar-picker {
+  display: grid;
+  gap: 0.65rem;
+}
+.avatar-picker-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.avatar-model-options,
+.avatar-state-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.avatar-state-options {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.avatar-choice {
+  width: 66px;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  border: 2px solid transparent;
+  background: none;
+  border-radius: 0.6rem;
+}
+.avatar-choice .avatar-thumbnail,
+.avatar-state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 1.3rem;
+}
+.avatar-choice small {
+  font-size: 0.65rem;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.avatar-choice[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+.avatar-choice:hover,
+.avatar-choice:focus-visible {
+  background: #eee9df;
+}
+.avatar-thumbnail.upload {
+  border: 1px dashed var(--muted);
+  background: white;
+}
+.avatar-import-form {
+  display: grid;
+  gap: 1rem;
+}
+.avatar-import-form input {
+  max-width: 100%;
+}
+.avatar-import-form details input {
+  display: block;
+  margin-top: 0.7rem;
+  width: 100%;
+}
+.stage-middle {
+  position: relative;
+}
+.avatar-canvas-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.avatar-canvas-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.avatar-stage-anchor {
+  width: 104px;
+  height: 150px;
+}
+.avatar-stage-anchor[data-model-kind="image"],
+.avatar-stage-anchor[data-model-kind="initial"] {
+  width: 96px;
+  height: 96px;
+}
+.avatar-stage-anchor[data-model-kind="pngtuber"] {
+  width: 112px;
+  height: 112px;
+}
+.avatar-stage-anchor .avatar-thumbnail {
+  pointer-events: none;
+}
+.avatar-stage-anchor[data-render-state="ready"] > .avatar-thumbnail {
+  visibility: hidden;
+}
+.avatar-model-caption {
+  max-width: 160px;
+  color: var(--muted);
+  font-size: 0.65rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.avatar-load-error {
+  position: absolute;
+  inset: 40% -1rem auto;
+  font-size: 0.65rem;
+  background: var(--paper);
+}
+.avatar-ring-popover {
+  padding: 0.8rem;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  max-height: calc(100svh - 16px);
+  overflow: auto;
+}
+.avatar-rings {
+  animation: avatar-picker-open 0.18s ease-out;
+}
+.avatar-ring-surface {
+  position: relative;
+  height: 220px;
+}
+.avatar-ring-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: white;
+  background: white;
+  box-shadow: 0 2px 9px #0002;
+}
+.avatar-ring-item .avatar-thumbnail,
+.avatar-ring-item .avatar-state-icon {
+  width: 44px;
+  height: 44px;
+}
+.avatar-ring-item small {
+  position: absolute;
+  top: 100%;
+  left: -20px;
+  right: -20px;
+  padding-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  visibility: hidden;
+}
+.avatar-ring-item:hover,
+.avatar-ring-item:focus-visible {
+  transform: translate(-50%, -50%) scale(1.12);
+  z-index: 1;
+}
+.avatar-ring-item:hover small,
+.avatar-ring-item:focus-visible small {
+  visibility: visible;
+}
+.avatar-bulk {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.avatar-bulk .outlined {
+  font-size: 0.65rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 2rem;
+}
+.avatar-ring-pages {
+  display: inline-flex;
+}
+.avatar-ring-pages button {
+  font-size: 0.65rem;
+}
+.avatar-compatibility {
+  max-height: 90px;
+  overflow-y: auto;
+  font-size: 0.65rem;
+}
+.stage-slot {
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.stage-slot.speaking {
+  transform: translateY(-12px) scale(1.04);
+}
+@keyframes avatar-picker-open {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 600px) {
+  .avatar-stage-anchor {
+    width: 94px;
+    height: 135px;
+  }
+  .avatar-stage-anchor[data-model-kind="pngtuber"] {
+    width: 100px;
+    height: 100px;
+  }
+  .avatar-stage-anchor[data-model-kind="image"],
+  .avatar-stage-anchor[data-model-kind="initial"] {
+    width: 86px;
+    height: 86px;
+  }
+  .avatar-default-chip small {
+    max-width: 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-rings {
+    animation: none;
+  }
+}
+
+.avatar-ring-popover button,
+.avatar-ring-popover details {
+  pointer-events: auto;
+}
+.avatar-rings > .avatar-picker-hint,
+.avatar-rings > small,
+.avatar-rings > .avatar-compatibility {
+  background: var(--paper);
+  width: fit-content;
+  border-radius: 0.4rem;
+  padding: 0.3rem;
+}
+.avatar-rings > .danger {
+  background: var(--paper);
+}
+
+.avatar-choice .avatar-thumbnail.pngtuber,
+.avatar-ring-item:has(.avatar-thumbnail.pngtuber) {
+  border-radius: 28%;
+}
+.avatar-rings[data-side="right"] {
+  text-align: right;
+}
+.avatar-rings[data-side="right"] .avatar-bulk {
+  flex-direction: row-reverse;
+}
+.avatar-rings[data-side="right"] > .avatar-picker-hint {
+  margin-left: auto;
 }

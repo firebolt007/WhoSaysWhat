@@ -88,6 +88,30 @@ export function validateData(value: unknown): ReaderData {
       (c.type === "pool" && typeof c.character !== "string")
     )
       throw new Error("台词集格式无效");
+    if (c.avatars !== undefined) {
+      const a = c.avatars;
+      if (
+        !safeRecord(a) ||
+        !safeRecord(a.defaults) ||
+        !safeRecord(a.lines) ||
+        !Object.values(a.defaults).every((v) => typeof v === "string") ||
+        !Object.values(a.lines).every(
+          (characters) =>
+            safeRecord(characters) &&
+            Object.values(characters).every(
+              (line) =>
+                safeRecord(line) &&
+                (line.modelId === undefined ||
+                  typeof line.modelId === "string") &&
+                safeRecord(line.stateByModel) &&
+                Object.values(line.stateByModel).every(
+                  (v) => typeof v === "string",
+                ),
+            ),
+        )
+      )
+        throw new Error("头像设置格式无效");
+    }
     ids.add(c.id);
     c.display = { ...defaultDisplay(), ...c.display };
   }

@@ -12,7 +12,8 @@ export function closeOverlay(restoreFocus = false) {
   root.replaceChildren();
   cleanup?.();
   cleanup = undefined;
-  if (trigger?.tagName !== "SUMMARY") trigger?.setAttribute("aria-expanded", "false");
+  if (trigger?.tagName !== "SUMMARY")
+    trigger?.setAttribute("aria-expanded", "false");
   if (restoreFocus) trigger?.focus();
   trigger = null;
   panel = null;
@@ -31,7 +32,8 @@ export function openPopover(
   cleanup = onClose;
   // A native summary's expanded state belongs to its details element, not to
   // the temporary hover preview anchored beside it.
-  if (anchor.tagName !== "SUMMARY") anchor.setAttribute("aria-expanded", "true");
+  if (anchor.tagName !== "SUMMARY")
+    anchor.setAttribute("aria-expanded", "true");
   const card = element("div", "popover");
   card.setAttribute("role", "dialog");
   card.setAttribute(
@@ -41,12 +43,35 @@ export function openPopover(
   card.append(content);
   panel = card;
   root.append(card);
-  const rect = anchor.getBoundingClientRect();
-  const width = card.getBoundingClientRect().width;
-  card.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
-  const height = card.getBoundingClientRect().height;
-  card.style.top = `${Math.max(8, rect.bottom + height + 12 > innerHeight ? rect.top - height - 8 : rect.bottom + 8)}px`;
+  refreshPopoverAnchor();
 }
+
+// A reader redraw replaces buttons; keep an open popover tied to the new one.
+export function refreshPopoverAnchor(): HTMLElement | null {
+  if (!panel?.classList.contains("popover") || !trigger) return null;
+  const key = trigger.dataset.uiKey;
+  const anchor = key
+    ? Array.from(document.querySelectorAll<HTMLElement>("[data-ui-key]")).find(
+        (node) => node.dataset.uiKey === key,
+      )
+    : trigger;
+  if (!anchor?.isConnected) {
+    closeOverlay();
+    return null;
+  }
+  if (trigger !== anchor && trigger.tagName !== "SUMMARY")
+    trigger.setAttribute("aria-expanded", "false");
+  trigger = anchor;
+  if (anchor.tagName !== "SUMMARY")
+    anchor.setAttribute("aria-expanded", "true");
+  const rect = anchor.getBoundingClientRect();
+  const width = panel.getBoundingClientRect().width;
+  panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
+  const height = panel.getBoundingClientRect().height;
+  panel.style.top = `${Math.max(8, rect.bottom + height + 12 > innerHeight ? rect.top - height - 8 : rect.bottom + 8)}px`;
+  return anchor;
+}
+
 export function openModal(title: string, content: HTMLElement) {
   closeOverlay();
   trigger = document.activeElement as HTMLElement;

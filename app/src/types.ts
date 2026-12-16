@@ -1,3 +1,4 @@
+import type { CollectionAvatars } from "./avatar/appearance";
 export type Emotion = "happy" | "sad" | "angry" | "calm" | "none";
 export type Source = "original" | "manga" | "fan" | "other";
 export interface Display {
@@ -107,9 +108,11 @@ export interface Collection {
   notes: Record<string, string>;
   emotions: Record<string, Emotion>;
   display: Display;
+  avatars?: CollectionAvatars;
 }
 export interface ReaderData {
   version: 1;
+  avatarMigration?: 1;
   collections: Collection[];
   customLines: CustomLine[];
   settings: { main: string; hidden: string[] };

@@ -1,0 +1,125 @@
+import { test, expect } from "@playwright/test";
+import { newCollection, initialData, validateData } from "../src/store";
+import {
+  avatarPreferences,
+  migrateAppearances,
+  removeModelReferences,
+  resolveAppearance,
+  selectLineModel,
+  selectLineState,
+} from "../src/avatar/appearance";
+import { stateEmoji } from "../src/avatar/library";
+import type { AvatarModel } from "../src/avatar/library";
+
+const model = (id: string, characterId = "桂", image = false): AvatarModel => ({
+  id,
+  characterId,
+  name: id,
+  kind: image ? "image" : "pngtuber",
+  source: "local",
+  warnings: [],
+  states: image
+    ? []
+    : [{ id: "state:1", label: "Second source state", emoji: "🌟" }],
+});
+const models = [
+  model("image", "桂", true),
+  model("png"),
+  model("live"),
+  model("foreign", "高杉"),
+];
+const library = {
+  get: (id: string | null | undefined) =>
+    models.find((model) => model.id === id),
+  defaultFor: (id: string) =>
+    models.find((model) => model.id === "image" && model.characterId === id),
+};
+
+test("model inheritance respects collection order, character ownership and explicit overrides", () => {
+  const collection = newCollection("one");
+  const order = ["a", "b", "c", "d"];
+  avatarPreferences(collection).defaults["桂"] = "live";
+  expect(resolveAppearance(collection, "a", "桂", order, library).source).toBe(
+    "collection",
+  );
+  selectLineModel(collection, "b", "桂", "png");
+  expect(
+    resolveAppearance(collection, "c", "桂", order, library),
+  ).toMatchObject({ model: { id: "png" }, source: "previous" });
+  selectLineModel(collection, "c", "桂", "live");
+  expect(
+    resolveAppearance(collection, "d", "桂", order, library).model?.id,
+  ).toBe("live");
+  selectLineModel(collection, "c", "桂", null);
+  expect(
+    resolveAppearance(collection, "c", "桂", ["a", "c", "b", "d"], library)
+      .model?.id,
+  ).toBe("live");
+  selectLineModel(collection, "c", "桂", "foreign");
+  expect(
+    resolveAppearance(collection, "c", "桂", order, library),
+  ).toMatchObject({ model: { id: "png" }, missingModel: true });
+});
+
+test("states belong to a model and collection; following lines keep their own default state", () => {
+  const first = newCollection("first"),
+    second = newCollection("second");
+  selectLineModel(first, "a", "桂", "png");
+  selectLineState(first, "a", "桂", "png", "state:1");
+  expect(resolveAppearance(first, "a", "桂", ["a", "b"], library).stateId).toBe(
+    "state:1",
+  );
+  expect(
+    resolveAppearance(first, "b", "桂", ["a", "b"], library),
+  ).toMatchObject({ model: { id: "png" }, stateId: null });
+  expect(resolveAppearance(second, "a", "桂", ["a"], library)).toMatchObject({
+    model: { id: "image" },
+    stateId: null,
+  });
+  selectLineModel(first, "a", "桂", "live");
+  expect(
+    resolveAppearance(first, "a", "桂", ["a"], library).stateId,
+  ).toBeNull();
+  selectLineModel(first, "a", "桂", "png");
+  expect(resolveAppearance(first, "a", "桂", ["a"], library).stateId).toBe(
+    "state:1",
+  );
+  selectLineState(first, "a", "桂", "png", null);
+  expect(
+    resolveAppearance(first, "a", "桂", ["a"], library).stateId,
+  ).toBeNull();
+});
+
+test("migration preserves real identities, skips demo identities and model deletion clears every collection", () => {
+  const data = initialData([]);
+  const legacy = (characterId: string) => ({
+    key: characterId,
+    collectorId: "orig",
+    lineUuid: "same",
+    characterId,
+    selectedModelId: "png",
+    emotionByModel: { png: "state:1" },
+  });
+  migrateAppearances(data, [legacy("桂"), legacy("A")], ["桂"]);
+  expect(data.collections[0].avatars?.lines.same).toEqual({
+    桂: { modelId: "png", stateByModel: { png: "state:1" } },
+  });
+  avatarPreferences(data.collections[0]).defaults["桂"] = "png";
+  removeModelReferences(data, "png");
+  expect(data.collections[0].avatars?.defaults).toEqual({});
+  expect(data.collections[0].avatars?.lines.same["桂"]).toEqual({
+    stateByModel: {},
+  });
+  expect(validateData(JSON.parse(JSON.stringify(data)))).toEqual(data);
+  expect(stateEmoji("model", "state:1")).toBe(stateEmoji("model", "state:1"));
+});
+
+test("collection backup validation rejects invalid avatar settings and keeps older backups readable", () => {
+  const data = initialData([]);
+  expect(validateData(data)).toBe(data);
+  const prefs = avatarPreferences(data.collections[0]);
+  prefs.lines.bad = {
+    桂: { modelId: "png", stateByModel: { png: 123 as unknown as string } },
+  };
+  expect(() => validateData(data)).toThrow("头像设置格式无效");
+});

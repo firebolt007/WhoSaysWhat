@@ -39,6 +39,12 @@ export class AvatarRepository {
     tx.objectStore('packages').add(data, model.id)
     await done
   }
+  async updateMetadata(model: ModelInfo): Promise<void> {
+    const tx = this.db.transaction('models', 'readwrite'),
+      done = completed(tx)
+    tx.objectStore('models').put(model)
+    await done
+  }
   async package(id: string): Promise<ModelPackage> {
     const data = await result<ModelPackage | undefined>(
       this.db.transaction('packages').objectStore('packages').get(id),

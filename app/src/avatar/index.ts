@@ -24,3 +24,21 @@ export function createAvatars(options: {
 }): Promise<AvatarService> {
   return AvatarController.create(options.host)
 }
+
+// Reader integration: model library, pure collection rules and scene are separate.
+export { AvatarLibrary, stateEmoji } from './library'
+export type { AvatarModel, ModelState, SiteAvatar } from './library'
+export {
+  resolveAppearance,
+  resolveAppearances,
+  selectLineModel,
+  selectLineState,
+  avatarPreferences,
+  collectionDefault,
+  removeModelReferences,
+} from './appearance'
+export type {
+  CollectionAvatars,
+  LineAppearance,
+  ResolvedAppearance,
+} from './appearance'

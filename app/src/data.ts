@@ -24,6 +24,10 @@ export class Archive {
   characters: Character[] = [];
   lines = new Map<string, Line>();
   private cache = new Map<number, Promise<Line[]>>();
+  characterLines = new Map<
+    string,
+    { uuid: string; episode: number; start: number }[]
+  >();
   counts = new Map<number, Record<string, number>>();
   locations: Record<string, number> = {};
   reading = new Map<number, ReadingUnit[]>();
@@ -55,14 +59,28 @@ export class Archive {
     const index = await fetch(new URL("character_index.jsonl", root));
     if (!index.ok) throw new Error("角色索引加载失败");
     for (const row of (await index.text()).split(/\r?\n/).filter(Boolean)) {
-      const entry: { character: string; uuid: string; episode: number } =
-        JSON.parse(row);
+      const entry: {
+        character: string;
+        uuid: string;
+        episode: number;
+        start_ms: number;
+      } = JSON.parse(row);
       if (!this.character(entry.character)) continue;
       const counts = this.counts.get(entry.episode) ?? {};
       counts[entry.character] = (counts[entry.character] ?? 0) + 1;
       this.counts.set(entry.episode, counts);
       this.locations[entry.uuid] = entry.episode;
+      const lines = this.characterLines.get(entry.character) ?? [];
+      lines.push({
+        uuid: entry.uuid,
+        episode: entry.episode,
+        start: entry.start_ms,
+      });
+      this.characterLines.set(entry.character, lines);
     }
+    this.characterLines.forEach((lines) =>
+      lines.sort((a, b) => a.episode - b.episode || a.start - b.start),
+    );
   }
   get episodes(): Episode[] {
     return this.manifest.episodes;

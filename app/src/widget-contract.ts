@@ -1,4 +1,4 @@
-import type { Emotion, Line } from "./types";
+import type { Line } from "./types";
 
 // Reserved integration seam for the NEXT iteration. No website navigation or
 // collection mutation is currently driven by the floating companion.
@@ -6,7 +6,7 @@ export interface WidgetContext {
   collectionId: string;
   lineId: string | null;
   characterId: string;
-  emotion: Emotion;
+  appearance: { modelId: string; stateId: string | null } | null;
   mode: "text" | "stage";
 }
 export type WidgetRequest =
