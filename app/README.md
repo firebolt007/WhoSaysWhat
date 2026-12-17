@@ -51,8 +51,10 @@ npm run build
 ```
 
 Browser tests use installed Google Chrome locally. All reader edits stay in this
-browser; use **我的台词集 → 导出全部** for a backup. Website–floating-widget
-interaction is reserved in `src/widget-contract.ts` for a later iteration.
+browser; use **我的台词集 → 导出全部** for a backup. Drag a character out of its
+portrait area to open an independent floating avatar in a supporting desktop
+browser. Its native × closes it and restores the reader presentation. See
+[the floating-avatar guide](../doc/FLOATING.md).
 
 The UI coordinator lives in `app/src/main.ts`, dataset loading in `data.ts`,
 browser data rules in `store.ts`, and record types in `types.ts` (all under

@@ -1966,3 +1966,10 @@ select {
   text-decoration: underline;
   font-weight: bold;
 }
+
+/* Avatar detach is a portrait interaction; the native PiP window owns closing. */
+.avatar-draggable { cursor: grab; touch-action: auto; user-select: none; }
+.avatar-dragging { cursor: grabbing; }
+.avatar-drag-preview { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%) rotate(-5deg); filter: drop-shadow(0 5px 8px #0004); }
+.avatar-drag-preview .avatar-thumbnail { width: 64px; height: 64px; font-size: 24px; }
+.avatar-detached.avatar, .avatar-detached > .stage-portrait, .avatar-detached > .avatar-model-caption { visibility: hidden; }

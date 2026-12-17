@@ -1,0 +1,327 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+
+test.use({ headless: false });
+test.skip(
+  Boolean(process.env.CI),
+  "Requires native desktop PiP and window minimization",
+);
+const image =
+  "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png";
+async function open(page: Page) {
+  const png = await readFile(image);
+  const layered = await readFile("tests/fixtures/pngtuber/layered-package.zip");
+  await page.route("**/avatars/catalog.json", (route) =>
+    route.fulfill({
+      json: {
+        models: [
+          {
+            id: "site:k-image",
+            characterId: "桂",
+            name: "桂图片",
+            kind: "image",
+            file: "image.png",
+            default: true,
+          },
+          {
+            id: "site:k-png",
+            characterId: "桂",
+            name: "桂分层模型",
+            kind: "pngtuber",
+            file: "layered.zip",
+          },
+          {
+            id: "site:t-image",
+            characterId: "高杉",
+            name: "高杉图片",
+            kind: "image",
+            file: "image.png",
+            default: true,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/avatars/image.png", (route) =>
+    route.fulfill({ contentType: "image/png", body: png }),
+  );
+  await page.route("**/avatars/layered.zip", (route) =>
+    route.fulfill({ contentType: "application/zip", body: layered }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".reading-line").first()).toBeVisible();
+  await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await expect(
+    page.locator('.stage-portrait[data-render-state="ready"]'),
+  ).toHaveCount(2);
+}
+const readerPreferences = (page: Page) =>
+  page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!).collections.map(
+      (item: { avatars?: unknown }) => item.avatars ?? null,
+    ),
+  );
+async function drag(page: Page) {
+  const portrait = page.locator(".stage-slot.left .stage-portrait");
+  const box = (await portrait.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2, {
+    steps: 2,
+  });
+  await page.mouse.move(box.x + box.width + 55, box.y + box.height / 2, {
+    steps: 4,
+  });
+  await page.mouse.up();
+}
+function pipState(page: Page) {
+  return page.evaluate(() => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window | null } }
+    ).documentPictureInPicture.window;
+    if (!pip || pip.closed) return null;
+    const root = pip.document.querySelector<HTMLElement>(".floating-avatar");
+    return {
+      canvas: pip.document.querySelectorAll("canvas").length,
+      model: pip.document.querySelector<HTMLSelectElement>("select")?.value,
+      state: root?.dataset.stateId,
+      motion: root?.dataset.motionId,
+      status: pip.document.querySelector(".floating-status")?.textContent,
+      error: pip.document
+        .querySelector(".floating-status")
+        ?.getAttribute("data-error"),
+    };
+  });
+}
+
+test("drag floats one character independently; native close restores current reader settings", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page);
+  const before = await readerPreferences(page);
+  await drag(page);
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  await expect(page.locator(".stage-slot.left")).toHaveClass(/avatar-detached/);
+  await expect(page.locator(".stage-slot.right .stage-portrait")).toBeVisible();
+  await expect(
+    page.locator('.stage-portrait[data-render-state="ready"]:visible'),
+  ).toHaveCount(1);
+  expect(await page.locator("canvas").count()).toBe(1);
+  expect((await pipState(page))?.model).toBe("site:k-image");
+  const pipPage = page
+    .context()
+    .pages()
+    .find((candidate) => candidate !== page);
+  if (pipPage) {
+    await pipPage.setViewportSize({ width: 300, height: 360 });
+    await pipPage.locator(".floating-viewport").hover();
+    await expect(pipPage.locator(".floating-tools")).toHaveCSS("opacity", "1");
+    await pipPage.screenshot({ path: "/private/tmp/floating-window.png" });
+  }
+  await page.evaluate(() => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window;
+    (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
+  });
+  await expect.poll(async () => (await pipState(page))?.motion).not.toBe("");
+  // Use an animated preset so the minimized-window check measures actual rendered changes.
+  for (
+    let attempt = 0;
+    (await pipState(page))?.motion === "none" && attempt < 10;
+    attempt++
+  ) {
+    await page.evaluate(() => {
+      const pip = (
+        window as Window & { documentPictureInPicture: { window: Window } }
+      ).documentPictureInPicture.window;
+      (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
+    });
+    await expect
+      .poll(async () => (await pipState(page))?.motion)
+      .not.toBe("none");
+  }
+  const pixelHash = () =>
+    page.evaluate(() => {
+      const pip = (
+        window as Window & { documentPictureInPicture: { window: Window } }
+      ).documentPictureInPicture.window;
+      const canvas = pip.document.querySelector("canvas")!;
+      const gl = canvas.getContext("webgl2")!;
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixels,
+      );
+      let hash = 0;
+      for (let i = 0; i < pixels.length; i += 13)
+        hash = (Math.imul(hash, 31) + pixels[i]!) | 0;
+      return hash;
+    });
+  const cdp = await page.context().newCDPSession(page);
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  try {
+    await cdp.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { windowState: "minimized" },
+    });
+    await expect
+      .poll(
+        async () =>
+          (await cdp.send("Browser.getWindowBounds", { windowId })).bounds
+            .windowState,
+      )
+      .toBe("minimized");
+    const first = await pixelHash();
+    await expect.poll(pixelHash).not.toBe(first);
+  } finally {
+    await cdp.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { windowState: "normal" },
+    });
+    await page.bringToFront();
+    await cdp.detach();
+  }
+
+  await page.evaluate(() => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window;
+    const select = pip.document.querySelector("select")!;
+    select.value = "site:k-png";
+    select.dispatchEvent(new Event("change"));
+  });
+  await expect
+    .poll(async () => (await pipState(page))?.status)
+    .toBe("点击角色，随机表情或动作");
+  await page.evaluate(() => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window;
+    (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
+  });
+  await expect.poll(async () => (await pipState(page))?.state).toBe("state:1");
+  expect(await readerPreferences(page)).toEqual(before);
+  await page.getByRole("button", { name: "下一句", exact: true }).click();
+  expect((await pipState(page))?.model).toBe("site:k-png");
+  expect((await pipState(page))?.state).toBe("state:1");
+  expect(await readerPreferences(page)).toEqual(before);
+  await page.screenshot({ path: "/private/tmp/floating-reader.png" });
+  await page.evaluate(() =>
+    (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window.close(),
+  );
+  await expect(page.locator(".stage-slot.left")).not.toHaveClass(
+    /avatar-detached/,
+  );
+  await expect(
+    page.locator('.stage-portrait[data-render-state="ready"]'),
+  ).toHaveCount(2);
+  expect(await readerPreferences(page)).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test("drag cancellation and rejected PiP leave the reader avatar and preferences intact", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "documentPictureInPicture", {
+      value: {
+        requestWindow: () =>
+          Promise.reject(
+            new DOMException("Activation rejected", "NotAllowedError"),
+          ),
+      },
+    }),
+  );
+  await open(page);
+  const before = await readerPreferences(page);
+  const box = (await page
+    .locator(".stage-slot.left .stage-portrait")
+    .boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2);
+  await expect(page.locator(".avatar-drag-preview")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".avatar-drag-preview")).toHaveCount(0);
+  await drag(page);
+  await expect(page.locator("#toast")).toContainText("Activation rejected");
+  await expect(
+    page.locator('.stage-portrait[data-render-state="ready"]'),
+  ).toHaveCount(2);
+  await expect(page.locator(".avatar-detached")).toHaveCount(0);
+  expect(await readerPreferences(page)).toEqual(before);
+});
+
+test("floating window imports a real Live2D model without changing the reader model", async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env.AVATAR_LIVE2D, "Requires a local Live2D archive");
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  context.on("page", (other) =>
+    other.on("pageerror", (error) => errors.push(error.message)),
+  );
+  await open(page);
+  const before = await readerPreferences(page);
+  await drag(page);
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  await expect(page.locator(".stage-slot.left")).toHaveClass(/avatar-detached/);
+  const pip = context.pages().find((other) => other !== page)!;
+  await pip.setViewportSize({ width: 300, height: 420 });
+  await pip
+    .getByLabel("上传悬浮模型")
+    .setInputFiles(process.env.AVATAR_LIVE2D!);
+  await expect
+    .poll(async () => (await pipState(page))?.model, { timeout: 90000 })
+    .toMatch(/^[a-f0-9-]{36}$/);
+  await expect(pip.locator("canvas")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      pip.locator("canvas").evaluate((canvas) => {
+        const gl = canvas.getContext("webgl2")!;
+        const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels,
+        );
+        let count = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i]! > 0) count++;
+        return count;
+      }),
+    )
+    .toBeGreaterThan(1000);
+  await pip.locator(".floating-viewport").click();
+  await expect.poll(async () => (await pipState(page))?.state).not.toBe("");
+  await expect(pip.locator(".floating-tools")).toHaveCSS("opacity", "1");
+  await pip.screenshot({ path: "/private/tmp/floating-live2d.png" });
+  expect(await readerPreferences(page)).toEqual(before);
+  await pip.close();
+  await expect(page.locator(".stage-slot.left")).not.toHaveClass(
+    /avatar-detached/,
+  );
+  await expect(
+    page.locator('.stage-portrait[data-render-state="ready"]'),
+  ).toHaveCount(2);
+  expect(await readerPreferences(page)).toEqual(before);
+  expect(errors).toEqual([]);
+});

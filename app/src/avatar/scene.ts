@@ -116,11 +116,28 @@ export class AvatarScene {
     }
     return (await fetch(data)).blob()
   }
+  private frame: number | undefined
+  private get viewWindow(): Window {
+    return this.host.ownerDocument.defaultView!
+  }
+  private tick = (): void => {
+    this.app.ticker.update(performance.now())
+    this.frame = this.viewWindow.requestAnimationFrame(this.tick)
+  }
   pause(): void {
     this.app.stop()
+    if (this.frame !== undefined)
+      this.viewWindow.cancelAnimationFrame(this.frame)
+    this.frame = undefined
   }
   resume(): void {
-    this.app.start()
+    if (this.disposed) return
+    if (this.viewWindow === window) this.app.start()
+    else if (this.frame === undefined) {
+      this.app.stop()
+      this.app.ticker.lastTime = performance.now()
+      this.frame = this.viewWindow.requestAnimationFrame(this.tick)
+    }
   }
   private reducedMotion: MediaQueryList
   private onReducedMotion = (): void => {
@@ -137,6 +154,7 @@ export class AvatarScene {
   static async create(host: HTMLElement): Promise<AvatarScene> {
     const scene = new AvatarScene(host)
     await scene.app.init({
+      autoStart: false,
       width: Math.max(1, host.clientWidth),
       height: Math.max(1, host.clientHeight),
       canvas: host.ownerDocument.createElement('canvas'),
@@ -150,10 +168,12 @@ export class AvatarScene {
       ),
     })
     scene.app.stage.sortableChildren = true
+    if (scene.viewWindow !== window) scene.app.stage.eventMode = 'none'
     host.append(scene.app.canvas)
     scene.observer.observe(host)
     scene.app.canvas.addEventListener('pointermove', scene.onPointerMove)
     scene.app.canvas.addEventListener('pointerleave', scene.clearFocus)
+    scene.resume()
     return scene
   }
   private resize(): void {
@@ -181,7 +201,7 @@ export class AvatarScene {
       const slotHeight = slot?.height ?? this.app.screen.height
       instance.root.position.set(
         slot ? slot.x + slot.width / 2 : slotWidth * (index + 0.5),
-        slot ? slot.y + slot.height : this.app.screen.height * 0.95,
+        slot ? slot.y + slot.height : this.app.screen.height,
       )
       const factor =
         slot && instance.avatar.presentation === 'portrait'
@@ -228,6 +248,9 @@ export class AvatarScene {
       ticker: this.app.ticker,
       loadLive2D: engine,
     })
+    // Live2D's Automator starts its supplied ticker when attaching a model.
+    // In a foreign document, only that window's frame callback drives the ticker.
+    if (this.viewWindow !== window) this.app.stop()
     avatar.setReducedMotion?.(this.reducedMotion.matches)
     const model = avatar.view
     const release = () => avatar.destroy()
@@ -258,6 +281,7 @@ export class AvatarScene {
     id: string,
     channel: 'stateId' | 'motionId',
     value: string | null,
+    replay = false,
   ): Promise<void> {
     const instance = this.instances.get(id)
     if (!instance) return Promise.reject(new Error('Avatar is not displayed'))
@@ -265,7 +289,10 @@ export class AvatarScene {
     const command = instance.commands
       .catch(() => {})
       .then(async () => {
-        if (this.instances.get(id) !== instance || instance[channel] === value)
+        if (
+          this.instances.get(id) !== instance ||
+          (!replay && instance[channel] === value)
+        )
           return
         const choices =
           channel === 'stateId'
@@ -287,6 +314,9 @@ export class AvatarScene {
     return this.select(id, 'motionId', motionId)
   }
 
+  playMotion(id: string, motionId: string): Promise<void> {
+    return this.select(id, 'motionId', motionId, true)
+  }
   setTransform(id: string, transform: Transform): void {
     const root = this.instances.get(id)?.root
     if (!root) throw new Error('Avatar is not displayed')
@@ -307,12 +337,14 @@ export class AvatarScene {
   }
   dispose(): void {
     this.disposed = true
+    this.pause()
     this.observer.disconnect()
     this.reducedMotion.removeEventListener('change', this.onReducedMotion)
     this.app.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.app.canvas.removeEventListener('pointerleave', this.clearFocus)
     this.instances.forEach((instance) => instance.dispose())
     this.instances.clear()
-    this.app.destroy(true)
+    // Other scenes may still use Pixi global pools (e.g. the reader while PiP closes).
+    this.app.destroy({ removeView: true, releaseGlobalResources: false })
   }
 }

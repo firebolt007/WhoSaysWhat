@@ -1,0 +1,114 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #f1edf5;
+  color: #25222a;
+  font:
+    13px system-ui,
+    sans-serif;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+.floating-avatar {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.floating-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.floating-viewport:focus-visible {
+  outline: 2px solid #63516e;
+  outline-offset: -3px;
+}
+.floating-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.floating-initial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: min(45vw, 45vh);
+  color: var(--character);
+  pointer-events: none;
+}
+.floating-initial[hidden] {
+  display: none;
+}
+.floating-tools {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 9px;
+  background: #fffc;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.floating-avatar:hover .floating-tools,
+.floating-avatar:focus-within .floating-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.floating-tools label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.floating-tools select {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+.floating-tools select,
+.floating-tools button {
+  font: inherit;
+  border: 1px solid #d5ceda;
+  background: white;
+  border-radius: 5px;
+  padding: 4px;
+}
+.floating-status {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  right: 6px;
+  margin: 0;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #fff9;
+  pointer-events: none;
+  font-size: 11px;
+}
+.floating-status:empty {
+  display: none;
+}
+.floating-status[data-error='true'] {
+  color: #a12132;
+  background: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-tools {
+    transition: none;
+  }
+}

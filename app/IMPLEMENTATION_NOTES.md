@@ -106,10 +106,10 @@ longer exists). Existing unrelated `data/dataset_v3/.DS_Store` changes were left
 - Added a standalone floating Live2D companion, emotion controls, and a separate
   expandable tool list below its own toolbar. Stage characters can be summoned
   too. The temporary model is explicitly labeled Shizuku, not a Gintama asset.
-- Reserved `src/widget-contract.ts` for later website–floating-widget integration.
-  The floating widget currently does not navigate the reader, play off-stage
-  collections, or change website annotations. Internal iframe messages only
-  drive the local model renderer and do not implement that future integration.
+- The old `src/widget-contract.ts` draft was replaced by the independent session
+  contract in `src/floating/types.ts`. The current PiP implementation and lifecycle
+  are documented in `../doc/FLOATING.md`; the earlier iframe approach described
+  in this historical section has been removed.
 
 ## Changes outside app/ — review these three files
 

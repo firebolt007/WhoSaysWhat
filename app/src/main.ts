@@ -19,6 +19,7 @@ import {
   sortedWithCustomAnchors,
   validateData,
 } from "./store";
+import { FloatingAvatarController } from "./floating/controller";
 import { AvatarLibrary } from "./avatar/library";
 import type { AvatarStage, StageAvatar } from "./avatar-ui/stage";
 import {
@@ -85,6 +86,8 @@ class ReaderApp {
   >();
   private avatarLibrary?: AvatarLibrary;
   private avatarStage?: AvatarStage;
+  private floating?: FloatingAvatarController;
+  private cancelAvatarDrag?: () => void;
   private openingStage?: Promise<AvatarStage>;
   private progress: HTMLElement | null = null;
   private units: ReadingUnit[] = [];
@@ -107,6 +110,9 @@ class ReaderApp {
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
+      this.floating = new FloatingAvatarController(this.avatarLibrary, () =>
+        this.render(),
+      );
       this.avatarLibrary.subscribe((change) => {
         this.avatarResolutions.clear();
         if (change === "states") this.render();
@@ -122,7 +128,9 @@ class ReaderApp {
     }
     if (this.storageWritable) this.persist();
     window.addEventListener("pagehide", (event) => {
+      this.floating?.close();
       if (!event.persisted) {
+        this.floating?.dispose();
         this.avatarStage?.dispose();
         this.avatarLibrary?.dispose();
       } else this.avatarStage?.hide();
@@ -302,6 +310,7 @@ class ReaderApp {
     void this.refresh();
   }
   render() {
+    this.cancelAvatarDrag?.();
     this.avatarResolutions.clear();
     this.disposeModels();
     this.renderNav();
@@ -351,6 +360,15 @@ class ReaderApp {
       const badge = element("span", "emotion-badge", state?.emoji ?? "◌");
       badge.title = state?.label ?? "模型默认状态";
       avatar.append(badge);
+    }
+    if (!editing && characterId) {
+      avatar.classList.toggle(
+        "avatar-detached",
+        this.floating?.isFloating(characterId) ?? false,
+      );
+      this.bindAvatarDrag(avatar, characterId, () =>
+        this.resolveAvatar(line.id, characterId),
+      );
     }
     return avatar;
   }
@@ -1768,6 +1786,104 @@ class ReaderApp {
     refreshPopoverAnchor();
     void this.updateAvatarStage(middle, stageAvatars);
   }
+  bindAvatarDrag(
+    portrait: HTMLElement,
+    characterId: string,
+    appearance: () => ResolvedAppearance,
+  ) {
+    const floating = this.floating;
+    const character = this.archive.character(characterId);
+    if (!floating?.supported || !character) return;
+    portrait.classList.add("avatar-draggable");
+    portrait.title = "拖出头像区域以悬浮";
+    let suppressClick = false;
+    portrait.addEventListener("dragstart", (event) => event.preventDefault());
+    portrait.addEventListener(
+      "click",
+      (event) => {
+        if (suppressClick) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+    portrait.addEventListener("pointerdown", (event) => {
+      if (
+        event.pointerType !== "mouse" ||
+        event.button !== 0 ||
+        floating.isFloating(characterId)
+      )
+        return;
+      suppressClick = false;
+      this.cancelAvatarDrag?.();
+      closeOverlay();
+      const rect = portrait.getBoundingClientRect();
+      const controller = new AbortController();
+      let preview: HTMLElement | undefined;
+      const cleanup = () => {
+        controller.abort();
+        preview?.remove();
+        portrait.classList.remove("avatar-dragging");
+        if (portrait.hasPointerCapture(event.pointerId))
+          portrait.releasePointerCapture(event.pointerId);
+        this.cancelAvatarDrag = undefined;
+      };
+      this.cancelAvatarDrag = cleanup;
+      portrait.setPointerCapture(event.pointerId);
+      const options = { signal: controller.signal };
+      portrait.addEventListener(
+        "pointermove",
+        (move) => {
+          const distance = Math.hypot(
+            move.clientX - event.clientX,
+            move.clientY - event.clientY,
+          );
+          if (!preview && distance < 8) return;
+          if (!preview) {
+            suppressClick = true;
+            portrait.classList.add("avatar-dragging");
+            preview = element("div", "avatar-drag-preview");
+            preview.append(
+              thumbnail(appearance().model, character.name[0] ?? ""),
+            );
+            document.body.append(preview);
+          }
+          preview.style.left = `${move.clientX}px`;
+          preview.style.top = `${move.clientY}px`;
+          const outside =
+            move.clientX < rect.left - 20 ||
+            move.clientX > rect.right + 20 ||
+            move.clientY < rect.top - 20 ||
+            move.clientY > rect.bottom + 20;
+          if (!outside) return;
+          const initial = appearance();
+          cleanup();
+          void floating
+            .open(character, {
+              modelId: initial.model?.id ?? null,
+              stateId: initial.stateId,
+              motionId: initial.motionId,
+            })
+            .catch((error) => notify(String(error)));
+        },
+        options,
+      );
+      portrait.addEventListener("pointerup", cleanup, options);
+      portrait.addEventListener("pointercancel", cleanup, options);
+      portrait.addEventListener("lostpointercapture", cleanup, options);
+      document.addEventListener(
+        "keydown",
+        (key) => {
+          if (key.key === "Escape") {
+            key.preventDefault();
+            cleanup();
+          }
+        },
+        options,
+      );
+    });
+  }
   stageSlot(
     characterId: string,
     line: Line,
@@ -1843,7 +1959,13 @@ class ReaderApp {
         appearance ? appearanceLabel(appearance) : "姓名首字",
       ),
     );
-    if (appearance) avatars.push({ ...appearance, anchor: portrait, speaking });
+    const floating = this.floating?.isFloating(characterId) ?? false;
+    slot.classList.toggle("avatar-detached", floating);
+    if (appearance && !floating)
+      avatars.push({ ...appearance, anchor: portrait, speaking });
+    this.bindAvatarDrag(portrait, characterId, () =>
+      this.resolveAvatar(target?.id ?? "", characterId),
+    );
     return slot;
   }
   renderEditor() {

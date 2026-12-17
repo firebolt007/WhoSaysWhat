@@ -4,7 +4,8 @@ The reader supports up to two characters on one Pixi WebGL canvas. Each characte
 has a library of Live2D, layered PNGTuber and static-image models. The engine fork
 owns file conversion and rendering; the website owns characters, collections,
 line choices and controls. The temporary Shizuku iframe/widget has been removed.
-Document Picture-in-Picture, off-stage dragging and duo fusion are future work.
+A character can be dragged into an independent Document Picture-in-Picture window;
+see [FLOATING.md](FLOATING.md). Duo fusion remains future work.
 
 ## Use the website
 
@@ -231,9 +232,10 @@ untitled-pixi-live2d-engine/
 
 The engine knows nothing about characters, collectors or IndexedDB. Reusable
 model import/rendering stays there; reader UI and collection rules stay in app.
-The future floating-window bridge is reserved in `app/src/widget-contract.ts`.
-It carries model/state IDs, not the removed four-emotion mapping. Cross-window
-rendering/placement and lifecycle must be implemented and tested separately.
+The independent floating session lives in `app/src/floating/`. Its character and
+model/state/motion selections are transient. It does not write collection or line
+settings. The unused `widget-contract.ts` draft has been replaced by the actual
+session types; see [FLOATING.md](FLOATING.md).
 
 ## Build and verification
 
