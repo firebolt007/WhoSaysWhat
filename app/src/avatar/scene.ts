@@ -1,24 +1,19 @@
-import {
-  Application,
-  Container,
-  extensions,
-  Graphics,
-  Sprite,
-  Texture,
-} from 'pixi.js'
-import type { Live2DModel } from 'untitled-pixi-live2d-engine'
-import { PNGTuberModel } from 'untitled-pixi-live2d-engine/pngtuber'
-import { toBrowserFiles } from 'untitled-pixi-live2d-engine/import'
+import { Application, Container, extensions, Graphics } from 'pixi.js'
+import type {
+  AvatarChoices,
+  AvatarInstance,
+} from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
+import { avatarFormats } from './formats'
 
-type ModelObject = Live2DModel | PNGTuberModel | Sprite
 interface Instance {
-  model: ModelObject
+  avatar: AvatarInstance
   root: Container
   clip?: Graphics
-  package: ModelPackage
-  width: number
-  height: number
+  stateId: string | null
+  motionId: string | null
+  choices: AvatarChoices
+  commands: Promise<void>
   dispose(): void
 }
 export interface Transform {
@@ -66,10 +61,7 @@ export class AvatarScene {
       ((event.clientX - bounds.left) / bounds.width) * this.app.screen.width
     const y =
       ((event.clientY - bounds.top) / bounds.height) * this.app.screen.height
-    for (const { model, package: data } of this.instances.values()) {
-      if (data.kind !== 'image')
-        (model as Live2DModel | PNGTuberModel).focus(x, y)
-    }
+    for (const { avatar } of this.instances.values()) avatar.focus?.(x, y)
   }
   trackPointer(event: PointerEvent): void {
     this.onPointerMove(event)
@@ -78,21 +70,14 @@ export class AvatarScene {
     this.clearFocus()
   }
   private clearFocus = (): void => {
-    for (const { model, package: data } of this.instances.values()) {
-      if (model instanceof PNGTuberModel) model.clearFocus()
-      else if (data.kind === 'live2d')
-        (model as Live2DModel).internalModel.focusController.focus(0, 0)
-    }
+    for (const { avatar } of this.instances.values()) avatar.clearFocus?.()
   }
   setMouseTracking(enabled: boolean): void {
     this.mouseTracking = enabled
     if (!enabled) this.clearFocus()
   }
   supportsMouseTracking(id: string): boolean {
-    const instance = this.instances.get(id)
-    return instance?.model instanceof PNGTuberModel
-      ? instance.model.supportsMouseTracking
-      : instance?.package.kind === 'live2d'
+    return this.instances.get(id)?.avatar.supportsMouseTracking ?? false
   }
   private revisions = new Map<string, number>()
   private order: string[] = []
@@ -100,22 +85,6 @@ export class AvatarScene {
     string,
     { x: number; y: number; width: number; height: number; speaking: boolean }
   >()
-  private elapsed = 0
-  private animate = (): void => {
-    if (
-      this.host.ownerDocument.defaultView?.matchMedia(
-        '(prefers-reduced-motion: reduce)',
-      ).matches
-    )
-      return
-    this.elapsed += this.app.ticker.deltaMS
-    for (const [id, instance] of this.instances) {
-      const slot = this.slots.get(id)
-      if (slot && instance.package.kind === 'image')
-        instance.root.y =
-          slot.y + slot.height + Math.sin(this.elapsed / 700) * 2
-    }
-  }
   setSlot(
     id: string,
     slot: {
@@ -128,8 +97,7 @@ export class AvatarScene {
   ): void {
     this.slots.set(id, slot)
     this.layout(this.order)
-    const model = this.instances.get(id)?.model
-    if (model instanceof PNGTuberModel) model.setSpeaking(slot.speaking)
+    this.instances.get(id)?.avatar.setSpeaking?.(slot.speaking)
   }
   async snapshot(id: string): Promise<Blob> {
     const instance = this.instances.get(id)
@@ -154,7 +122,16 @@ export class AvatarScene {
   resume(): void {
     this.app.start()
   }
+  private reducedMotion: MediaQueryList
+  private onReducedMotion = (): void => {
+    for (const { avatar } of this.instances.values())
+      avatar.setReducedMotion?.(this.reducedMotion.matches)
+  }
   private constructor(private host: HTMLElement) {
+    this.reducedMotion = host.ownerDocument.defaultView!.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    )
+    this.reducedMotion.addEventListener('change', this.onReducedMotion)
     this.observer = new ResizeObserver(() => this.resize())
   }
   static async create(host: HTMLElement): Promise<AvatarScene> {
@@ -173,7 +150,6 @@ export class AvatarScene {
       ),
     })
     scene.app.stage.sortableChildren = true
-    scene.app.ticker.add(scene.animate)
     host.append(scene.app.canvas)
     scene.observer.observe(host)
     scene.app.canvas.addEventListener('pointermove', scene.onPointerMove)
@@ -193,6 +169,7 @@ export class AvatarScene {
     this.order = [...ids]
     const count = Math.max(1, this.order.length || this.instances.size)
     for (const [id, instance] of this.instances) {
+      const { view: model, width, height } = instance.avatar
       const index = Math.max(
         0,
         this.order.length
@@ -207,22 +184,22 @@ export class AvatarScene {
         slot ? slot.y + slot.height : this.app.screen.height * 0.95,
       )
       const factor =
-        slot && instance.package.kind === 'image'
+        slot && instance.avatar.presentation === 'portrait'
           ? Math.max(
-              slotWidth / Math.max(1, instance.width),
-              slotHeight / Math.max(1, instance.height),
+              slotWidth / Math.max(1, width),
+              slotHeight / Math.max(1, height),
             )
           : Math.min(
-              slotWidth / Math.max(1, instance.width),
-              slotHeight / Math.max(1, instance.height),
+              slotWidth / Math.max(1, width),
+              slotHeight / Math.max(1, height),
             ) * 0.9
       instance.root.alpha = slot && !slot.speaking ? 0.4 : 1
       instance.root.scale.set(1)
-      if (slot && instance.package.kind !== 'live2d') {
+      if (slot && instance.avatar.presentation !== 'full') {
         if (!instance.clip) {
           instance.clip = new Graphics()
           instance.root.addChild(instance.clip)
-          instance.model.mask = instance.clip
+          model.mask = instance.clip
         }
         instance.clip
           .clear()
@@ -231,15 +208,12 @@ export class AvatarScene {
             -slotHeight,
             slotWidth,
             slotHeight,
-            instance.package.kind === 'image' ? slotWidth / 2 : 28,
+            instance.avatar.presentation === 'portrait' ? slotWidth / 2 : 28,
           )
           .fill(0xffffff)
       }
-      instance.model.scale.set(factor)
-      instance.model.position.set(
-        (-instance.width * factor) / 2,
-        -instance.height * factor,
-      )
+      model.scale.set(factor)
+      model.position.set((-width * factor) / 2, -height * factor)
     }
   }
 
@@ -249,62 +223,29 @@ export class AvatarScene {
       throw new Error('At most two avatars can be displayed')
     const revision = (this.revisions.get(id) ?? 0) + 1
     this.revisions.set(id, revision)
-    let model: ModelObject
-    let release: () => void
-    if (modelPackage.kind === 'live2d') {
-      const module = await engine()
-      model = await module.Live2DModel.from(toBrowserFiles(modelPackage), {
-        ticker: this.app.ticker,
-        autoFocus: false,
-        textureOptions: { lod: 'single-auto' },
-      })
-      const live2d = model as Live2DModel
-      release = () =>
-        live2d.destroy({ children: true, texture: true, baseTexture: true })
-    } else if (modelPackage.kind === 'pngtuber') {
-      model = await PNGTuberModel.from(modelPackage, {
-        ticker: this.app.ticker,
-      })
-      release = () => model.destroy()
-    } else {
-      const blob = modelPackage.files.find(
-        (file) => file.path === modelPackage.entry,
-      )?.blob
-      if (!blob) throw new Error('Image package is missing its entry')
-      const url = URL.createObjectURL(blob)
-      const image = new Image()
-      try {
-        image.src = url
-        await image.decode()
-      } finally {
-        URL.revokeObjectURL(url)
-      }
-      const texture = Texture.from(image)
-      model = new Sprite(texture)
-      release = () => {
-        model.destroy()
-        texture.destroy(true)
-        image.src = ''
-      }
-    }
+    const choices = await avatarFormats.choices(modelPackage)
+    const avatar = await avatarFormats.create(modelPackage, {
+      ticker: this.app.ticker,
+      loadLive2D: engine,
+    })
+    avatar.setReducedMotion?.(this.reducedMotion.matches)
+    const model = avatar.view
+    const release = () => avatar.destroy()
     if (this.disposed || this.revisions.get(id) !== revision) {
       release()
       return
     }
     const root = new Container()
-    const width =
-      model instanceof PNGTuberModel ? model.modelWidth : model.width
-    const height =
-      model instanceof PNGTuberModel ? model.modelHeight : model.height
     root.addChild(model)
     this.instances.get(id)?.dispose()
     this.app.stage.addChild(root)
     this.instances.set(id, {
-      model,
+      avatar,
       root,
-      width,
-      height,
-      package: modelPackage,
+      stateId: null,
+      motionId: null,
+      choices,
+      commands: Promise.resolve(),
       dispose: () => {
         release()
         root.destroy({ children: true })
@@ -313,28 +254,39 @@ export class AvatarScene {
     this.layout(this.order)
   }
 
-  async setState(id: string, stateId: string | null): Promise<void> {
+  private select(
+    id: string,
+    channel: 'stateId' | 'motionId',
+    value: string | null,
+  ): Promise<void> {
     const instance = this.instances.get(id)
-    if (!instance) throw new Error('Avatar is not displayed')
-    if (
-      stateId !== null &&
-      !instance.package.emotions.some((option) => option.id === stateId)
-    )
-      throw new Error('Expression is unavailable')
-    if (instance.model instanceof PNGTuberModel)
-      instance.model.setState(stateId)
-    else if (instance.package.kind === 'live2d') {
-      const model = instance.model as Live2DModel
-      if (stateId === null)
-        model.internalModel.motionManager.expressionManager?.resetExpression()
-      else await model.expression(stateId)
-    } else if (stateId !== null)
-      throw new Error('Static images do not have expressions')
+    if (!instance) return Promise.reject(new Error('Avatar is not displayed'))
+    // Serialize preview/apply/reset so a slow load cannot undo a later selection.
+    const command = instance.commands
+      .catch(() => {})
+      .then(async () => {
+        if (this.instances.get(id) !== instance || instance[channel] === value)
+          return
+        const choices =
+          channel === 'stateId'
+            ? instance.choices.expressions
+            : instance.choices.motions
+        if (value !== null && !choices.some((option) => option.id === value))
+          throw new Error('Avatar choice is unavailable')
+        if (channel === 'stateId') await instance.avatar.setExpression?.(value)
+        else await instance.avatar.setMotion?.(value)
+        instance[channel] = value
+      })
+    instance.commands = command
+    return command
   }
-  /** Compatibility for the standalone preview's earlier API. */
-  setEmotion(id: string, stateId: string | null): Promise<void> {
-    return this.setState(id, stateId)
+  setState(id: string, stateId: string | null): Promise<void> {
+    return this.select(id, 'stateId', stateId)
   }
+  setMotion(id: string, motionId: string | null): Promise<void> {
+    return this.select(id, 'motionId', motionId)
+  }
+
   setTransform(id: string, transform: Transform): void {
     const root = this.instances.get(id)?.root
     if (!root) throw new Error('Avatar is not displayed')
@@ -356,11 +308,11 @@ export class AvatarScene {
   dispose(): void {
     this.disposed = true
     this.observer.disconnect()
+    this.reducedMotion.removeEventListener('change', this.onReducedMotion)
     this.app.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.app.canvas.removeEventListener('pointerleave', this.clearFocus)
     this.instances.forEach((instance) => instance.dispose())
     this.instances.clear()
-    this.app.ticker.remove(this.animate)
     this.app.destroy(true)
   }
 }

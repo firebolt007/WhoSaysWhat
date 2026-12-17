@@ -33,6 +33,7 @@ export {
   resolveAppearances,
   selectLineModel,
   selectLineState,
+  selectLineMotion,
   avatarPreferences,
   collectionDefault,
   removeModelReferences,
@@ -42,3 +43,10 @@ export type {
   LineAppearance,
   ResolvedAppearance,
 } from './appearance'
+
+export { avatarFormats } from './formats'
+export type {
+  AvatarAdapter,
+  AvatarInstance,
+  AvatarChoices,
+} from 'untitled-pixi-live2d-engine/avatar'

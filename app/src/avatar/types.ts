@@ -21,6 +21,7 @@ export interface ModelInfo {
   name: string
   kind: ModelKind
   emotions: EmotionOption[]
+  motions?: EmotionOption[]
   warnings: string[]
   stateEmojis?: Record<string, string>
   thumbnail?: Blob

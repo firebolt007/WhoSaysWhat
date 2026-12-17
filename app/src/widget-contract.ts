@@ -6,7 +6,11 @@ export interface WidgetContext {
   collectionId: string;
   lineId: string | null;
   characterId: string;
-  appearance: { modelId: string; stateId: string | null } | null;
+  appearance: {
+    modelId: string;
+    stateId: string | null;
+    motionId: string | null;
+  } | null;
   mode: "text" | "stage";
 }
 export type WidgetRequest =

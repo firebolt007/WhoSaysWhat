@@ -1,3 +1,5 @@
+import { imageFrameSize } from 'untitled-pixi-live2d-engine/image/config'
+import { avatarFormats } from './formats'
 import { ModelImporter } from 'untitled-pixi-live2d-engine/import'
 import type { ImportOptions, ModelKind, ModelPackage } from './types'
 import type { Appearance, ModelInfo } from './types'
@@ -14,6 +16,7 @@ export interface AvatarModel {
   name: string
   kind: ModelKind
   states: ModelState[]
+  motions: ModelState[]
   source: 'site' | 'local'
   thumbnail?: string
   warnings: string[]
@@ -27,6 +30,7 @@ export interface SiteAvatar {
   thumbnail?: string
   default?: boolean
   states?: ModelState[]
+  motions?: ModelState[]
 }
 const icons = [
   '🌟',
@@ -56,13 +60,28 @@ async function imageThumbnail(data: ModelPackage): Promise<Blob | undefined> {
   if (!blob) throw new Error('图片文件缺失')
   const image = await createImageBitmap(blob)
   try {
-    const scale = Math.min(1, 128 / Math.max(image.width, image.height))
+    const { width, height } = imageFrameSize(
+      image.width,
+      image.height,
+      data.imageAnimation,
+    )
+    const scale = Math.min(1, 128 / Math.max(width, height))
     const canvas = new OffscreenCanvas(
-      Math.max(1, Math.round(image.width * scale)),
-      Math.max(1, Math.round(image.height * scale)),
+      Math.max(1, Math.round(width * scale)),
+      Math.max(1, Math.round(height * scale)),
     )
     const context = canvas.getContext('2d')!
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    context.drawImage(
+      image,
+      0,
+      0,
+      width,
+      height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    )
     return await canvas.convertToBlob({ type: 'image/png' })
   } finally {
     image.close()
@@ -115,7 +134,7 @@ export class AvatarLibrary {
           library.site.has(model.id) ||
           !model.characterId ||
           !model.file ||
-          !['image', 'live2d', 'pngtuber'].includes(model.kind)
+          !avatarFormats.has(model.kind)
         )
           throw new Error('网站头像目录包含无效模型')
         library.site.set(model.id, model)
@@ -130,7 +149,8 @@ export class AvatarLibrary {
     const site: AvatarModel[] = [...this.site.values()].map((model) => ({
       ...model,
       source: 'site',
-      states: model.kind === 'image' ? [] : (model.states ?? []),
+      states: model.states ?? [],
+      motions: model.motions ?? [],
       warnings: [],
       thumbnail: model.thumbnail
         ? new URL(model.thumbnail, this.base).href
@@ -149,15 +169,15 @@ export class AvatarLibrary {
         source: 'local',
         warnings: model.warnings,
         thumbnail: this.urls.get(model.id),
-        states:
-          model.kind === 'image'
-            ? []
-            : model.emotions.map((state) => ({
-                ...state,
-                emoji:
-                  model.stateEmojis?.[state.id] ??
-                  stateEmoji(model.id, state.id),
-              })),
+        states: model.emotions.map((state) => ({
+          ...state,
+          emoji:
+            model.stateEmojis?.[state.id] ?? stateEmoji(model.id, state.id),
+        })),
+        motions: (model.motions ?? []).map((motion) => ({
+          ...motion,
+          emoji: stateEmoji(model.id, `motion:${motion.id}`),
+        })),
       }
     })
     return [...site, ...local].filter(
@@ -181,7 +201,10 @@ export class AvatarLibrary {
     file: File,
     options?: ImportOptions,
   ): Promise<AvatarModel> {
-    const data = await this.importer.importModel(file, options)
+    const data = await avatarFormats.importModel(file, options ?? {}, () =>
+      this.importer.importModel(file, options),
+    )
+    const choices = await avatarFormats.choices(data)
     const id = crypto.randomUUID()
     const baseName = file.name.replace(
       /\.(zip|rar|model3?\.json|json|pngremix|save|png|jpe?g|webp|gif)$/i,
@@ -196,11 +219,15 @@ export class AvatarLibrary {
       characterId,
       name,
       kind: data.kind,
-      emotions: data.emotions,
+      emotions: choices.expressions,
+      motions: choices.motions,
       warnings: data.warnings,
       thumbnail: await imageThumbnail(data),
       stateEmojis: Object.fromEntries(
-        data.emotions.map((state) => [state.id, stateEmoji(id, state.id)]),
+        choices.expressions.map((state) => [
+          state.id,
+          stateEmoji(id, state.id),
+        ]),
       ),
     }
     await this.repository.add(model, data)
@@ -209,35 +236,75 @@ export class AvatarLibrary {
     return this.get(id)!
   }
   package(id: string): Promise<ModelPackage> {
-    const site = this.site.get(id)
-    if (!site) return this.repository.package(id)
     let pending = this.packages.get(id)
     if (!pending) {
       pending = (async () => {
-        const response = await fetch(new URL(site.file, this.base))
-        if (!response.ok) throw new Error(`无法加载 ${site.name}`)
-        const file = new File(
-          [await response.blob()],
-          site.file.split('/').pop()!,
-        )
-        const data = await this.importer.importModel(file)
-        if (data.kind !== site.kind)
-          throw new Error('网站目录声明的模型类型与文件不一致')
-        const states = data.emotions.map((state) => ({
-          ...state,
-          emoji:
-            site.states?.find((option) => option.id === state.id)?.emoji ??
-            stateEmoji(id, state.id),
-        }))
-        if (JSON.stringify(states) !== JSON.stringify(site.states ?? [])) {
-          site.states = states
-          this.emit('states')
+        const site = this.site.get(id)
+        let data: ModelPackage
+        if (site) {
+          const response = await fetch(new URL(site.file, this.base))
+          if (!response.ok) throw new Error(`无法加载 ${site.name}`)
+          const file = new File(
+            [await response.blob()],
+            site.file.split('/').pop()!,
+          )
+          data = await avatarFormats.importModel(file, {}, () =>
+            this.importer.importModel(file),
+          )
+          if (data.kind !== site.kind)
+            throw new Error('网站目录声明的模型类型与文件不一致')
+        } else data = await this.repository.package(id)
+        const choices = await avatarFormats.choices(data)
+        if (site) {
+          const decorate = (
+            options: typeof choices.expressions,
+            previous: ModelState[] = [],
+          ) =>
+            options.map((option) => ({
+              ...option,
+              emoji:
+                previous.find((item) => item.id === option.id)?.emoji ??
+                stateEmoji(id, option.id),
+            }))
+          const states = decorate(choices.expressions, site.states)
+          const motions = decorate(choices.motions, site.motions)
+          if (
+            JSON.stringify([states, motions]) !==
+            JSON.stringify([site.states ?? [], site.motions ?? []])
+          ) {
+            site.states = states
+            site.motions = motions
+            this.emit('states')
+          }
+        } else {
+          const model = this.local.get(id)
+          if (
+            model &&
+            JSON.stringify([model.emotions, model.motions]) !==
+              JSON.stringify([choices.expressions, choices.motions])
+          ) {
+            const updated = {
+              ...model,
+              emotions: choices.expressions,
+              motions: choices.motions,
+            }
+            await this.repository.updateMetadata(updated)
+            if (this.local.has(id)) {
+              this.local.set(id, updated)
+              this.emit('states')
+            }
+          }
         }
         return data
-      })().catch((error) => {
-        this.packages.delete(id)
-        throw error
-      })
+      })()
+        .catch((error) => {
+          this.packages.delete(id)
+          throw error
+        })
+        .finally(() => {
+          // Share concurrent reads, without retaining every local model's files.
+          if (!this.site.has(id)) this.packages.delete(id)
+        })
       this.packages.set(id, pending)
     }
     return pending
@@ -267,6 +334,7 @@ export class AvatarLibrary {
       })
     await this.repository.deleteModel(id, updates)
     this.local.delete(id)
+    this.packages.delete(id)
     const url = this.urls.get(id)
     if (url) URL.revokeObjectURL(url)
     this.urls.delete(id)

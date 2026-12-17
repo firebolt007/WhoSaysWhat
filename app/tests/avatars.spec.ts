@@ -65,7 +65,7 @@ test("reader imports native model states, remembers each model state, and persis
   await first.locator(".line-area").hover();
   await first.getByRole("button", { name: "选择模型状态" }).click();
   await expect(page.locator(".avatar-picker")).toContainText(
-    "静态图片，没有可选状态",
+    "图片没有表情；可在动作中选择精灵动画",
   );
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
@@ -73,6 +73,35 @@ test("reader imports native model states, remembers each model state, and persis
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),
   ).toHaveCount(0);
+  await expect(
+    page.locator(".avatar-motion-options .avatar-choice"),
+  ).toHaveCount(6);
+  const float = page
+    .locator(".avatar-motion-options")
+    .getByRole("button", { name: /Float/ });
+  await float.hover();
+  expect(
+    (await saved(page)).collections[0].avatars.lines[uuid][character]
+      .motionByModel,
+  ).toBeUndefined();
+  await float.click();
+  const imageId = (await saved(page)).collections[0].avatars.lines[uuid][
+    character
+  ].modelId;
+  expect(
+    (await saved(page)).collections[0].avatars.lines[uuid][character]
+      .motionByModel[imageId],
+  ).toBe("float");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(first).toBeVisible();
+  await first.locator(".line-area").hover();
+  await first.getByRole("button", { name: "选择模型状态" }).click();
+  await expect(
+    page
+      .locator(".avatar-motion-options")
+      .getByRole("button", { name: /Float/ }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page
     .locator(".avatar-model-options")
     .getByRole("button", { name: "layered-package", exact: true })
@@ -298,4 +327,105 @@ test("collection backups preserve native state choices and report missing model 
   } finally {
     await context.close();
   }
+});
+
+test("a registered format exposes expression and motion choices together without a picker branch", async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const path = "/src/avatar/formats.ts";
+    const { avatarFormats } = await import(path);
+    avatarFormats.register({
+      format: "test-avatar",
+      extensions: [".avatar"],
+      importModel: (file: File) =>
+        Promise.resolve({
+          kind: "test-avatar",
+          entry: "portrait.png",
+          files: [{ path: "portrait.png", blob: file }],
+          emotions: [{ id: "dim", label: "Dim" }],
+          warnings: [],
+        }),
+      choices: () => ({
+        expressions: [{ id: "dim", label: "Dim" }],
+        motions: [{ id: "float", label: "Float" }],
+      }),
+      create: async (
+        data: import("../src/avatar/types").ModelPackage,
+        context: import("untitled-pixi-live2d-engine/avatar").AvatarCreateContext,
+      ) => {
+        const instance = await avatarFormats.create(
+          { ...data, kind: "image" },
+          context,
+        );
+        return {
+          ...instance,
+          setExpression: (id: string | null) => {
+            instance.view.alpha = id === "dim" ? 0.6 : 1;
+          },
+        };
+      },
+    });
+  });
+  const row = page.locator(".reading-line").first();
+  const uuid = (await row.getAttribute("data-id"))!;
+  await row.locator(".line-area").hover();
+  await row.getByRole("button", { name: "选择模型状态" }).click();
+  await page.getByRole("button", { name: "上传模型", exact: true }).click();
+  await expect(page.getByLabel("模型文件", { exact: true })).toHaveAttribute(
+    "accept",
+    /\.avatar/,
+  );
+  await page.getByLabel("模型文件", { exact: true }).setInputFiles({
+    name: "dual.avatar",
+    mimeType: "image/png",
+    buffer: await readFile(
+      "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png",
+    ),
+  });
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await expect(page.locator(".modal")).toHaveCount(0);
+  await row.locator(".line-area").hover();
+  await row.getByRole("button", { name: "选择模型状态" }).click();
+  await page
+    .locator(".avatar-state-options")
+    .getByRole("button", { name: /Dim/ })
+    .click();
+  await page
+    .locator(".avatar-motion-options")
+    .getByRole("button", { name: /Float/ })
+    .click();
+  await expect(
+    page.locator(".avatar-state-options .avatar-choice").last(),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.locator(".avatar-motion-options .avatar-choice").last(),
+  ).toHaveAttribute("aria-pressed", "true");
+  const characters = (await saved(page)).collections[0].avatars.lines[uuid];
+  const appearance = Object.values(characters)[0] as {
+    modelId: string;
+    stateByModel: Record<string, string>;
+    motionByModel: Record<string, string>;
+  };
+  expect(appearance.stateByModel[appearance.modelId]).toBe("dim");
+  expect(appearance.motionByModel[appearance.modelId]).toBe("float");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await expect(
+    page.locator(".stage-slot.speaking .stage-portrait"),
+  ).toHaveAttribute("data-render-state", "ready");
+  await page.locator(".stage-slot.speaking .stage-portrait").click();
+  await expect(page.locator(".avatar-option-tabs")).toContainText(
+    "状态 / 表情",
+  );
+  await page
+    .locator(".avatar-option-tabs")
+    .getByRole("button", { name: "动作", exact: true })
+    .click();
+  await expect(page.locator(".avatar-ring-item.state").last()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.screenshot({ path: "/private/tmp/wsw-avatar-dual-picker.png" });
 });

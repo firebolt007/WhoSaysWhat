@@ -1,3 +1,4 @@
+import { avatarFormats } from '../avatar/formats'
 import { button, element } from '../dom'
 import { closeOverlay, openModal } from '../overlay'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
@@ -11,7 +12,7 @@ export function openAvatarImport(
   const form = element('form', 'avatar-import-form')
   const file = element('input')
   file.type = 'file'
-  file.accept = '.zip,.rar,.json,.pngRemix,.save,.png,.jpg,.jpeg,.webp,.gif'
+  file.accept = avatarFormats.accept
   file.required = true
   file.setAttribute('aria-label', '模型文件')
   const assets = element('input')

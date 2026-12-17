@@ -13,6 +13,7 @@ export class AvatarStage {
   private opening?: Promise<AvatarScene>
   private models = new Map<string, string>()
   private states = new Map<string, string | null>()
+  private motions = new Map<string, string | null>()
   private revisions = new Map<string, number>()
   private current: StageAvatar[] = []
   private thumbnails = new Map<string, Promise<void>>()
@@ -82,6 +83,7 @@ export class AvatarStage {
         this.scene?.removeAvatar(id)
         this.models.delete(id)
         this.states.delete(id)
+        this.motions.delete(id)
       }
     for (const avatar of avatars) void this.display(avatar)
     this.layout()
@@ -103,8 +105,10 @@ export class AvatarStage {
         this.models.set(id, model.id)
       }
       await scene.setState(id, avatar.stateId)
+      await scene.setMotion(id, avatar.motionId)
       if (this.disposed || this.revisions.get(id) !== revision) return
       this.states.set(id, avatar.stateId)
+      this.motions.set(id, avatar.motionId)
       anchor.dataset.renderState = 'ready'
       anchor.title = ''
       this.layout()
@@ -162,7 +166,15 @@ export class AvatarStage {
     if (this.models.has(characterId))
       await this.scene?.setState(characterId, stateId)
   }
+  async previewMotion(
+    characterId: string,
+    motionId: string | null,
+  ): Promise<void> {
+    if (this.models.has(characterId))
+      await this.scene?.setMotion(characterId, motionId)
+  }
   async clearPreview(characterId: string): Promise<void> {
+    await this.previewMotion(characterId, this.motions.get(characterId) ?? null)
     await this.previewState(characterId, this.states.get(characterId) ?? null)
   }
   snapshot(characterId: string): Promise<Blob> {

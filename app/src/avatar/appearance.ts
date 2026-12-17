@@ -7,6 +7,7 @@ type ModelCatalog = Pick<AvatarLibrary, 'get' | 'defaultFor'>
 export interface LineAppearance {
   modelId?: string
   stateByModel: Record<string, string>
+  motionByModel?: Record<string, string>
 }
 export interface CollectionAvatars {
   defaults: Record<string, string>
@@ -17,6 +18,7 @@ export interface ResolvedAppearance {
   lineUuid: string
   model: AvatarModel | undefined
   stateId: string | null
+  motionId: string | null
   source: 'line' | 'previous' | 'collection' | 'site' | 'initial'
   missingModel: boolean
 }
@@ -72,12 +74,16 @@ export function resolveAppearances(
             ? 'site'
             : 'initial'
     const stateId = model ? explicit?.stateByModel[model.id] : undefined
+    const motionId = model ? explicit?.motionByModel?.[model.id] : undefined
     result.set(uuid, {
       characterId,
       lineUuid: uuid,
       model,
       stateId: model?.states.some((state) => state.id === stateId)
         ? stateId!
+        : null,
+      motionId: model?.motions.some((motion) => motion.id === motionId)
+        ? motionId!
         : null,
       source,
       missingModel:
@@ -123,6 +129,17 @@ export function selectLineState(
   if (stateId === null) delete line.stateByModel[modelId]
   else line.stateByModel[modelId] = stateId
 }
+export function selectLineMotion(
+  collection: Collection,
+  uuid: string,
+  characterId: string,
+  modelId: string,
+  motionId: string | null,
+): void {
+  const line = lineAppearance(collection, uuid, characterId)
+  if (motionId === null) delete line.motionByModel?.[modelId]
+  else (line.motionByModel ??= {})[modelId] = motionId
+}
 export function removeModelReferences(data: ReaderData, modelId: string): void {
   for (const collection of data.collections) {
     if (!collection.avatars) continue
@@ -132,6 +149,7 @@ export function removeModelReferences(data: ReaderData, modelId: string): void {
       for (const line of Object.values(characters)) {
         if (line.modelId === modelId) delete line.modelId
         delete line.stateByModel[modelId]
+        delete line.motionByModel?.[modelId]
       }
   }
 }

@@ -30,6 +30,7 @@ import {
   resolveAppearance,
   selectLineModel,
   selectLineState,
+  selectLineMotion,
 } from "./avatar/appearance";
 import type { ResolvedAppearance } from "./avatar/appearance";
 import { appearanceLabel, openAvatarPicker } from "./avatar-ui/picker";
@@ -486,6 +487,31 @@ class ReaderApp {
               if (this.resolveAvatar(id, characterId).model?.id === model.id)
                 selectLineState(collection, id, characterId, model.id, stateId);
           });
+        },
+        selectMotion: (motionId) => {
+          const model = read().model;
+          if (
+            !model ||
+            (motionId !== null &&
+              !model.motions.some((motion) => motion.id === motionId))
+          )
+            return;
+          commit(() => {
+            for (const id of relevant)
+              if (this.resolveAvatar(id, characterId).model?.id === model.id)
+                selectLineMotion(
+                  collection,
+                  id,
+                  characterId,
+                  model.id,
+                  motionId,
+                );
+          });
+        },
+        previewMotion: (motionId) => {
+          void this.avatarStage
+            ?.previewMotion(characterId, motionId)
+            .catch((error) => notify(String(error)));
         },
         preview: (stateId) => {
           void this.avatarStage

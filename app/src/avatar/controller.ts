@@ -252,7 +252,7 @@ export class AvatarController implements AvatarService {
         if (this.statuses.get(id)?.status === 'ready') {
           const emotion = state.emotionByModel[modelId] ?? null
           const job = this.scene
-            .setEmotion(id, emotion)
+            .setState(id, emotion)
             .catch((error) => this.failed(id, error))
           this.jobs.set(id, job)
         }
@@ -270,7 +270,7 @@ export class AvatarController implements AvatarService {
         const current = this.lines().find((item) => item.characterId === id)
         if (!current) return
         const appearance = this.state(current)
-        await this.scene.setEmotion(
+        await this.scene.setState(
           id,
           appearance.emotionByModel[modelId] ?? null,
         )

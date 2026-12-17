@@ -12,11 +12,11 @@ Document Picture-in-Picture, off-stage dragging and duo fusion are future work.
   Hover a line (long press on touch) and use the state button after its metadata
   to choose that line's model and state.
 - **Collection editor:** the **人物头像** strip sets each character's collection
-  default. A row portrait opens a **模型 / 状态** panel. **沿用** removes the line's
+  default. A row portrait opens a **模型 / 状态 / 动作** panel. **沿用** removes the line's
   explicit model choice.
 - **Stage:** hover the speaking character for 380 ms, click, tap or activate its
   button with the keyboard. The inner arc chooses models; **＋** imports a model.
-  The outer arc contains the model's actual states. Hover/focus previews without
+  The outer arc shows actual states or motions; when both exist, buttons switch between them. Hover/focus previews without
   saving; clicking saves. Escape or an outside click closes the picker. The
   outside click is consumed rather than advancing dialogue. Large libraries are
   paged. The non-speaking character cannot open the picker.
@@ -31,8 +31,10 @@ stable per imported model/state and stored with model metadata. They are visual
 identifiers, not inferred meanings. Their customization is reserved for later.
 The engine calls these options `emotions`; the reader's library exposes `states`.
 Live2D states are declared expressions, not motion animations. PNGTuber states use
-source IDs such as `state:1`. An image has no state selector. **默认** means the
-model's baseline pose. Source models with only a baseline have no extra choices.
+source IDs such as `state:1`. An image has no expression selector, but offers
+mesh-animation motion presets. **默认** restores the baseline expression or the
+model's imported motion behavior; an image defaults to Puppet unless configured
+otherwise. Models without extra expressions can still offer motion choices.
 
 ## Resolution and storage
 
@@ -43,8 +45,8 @@ A model resolves in this order:
 3. The collection default for this character.
 4. The website default image; otherwise the character's initial.
 
-Only models inherit from preceding lines. State choices remain specific to the
-collection, line, character and selected model. A saved state for that model is
+Only models inherit from preceding lines. Expression and motion choices remain
+specific to the collection, line, character and selected model. A saved state for that model is
 used when available; otherwise its baseline is used. Switching away and back
 remembers the previous choice for each model. Changing collection order changes
 model inheritance. Original-script order uses the canonical character index
@@ -59,7 +61,11 @@ collection.avatars = {
   defaults: { [characterId]: modelId },
   lines: {
     [lineUuid]: {
-      [characterId]: { modelId?: string, stateByModel: { [modelId]: stateId } }
+      [characterId]: {
+        modelId?: string,
+        stateByModel: { [modelId]: stateId },
+        motionByModel?: { [modelId]: motionId }
+      }
     }
   }
 }
@@ -124,6 +130,7 @@ const stage = new AvatarStage(library, host.ownerDocument, refreshThumbnails);
 stage.mount(host);
 stage.update([{ ...appearance, anchor: portraitButton, speaking: true }]);
 await stage.previewState(characterId, stateId);
+await stage.previewMotion(characterId, motionId);
 await stage.clearPreview(characterId);
 const still: Blob = await stage.snapshot(characterId);
 stage.hide(); // Pauses rendering while text/editor mode is shown.
@@ -134,8 +141,8 @@ stage.dispose();
 It releases replaced models, routes stage pointer movement and presents speaking
 emphasis. A transparent canvas sits behind DOM portraits/controls and history;
 it does not intercept dialogue clicks. Hover previews never mutate collection
-data. Static images bob through the existing Pixi ticker, with reduced-motion
-support. PNGTuber's speaking hook drives supported mouth layers; this is a visual
+data. Images now use the engine's `ImageAvatarModel`, sharing the scene ticker and
+respecting reduced-motion preferences. The former scene-level bob was removed. PNGTuber's speaking hook drives supported mouth layers; this is a visual
 speaking indicator, not microphone input or phoneme detection. Live2D expressions
 and idle motions continue normally; no audio/lip-sync pipeline is added.
 
@@ -297,3 +304,10 @@ Format semantics were checked against pinned native source
 [appendage loading](https://github.com/MudkipWorld/PNGTuber-Remix/blob/50368b999cf7e9262822c1f3396caae4f761a470/Scripts/Objects/append_object.gd),
 [appendage geometry](https://github.com/MudkipWorld/PNGTuber-Remix/blob/50368b999cf7e9262822c1f3396caae4f761a470/addons/wiggly_appendage_2d/wiggly_appendage_2d.gd).
 Python sources retain their N.E.K.O attribution and Apache license notices.
+
+
+## Avatar format adapters
+
+See [AVATAR_ADAPTERS.md](AVATAR_ADAPTERS.md) for the reusable engine interface,
+registration, image motions and the separation between format rendering and
+reader persistence.

@@ -17,6 +17,8 @@ export interface AvatarPickerContext {
   read(): ResolvedAppearance
   selectModel(id: string | null): void
   selectState(id: string | null): void
+  selectMotion(id: string | null): void
+  previewMotion(id: string | null): void
   preview(id: string | null): void
   clearPreview(): void
   bulk(scope: 'episode' | 'collection', modelId: string): Promise<void>
@@ -46,6 +48,8 @@ export function openAvatarPicker(
   content.dataset.side = context.side ?? 'left'
   let modelPage = 0,
     statePage = 0
+  let channel: 'state' | 'motion' = 'state'
+  let requestedModel: string | undefined
   let disposed = false
   const hint = element('p', 'avatar-picker-hint')
   const position = (): void => {
@@ -78,9 +82,17 @@ export function openAvatarPicker(
     const appearance = context.read(),
       model = appearance.model
     const models = library.list(context.characterId)
+    if (model && requestedModel !== model.id) {
+      requestedModel = model.id
+      void library.package(model.id).catch((error) => {
+        if (!disposed) hint.textContent = String(error)
+      })
+    }
+    if (!model?.states.length && model?.motions.length) channel = 'motion'
+    else if (!model?.motions.length) channel = 'state'
     content.replaceChildren()
     hint.textContent = rings
-      ? `${model?.name ?? context.name} · ${model?.states.length ? '选状态，点空白处完成' : '没有可选状态，点空白处完成'}`
+      ? `${model?.name ?? context.name} · ${model?.states.length || model?.motions.length ? '选择状态或动作，点空白处完成' : '没有可选状态，点空白处完成'}`
       : context.defaultModel
         ? `${context.name} 的头像 · 也是逐句模式的默认模型`
         : `模型：${appearanceLabel(appearance)}`
@@ -119,26 +131,42 @@ export function openAvatarPicker(
       },
     )
     modelItems.push(upload)
-    const stateItems: HTMLElement[] = []
-    if (!context.defaultModel && model?.states.length) {
-      const states = [{ id: null, label: '默认', emoji: '◌' }, ...model.states]
-      for (const state of states) {
-        const pick = item(
-          `${state.emoji} ${state.label}`,
-          element('span', 'avatar-state-icon', state.emoji),
-          appearance.stateId === state.id,
-          () => change(() => context.selectState(state.id)),
-        )
-        pick.onpointerenter = () => {
-          context.preview(state.id)
-          hint.textContent = `${model.name} · ${state.label}`
-        }
-        pick.onfocus = () => context.preview(state.id)
-        pick.onpointerleave = () => context.clearPreview()
-        pick.onblur = () => context.clearPreview()
-        stateItems.push(pick)
-      }
+    const options = (kind: 'state' | 'motion'): HTMLElement[] => {
+      if (context.defaultModel || !model) return []
+      const available = kind === 'state' ? model.states : model.motions
+      if (!available.length) return []
+      return [{ id: null, label: '默认', emoji: '◌' }, ...available].map(
+        (option) => {
+          const selected =
+            kind === 'state' ? appearance.stateId : appearance.motionId
+          const preview = () =>
+            kind === 'state'
+              ? context.preview(option.id)
+              : context.previewMotion(option.id)
+          const pick = item(
+            `${option.emoji} ${option.label}`,
+            element('span', 'avatar-state-icon', option.emoji),
+            selected === option.id,
+            () =>
+              change(() =>
+                kind === 'state'
+                  ? context.selectState(option.id)
+                  : context.selectMotion(option.id),
+              ),
+          )
+          pick.onpointerenter = () => {
+            preview()
+            hint.textContent = `${model.name} · ${option.label}`
+          }
+          pick.onfocus = preview
+          pick.onpointerleave = () => context.clearPreview()
+          pick.onblur = () => context.clearPreview()
+          return pick
+        },
+      )
     }
+    const stateItems = options('state'),
+      motionItems = options('motion')
     if (rings) {
       const bulk = element('div', 'avatar-bulk')
       for (const [scope, label] of [
@@ -162,6 +190,30 @@ export function openAvatarPicker(
         bulk.append(apply)
       }
       content.append(bulk)
+      if (
+        !context.defaultModel &&
+        model?.states.length &&
+        model.motions.length
+      ) {
+        const tabs = element('div', 'avatar-option-tabs')
+        for (const [kind, label] of [
+          ['state', '状态 / 表情'],
+          ['motion', '动作'],
+        ] as const) {
+          const tab = button(
+            label,
+            () => {
+              channel = kind
+              statePage = 0
+              draw()
+            },
+            'text-button',
+          )
+          tab.setAttribute('aria-pressed', String(channel === kind))
+          tabs.append(tab)
+        }
+        content.append(tabs)
+      }
       const surface = element('div', 'avatar-ring-surface')
       const page = (
         items: HTMLElement[],
@@ -190,7 +242,7 @@ export function openAvatarPicker(
           const nav = element('div', `avatar-ring-pages ${kind}`)
           nav.append(
             button(
-              `‹ ${kind === 'model' ? '模型' : '状态'} ${current + 1}/${pages} ›`,
+              `‹ ${kind === 'model' ? '模型' : channel === 'motion' ? '动作' : '状态'} ${current + 1}/${pages} ›`,
               () => {
                 if (kind === 'model') modelPage = (modelPage + 1) % pages
                 else statePage = (statePage + 1) % pages
@@ -206,8 +258,14 @@ export function openAvatarPicker(
         (refreshPopoverAnchor() ?? anchor).getBoundingClientRect().width / 2 +
         34
       page(modelItems, 'model', radius, modelPage)
-      if (stateItems.length > 1)
-        page(stateItems, 'state', radius + 56, statePage)
+      const outerItems = channel === 'motion' ? motionItems : stateItems
+      if (outerItems.length > 1)
+        page(
+          outerItems,
+          'state',
+          radius + 56,
+          Math.min(statePage, Math.ceil(outerItems.length / 5) - 1),
+        )
       content.append(surface)
     } else {
       content.append(element('small', 'muted', '模型'))
@@ -215,10 +273,18 @@ export function openAvatarPicker(
       list.append(...modelItems)
       content.append(list)
       if (!context.defaultModel) {
-        content.append(element('small', 'muted', '状态'))
-        const states = element('div', 'avatar-state-options')
-        states.append(...stateItems)
-        content.append(states)
+        if (stateItems.length) {
+          content.append(element('small', 'muted', '状态 / 表情'))
+          const states = element('div', 'avatar-state-options')
+          states.append(...stateItems)
+          content.append(states)
+        }
+        if (motionItems.length) {
+          content.append(element('small', 'muted', '动作'))
+          const motions = element('div', 'avatar-motion-options')
+          motions.append(...motionItems)
+          content.append(motions)
+        }
       }
     }
     if (!context.defaultModel && !model?.states.length)
@@ -227,11 +293,15 @@ export function openAvatarPicker(
           'small',
           'muted',
           model?.kind === 'image'
-            ? '静态图片，没有可选状态'
+            ? '图片没有表情；可在动作中选择精灵动画'
             : model
               ? '此模型没有额外可选状态'
               : '先选择或上传模型',
         ),
+      )
+    if (!context.defaultModel && model?.motions.length)
+      content.append(
+        element('small', 'muted', '悬停预览，点击保存；默认恢复模型设置。'),
       )
     if (model?.warnings.length) {
       const notes = element('details', 'avatar-compatibility')

@@ -7,6 +7,7 @@ import {
   resolveAppearance,
   selectLineModel,
   selectLineState,
+  selectLineMotion,
 } from "../src/avatar/appearance";
 import { stateEmoji } from "../src/avatar/library";
 import type { AvatarModel } from "../src/avatar/library";
@@ -18,6 +19,7 @@ const model = (id: string, characterId = "桂", image = false): AvatarModel => (
   kind: image ? "image" : "pngtuber",
   source: "local",
   warnings: [],
+  motions: [{ id: "float", label: "Float", emoji: "🌊" }],
   states: image
     ? []
     : [{ id: "state:1", label: "Second source state", emoji: "🌟" }],
@@ -121,5 +123,39 @@ test("collection backup validation rejects invalid avatar settings and keeps old
   prefs.lines.bad = {
     桂: { modelId: "png", stateByModel: { png: 123 as unknown as string } },
   };
+  expect(() => validateData(data)).toThrow("头像设置格式无效");
+});
+
+test("motions and expressions are independent, model-specific and isolated between collections", () => {
+  const first = newCollection("first"),
+    second = newCollection("second");
+  selectLineModel(first, "a", "桂", "png");
+  selectLineState(first, "a", "桂", "png", "state:1");
+  selectLineMotion(first, "a", "桂", "png", "float");
+  expect(
+    resolveAppearance(first, "a", "桂", ["a", "b"], library),
+  ).toMatchObject({ stateId: "state:1", motionId: "float" });
+  expect(
+    resolveAppearance(first, "b", "桂", ["a", "b"], library).motionId,
+  ).toBeNull();
+  expect(
+    resolveAppearance(second, "a", "桂", ["a"], library).motionId,
+  ).toBeNull();
+  selectLineModel(first, "a", "桂", "image");
+  expect(
+    resolveAppearance(first, "a", "桂", ["a"], library).motionId,
+  ).toBeNull();
+  selectLineModel(first, "a", "桂", "png");
+  expect(resolveAppearance(first, "a", "桂", ["a"], library).motionId).toBe(
+    "float",
+  );
+  const data = initialData([]);
+  data.collections.push(first);
+  expect(
+    validateData(JSON.parse(JSON.stringify(data))).collections.at(-1)?.avatars,
+  ).toEqual(first.avatars);
+  removeModelReferences(data, "png");
+  expect(first.avatars?.lines.a["桂"].motionByModel).toEqual({});
+  first.avatars!.lines.a["桂"].motionByModel = { png: 12 as unknown as string };
   expect(() => validateData(data)).toThrow("头像设置格式无效");
 });

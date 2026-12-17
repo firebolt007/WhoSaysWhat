@@ -15,7 +15,7 @@ export function thumbnail(
     face.append(image)
   } else
     face.textContent = model
-      ? { live2d: '◉', pngtuber: '▧', image: '▣' }[model.kind]
+      ? ({ live2d: '◉', pngtuber: '▧', image: '▣' }[model.kind] ?? '◈')
       : initial
   return face
 }
