@@ -144,7 +144,10 @@ def _marker_rows(sources: dict[int, tuple[str, Path]]):
 
 
 def scan_speaker_headers(sources: dict[int, tuple[str, Path]], labels: dict[str, dict]) -> frozenset[str]:
-    """First pass: inline evidence plus explicitly enabled classification rules.
+    """First pass: find standalone markers that act as speaker headers.
+
+    A reviewed label type (speaker/group) decides; an unreviewed name qualifies
+    only if it also appears inline before spoken text.
 
     Membership establishes a possible speaker label, never a canonical identity.
     Only unique labels are held in memory; no inventory file is rewritten.

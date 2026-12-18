@@ -10,7 +10,7 @@ from typing import Mapping
 @dataclass(frozen=True)
 class Label:
     raw: str
-    type: str  # speaker, group, annotation, sound, or unknown
+    type: str  # speaker, group, annotation, or unknown
     names: tuple[str, ...] = ()
     channel: str | None = None  # Transmission or presentation, including body swaps.
 

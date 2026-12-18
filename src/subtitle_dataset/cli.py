@@ -187,10 +187,10 @@ def _speaker_state(decision: dict) -> dict:
 
 
 def update_dataset(args, changes: list[dict]) -> int:
-    """Recompute saved speaker decisions with explicitly enabled curation files.
+    """Recompute saved speaker decisions from the selected speaker curation files.
 
-    Speaker inputs default to their curation files. Rewrite utterances and web
-    views from selected mappings; preserve tracks and calibration, refresh line assignments.
+    --speaker_labels/--speaker_overrides default to the curation/ files. Rewrite
+    decisions, utterances, line assignments and web views; preserve tracks and calibration.
     """
     corpus, manual = _configuration(args)
     with EntryRegistry(manual["entry_registry_path"]) as registry:

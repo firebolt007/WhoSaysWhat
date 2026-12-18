@@ -48,7 +48,7 @@ async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
   }))
 }
 
-/** Pixi scene only. Collection/line identities belong to the controller. */
+/** Pixi scene only. Collection/line identities belong to its owner (AvatarStage, FloatingAvatarController or the preview's AvatarController). */
 export class AvatarScene {
   private app = new Application()
   private instances = new Map<string, Instance>()

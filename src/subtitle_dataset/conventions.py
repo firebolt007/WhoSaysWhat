@@ -117,7 +117,11 @@ class TrackSelection:
 
 
 def interpret_ja_cc(cues: Sequence[Cue], *, speaker_headers: frozenset[str] = frozenset()) -> tuple[Cue, ...]:
-    """Attach known standalone headers only to the next unmarked block in a cue."""
+    """Interpret CC markers per cue and classify the cue as song, annotation or dialogue.
+
+    A known standalone header (outside songs) labels only the next unmarked row
+    in the same cue. Other unmarked rows continue the previous text line.
+    """
     interpreted = []
     for cue in cues:
         lines: list[Line] = []
@@ -283,10 +287,11 @@ def _select_style_dialogue(events: Sequence[Cue], config: SelectionConfig) -> Tr
     """Select the primary Chinese dialogue track from a styled ASS file.
 
     Fansub ASS files often contain recap cards, titles, signs, translator notes,
-    and Japanese reference tracks alongside the spoken Chinese subtitles.  In
-    this corpus the spoken track consistently uses ``Default`` or
-    ``*Default``.  Feeding every unknown style to the aligner causes decorative
-    events to be mistaken for dialogue.
+    and Japanese reference tracks alongside the spoken Chinese subtitles.  Styles
+    whose text is mostly kana are dropped as Japanese.  Of the rest, the spoken
+    track is ``Default``, ``*Default`` or ``Default - ...``; if no such style
+    exists, the most frequent remaining style is used.  Feeding every unknown
+    style to the aligner causes decorative events to be mistaken for dialogue.
     """
     by_style: dict[str, list[Cue]] = {}
     for event in events:

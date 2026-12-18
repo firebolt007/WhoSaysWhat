@@ -2224,7 +2224,8 @@ class ReaderApp {
         void this.refresh();
       };
       page.append(episodeSelect);
-      // Keep every original entry; unresolved speakers are grouped below.
+      // Keep every original entry; lines without a canonical speaker are
+      // folded into collapsible context blocks below.
       this.shown = this.episodeLines;
     }
     const cast = element("div", "avatar-default-strip");

@@ -274,8 +274,9 @@ def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, 
         "counts": indexes,
     }
     write_json(web_output / "manifest.json", manifest)
-    # This directory contains generated views only. Prune replaced files and
-    # episodes after the replacement manifests have been published.
+    # This directory contains generated views only. After the replacement
+    # manifests are published, prune stale frontend reading files. Per-episode
+    # lines.jsonl files are kept: check_published uses them to protect UUIDs.
     expected = {web_output / entry["reading"] for entry in frontend_entries}
     for path in (web_output / "frontend/episodes").glob("*/*.json"):
         if path not in expected:
