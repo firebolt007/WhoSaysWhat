@@ -127,3 +127,16 @@ test("editor lists all canonical characters even in empty collections and after 
   );
   await expect(page.locator(".avatar-default-strip")).toContainText(next.label);
 });
+
+test("an explicit picker button switches an open popover without consuming the click", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "角色选择", exact: true }).click();
+  const row = page.locator(".reading-line").first();
+  await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await row.locator(".line-area").hover();
+  await row.getByRole("button", { name: "选择模型状态", exact: true }).click();
+  await expect(page.locator(".people-panel")).toHaveCount(0);
+  await expect(page.locator(".avatar-picker")).toBeVisible();
+});

@@ -102,9 +102,12 @@ Hover/focus previews; click saves. Leaving or closing restores the saved selecti
 
 Each `collection.avatars.lines[uuid][characterId]` stores `stateByModel` and optional
 `motionByModel`. Switching models preserves both selections for each model. The
-same UUID in another collection has independent values. Only the chosen model
-inherits from earlier lines; expression and motion selections do not. Older
-backups without motion preferences remain valid. Deletion clears both maps.
+same UUID in another collection has independent values. Model, expression and
+motion selections inherit along collection order for the same character. A model
+change resets inherited expression/motion values unless that line has its own
+saved choices. Missing map entries inherit; explicit `null` entries restore the
+model default and propagate that reset. Older string-only backups and backups
+without motion preferences remain valid. Deletion clears both maps.
 The library lazily discovers missing choices in old stored models when selected.
 The standalone developer preview retains its legacy expression-only controls;
 the new motion UI is in the reader, as requested.

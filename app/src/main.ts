@@ -76,6 +76,7 @@ class ReaderApp {
   selected = new Set<string>();
   lastSelected: string | null = null;
   current = 0;
+  private stageEnded = false;
   visible: number[] = [];
   revealed = new Set<string>();
   request = 0;
@@ -232,6 +233,9 @@ class ReaderApp {
       [...this.archive.reading.values()].flat(),
     );
   }
+  hasCanonicalSpeaker(line: Line) {
+    return line.speakers.some((id) => this.archive.character(id));
+  }
   hasSelectedSpeaker(line: Line) {
     return line.speakers.some(
       (id) =>
@@ -250,6 +254,7 @@ class ReaderApp {
     return this.shown.flatMap(memberIds).filter((id) => this.selected.has(id));
   }
   async refresh(focusId?: string) {
+    this.stageEnded = false;
     const request = ++this.request;
     closeOverlay();
     try {
@@ -315,6 +320,10 @@ class ReaderApp {
     this.disposeModels();
     this.renderNav();
     root.replaceChildren();
+    root.classList.toggle(
+      "stage-mode",
+      this.page === "read" && this.mode === "stage",
+    );
     this.units = this.readingUnits();
     const sequence = dialogueSteps(this.units);
     this.steps = sequence.steps;
@@ -481,60 +490,54 @@ class ReaderApp {
         defaultModel: options.defaults,
         original: collection.type === "orig",
         read,
-        selectModel: (modelId) =>
+        select: (modelId, choice = {}) => {
+          const model = library.get(modelId);
+          if (modelId && model?.characterId !== characterId)
+            throw new Error("模型属于其他角色");
+          if (
+            model &&
+            ((choice.stateId != null &&
+              !model.states.some((item) => item.id === choice.stateId)) ||
+              (choice.motionId != null &&
+                !model.motions.some((item) => item.id === choice.motionId)))
+          )
+            return;
           commit(() => {
-            if (modelId && library.get(modelId)?.characterId !== characterId)
-              throw new Error("模型属于其他角色");
             if (options.defaults) {
               const defaults = avatarPreferences(collection).defaults;
               if (modelId) defaults[characterId] = modelId;
               else delete defaults[characterId];
             } else
-              for (const id of relevant)
-                selectLineModel(collection, id, characterId, modelId);
-          }),
-        selectState: (stateId) => {
-          const model = read().model;
-          if (
-            !model ||
-            (stateId && !model.states.some((state) => state.id === stateId))
-          )
-            return;
-          commit(() => {
-            for (const id of relevant)
-              if (this.resolveAvatar(id, characterId).model?.id === model.id)
-                selectLineState(collection, id, characterId, model.id, stateId);
+              for (const id of relevant) {
+                if (
+                  !Object.keys(choice).length ||
+                  this.resolveAvatar(id, characterId).model?.id !== modelId
+                )
+                  selectLineModel(collection, id, characterId, modelId);
+                if (model && choice.stateId !== undefined)
+                  selectLineState(
+                    collection,
+                    id,
+                    characterId,
+                    model.id,
+                    choice.stateId,
+                  );
+                if (model && choice.motionId !== undefined)
+                  selectLineMotion(
+                    collection,
+                    id,
+                    characterId,
+                    model.id,
+                    choice.motionId,
+                  );
+              }
           });
         },
-        selectMotion: (motionId) => {
-          const model = read().model;
-          if (
-            !model ||
-            (motionId !== null &&
-              !model.motions.some((motion) => motion.id === motionId))
-          )
-            return;
-          commit(() => {
-            for (const id of relevant)
-              if (this.resolveAvatar(id, characterId).model?.id === model.id)
-                selectLineMotion(
-                  collection,
-                  id,
-                  characterId,
-                  model.id,
-                  motionId,
-                );
-          });
-        },
-        previewMotion: (motionId) => {
-          void this.avatarStage
-            ?.previewMotion(characterId, motionId)
-            .catch((error) => notify(String(error)));
-        },
-        preview: (stateId) => {
-          void this.avatarStage
-            ?.previewState(characterId, stateId)
-            .catch((error) => notify(String(error)));
+        preview: (modelId, choice) => {
+          if (this.mode === "stage")
+            void this.avatarStage
+              ?.previewAppearance(characterId, modelId, choice)
+              .catch((error) => notify(String(error)));
         },
         clearPreview: () => {
           void this.avatarStage?.clearPreview(characterId).catch(() => {});
@@ -939,19 +942,19 @@ class ReaderApp {
         cell.classList.toggle(
           "current",
           this.mode === "stage"
-            ? index === this.current
+            ? !this.stageEnded && index === this.current
             : this.visible.includes(index),
         );
         cell.classList.toggle(
           "past",
-          this.mode === "stage" && index < this.current,
+          this.mode === "stage" && (this.stageEnded || index < this.current),
         );
       });
     const label = this.progress?.querySelector(".line-progress-label");
     if (label)
       label.textContent =
         this.mode === "stage"
-          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 条对话`
+          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}${this.stageEnded ? `已结束 · 共 ${this.shown.length} 条对话` : `第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 条对话`}`
           : `正在看第 ${this.visible.length ? this.visible[0] + 1 : 0}–${this.visible.length ? this.visible[this.visible.length - 1] + 1 : 0} 条对话 / 共 ${this.shown.length} 条对话`;
   }
   updateVisible() {
@@ -1586,7 +1589,7 @@ class ReaderApp {
     this.updateVisible();
     const id =
       this.mode === "stage"
-        ? this.shown[this.current]?.id
+        ? this.shown[this.stageEnded ? this.shown.length - 1 : this.current]?.id
         : this.shown[this.visible[0] ?? 0]?.id;
     if (mode === "stage")
       this.current = Math.max(
@@ -1594,6 +1597,7 @@ class ReaderApp {
         this.shown.findIndex((l) => l.id === id),
       );
     this.mode = mode;
+    this.stageEnded = false;
     this.selected.clear();
     this.render();
     if (mode === "text" && id) requestAnimationFrame(() => this.jump(id));
@@ -1602,6 +1606,7 @@ class ReaderApp {
   jump(id: string) {
     const index = this.shown.findIndex((line) => memberIds(line).includes(id));
     if (index < 0) return;
+    this.stageEnded = false;
     this.current = index;
     if (this.mode === "stage") {
       document.querySelector(".stage")?.remove();
@@ -1620,7 +1625,7 @@ class ReaderApp {
   disposeModels() {
     this.avatarStage?.hide();
   }
-  async updateAvatarStage(middle: HTMLElement, avatars: StageAvatar[]) {
+  async updateAvatarStage(stageElement: HTMLElement, avatars: StageAvatar[]) {
     if (!this.avatarLibrary) return;
     try {
       this.openingStage ??= import("./avatar-ui/stage").then(
@@ -1633,19 +1638,78 @@ class ReaderApp {
         },
       );
       const stage = await this.openingStage;
-      if (!middle.isConnected) return;
-      stage.mount(middle);
+      if (!stageElement.isConnected) return;
+      stage.mount(root);
       stage.update(avatars);
     } catch (error) {
       notify(`头像场景未能打开：${String(error)}`);
     }
   }
+  finishStage() {
+    closeOverlay();
+    this.cancelAvatarDrag?.();
+    this.disposeModels();
+    this.stageEnded = true;
+    document.querySelector(".stage")?.remove();
+    this.renderStage();
+    this.updateProgress();
+  }
+  renderStageEnd(stage: HTMLElement) {
+    stage.classList.add("stage-ended");
+    const original = this.collection().type === "orig";
+    const title = original ? `第 ${this.episode} 集结束` : "台词集结束";
+    const top = element("div", "stage-top");
+    const controls = element("div");
+    controls.append(
+      button(
+        "上一句",
+        () => this.jump(this.shown[this.shown.length - 1].id),
+        "outlined",
+      ),
+      button("记录", () => this.setMode("text"), "outlined"),
+    );
+    top.append(element("span", "", title), controls);
+    const context = element("div", "stage-context");
+    if (this.trailingAnnotations.length) {
+      context.tabIndex = 0;
+      context.setAttribute("role", "region");
+      context.setAttribute("aria-label", "场景注记");
+      context.append(
+        this.annotationBox(
+          this.trailingAnnotations,
+          "stage-annotations trailing-annotations",
+        ),
+      );
+    }
+    const box = element("section", "dialogue-box stage-ending");
+    const body = element("div", "dialogue-text");
+    body.append(element("h2", "", title));
+    const actions = element("div", "advance-hint");
+    if (original) {
+      const index = this.archive.episodes.findIndex(
+        (item) => item.episode === this.episode,
+      );
+      if (this.archive.episodes[index + 1])
+        actions.append(
+          button("下一集", () => this.adjacentEpisode(1), "stage-advance"),
+        );
+      else actions.append(element("span", "", "已到最后一集"));
+    }
+    box.append(body, actions);
+    stage.append(top, element("div", "stage-middle"), context, box);
+    root.append(stage);
+  }
   renderStage() {
     this.avatarResolutions.clear();
     const stage = element("main", "stage");
     this.current = Math.min(this.current, Math.max(0, this.shown.length - 1));
+    if (this.stageEnded && this.shown.length) {
+      this.renderStageEnd(stage);
+      return;
+    }
     const line = this.shown[this.current];
     if (!line) {
+      stage.classList.add("stage-empty");
       if (this.trailingAnnotations.length)
         stage.append(
           this.annotationBox(this.trailingAnnotations, "stage-annotations"),
@@ -1707,9 +1771,15 @@ class ReaderApp {
       this.stageSlot(other, line, "right", stageAvatars),
     );
     stage.append(middle);
+    const context = element("div", "stage-context");
     const annotations = this.steps[this.current]?.annotations ?? [];
-    if (annotations.length)
-      stage.append(this.annotationBox(annotations, "stage-annotations"));
+    if (annotations.length) {
+      context.tabIndex = 0;
+      context.setAttribute("role", "region");
+      context.setAttribute("aria-label", "场景注记");
+      context.append(this.annotationBox(annotations, "stage-annotations"));
+    }
+    stage.append(context);
     const box = element(
       "div",
       `dialogue-box ${this.isMain(line) ? "speaking-left" : "speaking-right"}`,
@@ -1736,39 +1806,78 @@ class ReaderApp {
     organising.append(pool, add);
     const advance = element("div", "dialogue-text");
     advance.tabIndex = 0;
-    advance.setAttribute("role", "button");
-    advance.setAttribute("aria-label", "下一句");
+    advance.setAttribute("role", "region");
+    advance.setAttribute("aria-label", "对白内容");
     advance.append(this.body(line, this.translationVisible(line)));
+    let pointerX = 0,
+      pointerY = 0,
+      scrolledOrDragged = false;
+    advance.onpointerdown = (event) => {
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      scrolledOrDragged = false;
+    };
+    advance.onpointermove = (event) => {
+      if (
+        event.buttons &&
+        Math.hypot(event.clientX - pointerX, event.clientY - pointerY) > 8
+      )
+        scrolledOrDragged = true;
+    };
+    advance.onpointercancel = advance.onscroll = () => {
+      scrolledOrDragged = true;
+    };
     const next = () => {
       if (this.current + 1 < this.shown.length)
         this.jump(this.shown[this.current + 1].id);
-      else notify("— 最后一句 —");
+      else this.finishStage();
     };
     box.onclick = (event) => {
       if (
         !(event.target as HTMLElement).closest("button") &&
+        (!(event.target as HTMLElement).closest(".dialogue-text") ||
+          !scrolledOrDragged) &&
         !getSelection()?.toString()
       )
         next();
     };
-    advance.onkeydown = (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        next();
-      }
-    };
-    box.append(
-      namePlate,
-      organising,
-      advance,
-      element(
-        "div",
-        "advance-hint",
-        this.current + 1 === this.shown.length
-          ? "— 最后一句 —"
-          : "点击对话框，继续下一句",
-      ),
+    const hint = element("div", "advance-hint");
+    const advanceButton = button(
+      this.current + 1 === this.shown.length
+        ? this.collection().type === "orig"
+          ? "结束本集"
+          : "结束台词集"
+        : "点击对话框，继续下一句",
+      next,
+      "stage-advance",
+      this.current + 1 === this.shown.length
+        ? this.collection().type === "orig"
+          ? "结束本集"
+          : "结束台词集"
+        : "下一句",
     );
+    hint.append(advanceButton);
+    if (!this.hasCanonicalSpeaker(line)) {
+      const target = this.shown.findIndex(
+        (item, index) => index > this.current && this.hasCanonicalSpeaker(item),
+      );
+      const skip = button(
+        "跳过未标注对白",
+        (event) => {
+          event.stopPropagation();
+          if (target >= 0) this.jump(this.shown[target].id);
+          else this.finishStage();
+        },
+        "text-button stage-skip-unlabeled",
+      );
+      if (target < 0)
+        skip.title =
+          this.collection().type === "orig"
+            ? "跳过剩余未标注对白，结束本集"
+            : "跳过剩余未标注对白，结束台词集";
+      hint.append(skip);
+    }
+    box.append(namePlate, organising, advance, hint);
     this.longPress(box);
     stage.append(box);
     if (
@@ -1780,11 +1889,11 @@ class ReaderApp {
         "trailing-annotations",
       );
       ending.prepend(element("small", "muted", "片尾注记"));
-      stage.append(ending);
+      advance.append(ending);
     }
     root.append(stage);
     refreshPopoverAnchor();
-    void this.updateAvatarStage(middle, stageAvatars);
+    void this.updateAvatarStage(stage, stageAvatars);
   }
   bindAvatarDrag(
     portrait: HTMLElement,
@@ -1903,13 +2012,11 @@ class ReaderApp {
       "div",
       `stage-slot ${side} ${speaking ? "speaking" : ""}`,
     );
+    slot.setAttribute("aria-hidden", String(!speaking));
     slot.style.setProperty("--character", character?.color ?? "#686966");
     if (!character) {
       slot.classList.add("neutral-speaker");
-      slot.append(
-        element("span", "neutral-speaker-icon", "…"),
-        element("strong", "", "未标注对白"),
-      );
+      slot.append(element("strong", "", "未标注对白"));
       return slot;
     }
     const appearance = this.avatarLibrary
@@ -1950,9 +2057,13 @@ class ReaderApp {
     portrait.onpointerleave = cancel;
     portrait.onpointerdown = cancel;
     portrait.onpointercancel = cancel;
+    const name = element("strong", "stage-name");
+    name.append(element("span", "stage-character-name", character.name));
+    if (speaking)
+      name.append(element("span", "stage-speaking-status", "发言中"));
     slot.append(
       portrait,
-      element("strong", "", character.name),
+      name,
       element(
         "small",
         "avatar-model-caption",
@@ -2123,9 +2234,9 @@ class ReaderApp {
       line,
       members: [line],
     }));
-    const canonical = (line: Line) =>
-      line.speakers.some((id) => this.archive.character(id));
-    for (const block of foldContext(units, canonical)) {
+    for (const block of foldContext(units, (line) =>
+      this.hasCanonicalSpeaker(line),
+    )) {
       rows.append(
         block.kind === "context"
           ? this.editorContextBlock(

@@ -106,11 +106,11 @@ export function validateData(value: unknown): ReaderData {
                 (line.motionByModel === undefined ||
                   (safeRecord(line.motionByModel) &&
                     Object.values(line.motionByModel).every(
-                      (v) => typeof v === "string",
+                      (v) => v === null || typeof v === "string",
                     ))) &&
                 safeRecord(line.stateByModel) &&
                 Object.values(line.stateByModel).every(
-                  (v) => typeof v === "string",
+                  (v) => v === null || typeof v === "string",
                 ),
             ),
         )

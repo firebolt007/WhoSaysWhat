@@ -5,6 +5,7 @@ import {
   migrateAppearances,
   removeModelReferences,
   resolveAppearance,
+  resolveAppearances,
   selectLineModel,
   selectLineState,
   selectLineMotion,
@@ -63,7 +64,7 @@ test("model inheritance respects collection order, character ownership and expli
   ).toMatchObject({ model: { id: "png" }, missingModel: true });
 });
 
-test("states belong to a model and collection; following lines keep their own default state", () => {
+test("states inherit along the same model while collections and model choices stay isolated", () => {
   const first = newCollection("first"),
     second = newCollection("second");
   selectLineModel(first, "a", "桂", "png");
@@ -73,7 +74,7 @@ test("states belong to a model and collection; following lines keep their own de
   );
   expect(
     resolveAppearance(first, "b", "桂", ["a", "b"], library),
-  ).toMatchObject({ model: { id: "png" }, stateId: null });
+  ).toMatchObject({ model: { id: "png" }, stateId: "state:1" });
   expect(resolveAppearance(second, "a", "桂", ["a"], library)).toMatchObject({
     model: { id: "image" },
     stateId: null,
@@ -137,7 +138,7 @@ test("motions and expressions are independent, model-specific and isolated betwe
   ).toMatchObject({ stateId: "state:1", motionId: "float" });
   expect(
     resolveAppearance(first, "b", "桂", ["a", "b"], library).motionId,
-  ).toBeNull();
+  ).toBe("float");
   expect(
     resolveAppearance(second, "a", "桂", ["a"], library).motionId,
   ).toBeNull();
@@ -158,4 +159,68 @@ test("motions and expressions are independent, model-specific and isolated betwe
   expect(first.avatars?.lines.a["桂"].motionByModel).toEqual({});
   first.avatars!.lines.a["桂"].motionByModel = { png: 12 as unknown as string };
   expect(() => validateData(data)).toThrow("头像设置格式无效");
+});
+
+test("expressions and motions inherit independently through collection defaults and explicit resets", () => {
+  const collection = newCollection("inherit");
+  const order = ["a", "b", "c", "d", "e"];
+  avatarPreferences(collection).defaults["桂"] = "png";
+  selectLineState(collection, "a", "桂", "png", "state:1");
+  selectLineMotion(collection, "a", "桂", "png", "float");
+  selectLineState(collection, "c", "桂", "png", null);
+  selectLineMotion(collection, "d", "桂", "png", null);
+  const resolved = resolveAppearances(collection, "桂", order, library);
+  expect(resolved.get("b")).toMatchObject({
+    model: { id: "png" },
+    stateId: "state:1",
+    motionId: "float",
+  });
+  expect(resolved.get("c")).toMatchObject({ stateId: null, motionId: "float" });
+  expect(resolved.get("d")).toMatchObject({ stateId: null, motionId: null });
+  expect(resolved.get("e")).toMatchObject({ stateId: null, motionId: null });
+  expect(collection.avatars?.lines.c["桂"].stateByModel.png).toBeNull();
+  expect(collection.avatars?.lines.d["桂"].motionByModel?.png).toBeNull();
+  const data = initialData([]);
+  data.collections.push(collection);
+  const restored = validateData(
+    JSON.parse(JSON.stringify(data)),
+  ).collections.at(-1)!;
+  expect(resolveAppearance(restored, "e", "桂", order, library)).toMatchObject({
+    stateId: null,
+    motionId: null,
+  });
+  // Inheritance is derived from collection order, not copied into every next line.
+  expect(
+    resolveAppearance(collection, "b", "桂", ["c", "b", "a", "d", "e"], library)
+      .stateId,
+  ).toBeNull();
+  selectLineState(collection, "c", "桂", "png", "state:1");
+  expect(
+    resolveAppearance(collection, "e", "桂", order, library),
+  ).toMatchObject({ stateId: "state:1", motionId: null });
+});
+
+test("changing model resets inherited choices even when option IDs overlap, and rejects unavailable choices", () => {
+  const collection = newCollection("switch");
+  const order = ["a", "b", "c", "d", "e"];
+  selectLineModel(collection, "a", "桂", "png");
+  selectLineState(collection, "a", "桂", "png", "state:1");
+  selectLineMotion(collection, "a", "桂", "png", "float");
+  selectLineModel(collection, "b", "桂", "live");
+  selectLineState(collection, "c", "桂", "live", "state:1");
+  selectLineModel(collection, "d", "桂", "png");
+  expect(
+    resolveAppearance(collection, "b", "桂", order, library),
+  ).toMatchObject({ stateId: null, motionId: null });
+  expect(
+    resolveAppearance(collection, "c", "桂", order, library),
+  ).toMatchObject({ stateId: "state:1", motionId: null });
+  expect(
+    resolveAppearance(collection, "d", "桂", order, library),
+  ).toMatchObject({ stateId: null, motionId: null });
+  selectLineState(collection, "d", "桂", "png", "unavailable");
+  selectLineMotion(collection, "d", "桂", "png", "unavailable");
+  expect(
+    resolveAppearance(collection, "e", "桂", order, library),
+  ).toMatchObject({ stateId: null, motionId: null });
 });

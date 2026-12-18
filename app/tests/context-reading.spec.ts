@@ -37,12 +37,10 @@ const rows = [
           },
         },
 }));
-const text = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
 const view = {
   schema: "reading/1",
   schema_version: 1,
   episode: 1,
-  lines_sha256: createHash("sha256").update(text).digest("hex"),
   items: [
     { kind: "annotation", members: ["ann-1"] },
     { kind: "dialogue", members: ["jp-1", "jp-2"] },
@@ -54,7 +52,12 @@ const view = {
     { kind: "annotation", members: ["ann-end"] },
   ],
 };
-async function fixture(page: Page, stale = false) {
+async function fixture(page: Page, stale = false, sourceRows = rows) {
+  const text = sourceRows.map((row) => JSON.stringify(row)).join("\n") + "\n";
+  const readingView = {
+    ...view,
+    lines_sha256: createHash("sha256").update(text).digest("hex"),
+  };
   await page.route("**/data/**", async (route) => {
     const path = new URL(route.request().url()).pathname.split("/data/")[1];
     const files: Record<string, unknown> = {
@@ -85,14 +88,14 @@ async function fixture(page: Page, stale = false) {
         ],
       },
       "frontend/episodes/0001/reading.json": stale
-        ? { ...view, lines_sha256: "outdated" }
-        : view,
+        ? { ...readingView, lines_sha256: "outdated" }
+        : readingView,
     };
     if (path === "episodes/0001/lines.jsonl")
       return route.fulfill({ contentType: "application/x-ndjson", body: text });
     if (path === "character_index.jsonl")
       return route.fulfill({
-        body: rows
+        body: sourceRows
           .filter((r) => r.speakers.length)
           .map((r) =>
             JSON.stringify({
@@ -229,6 +232,119 @@ test("stage visits all dialogue groups and attaches annotations without attribut
     "（扉が閉まる音）",
   );
 });
+
+for (const viewport of [
+  { width: 1280, height: 900 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test(`stage keeps its dialogue and character frames stable at ${viewport.width}px with long text and annotations`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const longRows = rows.map((row) => ({
+      ...row,
+      text:
+        row.uuid === "context-1"
+          ? "長い台詞でも人物と対話枠は動かない。".repeat(60)
+          : row.uuid === "ann-1"
+            ? "（長い場面注記）".repeat(40)
+            : row.text,
+    }));
+    await fixture(page, false, longRows);
+    await expect(page.locator(".reading-line")).toHaveCount(2);
+    await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const geometry = () =>
+      page.locator(".stage").evaluate((stage) => {
+        const outer = stage.getBoundingClientRect();
+        return [".dialogue-box", ".advance-hint", ".stage-portrait"].map(
+          (selector) => {
+            const rect = stage.querySelector(selector)!.getBoundingClientRect();
+            return {
+              x: rect.x - outer.x,
+              y: rect.y - outer.y,
+              width: rect.width,
+              height: rect.height,
+            };
+          },
+        );
+      });
+    const initial = await geometry();
+    expect(initial[2].height).toBeGreaterThan(200);
+    expect(initial[0].height).toBeLessThanOrEqual(210);
+    const header = (await page.locator(".reader-header").boundingBox())!;
+    const portrait = (await page
+      .locator(".stage-portrait")
+      .first()
+      .boundingBox())!;
+    expect(portrait.y).toBeLessThan(header.y + header.height);
+    const title = (await page.locator(".reader-title-row").boundingBox())!;
+    expect(initial[0].width).toBeCloseTo(title.width, 0);
+    await expect(page.locator(".stage-speaking-status")).toHaveText("发言中");
+    const initialBadge = (await page
+      .locator('.stage-portrait[data-model-kind="initial"] .avatar-thumbnail')
+      .first()
+      .boundingBox())!;
+    expect(initialBadge.width).toBeLessThanOrEqual(52);
+    const context = page.locator(".stage-context");
+    expect(await context.evaluate((node) => node.scrollHeight)).toBeGreaterThan(
+      await context.evaluate((node) => node.clientHeight),
+    );
+    const next = page.getByRole("button", { name: "下一句", exact: true });
+    await next.click();
+    expect(await geometry()).toEqual(initial);
+    await expect(page.locator(".stage-slot.left")).toBeHidden();
+    await expect(page.locator(".neutral-speaker")).toBeVisible();
+    await expect(page.locator(".neutral-speaker")).toHaveText("未标注对白");
+    await expect(page.locator(".neutral-speaker-icon")).toHaveCount(0);
+    expect(
+      await page.locator(".advance-hint").evaluate((hint) => {
+        const bounds = hint.getBoundingClientRect();
+        return [...hint.children].every((child) => {
+          const rect = child.getBoundingClientRect();
+          return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+        });
+      }),
+    ).toBe(true);
+    const text = page.getByRole("region", { name: "对白内容", exact: true });
+    await text.hover();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.mouse.wheel(0, 200);
+    await expect
+      .poll(() => text.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await geometry()).toEqual(initial);
+    const step = await page.locator(".stage-top").textContent();
+    // A scroll gesture's trailing click must not advance the dialogue.
+    await text.dispatchEvent("click");
+    expect(await page.locator(".stage-top").textContent()).toBe(step);
+    await text.focus();
+    await page.keyboard.press("Space");
+    expect(await page.locator(".stage-top").textContent()).toBe(step);
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".dialogue-box .ja")).toHaveText("次の返事");
+    expect(await text.evaluate((node) => node.scrollTop)).toBe(0);
+    expect(await geometry()).toEqual(initial);
+    await next.click();
+    await expect(page.locator(".stage-annotations")).toHaveText("（足音）");
+    expect(await geometry()).toEqual(initial);
+    await next.click();
+    await expect(page.locator(".trailing-annotations")).toContainText(
+      "（扉が閉まる音）",
+    );
+    expect(await geometry()).toEqual(initial);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(viewport.width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: `/private/tmp/wsw-stage-layout-${viewport.width}.png`,
+      fullPage: true,
+    });
+  });
+}
 
 test("group selection stores member UUIDs; original annotations have no editor fields", async ({
   page,
@@ -378,11 +494,9 @@ test("editor folds unresolved dialogue with situation lines and preserves editin
 }) => {
   await fixture(page);
   await page.getByRole("button", { name: /^我的台词集/ }).click();
-  const folded = page
-    .locator(".editor-context-block")
-    .filter({
-      has: page.locator(".context-summary").filter({ hasText: "未标注对话" }),
-    });
+  const folded = page.locator(".editor-context-block").filter({
+    has: page.locator(".context-summary").filter({ hasText: "未标注对话" }),
+  });
   await expect(folded).toHaveCount(1);
   await expect(folded.locator("summary")).toContainText("3 句 · 1 条注记");
   const unresolved = folded.locator('.editor-row[data-id="context-1"]');
@@ -442,4 +556,130 @@ test("unresolved dialogue in a user collection remains removable and undoable in
   await expect(
     page.locator(".avatar-default-strip .avatar-default-chip"),
   ).toHaveCount(3);
+});
+
+test("unlabeled stage dialogue offers a one-off skip beside the advance hint", async ({
+  page,
+}) => {
+  await fixture(page);
+  await expect(page.locator(".reading-line")).toHaveCount(2);
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const skip = page.getByRole("button", {
+    name: "跳过未标注对白",
+    exact: true,
+  });
+  await expect(
+    page.getByRole("checkbox", { name: "跳过未标注对白" }),
+  ).toHaveCount(0);
+  await expect(skip).toHaveCount(0);
+  await page.getByRole("button", { name: "下一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("他の人の返事");
+  await expect(page.locator(".advance-hint")).toContainText(
+    "点击对话框，继续下一句",
+  );
+  await expect(page.locator(".advance-hint")).toContainText("跳过未标注对白");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(skip).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: "/private/tmp/wsw-stage-inline-skip.png",
+    fullPage: true,
+  });
+  await skip.click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("高杉の返事");
+  await expect(skip).toHaveCount(0);
+  await expect(page.locator(".line-tick:disabled")).toHaveCount(0);
+  await expect(page.locator(".trailing-annotations")).toContainText(
+    "（扉が閉まる音）",
+  );
+  await page.getByRole("button", { name: "上一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("まだ続く対話");
+  await expect(page.locator(".stage-annotations")).toHaveText("（足音）");
+  await expect(skip).toBeVisible();
+  await page.getByRole("button", { name: "记录", exact: true }).click();
+  await expect(
+    page.locator('.reading-line[data-id="context-3"]'),
+  ).toBeVisible();
+});
+
+test("skip finishes an all-unlabeled collection and its lines remain accessible", async ({
+  page,
+}) => {
+  await fixture(page);
+  await expect(page.locator(".reading-line")).toHaveCount(2);
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!);
+    data.collections.push({
+      id: "raw-only",
+      name: "未标注测试",
+      type: "user",
+      lines: ["context-1", "context-2"],
+      notes: {},
+      emotions: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem("whosayswhat.reader.v1", JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "原作台词 ▾", exact: true }).click();
+  await page.getByRole("button", { name: /^未标注测试/ }).click();
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const skip = page.getByRole("button", {
+    name: "跳过未标注对白",
+    exact: true,
+  });
+  await expect(skip).toBeEnabled();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("他の人の返事");
+  await page.getByRole("button", { name: "下一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("次の返事");
+  await skip.click();
+  await expect(
+    page.getByRole("heading", { name: "台词集结束", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".stage-ending").getByRole("button", { name: "下一集" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".line-progress-label")).toContainText(
+    "已结束 · 共 2 条对话",
+  );
+  await expect(page.locator(".line-tick.current")).toHaveCount(0);
+  await page.getByRole("button", { name: "上一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("次の返事");
+  await page.getByRole("button", { name: "结束台词集", exact: true }).click();
+  await expect(page.locator(".stage-ending")).toBeVisible();
+  await page.locator(".line-tick").first().click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("他の人の返事");
+  await skip.click();
+  await page.getByRole("button", { name: "记录", exact: true }).click();
+  await expect(page.locator(".reading-line.search-hit")).toHaveAttribute(
+    "data-id",
+    "context-2",
+  );
+});
+
+test("finishing the last episode retains trailing annotations and permits returning to its lines", async ({
+  page,
+}) => {
+  await fixture(
+    page,
+    false,
+    rows.map((row) => (row.uuid === "jp-3" ? { ...row, speakers: [] } : row)),
+  );
+  await expect(page.locator(".reading-line").first()).toBeVisible();
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "下一句", exact: true }).click();
+  await page
+    .getByRole("button", { name: "跳过未标注对白", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "第 1 集结束", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".stage-ending")).toContainText("已到最后一集");
+  await expect(page.locator(".trailing-annotations")).toHaveText(
+    "（扉が閉まる音）",
+  );
+  await page.getByRole("button", { name: "上一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("高杉の返事");
 });

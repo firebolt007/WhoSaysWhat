@@ -64,6 +64,7 @@ export function refreshPopoverAnchor(): HTMLElement | null {
   trigger = anchor;
   if (anchor.tagName !== "SUMMARY")
     anchor.setAttribute("aria-expanded", "true");
+  if (panel.classList.contains("avatar-ring-popover")) return anchor;
   const rect = anchor.getBoundingClientRect();
   const width = panel.getBoundingClientRect().width;
   panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
@@ -91,16 +92,22 @@ export function openModal(title: string, content: HTMLElement) {
   panel = card;
   card.querySelector<HTMLElement>("input, button, textarea")?.focus();
 }
-// Outside clicks are consumed, so dismissing a menu never selects a bubble.
+// Picker triggers can switch popovers directly; other outside clicks only dismiss.
 document.addEventListener(
   "click",
   (event) => {
     if (!panel) return;
     const target = event.target as Node;
     if (!panel.contains(target) && !trigger?.contains(target)) {
+      const switchPicker =
+        panel.classList.contains("popover") &&
+        event.target instanceof Element &&
+        Boolean(event.target.closest("button[data-ui-key]"));
       closeOverlay();
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      if (!switchPicker) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
     }
   },
   true,

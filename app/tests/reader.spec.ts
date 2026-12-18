@@ -516,3 +516,43 @@ test("touch long press reveals metadata and supports avatar drag and swipe delet
   await expect(page.locator(".editor-row.swiped .swipe-delete")).toBeVisible();
   await context.close();
 });
+
+test("episode one can skip its final unlabeled block, revisit it, and proceed to episode two", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByLabel("跳到集数", { exact: true }).selectOption("1");
+  await expect(page.locator(".episode-divider")).toContainText("第 1 集");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const ticks = page.locator(".line-tick");
+  await expect(ticks).toHaveCount(474);
+  await ticks.nth(398).click();
+  await expect(page.locator(".dialogue-box .ja")).toContainText("その笠");
+  const skip = page.getByRole("button", {
+    name: "跳过未标注对白",
+    exact: true,
+  });
+  await expect(skip).toBeEnabled();
+  await skip.click();
+  await expect(
+    page.getByRole("heading", { name: "第 1 集结束", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".line-tick.past")).toHaveCount(474);
+  await expect(page.locator(".line-progress-label")).toContainText(
+    "已结束 · 共 474 条对话",
+  );
+  await page.getByRole("button", { name: "上一句", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toContainText("後半へ続く");
+  await ticks.nth(398).click();
+  await skip.click();
+  await page
+    .locator(".stage-ending")
+    .getByRole("button", { name: "下一集", exact: true })
+    .click();
+  await expect(page.getByLabel("跳到集数", { exact: true })).toHaveValue("2");
+  await expect(page.locator(".stage-ending")).toHaveCount(0);
+  await expect(ticks).toHaveCount(434);
+  await expect(page.locator(".line-progress-label")).toContainText(
+    "第 1 / 434 条对话",
+  );
+});

@@ -46,14 +46,21 @@ A model resolves in this order:
 3. The collection default for this character.
 4. The website default image; otherwise the character's initial.
 
-Only models inherit from preceding lines. Expression and motion choices remain
-specific to the collection, line, character and selected model. A saved state for that model is
-used when available; otherwise its baseline is used. Switching away and back
-remembers the previous choice for each model. Changing collection order changes
-model inheritance. Original-script order uses the canonical character index
-across episodes, without fetching all episode text. Reading groups edit their
-member UUIDs, never invent a persisted group ID. Multiple speakers can retain
-separate settings under the same line UUID.
+Models, expressions and motions inherit along collection order for the same
+character. An explicit state or motion overrides that channel independently;
+otherwise the previous resolved choice continues while the same model is active.
+Switching to another model starts with its defaults unless this line has saved
+choices for that model. Choices are never carried between different models,
+even if their option IDs happen to match. Selecting **默认** explicitly resets
+that channel and later lines inherit the reset.
+
+Settings remain specific to the collection, line, character and selected model.
+Switching models within a line remembers that line's choices for each model.
+Changing earlier overrides or collection order recalculates inherited appearances;
+resolved choices are not copied into every following line. Original-script order
+uses the canonical character index across episodes, without fetching all episode
+text. Reading groups edit their member UUIDs, never invent a persisted group ID.
+Multiple speakers can retain separate settings under the same line UUID.
 
 Small preferences live inside each reader collection:
 
@@ -64,15 +71,19 @@ collection.avatars = {
     [lineUuid]: {
       [characterId]: {
         modelId?: string,
-        stateByModel: { [modelId]: stateId },
-        motionByModel?: { [modelId]: motionId }
+        stateByModel: { [modelId]: stateId /* string or null */ },
+        motionByModel?: { [modelId]: motionId /* string or null */ }
       }
     }
   }
 }
 ```
 
-Missing `modelId` means inherit. Missing `stateByModel[modelId]` means baseline.
+Missing `modelId` means inherit. Missing state/motion entries inherit from the
+previous appearance of the same active model, or use its default if none exists.
+An explicit `null` entry means **默认** and stops that channel's inherited value.
+String-only older backups remain valid. Native motion playback/loop behavior is
+unchanged; inheritance preserves selected IDs rather than copying animation time.
 No automatic state changes come from the reader's older `emotions` annotations.
 Those annotations are preserved in old backups and storage, not used by avatars.
 Older reader backups without `avatars` remain valid. Appearance choices from the
@@ -130,8 +141,8 @@ The lazy stage adapter in `avatar-ui/stage.ts` accepts resolved appearances:
 const stage = new AvatarStage(library, host.ownerDocument, refreshThumbnails);
 stage.mount(host);
 stage.update([{ ...appearance, anchor: portraitButton, speaking: true }]);
-await stage.previewState(characterId, stateId);
-await stage.previewMotion(characterId, motionId);
+await stage.previewAppearance(characterId, modelId, { stateId });
+await stage.previewAppearance(characterId, modelId, { motionId });
 await stage.clearPreview(characterId);
 const still: Blob = await stage.snapshot(characterId);
 stage.hide(); // Pauses rendering while text/editor mode is shown.
@@ -140,8 +151,10 @@ stage.dispose();
 
 `update` retains loaded models between lines when the model ID stays the same.
 It releases replaced models, routes stage pointer movement and presents speaking
-emphasis. A transparent canvas sits behind DOM portraits/controls and history;
-it does not intercept dialogue clicks. Hover previews never mutate collection
+emphasis. Inactive character slots are blank while their models stay loaded;
+only speaking instances are visible. The transparent canvas spans the reading
+page in front of its headers; dialogue and popovers remain above the characters.
+The canvas does not intercept dialogue clicks. Hover previews never mutate collection
 data. Images now use the engine's `ImageAvatarModel`, sharing the scene ticker and
 respecting reduced-motion preferences. The former scene-level bob was removed. PNGTuber's speaking hook drives supported mouth layers; this is a visual
 speaking indicator, not microphone input or phoneme detection. Live2D expressions
@@ -313,3 +326,16 @@ Python sources retain their N.E.K.O attribution and Apache license notices.
 See [AVATAR_ADAPTERS.md](AVATAR_ADAPTERS.md) for the reusable engine interface,
 registration, image motions and the separation between format rendering and
 reader persistence.
+
+## Radial picker interaction
+
+The stage uses `avatar-ui/radial.ts`: a frameless inner model ring with outer
+expression and motion arcs revealed for the hovered model. Hovering previews only;
+clicking an outer item commits its model and choice in one reader command. Moving
+outside the avatar and ring closes the picker after a short grace period. Keyboard
+focus retains it; Escape dismisses it. Touch users tap the model and choice.
+The management bubble opens the existing list picker for upload, deletion and bulk
+application. `AvatarPickerContext.select(modelId, choice)` and
+`preview(modelId, choice)` use the same choice shape (`stateId`, `motionId`).
+`AvatarStage` restores its current saved appearance after previews; no picker hover
+state is written to collection storage. No new renderer dependency is required.

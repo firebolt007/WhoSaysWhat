@@ -6,8 +6,8 @@ type ModelCatalog = Pick<AvatarLibrary, 'get' | 'defaultFor'>
 
 export interface LineAppearance {
   modelId?: string
-  stateByModel: Record<string, string>
-  motionByModel?: Record<string, string>
+  stateByModel: Record<string, string | null>
+  motionByModel?: Record<string, string | null>
 }
 export interface CollectionAvatars {
   defaults: Record<string, string>
@@ -59,23 +59,36 @@ export function resolveAppearances(
   }
   const collectionModel = owned(prefs?.defaults[characterId])
   const siteModel = library.defaultFor(characterId)
-  let previous: AvatarModel | undefined
+  let previousModel: AvatarModel | undefined
+  let previousAppearance: ResolvedAppearance | undefined
   for (const uuid of orderedIds) {
     const explicit = prefs?.lines[uuid]?.[characterId]
     const selected = owned(explicit?.modelId)
-    const model = selected ?? previous ?? collectionModel ?? siteModel
+    const model = selected ?? previousModel ?? collectionModel ?? siteModel
     const source: ResolvedAppearance['source'] = selected
       ? 'line'
-      : previous
+      : previousModel
         ? 'previous'
         : collectionModel
           ? 'collection'
           : siteModel
             ? 'site'
             : 'initial'
-    const stateId = model ? explicit?.stateByModel[model.id] : undefined
-    const motionId = model ? explicit?.motionByModel?.[model.id] : undefined
-    result.set(uuid, {
+    const sameModel = Boolean(
+      model && model.id === previousAppearance?.model?.id,
+    )
+    const savedState = model ? explicit?.stateByModel[model.id] : undefined
+    const savedMotion = model ? explicit?.motionByModel?.[model.id] : undefined
+    // Missing means inherit; null explicitly restores the model's default.
+    const stateId =
+      savedState === undefined && sameModel
+        ? previousAppearance?.stateId
+        : savedState
+    const motionId =
+      savedMotion === undefined && sameModel
+        ? previousAppearance?.motionId
+        : savedMotion
+    const appearance: ResolvedAppearance = {
       characterId,
       lineUuid: uuid,
       model,
@@ -89,8 +102,10 @@ export function resolveAppearances(
       missingModel:
         Boolean(explicit?.modelId && !selected) ||
         Boolean(prefs?.defaults[characterId] && !collectionModel),
-    })
-    if (selected) previous = selected
+    }
+    result.set(uuid, appearance)
+    previousAppearance = appearance
+    if (selected) previousModel = selected
   }
   return result
 }
@@ -126,8 +141,7 @@ export function selectLineState(
   stateId: string | null,
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
-  if (stateId === null) delete line.stateByModel[modelId]
-  else line.stateByModel[modelId] = stateId
+  line.stateByModel[modelId] = stateId
 }
 export function selectLineMotion(
   collection: Collection,
@@ -137,8 +151,8 @@ export function selectLineMotion(
   motionId: string | null,
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
-  if (motionId === null) delete line.motionByModel?.[modelId]
-  else (line.motionByModel ??= {})[modelId] = motionId
+  line.motionByModel ??= {}
+  line.motionByModel[modelId] = motionId
 }
 export function removeModelReferences(data: ReaderData, modelId: string): void {
   for (const collection of data.collections) {

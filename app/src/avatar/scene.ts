@@ -1,4 +1,4 @@
-import { Application, Container, extensions, Graphics } from 'pixi.js'
+import { Application, Container, extensions } from 'pixi.js'
 import type {
   AvatarChoices,
   AvatarInstance,
@@ -9,7 +9,6 @@ import { avatarFormats } from './formats'
 interface Instance {
   avatar: AvatarInstance
   root: Container
-  clip?: Graphics
   stateId: string | null
   motionId: string | null
   choices: AvatarChoices
@@ -103,8 +102,7 @@ export class AvatarScene {
     const instance = this.instances.get(id)
     if (!instance) throw new Error('Avatar is not displayed')
     const bounds = instance.root.getLocalBounds()
-    const alpha = instance.root.alpha
-    instance.root.alpha = 1
+    instance.root.visible = true
     let data: string
     try {
       data = await this.app.renderer.extract.base64({
@@ -112,7 +110,8 @@ export class AvatarScene {
         resolution: Math.min(1, 128 / Math.max(bounds.width, bounds.height, 1)),
       })
     } finally {
-      instance.root.alpha = alpha
+      const slot = this.slots.get(id)
+      instance.root.visible = !slot || slot.speaking
     }
     return (await fetch(data)).blob()
   }
@@ -203,35 +202,14 @@ export class AvatarScene {
         slot ? slot.x + slot.width / 2 : slotWidth * (index + 0.5),
         slot ? slot.y + slot.height : this.app.screen.height,
       )
+      // Fit stable model dimensions, so animation never changes the framing.
       const factor =
-        slot && instance.avatar.presentation === 'portrait'
-          ? Math.max(
-              slotWidth / Math.max(1, width),
-              slotHeight / Math.max(1, height),
-            )
-          : Math.min(
-              slotWidth / Math.max(1, width),
-              slotHeight / Math.max(1, height),
-            ) * 0.9
-      instance.root.alpha = slot && !slot.speaking ? 0.4 : 1
+        Math.min(
+          slotWidth / Math.max(1, width),
+          slotHeight / Math.max(1, height),
+        ) * (slot ? 0.96 : 0.9)
+      instance.root.visible = !slot || slot.speaking
       instance.root.scale.set(1)
-      if (slot && instance.avatar.presentation !== 'full') {
-        if (!instance.clip) {
-          instance.clip = new Graphics()
-          instance.root.addChild(instance.clip)
-          model.mask = instance.clip
-        }
-        instance.clip
-          .clear()
-          .roundRect(
-            -slotWidth / 2,
-            -slotHeight,
-            slotWidth,
-            slotHeight,
-            instance.avatar.presentation === 'portrait' ? slotWidth / 2 : 28,
-          )
-          .fill(0xffffff)
-      }
       model.scale.set(factor)
       model.position.set((-width * factor) / 2, -height * factor)
     }

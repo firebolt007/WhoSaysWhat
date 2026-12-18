@@ -12,8 +12,6 @@ export class AvatarStage {
   private scene?: AvatarScene
   private opening?: Promise<AvatarScene>
   private models = new Map<string, string>()
-  private states = new Map<string, string | null>()
-  private motions = new Map<string, string | null>()
   private revisions = new Map<string, number>()
   private current: StageAvatar[] = []
   private thumbnails = new Map<string, Promise<void>>()
@@ -74,7 +72,9 @@ export class AvatarStage {
         avatars.length
     )
       throw new Error('Display at most two different characters')
+    for (const avatar of this.current) this.observer.unobserve(avatar.anchor)
     this.current = avatars
+    for (const avatar of avatars) this.observer.observe(avatar.anchor)
     for (const id of this.revisions.keys())
       if (
         !avatars.some((avatar) => avatar.characterId === id && avatar.model)
@@ -82,8 +82,6 @@ export class AvatarStage {
         this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1)
         this.scene?.removeAvatar(id)
         this.models.delete(id)
-        this.states.delete(id)
-        this.motions.delete(id)
       }
     for (const avatar of avatars) void this.display(avatar)
     this.layout()
@@ -98,6 +96,7 @@ export class AvatarStage {
       const scene = await this.getScene()
       if (this.disposed || this.revisions.get(id) !== revision) return
       if (this.models.get(id) !== model.id) {
+        this.models.delete(id)
         const data = await this.library.package(model.id)
         if (this.disposed || this.revisions.get(id) !== revision) return
         await scene.setModel(id, data)
@@ -107,8 +106,6 @@ export class AvatarStage {
       await scene.setState(id, avatar.stateId)
       await scene.setMotion(id, avatar.motionId)
       if (this.disposed || this.revisions.get(id) !== revision) return
-      this.states.set(id, avatar.stateId)
-      this.motions.set(id, avatar.motionId)
       anchor.dataset.renderState = 'ready'
       anchor.title = ''
       this.layout()
@@ -159,23 +156,44 @@ export class AvatarStage {
       })
     }
   }
-  async previewState(
+  async previewAppearance(
     characterId: string,
-    stateId: string | null,
+    modelId: string,
+    choice: { stateId?: string | null; motionId?: string | null } = {},
   ): Promise<void> {
-    if (this.models.has(characterId))
-      await this.scene?.setState(characterId, stateId)
-  }
-  async previewMotion(
-    characterId: string,
-    motionId: string | null,
-  ): Promise<void> {
-    if (this.models.has(characterId))
-      await this.scene?.setMotion(characterId, motionId)
+    const saved = this.current.find((item) => item.characterId === characterId)
+    const model = this.library.get(modelId)
+    if (!saved || !model || model.characterId !== characterId) return
+    await this.display({
+      ...saved,
+      model,
+      stateId:
+        choice.stateId !== undefined
+          ? choice.stateId
+          : saved.model?.id === modelId
+            ? saved.stateId
+            : null,
+      motionId:
+        choice.motionId !== undefined
+          ? choice.motionId
+          : saved.model?.id === modelId
+            ? saved.motionId
+            : null,
+    })
   }
   async clearPreview(characterId: string): Promise<void> {
-    await this.previewMotion(characterId, this.motions.get(characterId) ?? null)
-    await this.previewState(characterId, this.states.get(characterId) ?? null)
+    const saved = this.current.find((item) => item.characterId === characterId)
+    if (!saved) return
+    if (saved.model) await this.display(saved)
+    else {
+      this.revisions.set(
+        characterId,
+        (this.revisions.get(characterId) ?? 0) + 1,
+      )
+      this.models.delete(characterId)
+      this.scene?.removeAvatar(characterId)
+      delete saved.anchor.dataset.renderState
+    }
   }
   snapshot(characterId: string): Promise<Blob> {
     if (!this.scene)
