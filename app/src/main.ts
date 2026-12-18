@@ -1415,12 +1415,14 @@ class ReaderApp {
       () => this.addMenu(collections, ids),
       "bar-button",
     );
-    const emotion = button(
-      "模型 / 状态",
-      () => this.openAppearance(emotion, ids),
-      "bar-button",
+    const edit = button(
+      "在台词集中编辑",
+      () => {
+        void this.openEditorLine(ids[0]);
+      },
+      "bar-button selection-edit-link",
     );
-    emotion.dataset.uiKey = "selection-state";
+    if (ids.length > 1) edit.title = "定位所选的第一句";
     actions.append(
       button(
         "✕",
@@ -1454,7 +1456,7 @@ class ReaderApp {
         "bar-button",
       ),
       collections,
-      emotion,
+      edit,
       element("span", "bar-divider"),
       button(
         "复制",
@@ -1465,6 +1467,27 @@ class ReaderApp {
       ),
     );
     bar.append(actions);
+  }
+  async openEditorLine(id: string) {
+    const collection = this.collection();
+    this.editing = collection.id;
+    if (collection.type === "orig")
+      this.episode = this.line(id).episode ?? this.episode;
+    this.page = "edit";
+    this.selected.clear();
+    await this.refresh();
+    const row = [...root.querySelectorAll<HTMLElement>(".editor-row")].find(
+      (item) => item.dataset.id === id,
+    );
+    if (!row) return;
+    for (let parent = row.parentElement; parent; parent = parent.parentElement)
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    row.scrollIntoView({ block: "center", behavior: "instant" });
+    row
+      .querySelector<HTMLInputElement>(".editable-field")
+      ?.focus({ preventScroll: true });
+    row.classList.add("search-hit");
+    setTimeout(() => row.classList.remove("search-hit"), 1600);
   }
   snapshot() {
     return structuredClone(this.data);

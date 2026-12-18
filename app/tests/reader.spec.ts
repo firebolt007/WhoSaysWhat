@@ -152,7 +152,7 @@ test("only catalog characters, sticky header, display fallback and per-collectio
   expect((await state(page)).collections[0].display.ja).toBe(false);
 });
 
-test("range selection, outside click consumption, model picker, add and undo", async ({
+test("range selection, outside click consumption, add and undo", async ({
   page,
 }) => {
   await open(page);
@@ -163,14 +163,14 @@ test("range selection, outside click consumption, model picker, add and undo", a
     .click({ modifiers: ["Shift"] });
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
   expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
-  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
+  await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.locator(".bubble").nth(4).click();
   await expect(page.locator(".popover")).toHaveCount(0);
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
-  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
+  await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
-  await page.getByRole("button", { name: "模型 / 状态", exact: true }).click();
+  await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".reading-line.selected")).toHaveCount(4);
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
