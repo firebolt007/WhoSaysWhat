@@ -69,6 +69,9 @@ The development server reads the source UI from `app/`. A production build also
 copies the generated `data/views/web/` directory into `dist/data/`. This contains
 the `web/1` manifest, episode lines, character catalog, and selection/review
 indexes. Canonical processing artifacts stay in `data/dataset_v3/`.
+Commit the generated `data/views/web/` exports when publishing or updating the
+website dataset. Other data artifacts remain ignored. Pages CI consumes these
+committed exports; it does not regenerate them from the raw subtitle datasets.
 Each line has canonical `speakers` and original source `speaker_labels` arrays.
 
 ## GitHub Pages
