@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 
 test('built preview imports an archive, converts in Python and restores state under a Pages prefix', async ({
@@ -101,6 +102,86 @@ test('built reader imports model states and renders them under a Pages prefix', 
   await expect(
     page.locator('.stage-slot.speaking .stage-portrait'),
   ).toHaveAttribute('data-render-state', 'ready')
+  await expect(page.locator('canvas')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('built reader draws a published image before loading the PNGTuber adapter', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const image = await readFile(
+    'app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png',
+  )
+  const png = await readFile('tests/fixtures/pngtuber/layered-package.zip')
+  await page.route('**/avatars/catalog.json', (route) =>
+    route.fulfill({
+      json: {
+        models: [
+          {
+            id: 'site:published-image',
+            characterId: '桂',
+            name: '发布图片',
+            kind: 'image',
+            file: 'published-image.png',
+            default: true,
+          },
+          {
+            id: 'site:published-png',
+            characterId: '桂',
+            name: '发布 PNGTuber',
+            kind: 'pngtuber',
+            file: 'published-png.zip',
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/avatars/published-image.png', (route) =>
+    route.fulfill({ contentType: 'image/png', body: image }),
+  )
+  await page.route('**/avatars/published-png.zip', (route) =>
+    route.fulfill({ contentType: 'application/zip', body: png }),
+  )
+  await page.goto('/WhoSaysWhat/')
+  await expect(page.locator('.reading-line').first()).toBeVisible()
+  await page.getByLabel('跳到集数', { exact: true }).selectOption('17')
+  await expect(page.locator('.episode-divider')).toContainText('第 17 集')
+  await page.getByRole('button', { name: '逐句模式', exact: true }).click()
+  const portrait = page.locator('.stage-slot.speaking .stage-portrait')
+  const pixels = () =>
+    page.locator('canvas').evaluate((canvas) => {
+      const gl = canvas.getContext('webgl2')!
+      const data = new Uint8Array(canvas.width * canvas.height * 4)
+      gl.readPixels(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        data,
+      )
+      let opaque = 0
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) opaque++
+      return opaque
+    })
+  await expect(portrait).toHaveAttribute('data-render-state', 'ready')
+  // Readiness alone doesn't prove the production renderer has drawn the model.
+  await expect.poll(pixels).toBeGreaterThan(1000)
+  await portrait.hover()
+  await page.getByRole('button', { name: '发布 PNGTuber', exact: true }).click()
+  await page.mouse.move(0, 0)
+  await expect(portrait).toHaveAttribute('data-model-kind', 'pngtuber')
+  await expect(portrait).toHaveAttribute('data-render-state', 'ready')
+  await expect.poll(pixels).toBeGreaterThan(1000)
+  await portrait.hover()
+  await page.getByRole('button', { name: '发布图片', exact: true }).click()
+  await page.mouse.move(0, 0)
+  await expect(portrait).toHaveAttribute('data-model-kind', 'image')
+  await expect(portrait).toHaveAttribute('data-render-state', 'ready')
+  await expect.poll(pixels).toBeGreaterThan(1000)
   await expect(page.locator('canvas')).toHaveCount(1)
   expect(errors).toEqual([])
 })

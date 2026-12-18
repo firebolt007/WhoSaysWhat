@@ -1,3 +1,5 @@
+// Register mesh rendering before Application.init; model adapters are loaded lazily.
+import 'pixi.js/mesh'
 import { Application, Container, extensions } from 'pixi.js'
 import type {
   AvatarChoices,

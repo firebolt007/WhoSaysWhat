@@ -339,3 +339,13 @@ application. `AvatarPickerContext.select(modelId, choice)` and
 `preview(modelId, choice)` use the same choice shape (`stateId`, `motionId`).
 `AvatarStage` restores its current saved appearance after previews; no picker hover
 state is written to collection storage. No new renderer dependency is required.
+
+### Production renderer initialization
+
+`avatar/scene.ts` imports `pixi.js/mesh` before creating the Pixi application.
+Image models use a mesh, and their adapter is loaded lazily. In a split production
+bundle, registration from the adapter can arrive after the WebGL renderer has
+already created its render pipes. Without the early import, the UI can report a
+loaded model while drawing fails with `validateRenderable` on an undefined pipe.
+The production reader check asserts rendered pixels for a site image loaded first,
+then PNGTuber, then the image again, under a GitHub Pages path prefix.
