@@ -10,7 +10,7 @@ const image =
   "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png";
 async function open(page: Page) {
   const png = await readFile(image);
-  const layered = await readFile("tests/fixtures/pngtuber/layered-package.zip");
+  const layered = await readFile("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
   await page.route("**/avatars/catalog.json", (route) =>
     route.fulfill({
       json: {

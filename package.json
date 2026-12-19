@@ -4,14 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "setup:avatar": "node scripts/setup-avatar.mjs",
+    "setup:avatar": "node app/scripts/setup-avatar.mjs",
     "build:engine": "node node_modules/typescript/bin/tsc -p untitled-pixi-live2d-engine/cubism/tsconfig.json --skipLibCheck --types node && npm run type --workspace untitled-pixi-live2d-engine && npm run build --workspace untitled-pixi-live2d-engine",
-    "prepare:avatar": "node scripts/prepare-avatar-assets.mjs",
+    "prepare:avatar": "node app/scripts/prepare-avatar-assets.mjs",
     "dev": "npm run prepare:avatar && vite",
     "typecheck": "tsc --noEmit",
-    "test:avatar": "playwright test --config tests/avatar/playwright.config.ts",
+    "test:avatar": "playwright test --config app/tests/avatar/playwright.config.ts",
     "build:avatar": "npm run prepare:avatar && npm run typecheck && vite build",
-    "build": "npm run build:avatar && node scripts/copy-site-data.mjs",
+    "build": "npm run build:avatar && node app/scripts/copy-site-data.mjs",
     "preview": "vite preview",
     "test:frontend": "playwright test --config app/playwright.config.ts"
   },

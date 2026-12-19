@@ -1,6 +1,6 @@
 import { cp, mkdir, rm } from 'node:fs/promises'
-const engine = new URL('../untitled-pixi-live2d-engine/', import.meta.url)
-const output = new URL('../app/public/avatar-runtime/', import.meta.url)
+const engine = new URL('../../untitled-pixi-live2d-engine/', import.meta.url)
+const output = new URL('../public/avatar-runtime/', import.meta.url)
 await rm(output, { recursive: true, force: true })
 await mkdir(new URL('cubism/', output), { recursive: true })
 for (const name of ['live2d.min.js', 'live2dcubismcore.js'])

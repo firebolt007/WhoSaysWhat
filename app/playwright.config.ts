@@ -17,4 +17,5 @@ export default defineConfig({
     url: "http://127.0.0.1:4175/data/manifest.json",
     reuseExistingServer: !process.env.CI,
   },
+  testIgnore: 'avatar/**',
 });

@@ -21,7 +21,7 @@ async function linePicker(row: Locator) {
 }
 async function upload(
   page: Page,
-  file = "tests/fixtures/pngtuber/layered-package.zip",
+  file = "untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip",
 ) {
   await page
     .locator(".avatar-picker")
@@ -157,7 +157,7 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
   await page.getByRole("button", { name: "上传模型", exact: true }).click();
   await page
     .getByLabel("模型文件", { exact: true })
-    .setInputFiles("tests/fixtures/pngtuber/layered-package.zip");
+    .setInputFiles("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
   await expect(page.locator(".modal")).toHaveCount(0);
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
@@ -209,7 +209,7 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
 test("site defaults retain both models, show only the speaker, and keep mobile state rings within the viewport", async ({
   page,
 }) => {
-  const png = await readFile("tests/fixtures/pngtuber/layered-package.zip");
+  const png = await readFile("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
   const image = await readFile(
     "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png",
   );

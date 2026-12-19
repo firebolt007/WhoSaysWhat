@@ -1,6 +1,6 @@
 import { access } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
-const core = new URL('../untitled-pixi-live2d-engine/Core/', import.meta.url)
+const core = new URL('../../untitled-pixi-live2d-engine/Core/', import.meta.url)
 try {
   await Promise.all(
     ['live2d.min.js', 'live2dcubismcore.js', 'live2dcubismcore.d.ts'].map(

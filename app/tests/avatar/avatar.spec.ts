@@ -3,7 +3,7 @@ import type {
   AvatarContext,
   AvatarService,
   ModelInfo,
-} from '../../app/src/avatar'
+} from '../../src/avatar'
 declare global {
   interface Window {
     avatars: AvatarService
