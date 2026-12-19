@@ -65,7 +65,7 @@ const select = (page: Page, id: string | null) =>
   page.evaluate((value) => window.avatars.selectModel(value), id)
 const snapshot = (page: Page) =>
   page.evaluate(() => window.avatars.getSnapshot())
-const png = 'tests/fixtures/pngtuber/layered-package.zip'
+const png = 'untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip'
 const image =
   'app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png'
 async function alpha(page: Page): Promise<number> {
@@ -206,7 +206,7 @@ test('PNGTuber state and physics remain independent between two instances; RAR i
   const b = await upload(
     page,
     'B',
-    'tests/fixtures/pngtuber/layered-package.rar',
+    'untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.rar',
   )
   await select(page, a.id)
   await page.evaluate(() => window.avatars.setEmotion('state:1'))
@@ -259,7 +259,7 @@ test('raw conversion is lazy and stored packages reopen without Python', async (
   const model = await upload(
     page,
     'A',
-    process.env.AVATAR_REMIX ?? 'tests/fixtures/pngtuber/layered-demo.pngRemix',
+    process.env.AVATAR_REMIX ?? 'untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-demo.pngRemix',
   )
   const emotion = model.emotions[0]?.id ?? null
   await select(page, model.id)
@@ -274,7 +274,7 @@ test('raw conversion is lazy and stored packages reopen without Python', async (
   const plus = await upload(
     page,
     'A',
-    'tests/fixtures/pngtuber/layered-demo.save',
+    'untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-demo.save',
   )
   await select(page, plus.id)
   expect((await snapshot(page)).avatars[0]!.status).toBe('ready')
@@ -282,7 +282,7 @@ test('raw conversion is lazy and stored packages reopen without Python', async (
   const plusSource = JSON.parse(
     await (
       await import('node:fs/promises')
-    ).readFile('tests/fixtures/pngtuber/layered-demo.save', 'utf8'),
+    ).readFile('untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-demo.save', 'utf8'),
   ) as Record<string, unknown>
   const external = await page.evaluate(async (data) => {
     const layer = (

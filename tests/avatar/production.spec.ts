@@ -15,7 +15,7 @@ test('built preview imports an archive, converts in Python and restores state un
   await expect(page.locator('#status')).toHaveText('Ready')
   await page
     .locator('#model-file')
-    .setInputFiles('tests/fixtures/pngtuber/layered-package.rar')
+    .setInputFiles('untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.rar')
   await page.locator('#import').click()
   await expect(page.locator('#import-status')).toHaveAttribute(
     'data-state',
@@ -32,7 +32,7 @@ test('built preview imports an archive, converts in Python and restores state un
   await page.locator('#open').click()
   await page
     .locator('#model-file')
-    .setInputFiles('tests/fixtures/pngtuber/layered-demo.pngRemix')
+    .setInputFiles('untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-demo.pngRemix')
   await page.locator('#import').click()
   await expect(page.locator('#import-status')).toHaveAttribute(
     'data-state',
@@ -83,7 +83,7 @@ test('built reader imports model states and renders them under a Pages prefix', 
     .click()
   await page
     .getByLabel('模型文件', { exact: true })
-    .setInputFiles('tests/fixtures/pngtuber/layered-package.rar')
+    .setInputFiles('untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.rar')
   await page.getByRole('button', { name: '导入并使用', exact: true }).click()
   await expect(page.locator('.modal')).toHaveCount(0)
   await row.locator('.line-area').hover()
@@ -114,7 +114,7 @@ test('built reader draws a published image before loading the PNGTuber adapter',
   const image = await readFile(
     'app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png',
   )
-  const png = await readFile('tests/fixtures/pngtuber/layered-package.zip')
+  const png = await readFile('untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip')
   await page.route('**/avatars/catalog.json', (route) =>
     route.fulfill({
       json: {
