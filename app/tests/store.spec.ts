@@ -45,7 +45,7 @@ test("import validation rejects invalid emotions, duplicate IDs and prototype ke
   const duplicate = initialData([]);
   duplicate.collections.push(duplicate.collections[0]);
   expect(() => validateData(duplicate)).toThrow();
-  const unsafe = JSON.parse('{"version":1,"__proto__":{}}');
+  const unsafe = JSON.parse('{"version":2,"__proto__":{}}');
   expect(() => validateData(unsafe)).toThrow();
-  expect(validateData(initialData([])).version).toBe(1);
+  expect(validateData(initialData([])).version).toBe(2);
 });

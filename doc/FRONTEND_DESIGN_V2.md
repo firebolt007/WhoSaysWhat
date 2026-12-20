@@ -97,7 +97,7 @@ The [home page](CHARACTER_PAGE_V2.md#import-and-backup) handles 「导入」 and
   「＋台词集」 action (§3.5) can create a collection from the selected lines.
 - The reader opens only the original and personal collections. Manage 「台下台词」
   (off-stage lines) in the [character card](CHARACTER_PAGE_V2.md#off-stage-lines-and-appearances).
-  In text and stage modes, 「台下」 and 「移出台下」 update the speaker's list
+  In text and stage modes, 「台下」 and 「从台下移除」 update the speaker's list
   in place. These actions keep the current collection open and omit 「去编辑」.
 
 **Subtitle row:** 「N 句 · description」, as on the current editor.
@@ -121,7 +121,7 @@ character page (「导出全部」) preserves all notes.
 
 Unchanged from the current reader.
 
-- **People:** overlapping avatars of the main and ticked characters, plus 「▾」. They open the people panel:
+- **People:** small coloured initials of the main and ticked characters, plus 「▾」. They open the people panel:
   - **「主视角」 · 「显示在左边」:** pick one. Picking a character that was unticked ticks it again.
   - **「对话角色」 · 「展开显示，可多选；其他对话折叠保留」:** tick or untick each other character.
   - The panel edits the same cast as the character page's 今天上场 strip ([the cast](READER_DATA_V2.md#everything-saved-in-localstorage)). Members added by the collection start ticked. Unticking one removes them until the collection changes. Making one 主视角 makes them a manual member.
@@ -142,7 +142,10 @@ Unchanged from the current reader.
 Keep the text-mode behaviour of `renderProgress()`. Stage progress follows playback steps (§3.6).
 
 - **Original collection in text mode:** the episode bar.
-  - Bar height is the ticked characters' line count, with the caption 「柱高 = 所选角色的已标注台词量」.
+  - Stack one segment per selected character in their own colour. Each
+    segment counts that character's annotated lines in the episode index.
+    Scale all bars to the largest selected total. Mark the current episode
+    without covering its segments. Keep 「柱高 = 所选角色的已标注台词量」.
   - Then 「上一集」, the episode dropdown 「第 N 集 · S01E17」, and 「下一集」.
 - **Personal collections in text mode:** one cell per dialogue line in the
   speaker's colour. Visible lines are bright. The caption reads
@@ -243,24 +246,24 @@ The toolbar sits under the line being edited.
 **Self-written dialogue:**
 
 ```
-[ 台词 | 注记 ]  │  (桂) 桂  (高) 高杉  …  (?) 未标注  │  来源 ▾  │  移出
+[ 台词 | 注记 ]  │  (桂) (高) … (?)  │  来源 ▾  │  移除
 ```
 
 - **「台词 | 注记」** is a square segmented switch for the line type, visually distinct from the speakers.
   - 「注记」 turns the line into an annotation straight away: it moves to the centre and loses its speaker.
   - 「台词」 gives it a speaker again, by the default rule above.
-- **Speakers** are round chips with each character's coloured initial. Choosing one immediately moves the line to that side and colour.
+- **Speakers** are small chips in each character's colour with just the first character of their name. Keep the full name accessible on hover and to screen readers. Choosing one immediately moves the line to that side and colour.
   - **Who:** built-ins that are not hidden, plus user characters. Groups never get a chip.
   - **Order:** the cast first, in the order of the 今天上场 strip (主视角 first), then everyone else, then a dashed 「?」 for 未标注.
   - **Many characters:** when the chips do not fit on one row, show the cast and the line's current speakers, then a 「…」 chip that opens the full list.
 - **「来源 ▾」:** keep 原创, 漫画, 同人 and 其他. Copies from the anime start with 「动画原作」.
-- **「移出」** removes the line from this collection. It can be undone.
+- **「移除」** removes the line from this collection. It can be undone.
 
 **Other cases:**
 
 | Line | Toolbar |
 | --- | --- |
-| Self-written annotation | 「台词 | 注记」 and 「移出」 |
+| Self-written annotation | 「台词 | 注记」 and 「移除」 |
 | Original collection | The hint only |
 
 #### Notes
@@ -317,19 +320,19 @@ in their own collections.
 #### Selection bar
 
 The bar is pinned to the bottom of the content area. It keeps the current bar and changes
-three things: 「在台词集中编辑」 is removed, 「移出」 and 「完成」 are added.
+three things: 「在台词集中编辑」 is removed, 「移除」 and 「完成」 are added.
 
 ```
-✕  已选 N 句  全选 │ 台下  ＋台词集  移出 │ 复制 │ 完成
+✕  已选 N 句  全选 │ 台下  ＋台词集  移除 │ 复制 │ 完成
 ```
 
 | Button | Action |
 | --- | --- |
 | ✕ (「取消选择」), 「完成」 | Clear the selection |
 | 全选 | Selects every visible dialogue line |
-| 台下 / 移出台下 | Adds a copy of the selected lines to each speaker's off-stage list, or removes those copies, without leaving the reader. 「移出台下」 shows when every selected line is already there ([off-stage lists](READER_DATA_V2.md#off-stage-lists-台下台词)). |
+| 台下 / 从台下移除 | Adds a copy of the selected lines to each speaker's off-stage list, or removes those copies, without leaving the reader. 「从台下移除」 shows when every selected line is already there ([off-stage lists](READER_DATA_V2.md#off-stage-lists-台下台词)). |
 | ＋台词集 | Opens 「把 N 句加入到」. Choose an existing personal collection or 「＋ 新建台词集并加入」 to create one containing the selected lines. |
-| 移出 | *New.* Removes the lines from this collection, with 「撤销」. Only in the user's own collections. |
+| 移除 | *New.* Removes the lines from this collection, with 「撤销」. Only in the user's own collections. |
 | 复制 | Copies the lines, as now |
 
 **Adding dialogue to a personal collection.** In both text and stage modes,
@@ -411,7 +414,7 @@ Preserve the current cast and display settings across mode changes.
    - Use the speaker's colour. Anchor the nameplate to the top edge of the
      dialogue box, **upper left for the left speaker and upper right for the
      right speaker**, with equal insets. Keep the dialogue text left-aligned.
-   - 「台下」 / 「移出台下」 and 「＋台词集」 appear on hover, or on long press on touch.
+   - 「台下」 / 「从台下移除」 and 「＋台词集」 appear on hover, or on long press on touch.
    - Only the text scrolls.
    - Keep the keyboard-accessible advance button at the bottom. On a dialogue step it reads
      「点击对话框，继续下一句」. On an annotation step keep the same click
@@ -465,10 +468,10 @@ playback order intact. Normal playback then resumes one step at a time.
 
 These controls exist only on the speaking character.
 
-- **Opening:** hovering the speaking portrait for 380 ms with a mouse, or clicking it, opens the radial picker.
+- **Opening:** hovering the speaking portrait for 380 ms with a mouse, or clicking it, opens the inner ring above the portrait. Keep the original portrait in place as the live preview.
 - **Inner ring:** models, with 「沿用」 (marked the same way as in the picker of §3.5), 「管理模型」 (⚙, opens the full picker of §3.5), and 「更多模型」 when there are many.
-- **Outer rings:** expressions and motions of the model being explored, each with 「默认」 and 「更多表情」 or 「更多动作」.
-- Hovering previews; clicking saves.
+- **Outer ring:** reveal the available expressions and motions after the user hovers over or chooses a model in the inner ring, each with 「默认」 and 「更多表情」 or 「更多动作」.
+- Hovering previews on the portrait. Clicking a model saves it and keeps the ring open for the second choice. Clicking an expression or motion saves it with the model.
 - Leaving both the character and the rings closes them and restores the saved look.
 
 #### Floating window
@@ -524,7 +527,7 @@ final step. *Changed:*
    stage mode. Only the compact header and progress bar remain above the
    stage. Return to text mode and verify that the full toolbar reappears
    with the same cast and display settings.
-9. The original collection allows notes and model changes, but no text editing, ＋, 移出 or dragging.
+9. The original collection allows notes and model changes, but no text editing, ＋, 移除 or dragging.
 10. Add a line with 「台下」 in text or stage mode. The current collection stays open.
     Return home and open the speaker's card to find the line under 「台下台词」.
 11. Select three lines and choose 「＋台词集」 → 「＋ 新建台词集并加入」.

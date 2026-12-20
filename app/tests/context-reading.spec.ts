@@ -356,7 +356,7 @@ test("group selection stores member UUIDs; original annotations have no editor f
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("组合");
   await page.getByRole("button", { name: "新建", exact: true }).click();
   const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
   expect(
     saved.collections.find((c: { name: string }) => c.name === "组合").lines,
@@ -513,7 +513,7 @@ test("editor folds unresolved dialogue with situation lines and preserves editin
   await note.fill("未标注台词的备注");
   await note.press("Enter");
   const data = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
   expect(data.collections[0].notes["context-1"]).toBe("未标注台词的备注");
   await page
@@ -610,7 +610,7 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
   await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!);
+    const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!);
     data.collections.push({
       id: "raw-only",
       name: "未标注测试",
@@ -620,7 +620,7 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
       emotions: {},
       display: { ja: true, zh: true, note: true },
     });
-    localStorage.setItem("whosayswhat.reader.v1", JSON.stringify(data));
+    localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
   await page.getByRole("button", { name: "原作台词 ▾", exact: true }).click();
@@ -724,7 +724,7 @@ for (const id of ["jp-1", "context-1"]) {
     expect(
       await page.evaluate(
         (uuid) =>
-          JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!)
+          JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!)
             .collections[0].notes[uuid],
         id,
       ),
@@ -739,7 +739,7 @@ test("selection edit stays in the current user collection and targets its first 
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
   await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!);
+    const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!);
     data.collections.push({
       id: "editing-link",
       name: "编辑定位测试",
@@ -749,7 +749,7 @@ test("selection edit stays in the current user collection and targets its first 
       emotions: {},
       display: { ja: true, zh: true, note: true },
     });
-    localStorage.setItem("whosayswhat.reader.v1", JSON.stringify(data));
+    localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
   await page.getByRole("button", { name: "原作台词 ▾", exact: true }).click();

@@ -311,7 +311,7 @@ no longer exists.
 
 So removing a line from its collection deletes it: drop the ID from `lines`,
 the `CustomLine` from `userLines`, and the line's entries in that collection's
-`notes` and `avatars.lines`. This covers 「移出」, 「移出台下」, × in the
+`notes` and `avatars.lines`. This covers 「移除」, 「从台下移除」, × in the
 character card, an empty line removed automatically, and deleting a collection
 or a pool. 「撤销」 keeps the removed records in memory until the toast closes
 and puts them back.
@@ -349,7 +349,7 @@ the character card.
   `origin` and `copiedFrom`. Leave notes and model settings behind: the card
   shows neither. A line with no speaker has no pool to go to.
 - **Already in the list** means the speaker's pool holds a line whose
-  `copiedFrom` is the selected line's ID. 「移出台下」 appears when every
+  `copiedFrom` is the selected line's ID. 「从台下移除」 appears when every
   selected line is already in the list of every speaker. It deletes those copies.
 - **Lines written in the card** get `kind: "dialogue"`, `speakerIds: [the character]`
   and `source: "custom"` (「原创」). × in the card deletes the line.

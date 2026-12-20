@@ -12,7 +12,7 @@ async function open(page: Page) {
 }
 async function state(page: Page) {
   return page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1") ?? "null"),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2") ?? "null"),
   );
 }
 async function createFromSelection(page: Page, name: string) {

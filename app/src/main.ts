@@ -43,6 +43,7 @@ import {
   memberIds,
 } from "./reading";
 import { hasOverlay } from "./overlay";
+import { addToCast, castIds, inCast, setMain, toggleOther } from "./cast";
 import type {
   Collection,
   Display,
@@ -107,7 +108,7 @@ class ReaderApp {
       notify(saved.warning);
     }
     this.episode =
-      this.archive.character(this.data.settings.main)?.episodes[0] ??
+      this.archive.character(this.data.settings.main ?? undefined)?.episodes[0] ??
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
@@ -221,7 +222,8 @@ class ReaderApp {
     return this.archive.character(line.speakers[0])?.color ?? "#686966";
   }
   isMain(line: Line) {
-    return line.speakers.includes(this.data.settings.main);
+    const main = this.data.settings.main;
+    return !!main && line.speakers.includes(main);
   }
   displayLines(collection = this.collection()) {
     if (collection.type !== "orig")
@@ -242,9 +244,7 @@ class ReaderApp {
   hasSelectedSpeaker(line: Line) {
     return line.speakers.some(
       (id) =>
-        this.archive.character(id) &&
-        (id === this.data.settings.main ||
-          !this.data.settings.hidden.includes(id)),
+        this.archive.character(id) && inCast(this.data.settings, id),
     );
   }
   focused(line: Line) {
@@ -660,10 +660,8 @@ class ReaderApp {
       "角色选择",
     );
     people.dataset.uiKey = "people";
-    const active = this.archive.characters.filter(
-      (c) =>
-        c.id === this.data.settings.main ||
-        !this.data.settings.hidden.includes(c.id),
+    const active = this.archive.characters.filter((c) =>
+      inCast(this.data.settings, c.id),
     );
     active.sort(
       (a, b) =>
@@ -732,10 +730,7 @@ class ReaderApp {
       const pick = button(
         c.name,
         () => {
-          this.data.settings.main = c.id;
-          this.data.settings.hidden = this.data.settings.hidden.filter(
-            (id) => id !== c.id,
-          );
+          setMain(this.data.settings, c.id);
           update("main", c.id);
         },
         "person",
@@ -762,10 +757,7 @@ class ReaderApp {
       const pick = button(
         c.name,
         () => {
-          const hidden = this.data.settings.hidden;
-          this.data.settings.hidden = hidden.includes(c.id)
-            ? hidden.filter((id) => id !== c.id)
-            : [...hidden, c.id];
+          toggleOther(this.data.settings, c.id);
           update("others", c.id);
         },
         "person",
@@ -774,7 +766,7 @@ class ReaderApp {
       pick.style.setProperty("--character", c.color);
       pick.setAttribute(
         "aria-pressed",
-        String(!this.data.settings.hidden.includes(c.id)),
+        String(inCast(this.data.settings, c.id)),
       );
       others.append(pick);
     }
@@ -813,10 +805,8 @@ class ReaderApp {
     if (collection.type === "orig") {
       const episodeBar = element("div", "episode-bar");
       episodeBar.setAttribute("aria-label", "按集数浏览");
-      const activeCharacters = this.archive.characters.filter(
-        (c) =>
-          c.id === this.data.settings.main ||
-          !this.data.settings.hidden.includes(c.id),
+      const activeCharacters = this.archive.characters.filter((c) =>
+        inCast(this.data.settings, c.id),
       );
       const maximum = Math.max(
         1,
@@ -1045,7 +1035,7 @@ class ReaderApp {
   renderText() {
     const section = element(
       "main",
-      `reading-content ${this.archive.characters.filter((c) => !this.data.settings.hidden.includes(c.id)).length <= 1 ? "single-speaker" : ""}`,
+      `reading-content ${castIds(this.data.settings).length <= 1 ? "single-speaker" : ""}`,
     );
     if (this.collection().type === "orig") {
       const info = this.archive.episodes.find(
@@ -1077,7 +1067,7 @@ class ReaderApp {
             e.episode > this.episode &&
             this.archive.characters.some(
               (c) =>
-                !this.data.settings.hidden.includes(c.id) &&
+                inCast(this.data.settings, c.id) &&
                 c.episodes.includes(e.episode),
             ),
         );
@@ -1762,7 +1752,7 @@ class ReaderApp {
     top.append(controls);
     stage.append(top);
     const middle = element("div", "stage-middle");
-    const main = this.data.settings.main;
+    const main = this.data.settings.main ?? "unknown";
     const previousOther = this.shown
       .slice(0, this.current + 1)
       .reverse()
@@ -2526,7 +2516,7 @@ class ReaderApp {
     if (collection.type === "orig") return;
     const line = {
       id: newId("U"),
-      speaker: collection.character ?? this.data.settings.main,
+      speaker: collection.character ?? this.data.settings.main ?? "",
       ja: "",
       zh: "",
       source: "original" as Source,
@@ -2748,7 +2738,7 @@ class ReaderApp {
     ]);
     const original = this.data.collections.find((c) => c.type === "orig")!;
     return {
-      version: 1,
+      version: 2,
       collections:
         collection.type === "orig"
           ? [collection]
@@ -2999,7 +2989,7 @@ class ReaderApp {
     );
     const selected = button(
       `只搜 ${this.archive.characters
-        .filter((c) => !this.data.settings.hidden.includes(c.id))
+        .filter((c) => inCast(this.data.settings, c.id))
         .map((c) => c.name)
         .join("、")}`,
       () => {
@@ -3041,7 +3031,7 @@ class ReaderApp {
         ? this.archive.episodes.filter((ep) =>
             this.archive.characters.some(
               (c) =>
-                !this.data.settings.hidden.includes(c.id) &&
+                inCast(this.data.settings, c.id) &&
                 c.episodes.includes(ep.episode),
             ),
           )
@@ -3070,9 +3060,7 @@ class ReaderApp {
                 this.revealed.add(line.id);
                 this.selected.clear();
                 for (const speaker of line.speakers)
-                  this.data.settings.hidden = this.data.settings.hidden.filter(
-                    (id) => id !== speaker,
-                  );
+                  addToCast(this.data.settings, speaker);
                 this.persist();
                 closeOverlay();
                 void this.refresh(line.id);
@@ -3118,8 +3106,8 @@ class ReaderApp {
               (line) =>
                 line.kind !== "annotation" &&
                 (!selectedOnly ||
-                  line.speakers.some(
-                    (id) => !this.data.settings.hidden.includes(id),
+                  line.speakers.some((id) =>
+                    inCast(this.data.settings, id),
                   )) &&
                 (plainJapanese(line.ja).toLocaleLowerCase().includes(query) ||
                   line.zh.toLocaleLowerCase().includes(query)),

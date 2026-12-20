@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const read = (page: import("@playwright/test").Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
 
 test("discard legacy raw pools, retain canonical contents and hide pools only from the editor list", async ({
@@ -40,7 +40,7 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
   });
   await page.evaluate(
     (data) =>
-      localStorage.setItem("whosayswhat.reader.v1", JSON.stringify(data)),
+      localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data)),
     saved,
   );
   await page.reload();

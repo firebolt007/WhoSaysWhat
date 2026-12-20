@@ -134,6 +134,9 @@ for behaviour.
 **Text mode.** Keep the navigation grey-violet. Use a warm-to-cool wash
 behind the title, cast, search, Aa and mode switch. A fine divider separates
 these controls from the episode distribution or collection progress.
+Stack the selected characters’ colours from the baseline up, in proportion
+to their line counts. A fine marker behind the bar and a diamond below it
+identify the current episode.
 Keep the background close to white. A faint silhouette of the garden sits
 at the outer edges of the page, away from the words.
 
@@ -144,8 +147,10 @@ at the outer edges of the page, away from the words.
 - Centre script annotations on neutral grey. Private notes use warm brown
   ink below a dashed divider. Use a dashed outline for collapsed context.
 - Reveal handles and sources on demand. When editing, extend the speaker’s
-  colour around the text. Place the square type switch and round speaker
-  chips below. Keep the selection bar at the bottom.
+  colour around the text. Place the square type switch and small coloured
+  speaker circles below. Show one initial per circle and outline the selected
+  one. The source menu opens beside its trigger and marks the current source
+  with a check. Place 「移除」 last. Keep the selection bar at the bottom.
 - On phones, keep the left and right alignment in a single column. Place
   the mode switch beside the title. Wrap the line toolbar beneath its line
   and open the model picker in a bottom sheet.
@@ -161,3 +166,11 @@ Keep the words left-aligned on warm paper. During an annotation, clear
 the box and darken it to match the stage, keeping the advance control.
 The annotation stays centred until the next click. It then fades together
 with its neutral background as it moves into history.
+
+
+**Portrait controls.** Place two open arcs above the speaker. Leave the
+portrait visible and preview changes directly on it. Start with the inner
+arc of model thumbnails, 「沿用」 and model management. Exploring a model
+reveals the outer arc of available expressions and motions. Use solid
+outlines for expressions and dashed outlines for motions. In a short
+window, turn the arcs towards the middle to keep the face clear.

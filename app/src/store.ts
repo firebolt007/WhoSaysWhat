@@ -1,6 +1,7 @@
 import type { Character, Collection, Emotion, ReaderData } from "./types";
+import { normalizeCast } from "./cast";
 
-const KEY = "whosayswhat.reader.v1";
+const KEY = "whosayswhat.reader.v2";
 export const defaultDisplay = () => ({ ja: true, zh: true, note: true });
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 export function newCollection(name: string): Collection {
@@ -15,10 +16,12 @@ export function newCollection(name: string): Collection {
   };
 }
 export function initialData(characters: Character[]): ReaderData {
+  // Until the home page exists, the cast starts with everyone, led by the
+  // character with the most lines. The home page sets 桂 + 高杉 (step 3).
   const main =
-    [...characters].sort((a, b) => b.lineCount - a.lineCount)[0]?.id ?? "";
+    [...characters].sort((a, b) => b.lineCount - a.lineCount)[0]?.id ?? null;
   return {
-    version: 1,
+    version: 2,
     collections: [
       {
         id: "orig",
@@ -40,7 +43,12 @@ export function initialData(characters: Character[]): ReaderData {
       })),
     ],
     customLines: [],
-    settings: { main, hidden: [] },
+    settings: {
+      main,
+      others: characters.map((c) => c.id).filter((id) => id !== main),
+      collectionId: "orig",
+      castDismissed: [],
+    },
     locations: {},
   };
 }
@@ -58,13 +66,15 @@ function safeRecord(value: unknown): value is Record<string, unknown> {
 export function validateData(value: unknown): ReaderData {
   if (
     !safeRecord(value) ||
-    value.version !== 1 ||
+    value.version !== 2 ||
     !Array.isArray(value.collections) ||
     !Array.isArray(value.customLines) ||
     !safeRecord(value.settings) ||
-    typeof value.settings.main !== "string" ||
-    !Array.isArray(value.settings.hidden) ||
-    !value.settings.hidden.every((v) => typeof v === "string")
+    (value.settings.main !== null && typeof value.settings.main !== "string") ||
+    typeof value.settings.collectionId !== "string" ||
+    ![value.settings.others, value.settings.castDismissed].every(
+      (ids) => Array.isArray(ids) && ids.every((v) => typeof v === "string"),
+    )
   )
     throw new Error("不是有效的台词集备份");
   const ids = new Set<string>();
@@ -165,8 +175,9 @@ export function loadData(characters: Character[]): {
       if (!data.collections.some((c) => c.id === pool.id))
         data.collections.push(pool);
     }
-    if (!characters.some((c) => c.id === data.settings.main))
-      data.settings.main = defaults.settings.main;
+    normalizeCast(data.settings, canonicalIds);
+    if (!data.collections.some((c) => c.id === data.settings.collectionId))
+      data.settings.collectionId = "orig";
     return { data };
   } catch {
     return {

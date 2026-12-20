@@ -67,7 +67,7 @@ async function open(page: Page) {
 }
 const readerPreferences = (page: Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!).collections.map(
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!).collections.map(
       (item: { avatars?: unknown }) => item.avatars ?? null,
     ),
   );

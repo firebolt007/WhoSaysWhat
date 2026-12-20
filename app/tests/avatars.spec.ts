@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const saved = (page: Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
 async function open(page: Page) {
   await page.goto("/");

@@ -127,12 +127,18 @@ export interface Collection {
   display: Display;
   avatars?: CollectionAvatars;
 }
+export interface CastSettings {
+  main: string | null; // 主视角, chosen by hand; null when the cast is empty
+  others: string[]; // 对话角色 chosen by hand, in strip order
+  collectionId: string; // the collection selected on the home page
+  castDismissed: string[]; // added members removed until the collection changes
+}
 export interface ReaderData {
-  version: 1;
+  version: 2;
   avatarMigration?: 1;
   collections: Collection[];
   customLines: CustomLine[];
-  settings: { main: string; hidden: string[] };
+  settings: CastSettings;
   // Fetch hints, never copies of original subtitles. Included in backups/shares.
   locations: Record<string, number>;
 }
