@@ -1,8 +1,7 @@
 # Frontend design v2
 
-**Status: draft.** This document specifies the v2 website for whoever builds it. The
-reader page is designed below. The landing page and a second page are still to be
-designed (§5).
+**Status: draft.** This document covers the reader page and its connection to
+the [character page](CHARACTER_PAGE_V2.md). See §5 for open design questions.
 
 UI labels are given in 「」 exactly as they appear on the site.
 
@@ -16,22 +15,26 @@ UI labels are given in 「」 exactly as they appear on the site.
 | `doc/READER_DATA_V2.md` | Data: characters, models, lines, collections |
 | `doc/FRONTEND_UI_MAP.md`, `doc/AVATARS.md`, `doc/FLOATING.md` | The current site's UI, avatars and floating window in more detail |
 
-**Visual style:** unchanged.
-- Paper `#f2f1ec`, ink `#202322`, red accent `#d94932`.
-- Each character's own colour for avatars, name plates and line bars.
-- Noto Sans JP for text, DM Mono for small captions.
+See [Art direction v2](ART_DIRECTION_V2.md#reader) for the reader palette,
+character colours and typography.
 
 ## 1. Site structure
 
 | Page | Status |
 | --- | --- |
-| Landing page: choose or create a character | To be designed (§5) |
-| Second page | To be designed (§5) |
+| **Character page** (home): manage characters, choose the cast and choose or create a collection | [Character page design](CHARACTER_PAGE_V2.md) |
 | **Reader page:** read, edit and stage a collection | §3 |
 
 The separate collection editor page (「我的台词集」) is merged into the reader page.
 
-**Top nav:** the brand 「銀魂台詞」 and the caption `WHO SAYS WHAT / 銀魂`. The brand leads to the landing page. The nav links 「阅读」 and 「我的台词集 N」 are removed.
+**From home to the reader.** Pressing 「开始！」 opens the selected collection
+in text mode, even if the previous visit ended in stage mode. Home has no
+separate 「阅读页 →」 link.
+
+**Reader navigation.** Keep 「銀魂台詞」, the caption `WHO SAYS WHAT / 銀魂` and
+the back link 「← 角色后台」. Both the brand and the back link return home with
+the current cast and collection preserved. Remove the old 「阅读」 and
+「我的台词集 N」 navigation links.
 
 ## 2. Global rules
 
@@ -61,17 +64,17 @@ These are unchanged from the current site (`overlay.ts`, `main.ts`) unless marke
 
 ### 3.1 Layout (*new*)
 
-The page itself never scrolls. Only the content area scrolls. Everything above it stays on
-screen, so the 「文字 / 逐句」 mode switch is always reachable.
+Keep the 「文字 / 逐句」 switch visible in both modes. Text mode uses the
+fixed header below and scrolls the content area. Stage mode replaces the
+header with one compact row and a thin progress bar (§3.6).
 
 ```
-┌ Top nav ─────────────────────────────────────────────────────────┐  fixed
-├ 我的台词集 · 保存在这个浏览器里                      导入 · 导出全部 ┤  fixed
-├ [Title] ▾ ＋                 [people ▾] 🔍 Aa │ [文字 | 逐句]       ┤  fixed
+┌ 銀魂台詞   ← 角色后台 ──────────────────────────────────────────┐  fixed
+├ [Title]                      [people ▾] 🔍 Aa │ [文字 | 逐句]       ┤  fixed
 ├ N 句 · description    按原作排序  分享  ⋯                          ┤  fixed
 ├ Progress bar (§3.4)                                              ┤  fixed
 ├──────────────────────────────────────────────────────────────────┤
-│ Content area: text mode (§3.5) or stage mode (§3.6)              │  scrolls
+│ Text content (§3.5)                                              │  scrolls
 │                      [selection bar, pinned to its bottom]       │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -79,51 +82,49 @@ screen, so the 「文字 / 逐句」 mode switch is always reachable.
 At narrow widths the header rows wrap, and text mode becomes a single column. Lines keep
 their left or right alignment.
 
-### 3.2 Collection header
+### 3.2 Collection header in text mode
 
 This merges the reader header with the editor's title area (`renderReader()`,
 `renderEditor()`).
 
-**Backup row:** taken from the editor.
-- Left, small grey text: 「我的台词集 · 保存在这个浏览器里」.
-- Right, plain text buttons: 「导入」 and 「导出全部」.
-  - 「导入」 opens the file picker and then the confirmation 「导入 N 个台词集。原作备注将合并，同名用户台词集以副本导入。」
-  - 「导出全部」 downloads `whosayswhat-backup.json`.
+The [home page](CHARACTER_PAGE_V2.md#import-and-backup) handles 「导入」 and
+「导出全部」. The reader header starts with the title row directly below navigation.
 
 **Title row:**
-- **The title.** For the user's own collections it is an in-place text field: Enter confirms, and an empty name becomes 「未命名台词集」. The original and off-stage collections show a plain title.
-- **「▾」 (「切换台词集」)** opens the collection menu, in groups:
-  - 原作;
-  - 台下台词: only non-empty ones, as in the current reader;
-  - 我的台词集.
-
-  Each item shows its line count; the last item is 「＋ 新建台词集」. Choosing a collection does three things:
-  - clears the selection;
-  - ends editing;
-  - shows the collection from its start.
-- **「＋」 (「新建台词集」)** creates 「未命名台词集」, switches to it, and selects the title text for typing.
+- **The title.** For the user's own collections it is an in-place text field: Enter confirms, and an empty name becomes 「未命名台词集」. The original collection shows a plain title.
+- To browse collections or create an empty one, return to 「角色后台」.
+  The reader title has no dropdown or adjacent ＋ button. The selection bar's
+  「＋台词集」 action (§3.5) can create a collection from the selected lines.
+- The reader opens only the original and personal collections. Manage 「台下台词」
+  (off-stage lines) in the [character card](CHARACTER_PAGE_V2.md#off-stage-lines-and-appearances).
+  In text and stage modes, 「台下」 and 「移出台下」 update the speaker's list
+  in place. These actions keep the current collection open and omit 「去编辑」.
 
 **Subtitle row:** 「N 句 · description」, as on the current editor.
 
 | Collection | Description |
 | --- | --- |
 | Original | 「原作台词：可修改备注、模型与状态 · 当前第 N 集」 |
-| Off-stage | 「台下台词：为浮窗的 Q 版人物准备的台词」 |
 | User's own | 「拖动排序，点文字直接编辑」 |
 
 Plain text buttons follow the description:
-- **「按原作排序」** (not for the original collection): re-sorts by time, keeping each self-written line after the original line before it. It can be undone.
+- **「按原作排序」** (not for the original collection): sorts copies with an original source by episode and time. Keep lines without a timestamp after the preceding sourced line. It can be undone.
 - **「分享」:** the share-link panel.
 - **「⋯」:** a menu with 「导出这个台词集」, and 「删除台词集」 for the user's own collections only.
 
-### 3.3 Toolbar
+**Sharing and privacy.** Both 「分享」 and 「导出这个台词集」 include dialogue
+and script annotations (「注记」) and omit private notes (「备注」) by default.
+The Aa display setting has no effect on sharing. The full backup on the
+character page (「导出全部」) preserves all notes.
+
+### 3.3 Text mode toolbar
 
 Unchanged from the current reader.
 
 - **People:** overlapping avatars of the main and ticked characters, plus 「▾」. They open the people panel:
   - **「主视角」 · 「显示在左边」:** pick one. Picking a character that was unticked ticks it again.
   - **「对话角色」 · 「展开显示，可多选；其他对话折叠保留」:** tick or untick each other character.
-  - The panel edits the same cast as the character page's 今天上场 strip: `settings.main` and `settings.others` in `READER_DATA_V2.md`.
+  - The panel edits the same cast as the character page's 今天上场 strip ([the cast](READER_DATA_V2.md#everything-saved-in-localstorage)). Members added by the collection start ticked. Unticking one removes them until the collection changes. Making one 主视角 makes them a manual member.
 - **Search** (modal 「搜索台词」):
   - placeholder 「输入日文或中文，例如：銀髪、切腹、危险」;
   - scope 「所有角色」 or the selected characters;
@@ -138,16 +139,20 @@ Unchanged from the current reader.
 
 ### 3.4 Progress bar
 
-Unchanged (`renderProgress()`).
+Keep the text-mode behaviour of `renderProgress()`. Stage progress follows playback steps (§3.6).
 
-- **Original collection:** the episode bar.
+- **Original collection in text mode:** the episode bar.
   - Bar height is the ticked characters' line count, with the caption 「柱高 = 所选角色的已标注台词量」.
   - Then 「上一集」, the episode dropdown 「第 N 集 · S01E17」, and 「下一集」.
-- **Other collections:** the line bar, one cell per dialogue line in the speaker's colour.
-  - In text mode the visible lines are bright, with the caption 「正在看第 a–b 条对话 / 共 N 条对话」.
-  - In stage mode the current line is bright, with the caption 「第 x / N 条对话」.
-- **Original collection in stage mode:** a thin line bar is added under the episode bar.
-- **Clicking a cell** goes to that line.
+- **Personal collections in text mode:** one cell per dialogue line in the
+  speaker's colour. Visible lines are bright. The caption reads
+  「正在看第 a–b 条对话 / 共 N 条对话」.
+- **Stage mode:** one cell per playback step, including a neutral cell for
+  each annotation that stays outside folds (§3.5). Highlight the current step
+  and show 「第 x / N 条」.
+  In the original collection, keep the episode selector in the compact row.
+  Show the full episode distribution only in text mode.
+- **Clicking a cell** goes to the corresponding line or annotation.
 
 ### 3.5 Text mode
 
@@ -164,7 +169,7 @@ Unchanged (`renderProgress()`).
 - **Name row:**
   - name;
   - 「推测」 or 「自写」 tag;
-  - source info, shown on hover: 「第 N 集 · scene · time」 for original lines, the source label for self-written ones.
+  - source info, shown on hover: 「第 N 集 · scene · time」 for original lines, the same episode and time for editable copies from the original, and the source label for other self-written lines.
 - **Bubble:**
   - Japanese with ruby, Chinese and note, according to Aa;
   - shared translations are shown once, labelled 「以上台词共享本组翻译」;
@@ -172,7 +177,11 @@ Unchanged (`renderProgress()`).
 - **Folding** applies to every collection:
   - The main character's and ticked characters' lines are shown.
   - Other dialogue and unassigned dialogue fold into 「其他对话 · N 句 · M 条注记」, with the hint 「悬停预览 · 点击展开」. Hovering previews it; clicking expands it in place (「点击收起」 folds it again).
-  - An annotation is shown on its own only between two shown dialogue lines. Otherwise it joins the fold, and a fold of annotations alone reads 「字幕注记 · N 条」.
+  - For consecutive annotations, check the nearest dialogue on each side.
+    Keep the annotations visible when both lines have a selected speaker and
+    the lines and annotations belong to the same episode and section. These
+    annotations stay outside the fold. Otherwise they join the surrounding
+    fold. A fold containing only annotations reads 「字幕注记 · N 条」.
 - **Annotations:** a centred grey box with no avatar, speaker, note or model.
 - **Dragging an avatar** out of its area opens the floating window (`doc/FLOATING.md`).
 
@@ -182,16 +191,18 @@ Unchanged (`renderProgress()`).
 | --- | --- |
 | Clicking a bubble selects the line | Clicking a line starts editing it (see *Editing*). Selection moves to the handle, modifier-click and Esc (see *Selecting lines*). |
 | Clicking an avatar enters stage mode at that line | Clicking an avatar opens the model picker for that line. To stage from a line, select it or edit it, then switch modes (§3.6). |
-| The model button 「选择模型状态」 appears in the name row on hover | Removed. The avatar is the model control, with a caption under it. |
+| The model button 「选择模型状态」 appears in the name row on hover | Removed. The avatar opens the picker, which is the only place that shows model details. |
 | The editor is a separate page, with form-style rows | Editing happens in place in text mode, in the reading layout. |
 | Lines that are being edited, or that text mode returns to from stage mode, can be folded away | These two lines are never folded, even if their speaker is unticked. |
 
 #### Editing
 
 - **What can be edited:**
-  - in the user's own and off-stage collections, the text of self-written lines and annotations;
+  - in the user's own collections, the text of self-written lines and annotations;
   - in every collection, the note of every line.
-- **Original text and speakers can never be edited.**
+- **The original collection keeps its text and speakers read-only.** Adding
+  its dialogue to a personal collection creates editable 「自写」 lines. The
+  copy has the full self-written dialogue toolbar, including speaker changes.
 - **Editing is in place.**
   - Text keeps its reading look, with no input borders. Clicking puts the caret there.
   - The line being edited gets a frame in the speaker's colour, with a toolbar and a round ＋ under it.
@@ -238,8 +249,11 @@ The toolbar sits under the line being edited.
 - **「台词 | 注记」** is a square segmented switch for the line type, visually distinct from the speakers.
   - 「注记」 turns the line into an annotation straight away: it moves to the centre and loses its speaker.
   - 「台词」 gives it a speaker again, by the default rule above.
-- **Speakers** are round chips with each character's coloured initial: every character in the catalog, plus a dashed 「?」 for 未标注. Choosing one immediately moves the line to that side and colour.
-- **「来源 ▾」:** 原创, 漫画, 同人 or 其他, as in the current editor.
+- **Speakers** are round chips with each character's coloured initial. Choosing one immediately moves the line to that side and colour.
+  - **Who:** built-ins that are not hidden, plus user characters. Groups never get a chip.
+  - **Order:** the cast first, in the order of the 今天上场 strip (主视角 first), then everyone else, then a dashed 「?」 for 未标注.
+  - **Many characters:** when the chips do not fit on one row, show the cast and the line's current speakers, then a 「…」 chip that opens the full list.
+- **「来源 ▾」:** keep 原创, 漫画, 同人 and 其他. Copies from the anime start with 「动画原作」.
 - **「移出」** removes the line from this collection. It can be undone.
 
 **Other cases:**
@@ -247,34 +261,45 @@ The toolbar sits under the line being edited.
 | Line | Toolbar |
 | --- | --- |
 | Self-written annotation | 「台词 | 注记」 and 「移出」 |
-| Original line in the user's own collection | The hint 「原作台词：原文和人物不能改」 and 「移出」 |
 | Original collection | The hint only |
 
 #### Notes
 
 - The note sits under the text, after a dashed divider, in the note colour.
 - It is shown when Aa 「备注」 is on and the line has a note, or while the line is being edited.
-- **Inherited notes:** an original line with no note of its own here shows the original collection's note in grey italics, with the tooltip 「继承自原作的备注，修改后只影响这个台词集」. Editing it makes it this collection's own note.
+- **Copied notes:** each new copy gets its own snapshot of the note at the time of copying.
 
 #### Avatar and model
 
 Clicking the avatar opens the current model picker (`avatar-ui/picker.ts`) for that line:
 - sections 「模型」, 「状态 / 表情」 and 「动作」;
 - hovering previews, clicking saves; the hint reads 「悬停预览，点击保存；默认恢复模型设置。」;
-- 「沿用」, which restores inheritance;
+- 「沿用」, which restores inheritance. It is marked as selected when the line has
+  no model of its own, and names the model it carries on, for example
+  「沿用 · 立绘0」. When the line has its own model, that model's tile is
+  marked instead. Either way, it is the only place that shows where the
+  line's model comes from;
 - 「上传模型」;
-- 「应用到本集」, plus 「应用到整部原作」 or 「应用到整个台词集」;
+- 「应用到本集」, plus 「应用到整部原作」 for the original collection;
 - 「删除此模型」.
 
-Under the avatar, a caption shows the result as model · source. The source is one of
-「本句设置」, 「沿用上一句」, 「台词集默认」 or 「网站默认」. A character with no other model
-shows its chibi (Q 版), sourced 「网站默认」.
+**Model inheritance.** In a new collection, each character starts with the
+default chosen on their character card. Selecting a model on a line changes
+that character's appearance from that line onward, up to their next explicit
+model choice. Other speakers and annotations do not interrupt inheritance.
+「沿用」 clears the line's override and restores inheritance.
 
-How a line's model is chosen is defined in `doc/READER_DATA_V2.md`.
+**No model caption in text mode.** The avatar shows no model name, source or
+tooltip, on hover or otherwise. Avatar hover only changes the cursor to show it
+can be clicked. Keep the line height and text position unchanged. See the
+[model resolution rules](READER_DATA_V2.md#relationships) for how a line's
+model is chosen.
 
 #### Selecting lines
 
-Only dialogue lines can be selected.
+Only dialogue lines can be selected. All selection methods skip 「注记」 (annotations),
+so 「＋台词集」 never includes them. Users can still write and edit annotations
+in their own collections.
 
 **Starting a selection:**
 - **The ⋮⋮ handle:** hovering a line shows ⋮⋮ and ＋ in its outer margin. Clicking ⋮⋮ selects the line.
@@ -282,8 +307,8 @@ Only dialogue lines can be selected.
 - **Esc** while editing a line.
 
 **While anything is selected, the page is in selection mode:**
-- Clicking a line adds or removes it.
-- Shift-click selects every shown line between the last one clicked and this one.
+- Clicking a dialogue line adds or removes it.
+- Shift-click selects every visible dialogue line between the last one clicked and this one.
 - Nothing can be edited.
 - Drag-selecting text inside a bubble still selects text for copying, never lines.
 
@@ -301,15 +326,25 @@ three things: 「在台词集中编辑」 is removed, 「移出」 and 「完成
 | Button | Action |
 | --- | --- |
 | ✕ (「取消选择」), 「完成」 | Clear the selection |
-| 全选 | Selects every line currently shown |
-| 台下 / 移出台下 | Toggles the lines in their speakers' off-stage collections, as now |
-| ＋台词集 | Opens the card 「把 N 句加入到」 with the collections and a way to create a new one, as now. The toast 「已把 N 句加入「…」」 offers 「撤销」 and 「去编辑」. |
-| 移出 | *New.* Removes the lines from this collection, with 「撤销」. Only in the user's own and off-stage collections. |
+| 全选 | Selects every visible dialogue line |
+| 台下 / 移出台下 | Adds a copy of the selected lines to each speaker's off-stage list, or removes those copies, without leaving the reader. 「移出台下」 shows when every selected line is already there ([off-stage lists](READER_DATA_V2.md#off-stage-lists-台下台词)). |
+| ＋台词集 | Opens 「把 N 句加入到」. Choose an existing personal collection or 「＋ 新建台词集并加入」 to create one containing the selected lines. |
+| 移出 | *New.* Removes the lines from this collection, with 「撤销」. Only in the user's own collections. |
 | 复制 | Copies the lines, as now |
+
+**Adding dialogue to a personal collection.** In both text and stage modes,
+「＋台词集」 deep-copies both original and self-written dialogue into new
+「自写」 lines. This applies to existing destinations and 「＋ 新建台词集并加入」.
+Edits in the destination leave the source and other copies unchanged. The
+same applies in reverse. See [copying dialogue](READER_DATA_V2.md#copying-dialogue-into-personal-collections).
+
+After adding lines, keep the current collection and reading position. The toast
+「已把 N 句加入「…」」 offers 「撤销」 and 「去编辑」. Only 「去编辑」 opens the
+destination collection.
 
 #### Reordering
 
-In the user's own and off-stage collections, drag a line by its ⋮⋮ handle. A line shows
+In the user's own collections, drag a line by its ⋮⋮ handle. A line shows
 where it will drop. The original collection cannot be reordered.
 
 On touch screens:
@@ -319,31 +354,71 @@ On touch screens:
 
 ### 3.6 Stage mode (逐句模式)
 
-Stage mode works as on the current site (`renderStage()`, `stageSlot()`,
-`renderStageEnd()`, `avatar-ui/radial.ts`, `avatar-ui/stage.ts`). It is restated here in
-full because the builder must keep it exactly.
+Keep the current stage behaviour except for the changes described below.
+See `renderStage()`, `stageSlot()`, `renderStageEnd()`, `avatar-ui/radial.ts`
+and `avatar-ui/stage.ts` for the current implementation.
 
 #### Content
 
-Stage mode plays **every dialogue line of the collection**, including lines of unticked
-characters and unassigned lines. Folding does not apply.
+Both the original and personal collections play in script order. Every dialogue
+unit remains a playback step, including unassigned and unselected dialogue.
+
+**Only annotations that stay outside folds under §3.5 get their own steps.**
+For each run of annotations, check the nearest dialogue on either side. Both
+must have a selected speaker and share the annotation's episode and section.
+Each qualifying annotation appears in the centre and waits for its own click.
+
+Use the current cast and the default folding rule. Expanding a fold manually
+in text mode leaves the stage timeline unchanged. Foldable annotations remain
+available in text mode and take no place in stage history, progress or
+「上一句」 navigation. The following layout refers to qualifying annotations.
 
 #### Layout
 
-From top to bottom:
+Give the portraits, timeline and dialogue box the available space. Keep the
+title read-only during playback. Return to text mode for renaming, sorting,
+sharing, export, deletion, cast selection, search and display settings.
+Preserve the current cast and display settings across mode changes.
 
-1. **Top row:** 「{section}　·　第 N 条对话」, then 「上一句」 (disabled on the first line) and 「记录」.
+```text
+← 角色后台    [Title or episode ▾]    [x / N]    上一句    记录    [文字 | 逐句]
+────────────────────────────── Progress ──────────────────────────────
+     Left slot                  Timeline                  Right slot
+
+                              Dialogue box
+```
+
+1. **Compact header.** Show the personal collection title or the original
+   episode selector, one step counter, navigation and playback controls as
+   shown above. Disable 「上一句」 on the first step. Keep the thin progress
+   bar (§3.4) directly below. Omit the description and editing hints.
 2. **Middle:** three parts.
    - **Left slot:** the main character, always.
-   - **History** in the middle: up to five earlier lines. The main character's lean left, others' lean right. Older lines are fainter, smaller and slightly blurred.
+   - **Centre column between the character slots.** Dialogue and annotations
+     share one timeline. Show up to five preceding steps in script order.
+     - **Dialogue history** shows the speaker's name and aligns left for the
+       main character or right for other speakers.
+     - **Annotations (「注记」)** appear centred in lightly shaded, neutral
+       rounded boxes without names or speaker colours. On an annotation step,
+       show the current annotation below the history. Keep the next dialogue
+       hidden until the reader clicks again.
+     - **Fading** follows position in the timeline. Each advance moves the
+       previous step into history exactly once. Older entries move up, become
+       fainter and smaller, and blur slightly. Fade each annotation together
+       with its background. Stepping back restores the earlier order and opacity.
    - **Right slot:** the other party. That is the most recent speaker other than the main character, up to this line, or else the next one. For an unassigned line, the right side shows only the text 「未标注对白」, with no portrait.
-3. **Context area:** a fixed-height area above the dialogue box. It holds the annotations that come before the current line.
-4. **Dialogue box:** a fixed height (about 190 px on desktop, 210 px on small screens).
-   - It has the speaker's colour, and the name plate on the speaker's side.
+3. **Dialogue box:** a fixed height (about 190 px on desktop, 210 px on small screens).
+   - Use the speaker's colour. Anchor the nameplate to the top edge of the
+     dialogue box, **upper left for the left speaker and upper right for the
+     right speaker**, with equal insets. Keep the dialogue text left-aligned.
    - 「台下」 / 「移出台下」 and 「＋台词集」 appear on hover, or on long press on touch.
    - Only the text scrolls.
-   - At the bottom sits a real button: 「点击对话框，继续下一句」, which becomes 「结束本集」 or 「结束台词集」 on the last line.
-   - Next to it, for a line with no catalog speaker: 「跳过未标注对白」. It jumps to the next line that has one, or ends playback.
+   - Keep the keyboard-accessible advance button at the bottom. On a dialogue step it reads
+     「点击对话框，继续下一句」. On an annotation step keep the same click
+     target with 「点击继续」 and clear the dialogue, nameplate and line actions.
+     On the final step of either kind, show 「结束本集」 or 「结束台词集」.
+   - Show 「跳过」 (Skip) beside the advance button only on a **dialogue** step
+     with no assigned speaker or with all speakers outside the selected cast.
 
 **Shared canvas:** one canvas draws both characters (Live2D, PNGTuber or image). Character
 slots may reach up into the header area and cover it visually. The header controls must
@@ -352,28 +427,46 @@ the mode switch, which §3.1 requires to stay reachable.
 
 #### Character slots
 
-- **The speaking side** shows:
-  - the portrait;
-  - a name capsule with 「发言中」 and a glow under the character;
-  - the model caption (model · source, as in §3.5).
-- **The non-speaking side is left empty.** Its name, caption and interaction area are hidden and its drawing stops. Its model stays loaded and its space is kept, so it returns instantly when that character speaks.
-- **Slots never move or grow when speaking.** Models are scaled to fit the slot and aligned to its bottom.
+Keep both portraits visible when the two characters take turns. Fit each
+model to its slot and align it to the bottom. Keep position and scale stable
+as the speaking side changes.
+
+- **Speaker.** Use full brightness, a glow and the 「发言中」 indicator.
+  Show model and source details only inside the portrait picker (§3.5).
+- **Listener.** Clearly darken the portrait. Partial transparency is optional.
+  Keep facial expressions and idle motions readable against the background.
+  Keep the name visible and remove the glow and speaking indicator. Transition
+  smoothly as turns change. The speaker should be obvious from the contrast
+  between the two portraits alone.
+- **Annotation.** Keep the current pair in place. Neither character has
+  speaking emphasis while the annotation is active.
+- **Exceptions.** Leave a slot empty if there is no character for it or its
+  character is in the floating window. For unassigned dialogue, keep the
+  main character in the listening state and show 「未标注对白」 on the right
+  without assigning the line to a portrait.
 
 #### Advancing
 
-Clicking the dialogue box advances. It does not advance:
-- when the click is on a button;
-- after scrolling or dragging inside the text;
-- while text is selected.
+Clicking the dialogue box or its advance control moves forward exactly one
+step. On an annotation step, clicking the centred annotation also advances.
+「上一句」 moves back one step, including onto an annotation. Other controls
+handle their own clicks. Suppress advancement after scrolling or dragging
+inside the text and while text is selected.
 
 The text scrolls back to the top on every new line.
+
+**Manual skip** (*changed*). Pressing 「跳过」 jumps once to the next dialogue line spoken by
+the main character or any selected dialogue character. For a shared line, one
+selected speaker is enough. If no such line remains, show the end screen for
+the current episode or personal collection. Skipping leaves the cast and
+playback order intact. Normal playback then resumes one step at a time.
 
 #### Changing the model, expression or motion
 
 These controls exist only on the speaking character.
 
 - **Opening:** hovering the speaking portrait for 380 ms with a mouse, or clicking it, opens the radial picker.
-- **Inner ring:** models, with 「沿用」, 「管理模型」 (⚙, opens the full picker of §3.5), and 「更多模型」 when there are many.
+- **Inner ring:** models, with 「沿用」 (marked the same way as in the picker of §3.5), 「管理模型」 (⚙, opens the full picker of §3.5), and 「更多模型」 when there are many.
 - **Outer rings:** expressions and motions of the model being explored, each with 「默认」 and 「更多表情」 or 「更多动作」.
 - Hovering previews; clicking saves.
 - Leaving both the character and the rings closes them and restores the saved look.
@@ -381,15 +474,18 @@ These controls exist only on the speaking character.
 #### Floating window
 
 Dragging a portrait out of its slot detaches that character into the floating window.
-While floating, the slot shows nothing for that character (`doc/FLOATING.md`).
+While floating, the slot shows nothing for that character ([floating window](FLOATING.md)).
+Only the reader supports drag-to-detach. On the [character page](CHARACTER_PAGE_V2.md#character-groups-easter-egg),
+dragging moves characters within the scene and can reveal a group.
 
 #### End of playback
 
-Advancing past the last line shows the end screen:
-- the title 「第 N 集结束」 (original) or 「台词集结束」;
-- closing annotations under 「片尾注记」;
-- 「上一句」 (back to the last line) and 「记录」;
-- in the original collection, 「下一集」, or 「已到最后一集」.
+Advancing past the final dialogue opens the end screen.
+
+- Show 「第 N 集结束」 (original) or 「台词集结束」.
+- Keep trailing annotations under 「片尾注记」 on the end screen, with no extra clicks.
+- 「上一句」 returns to the final dialogue. Keep 「记录」.
+- For the original, show 「下一集」 or 「已到最后一集」.
 
 A collection with no dialogue shows 「本段没有对白。」.
 
@@ -400,29 +496,83 @@ A collection with no dialogue shows 「本段没有对白。」.
 2. else the line being edited;
 3. else, as now, the first line visible in text mode.
 
-If the starting point is an annotation, playback starts at the next dialogue line.
+If the starting point is a non-foldable annotation, start there and wait
+for a click. For a foldable annotation, start at the next dialogue or show
+the end screen if no dialogue follows.
 Entering clears the selection and ends editing.
 
 **Leaving stage mode** (the mode switch or 「记录」) returns to text mode with the content
-area scrolled so the current line is in the middle. After the end screen, it returns to the
-last line. *Changed:*
+area centred on the current dialogue or annotation. From the end screen, return to the
+final step. *Changed:*
 - the line is not highlighted (the current site briefly flashes it);
-- it stays visible even if its speaker is unticked.
+- it stays visible even if the speaker is unticked.
 
 ### 3.7 States worth checking
 
 1. In the user's own collection, click a self-written line, type, press Enter and type again. A new line from the other party appears below, and stage mode plays it.
 2. Switch a line to 「注记」. It moves to the centre at once and loses its speaker. Switch it back: it gets a speaker on the right.
 3. Turn 「原文」 off. Lines show and edit only Chinese. Turning 「翻译」 off as well is refused with 「至少显示一种语言」.
-4. Click ⋮⋮ on a line, then Shift-click another. Every shown line between them is selected, and clicking text no longer edits. A click on empty space clears the selection.
+4. Click ⋮⋮ on a line, then Shift-click another. Only visible dialogue lines in the range are selected, and clicking text no longer edits. A click on empty space clears the selection.
 5. Select a line, switch to 逐句, advance three lines, switch back. The content area is centred on the third line after the selected one, with no highlight.
 6. Repeat with that line's speaker unticked. The line still shows when you return.
-7. While playing, an unassigned line shows 「未标注对白」 on the right and 「跳过未标注对白」 in the box. The non-speaking side is empty.
-8. While scrolling the text, the header and mode switch never leave the screen.
+7. In both collection types, select 桂 and 高杉. Play an unassigned line,
+   then a line by an unselected speaker, then a line by 高杉. The first line
+   shows 「未标注对白」 on the right. Normal advance visits all three lines.
+   「跳过」 on either of the first two lands on 高杉, where the button disappears.
+   Repeat with no selected speaker ahead and verify that skipping ends playback.
+8. Scroll in text mode and verify that the mode switch stays visible. Enter
+   stage mode. Only the compact header and progress bar remain above the
+   stage. Return to text mode and verify that the full toolbar reappears
+   with the same cast and display settings.
 9. The original collection allows notes and model changes, but no text editing, ＋, 移出 or dragging.
+10. Add a line with 「台下」 in text or stage mode. The current collection stays open.
+    Return home and open the speaker's card to find the line under 「台下台词」.
+11. Select three lines and choose 「＋台词集」 → 「＋ 新建台词集并加入」.
+    The reader stays in place. Choose 「去编辑」 to open the new collection
+    with those three lines.
+12. Give 桂 a default model A. In a new collection, let 桂 speak, then 高杉,
+    then 桂 again. Set B on 桂's first line. His next line inherits B and
+    高杉 is unaffected. Set C on the second 桂 line, then change the first
+    back to A. The second stays C until 「沿用」 restores A.
+13. Select 桂 and 高杉. In one section, read 桂's line, 「（远处传来烟花声）」,
+    then 高杉's reply. In stage mode, one click from 桂 shows only the centred
+    annotation as the active step. Wait and verify that 高杉's reply stays
+    hidden. Click again to reveal it. The annotation moves into history and
+    fades. 「上一句」 returns to the annotation.
+14. With 桂 on the left and 高杉 on the right, advance from 桂 through
+    an annotation to 高杉. Both portraits stay visible at the same size and
+    position. Speaking emphasis moves from 桂 to neither character, then to
+    高杉. The dialogue nameplate moves from upper left to upper right, with
+    no nameplate during the annotation. Step back to verify the reverse.
+    Hide both names, glow and speaking indicators for a visual check. The
+    active speaker should still be obvious in both directions, including
+    when one portrait has a much darker palette than the other.
+15. Place two annotations between 桂 and 高杉 in the same section. With
+    both selected, each annotation takes one click. Deselect 高杉 and manually
+    expand the fold in text mode. In stage mode, advance from 桂 directly to
+    高杉. Neither annotation adds a step. 「上一句」 returns to 桂.
+16. Add an original line from episode 17 to personal collection A. Edit its
+    text, translation and speaker. The source in 「原作台词」 stays read-only
+    and unchanged. Copy the edited line to B and change its note and expression.
+    Reload both collections. A retains its settings, B retains the edited
+    dialogue and its own settings, and both retain the episode and timestamp.
+17. Add a private note and a script annotation. With Aa 「备注」 on, verify
+    that the share link and single-collection file include the annotation
+    and contain no private note text. Repeat with 「备注」 off. Restore a
+    full backup and verify that both the annotation and note survive.
 
 ## 4. Decided against
 
+- **Autoplay is deferred for v2.** Dialogue and playable annotations wait
+  for the reader to advance. The stage has no 「自动」 button or timer.
+
+- **A separate star for saving a single line.** Select the line and use
+  「＋台词集」 in the existing selection bar.
+- **An extra filter for character interactions.** Keep the existing character
+  selection, episode distribution and search.
+- **A separate model default for personal collections and 「应用到整个台词集」.**
+  To use one model throughout, choose it on the character's first line and
+  leave later lines on 「沿用」.
 - **A writing box fixed at the bottom of the page.** Lines are added at the line.
 - **Selection checkboxes or circles next to every line.**
 - **Separate reading and editing modes.** Text mode does both.
@@ -430,8 +580,4 @@ last line. *Changed:*
 
 ## 5. Not yet designed
 
-- **Landing page:** choose a character, or create one. Built-in characters (高杉 and 桂 first) and user characters, as in `doc/READER_DATA_V2.md`.
-- **Second page:** to be designed.
-- **Where a collection's default model per character is set.** The current editor's strip 「人物头像」 has no place on the reader page yet.
-- **Whether annotations can be selected,** and so added to other collections.
 - **The phone layout** of the line toolbar and the model picker.

@@ -5,14 +5,18 @@ is the home page. Users choose a cast, choose or create a collection, then press
 「开始！」 to open that collection in the reader's text mode.
 
 This document records the decisions from the character page review. Use the
-[interactive prototype](../prototype/project/Characters.dc.html) for layout and
-interactions that remain unchanged. The Chinese labels below match the interface.
-The final art direction is still open.
+interactive prototype for layout and interactions that remain unchanged. Start
+the [local prototype server](../prototype/README.md) and open the Characters
+board (`board.html?board=Characters.dc.html`). The source file
+[Characters.dc.html](../prototype/project/Characters.dc.html) does not render on its own. The Chinese labels below match the interface.
+
+See [Art direction v2](ART_DIRECTION_V2.md#character-page) for the veranda
+scene, lighting, control trial and [chibi poses](ART_DIRECTION_V2.md#chibi-poses).
 
 ## 1. Home page and reader
 
 ```text
-銀魂台詞    角色后台
+銀魂台詞    角色后台                       导入   导出全部
 ─────────────────────────────────────────────────────────
 今天上场    ★ 桂 主视角 ×    高杉 ☆ ×     [ 原作台词 ▾ ]  开始！
 
@@ -29,7 +33,9 @@ The final art direction is still open.
   Users can switch to stage mode in the reader.
 - **Reader** keeps the back link to 「角色后台」 and inline renaming for personal
   collections. Remove the collection dropdown and adjacent new-collection button
-  from its title row. To switch collections, return home.
+  from its title row. Return home to browse collections or create an empty one.
+  In the reader, 「＋ 新建台词集并加入」 creates a collection directly from
+  selected lines without interrupting reading.
 
 | Visit | Main character | Other cast members | Collection |
 | --- | --- | --- | --- |
@@ -39,6 +45,20 @@ The final art direction is still open.
 Selections persist in this browser. The reader's people panel and the home page
 share the same cast. Returning home preserves the distinction between manual
 and automatic cast members described below.
+
+### Import and backup
+
+Place 「导入」 (Import) and 「导出全部」 (Export all) in the home header.
+Keep the storage reminder 「我的台词集 · 保存在这个浏览器里」 with these controls.
+Both actions are available before choosing a cast or collection.
+
+- 「导入」 opens the file picker. After validation, show the confirmation
+  「导入 N 个台词集。原作备注将合并，同名用户台词集以副本导入。」 before merging.
+- 「导出全部」 downloads `whosayswhat-backup.json` with the saved reader data,
+  including collections, notes and model settings. To restore local models,
+  import their files separately.
+
+The reader retains 「分享」 and 「导出这个台词集」 for the current collection.
 
 ## 2. Cast and collection picker
 
@@ -63,10 +83,13 @@ available even when no existing collection matches the chosen characters.
 
 1. **Filter by the manual cast.** Include every collection featuring **at least
    one** manually chosen character. A collection can include other characters.
+   Always list the current selection and empty collections, even when they
+   match no one. With an empty cast, list every collection.
 2. **Select a personal collection.** Keep the manual cast and main character.
    Add any missing speakers from the collection automatically, once each.
 3. **Switch collections.** Discard the previous automatic additions and compute
    them again for the new selection. The manual cast remains in place.
+   Removed automatic members return.
 4. **Select the original.** Keep only the manual cast. The original currently
    features 桂 and 高杉. This exception still applies as more characters join
    the original.
@@ -80,25 +103,58 @@ and 「阿星的江户日记」 qualify. A collection featuring only 冲田 does
 | Switch to 「高杉语录」 | ★ 桂, 高杉 | None | ★ 桂, 高杉 |
 | Select 「原作台词」 with only 桂 chosen manually | ★ 桂 | None | ★ 桂 |
 
+**Changing the cast after selecting a collection.**
+
+- Starring or moving an automatic member makes them a manual member.
+  They stay in the cast when the collection changes.
+- × on an automatic member removes them until the collection changes.
+  Adding them again from the roster makes them a manual member.
+- A cast change never changes the selected collection, even when the
+  collection no longer matches anyone in the manual cast. The selection stays
+  in the picker as described in rule 1.
+
 ## 3. Backstage scene
 
-All cast members appear in the scene. Fill remaining places at random from
-the other visible characters when entering the page. Keep those guests stable
-during the visit. The scene capacity will be set after the artwork is chosen.
-The right-hand roster provides access to every available character, including
-those outside the current scene.
+### Who appears
+
+1. Always show every member of 「今天上场」, including characters added by
+   the current collection. Cast membership takes priority over guest capacity
+   and the Gintama visibility setting. A character in the floating window
+   retains their cast status and appears there instead of on the veranda.
+2. Fill the remaining places at random from other available characters when
+   entering the page. Keep those guests stable during the visit. The scene
+   capacity will be set after checking how the figures fit the finished scene.
+3. 「显示银魂人物」 (Show Gintama characters) defaults to on. Turning it off
+   removes Gintama guests and excludes them from future guest draws. A Gintama
+   character in the cast stays visible. If they leave the cast while the
+   switch is off, they leave the scene too.
+
+The switch affects only the backstage scene. It leaves the right-hand roster,
+cast, main character, collection picker and reader unchanged. For example,
+with 桂 in the cast and 高杉 visiting as a guest, switching off 「显示银魂人物」
+keeps 桂 on screen. 高杉 remains available from the roster.
 
 Keep the prototype's character-coloured glow under cast members and the star
-beside the main character's name. Other characters continue their normal activities.
+beside the main character’s name when the nameplate is visible. Other
+characters continue their normal activities.
+
+Start with the roster closed and the nameplates hidden. Hovering over the
+right-edge triangle previews the roster. Keep it open as the pointer moves
+into the list, then dismiss the preview on exit. Clicking or tapping the
+triangle opens the roster until dismissed. Keyboard focus also reveals a
+character’s nameplate and its separate cast control.
 
 | Target | Action |
 | --- | --- |
-| Character body | Trigger a random interaction such as a model change, an off-stage line, or a supported expression or motion. Cast membership stays unchanged. |
-| Nameplate | Open that character's card. |
+| Click the character body | Trigger a random interaction such as a model change, an off-stage line, or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
+| Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
+| Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
+| Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast or remove them. |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
-Update the prototype's body-click hints and accessible labels to match these targets.
+Keep ordinary interaction labels accessible. Leave the group gesture out of
+the on-screen instructions so it can be discovered through play.
 
 ### Random model changes
 
@@ -109,13 +165,116 @@ keep it. Avoid frequent model loads.
 
 Pause random changes for the character whose card is open. Resume them when
 the card closes. Both spontaneous and body-click changes are temporary. They
-leave the saved stage default and collection or line settings untouched.
+leave the saved stage default and all line settings untouched.
+
+### Floating window
+
+Drag an individual character onto the hanging lantern. Release inside its
+highlighted area to request the [native floating window](FLOATING.md).
+Passing over the lantern alone has no effect. Escape cancels the drag.
+A lantern drop never triggers a body click or creates a group.
+
+- Start with the character’s current appearance. Once the window opens,
+  hide the figure on the veranda and mark the roster row 「浮窗中」. If
+  the character was part of an encounter, release the members and keep
+  the saved group. Leave the cast, viewpoint and collection unchanged.
+- The floating window has its own temporary model and expression.
+  Dropping a second character onto the lantern replaces the first.
+  On replacement or close, return the previous character to the scene
+  under the usual visibility rules. Keep the saved stage default intact.
+- If the browser cannot open the window, keep the figure in the scene
+  and show a brief message. The reader keeps its existing drag gesture.
+
+### Character groups (Easter egg)
+
+Groups persist between visits. Only a deliberate overlapping drop can create
+a group. Once it exists, any encounter between its members reveals a temporary
+editing entry in the right-hand roster. Keep individual entries available.
+The cast, viewpoint, collection and guest selection stay unchanged.
+
+| Encounter | No saved group | Group already exists |
+| --- | --- | --- |
+| Drag and drop to overlap | Create the group and reveal its editor entry. | Reveal the same group's editor entry in either drag order. |
+| Characters meet while wandering | Continue separately without creating a group. | Reveal the editor entry whether the members merge or stay separate. |
+
+**Group size.** A group has two or three members. A drop counts only the
+dragged character and the topmost body under the pointer.
+
+- Dropping a character onto another character makes or reveals a pair.
+- Dropping a third character onto a pair's stack makes or reveals a trio.
+  The trio is a separate group from the pair, with its own models and lines.
+- Dropping onto a trio's stack ends the drag without creating anything.
+- A trio's natural encounter needs all three members together, for example
+  the third member reaching the pair's stack.
+
+**Creating and editing.** Pause the dragged character's movement and random
+model changes during the drag. Suppress the normal click interaction. Cancel
+or release away from both the lantern and other characters to end the drag
+without opening anything.
+
+A deliberate drop holds the members together while the user accesses the
+roster. Opening the group editor during either kind of encounter keeps it
+open until dismissed. Closing the editor releases the members. Hide the entry
+when the encounter ends. There is no permanent group list, create button or
+tutorial.
+
+A new group can appear immediately using the [default chibi stack](ART_DIRECTION_V2.md#chibi-poses).
+The editor manages the group's own models and off-stage lines. Blend the
+members' current colours automatically and omit the colour picker.
+
+**Group lines.** Lines are added to the group's list only in the group editor.
+「台下」 in the reader adds a shared line to each member's own list, never to
+a group's. When the group speaks in the scene, it picks at random from its
+own lines and its members' off-stage lines. It only shows a member's line:
+the group editor neither lists nor edits it, and no copy is made. With no
+lines anywhere, the group says 「……」.
+
+**Deleting a group.** A group is never a speaker, so its lines exist only in
+its own list. The confirmation only counts what will go, for example
+「删除小组？ 2 个模型 · 5 句台下台词」, with no choice about affected lines.
+Confirming 「删除小组」 removes the group, its models and its lines. Both
+individual characters and their data remain intact. A later deliberate
+overlap can create a fresh group.
+
+**Free movement.** At each natural encounter of a saved group, reveal the
+entry and randomly choose the visual outcome once. Either show a single group
+model briefly or leave the members visible separately. Let them resume
+wandering when the encounter ends.
+
+**A member's own model takes priority.** During an encounter the right-hand
+roster stays available. Clicking a member there opens their character card as
+usual, and the encounter continues while the card is open. Choosing a model
+tile in that card (§4) shows the member in that model at once and saves it as
+their default, as always. Choosing a model ends the encounter:
+
+- clear any combined display and release the members;
+- hide the temporary group entry;
+- do not retrigger until the members separate and meet again.
+
+The saved group, its models and its lines remain intact.
+
+**Checks**
+
+- Let 桂 and 高杉 meet before discovery. No group or editor entry appears.
+- Drag 桂 onto 高杉, add a group model and a line, then close the editor.
+  Verify that the entry disappears. Drag 高杉 onto 桂 to recover the same data.
+- Let the same pair meet naturally. Verify the editing entry appears for
+  both visual outcomes and can open the same saved group.
+- During an encounter, open 桂's card from the roster. The group stays
+  together. Choose another model for 桂. 桂 appears in that model, the
+  members separate and the entry disappears. Verify that the group and its
+  content return on the next encounter.
+- Cancel deletion and verify that the group survives. Confirm deletion and
+  verify that both characters keep their own models and lines. Subsequent
+  natural encounters leave them separate until the group is created again.
 
 ## 4. Character card
 
 Keep the prototype's right-hand panel. Bring the selected character into view
 beside it and let nearby characters move clear. Keep the name, origin, local
-storage notice and colour palette at the top.
+storage notice and colour palette at the top of an individual character's card.
+A built-in's name is read-only; a user character's name is edited in place.
+There is no 「恢复默认」 (reset) or 「复制角色」 (duplicate).
 
 ### Models
 
@@ -125,11 +284,18 @@ There is no separate model star. The cast star still controls the main character
 
 Keep the chibi available permanently. The add control supports images or frame
 sequences, PNGTuber and Live2D. If the saved default is deleted, fall back to
-the chibi. Existing collection and line overrides retain their usual precedence.
+the chibi. A character starts with their saved default in a new collection.
+A model chosen on a line carries forward to that character's later lines
+until the next explicit choice.
 
 ### Off-stage lines and appearances
 
-- **「台下台词」** keeps the prototype's full scrollable list. Edit Japanese and
+- **「台下台词」** (off-stage lines) is managed entirely in the character card.
+  The reader can add or remove lines from this list in text and stage modes.
+  The list itself never opens as a reader collection. Every line in it
+  belongs to the character: 「台下」 in the reader adds a copy, so editing a
+  line here leaves its source collection unchanged, and the reverse.
+  Keep the prototype's full scrollable list. Edit Japanese and
   Chinese inline, press Enter to insert the next line, use ＋ to add a line,
   and use × to remove one. Play makes the character say that line in the scene.
   With an empty list the character says 「……」.
@@ -139,29 +305,28 @@ the chibi. Existing collection and line overrides retain their usual precedence.
 ### Character management
 
 Follow the [v2 data draft](READER_DATA_V2.md#creating-and-deleting) for model
-ownership, reset, hiding and deletion. Built-ins can be reset or hidden.
-Before deleting a user character, show the affected collections and line counts.
+ownership, hiding and deletion. Built-ins can be hidden but not deleted.
+Hidden built-ins collect in a 「已隐藏 N」 entry at the bottom of the
+right-hand roster. Clicking a name there shows the character again, backstage
+and outside the cast. The entry is absent when nothing is hidden.
+Before deleting a user character, show the affected collections and line counts,
+and list the groups that will be deleted with them. Hiding a built-in keeps
+its groups, but they stay inactive until the built-in is shown again.
 Let the user delete the affected lines, reassign them or leave them unassigned.
 
 ## 5. Creating a character
 
 Keep the existing 「＋ 新角色」 flow. The dialog requires a non-blank name and
 offers a scarf colour with a preselected swatch. On creation, the character
-drops into the scene as a stick figure and their card opens. They start outside
+drops into the scene as a rounded chibi and their card opens. They start outside
 the cast with an empty off-stage collection. Models can be added later.
 
 ## 6. Handoff to the other v2 drafts
 
-- [Frontend design](FRONTEND_DESIGN_V2.md) still describes an undecided landing
-  page and a reader title dropdown. Section 1 above records the revised two-page
-  navigation and ownership of collection selection.
-- [Reader data](READER_DATA_V2.md) currently stores the cast as `main` and
-  `others`. Restoring the selection also requires the selected collection ID
-  and enough information to distinguish manual choices from automatic additions.
+- [Frontend design](FRONTEND_DESIGN_V2.md) covers the reader header, text
+  editing and stage mode. Its §3.2 describes how the reader updates off-stage lines.
+- [Reader data](READER_DATA_V2.md#everything-saved-in-localstorage) stores
+  the manual cast in `settings.main` and `settings.others`, the selection in
+  `settings.collectionId`, and removed automatic members in
+  `settings.castDismissed`. Automatic additions are computed, not stored.
   The backstage appearance may differ from `defaultModelId` during a visit.
-
-**Still open for implementation review**
-
-- What happens to the selected collection if a manual cast change removes its last match?
-- How should a manually removed or promoted automatic cast member behave on the next switch?
-- How should an empty new collection remain selectable before its first speaker is added?
