@@ -33,8 +33,9 @@ identifiers, not inferred meanings. Their customization is reserved for later.
 The engine calls these options `emotions`; the reader's library exposes `states`.
 Live2D states are declared expressions, not motion animations. PNGTuber states use
 source IDs such as `state:1`. An image has no expression selector, but offers
-mesh-animation motion presets. **默认** restores the baseline expression or the
-model's imported motion behavior; an image defaults to Puppet unless configured
+motion presets in this order: **breath, inflate, elastic, shock wave, explosion, shatter**
+(and **No deformation** to turn effects off). Reactions play once and return to breathing. **默认** restores the baseline expression or the
+model's imported motion behavior; an image defaults to Breath unless configured
 otherwise. Models without extra expressions can still offer motion choices.
 
 ## Resolution and storage

@@ -76,12 +76,16 @@ new scene or picker branches. No GIF adapter is added in this change.
 | --- | --- | --- |
 | Live2D | Manifest expression names | Manifest motion groups and indexes |
 | PNGTuber | Imported source states (`state:1`, etc.) | None currently; normal physics, blink and speaking continue |
-| Image | None for a single picture | Puppet, Breath, Float, Jelly, No deformation |
+| Image | None for a single picture | breath, inflate, elastic, shock wave, explosion, shatter, No deformation |
 
 Images now use the existing `ImageAvatarModel` implementation, not a plain Sprite.
-Its motion preset changes mesh vertices; it does not invent a character rig or
-facial expressions. `null` restores the imported preset (Puppet unless configured).
-`none` disables mesh deformation. If a spritesheet was supplied via
+Its motion presets deform the mesh, animate the portrait, or add temporary
+particles and image fragments; they do not generate facial expressions.
+Reactions play once, then return to breathing. Inflate snaps outward, holds for
+about 2.7 seconds with a small wobble and bob, and settles without an inward pinch.
+`shockwave` is the stored ID for the displayed label **shock wave**. `null` restores the imported preset (Breath unless configured).
+Previously stored Puppet, Float and Jelly presets fall back to Breath.
+Images do not follow the pointer or react to speaking. `none` disables all image motion effects. If a spritesheet was supplied via
 `ImportOptions.imageAnimation.spritesheet`, frame playback remains independent of
 mesh presets; `none` is not a frame-pause button. The upload UI does not yet expose
 spritesheet grid configuration. `setReducedMotion(true)` resets and pauses both.

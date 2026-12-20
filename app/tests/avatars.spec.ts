@@ -77,23 +77,35 @@ test("reader imports native model states, remembers each model state, and persis
   ).toHaveCount(0);
   await expect(
     page.locator(".avatar-motion-options .avatar-choice"),
-  ).toHaveCount(6);
-  const float = page
+  ).toHaveCount(8);
+  await expect(
+    page.locator(".avatar-motion-options .avatar-choice"),
+  ).toHaveText([
+    /默认$/,
+    /breath$/,
+    /inflate$/,
+    /elastic$/,
+    /shock wave$/,
+    /explosion$/,
+    /shatter$/,
+    /No deformation$/,
+  ]);
+  const breath = page
     .locator(".avatar-motion-options")
-    .getByRole("button", { name: /Float/ });
-  await float.hover();
+    .getByRole("button", { name: /breath/ });
+  await breath.hover();
   expect(
     (await saved(page)).collections[0].avatars.lines[uuid][character]
       .motionByModel,
   ).toBeUndefined();
-  await float.click();
+  await breath.click();
   const imageId = (await saved(page)).collections[0].avatars.lines[uuid][
     character
   ].modelId;
   expect(
     (await saved(page)).collections[0].avatars.lines[uuid][character]
       .motionByModel[imageId],
-  ).toBe("float");
+  ).toBe("breath");
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(first).toBeVisible();
@@ -101,7 +113,7 @@ test("reader imports native model states, remembers each model state, and persis
   await expect(
     page
       .locator(".avatar-motion-options")
-      .getByRole("button", { name: /Float/ }),
+      .getByRole("button", { name: /breath/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await page
     .locator(".avatar-model-options")
@@ -427,7 +439,7 @@ test("a registered format exposes expression and motion choices together without
         }),
       choices: () => ({
         expressions: [{ id: "dim", label: "Dim" }],
-        motions: [{ id: "float", label: "Float" }],
+        motions: [{ id: "breath", label: "breath" }],
       }),
       create: async (
         data: import("../src/avatar/types").ModelPackage,
@@ -470,7 +482,7 @@ test("a registered format exposes expression and motion choices together without
     .click();
   await page
     .locator(".avatar-motion-options")
-    .getByRole("button", { name: /Float/ })
+    .getByRole("button", { name: /breath/ })
     .click();
   await expect(
     page.locator(".avatar-state-options .avatar-choice").last(),
@@ -485,7 +497,7 @@ test("a registered format exposes expression and motion choices together without
     motionByModel: Record<string, string | null>;
   };
   expect(appearance.stateByModel[appearance.modelId]).toBe("dim");
-  expect(appearance.motionByModel[appearance.modelId]).toBe("float");
+  expect(appearance.motionByModel[appearance.modelId]).toBe("breath");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(
@@ -498,7 +510,7 @@ test("a registered format exposes expression and motion choices together without
     page.locator('.avatar-ring-item.state[data-choice-id="dim"]'),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.locator('.avatar-ring-item.motion[data-choice-id="float"]'),
+    page.locator('.avatar-ring-item.motion[data-choice-id="breath"]'),
   ).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({
     path: "/private/tmp/wsw-avatar-dual-picker.png",
