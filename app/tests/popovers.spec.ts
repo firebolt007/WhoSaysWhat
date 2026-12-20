@@ -65,13 +65,13 @@ test("model picker follows its replacement trigger and closes with one click", a
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The picker is ~510px tall: give it room beside its trigger, or it is
+  // clamped on top of the avatar and the closing click cannot reach it.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await open(page);
   const row = page.locator(".reading-line").first();
-  const trigger = row.getByRole("button", {
-    name: "选择模型状态",
-    exact: true,
-  });
-  await row.locator(".line-area").hover();
+  await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const trigger = row.locator(":scope > .avatar");
   await trigger.click();
   await page
     .locator(".avatar-picker")
@@ -135,8 +135,7 @@ test("an explicit picker button switches an open popover without consuming the c
   await page.getByRole("button", { name: "角色选择", exact: true }).click();
   const row = page.locator(".reading-line").first();
   await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
-  await row.locator(".line-area").hover();
-  await row.getByRole("button", { name: "选择模型状态", exact: true }).click();
+  await row.locator(":scope > .avatar").click();
   await expect(page.locator(".people-panel")).toHaveCount(0);
   await expect(page.locator(".avatar-picker")).toBeVisible();
 });

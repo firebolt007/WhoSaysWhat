@@ -350,7 +350,7 @@ test("group selection copies each member; original annotations have no editor fi
   page,
 }) => {
   await fixture(page);
-  await page.locator(".bubble").first().click();
+  await page.locator(".reading-line").first().locator(".grip").click();
   await expect(page.locator(".selection-count")).toHaveText("已选 2 句");
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("组合");
@@ -462,7 +462,7 @@ test("user collections follow the same selected-speaker folding rules", async ({
   page,
 }) => {
   await fixture(page);
-  await page.locator(".bubble").first().click();
+  await page.locator(".reading-line").first().locator(".grip").click();
   await page.locator(".bubble").last().click();
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("人物筛选");
@@ -547,7 +547,7 @@ test("unresolved dialogue in a user collection remains removable and undoable in
     .filter({ hasText: "其他对话" })
     .first()
     .click();
-  await page.locator('.reading-line[data-id="context-1"] .bubble').click();
+  await page.locator('.reading-line[data-id="context-1"] .grip').click();
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("未标注收藏");
   await page.getByRole("button", { name: "新建", exact: true }).click();
@@ -698,88 +698,72 @@ test("finishing the last episode retains trailing annotations and permits return
   await expect(page.locator(".dialogue-box .ja")).toHaveText("高杉の返事");
 });
 
-for (const id of ["jp-1", "context-1"]) {
-  test(`reading selection opens ${id} in its original collection editor`, async ({
-    page,
-  }) => {
-    await fixture(page);
-    await expect(page.locator(".reading-line")).toHaveCount(2);
-    if (id === "context-1")
-      await page
-        .locator(".context-block")
-        .filter({ hasText: "其他对话" })
-        .first()
-        .locator("summary")
-        .click();
-    await page.locator(`.reading-line[data-id='${id}'] .bubble`).click();
-    await expect(
-      page.getByRole("button", { name: "模型 / 状态", exact: true }),
-    ).toHaveCount(0);
-    await page
-      .getByRole("button", { name: "在台词集中编辑", exact: true })
-      .click();
-    const target = page.locator(`.editor-row[data-id='${id}']`);
-    await expect(target).toBeVisible();
-    await expect(target).toHaveClass(/search-hit/);
-    await expect(
-      target.getByRole("textbox", { name: "备注", exact: true }),
-    ).toBeFocused();
-    await expect(page.getByLabel("编辑原作集数", { exact: true })).toHaveValue(
-      "1",
-    );
-    if (id === "context-1")
-      await expect(target.locator("xpath=ancestor::details")).toHaveAttribute(
-        "open",
-        "",
-      );
-    await target
-      .getByRole("textbox", { name: "备注", exact: true })
-      .fill("直接编辑备注");
-    expect(
-      await page.evaluate(
-        (uuid) =>
-          JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!)
-            .collections[0].notes[uuid],
-        id,
-      ),
-    ).toBe("直接编辑备注");
-    await expect(page.locator(".selection-actions")).toHaveCount(0);
-  });
-}
-
-test("selection edit stays in the current user collection and targets its first selected line", async ({
+test("⋮⋮ and Cmd-click select; 移除 only in own collections, undoable; 完成 and empty space leave", async ({
   page,
 }) => {
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
+  const bar = page.locator(".selection-actions");
+  // The original: no 移除, and no 在台词集中编辑 any more.
+  await page
+    .locator('.reading-line[data-id="jp-1"]')
+    .getByRole("button", { name: "选择台词", exact: true })
+    .click();
+  await expect(page.locator(".selection-count")).toHaveText("已选 2 句");
+  await expect(bar.getByRole("button", { name: "移除", exact: true })).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "在台词集中编辑", exact: true }),
+  ).toHaveCount(0);
+  await bar.getByRole("button", { name: "完成", exact: true }).click();
+  await expect(bar).toHaveCount(0);
+
   await page.evaluate(() => {
     const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!);
+    const copy = (id: string, ja: string, speaker: string) => ({
+      id,
+      kind: "dialogue",
+      speakerIds: [speaker],
+      ja,
+      zh: "",
+      source: "anime",
+    });
+    data.userLines.push(
+      copy("U_a", "一つ目", "gintama:katsura"),
+      copy("U_b", "二つ目", "gintama:takasugi"),
+    );
     data.collections.push({
-      id: "editing-link",
-      name: "编辑定位测试",
+      id: "mine",
+      name: "移除测试",
       type: "user",
-      lines: ["jp-3", "jp-1"],
-      notes: {},
+      lines: ["U_a", "U_b"],
+      notes: { U_a: "备注" },
       display: { ja: true, zh: true, note: true },
     });
-    data.settings.collectionId = "editing-link";
+    data.settings.collectionId = "mine";
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
-  await page.locator(".reading-line .bubble").first().click();
+  await expect(page.locator(".reading-line")).toHaveCount(2);
   await page
-    .locator(".reading-line .bubble")
-    .last()
-    .click({ modifiers: ["Shift"] });
-  await page
-    .getByRole("button", { name: "在台词集中编辑", exact: true })
+    .locator('.reading-line[data-id="U_a"]')
+    .getByRole("button", { name: "选择台词", exact: true })
     .click();
-  await expect(
-    page.getByRole("textbox", { name: "台词集名称", exact: true }),
-  ).toHaveValue("编辑定位测试");
-  await expect(
-    page
-      .locator('.editor-row[data-id="jp-3"]')
-      .getByRole("textbox", { name: "备注", exact: true }),
-  ).toBeFocused();
+  await page
+    .locator('.reading-line[data-id="U_b"] .bubble')
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator(".selection-count")).toHaveText("已选 2 句");
+  await bar.getByRole("button", { name: "移除", exact: true }).click();
+  await expect(page.locator(".reading-line")).toHaveCount(0);
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
+  expect((await saved()).userLines).toEqual([]);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(page.locator(".reading-line")).toHaveCount(2);
+  expect((await saved()).collections.at(-1).notes).toEqual({ U_a: "备注" });
+
+  // A click on empty space leaves selection mode.
+  await page.locator('.reading-line[data-id="U_a"] .grip').click();
+  await expect(bar).toBeVisible();
+  await page.mouse.click(5, 400);
+  await expect(bar).toHaveCount(0);
 });

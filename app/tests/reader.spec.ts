@@ -15,8 +15,15 @@ async function state(page: Page) {
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2") ?? "null"),
   );
 }
+// ⋮⋮ starts a selection; a click on a line's bubble edits it.
+function grip(page: Page, index: number) {
+  return page
+    .locator(".reading-line")
+    .nth(index)
+    .getByRole("button", { name: "选择台词", exact: true });
+}
 async function createFromSelection(page: Page, name: string) {
-  await page.locator(".bubble").first().click();
+  await grip(page, 0).click();
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill(name);
   await page.getByRole("button", { name: "新建", exact: true }).click();
@@ -156,7 +163,7 @@ test("range selection, outside click consumption, add and undo", async ({
   page,
 }) => {
   await open(page);
-  await page.locator(".bubble").nth(0).click();
+  await grip(page, 0).click();
   await page
     .locator(".bubble")
     .nth(3)
@@ -341,7 +348,7 @@ test("off-stage pools stay stored and undoable but are absent from the editor me
   page,
 }) => {
   const catalog = await open(page);
-  await page.locator(".bubble").first().click();
+  await grip(page, 0).click();
   await page.getByRole("button", { name: "台下", exact: true }).click();
   expect(
     (await state(page)).collections.find(
@@ -439,7 +446,7 @@ test("native dragging and chronological sort are undoable", async ({
   page,
 }) => {
   await open(page);
-  await page.locator(".bubble").first().click();
+  await grip(page, 0).click();
   await page
     .locator(".bubble")
     .nth(2)
@@ -504,7 +511,7 @@ test("touch long press reveals metadata and supports avatar drag and swipe delet
   await expect(page.locator(".line-area.peek")).toHaveCount(1);
   await touch("touchEnd", 0, 0);
   await expect(page.locator(".selected")).toHaveCount(0);
-  await page.locator(".bubble").first().tap();
+  await grip(page, 0).tap();
   await page.locator(".bubble").nth(1).tap();
   await page.getByRole("button", { name: "＋台词集", exact: true }).tap();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("触屏排序");

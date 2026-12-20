@@ -1,6 +1,7 @@
 import type { ResolvedAppearance } from "../avatar/appearance";
 import type { AvatarLibrary } from "../avatar/library";
 import type { Archive } from "../data";
+import type { Field } from "../lines";
 import type {
   Character,
   CharacterId,
@@ -33,6 +34,9 @@ export interface ReaderContext {
   units: ReadingUnit[];
   selected: Set<string>;
   lastSelected: string | null;
+  /** The line being edited in place, and the field that has the caret. */
+  editingLine: string | null;
+  editField: Field | null;
   /** Context folds the user opened, by their first line's ID. */
   contextOpen: Set<string>;
   /** Opens the fold that holds a line, by line ID. */
@@ -62,5 +66,11 @@ export interface ReaderContext {
   navigate(page: Page): void;
   snapshot(): ReaderData;
   undo(before: ReaderData, selected?: string[]): void;
-  openEditorLine(id: string): Promise<void>;
+  // The collection's actions (main.ts; the editor page shares them until 4d).
+  moveLine(from: string, target: string, after?: boolean): void;
+  sortCollection(): void;
+  shareCollection(): void;
+  exportCollection(collection: Collection): ReaderData;
+  download(value: ReaderData, name: string): void;
+  confirmDelete(collection: Collection): void;
 }

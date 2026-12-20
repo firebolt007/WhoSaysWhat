@@ -1,13 +1,20 @@
 import { button, element } from "../dom";
-import { copyLines, inPools, poolTargets, togglePools } from "../lines";
+import {
+  copyLines,
+  inPools,
+  poolTargets,
+  removeLines,
+  togglePools,
+} from "../lines";
 import { closeOverlay, notify, openPopover } from "../overlay";
 import { newCollection } from "../store";
 import { plainJapanese } from "../text";
 import type { Collection } from "../types";
 import type { ReaderContext } from "./context";
+import { stopEditing } from "./edit";
 
-// The selection bar and its actions (台下, ＋台词集, 复制).
-// Moved from main.ts unchanged (step 4b).
+// Selecting lines and the selection bar (FRONTEND_DESIGN_V2 §3.5):
+// ✕ 已选 N 句 全选 │ 台下 ＋台词集 移除 │ 复制 │ 完成
 
 const bar = document.querySelector<HTMLElement>("#action-bar")!;
 
@@ -20,6 +27,10 @@ export function renderSelection(app: ReaderContext) {
       .querySelector(".bubble")
       ?.setAttribute("aria-pressed", String(selected));
   });
+  // Selection mode: nothing can be edited or inserted (style.css).
+  document
+    .querySelector(".reading-content")
+    ?.classList.toggle("selecting", app.selected.size > 0);
   bar.replaceChildren();
   if (!app.selected.size || app.page !== "read" || app.mode !== "text") return;
   const actions = element("div", "selection-actions");
@@ -29,24 +40,12 @@ export function renderSelection(app: ReaderContext) {
     () => addMenu(app, collections, ids),
     "bar-button",
   );
-  const edit = button(
-    "在台词集中编辑",
-    () => {
-      void app.openEditorLine(ids[0]);
-    },
-    "bar-button selection-edit-link",
-  );
-  if (ids.length > 1) edit.title = "定位所选的第一句";
+  const done = () => {
+    app.selected.clear();
+    renderSelection(app);
+  };
   actions.append(
-    button(
-      "✕",
-      () => {
-        app.selected.clear();
-        renderSelection(app);
-      },
-      "bar-button",
-      "取消选择",
-    ),
+    button("✕", done, "bar-button", "取消选择"),
     element("span", "selection-count", `已选 ${ids.length} 句`),
     button(
       "全选",
@@ -70,7 +69,12 @@ export function renderSelection(app: ReaderContext) {
       "bar-button",
     ),
     collections,
-    edit,
+  );
+  if (app.collection().type === "user")
+    actions.append(
+      button("移除", () => removeSelected(app, ids), "bar-button"),
+    );
+  actions.append(
     element("span", "bar-divider"),
     button(
       "复制",
@@ -79,8 +83,49 @@ export function renderSelection(app: ReaderContext) {
       },
       "bar-button",
     ),
+    element("span", "bar-divider"),
+    button("完成", done, "bar-button primary"),
   );
   bar.append(actions);
+}
+/** 「移除」: delete the lines from this collection, with 「撤销」. */
+export function removeSelected(app: ReaderContext, ids: string[]) {
+  const collection = app.collection();
+  if (collection.type !== "user") return;
+  const before = app.snapshot();
+  removeLines(app.data, collection, ids);
+  app.selected.clear();
+  app.persist();
+  app.render();
+  notify(`已移除 ${ids.length} 句`, () => app.undo(before, ids));
+}
+/**
+ * A click on empty space (not a line, a control or an open popover) leaves
+ * selection mode. An open popover swallows the click first (overlay.ts).
+ */
+export function clearOnEmptyClick(app: ReaderContext, event: MouseEvent) {
+  if (
+    (!app.selected.size && !app.editingLine) ||
+    app.page !== "read" ||
+    app.mode !== "text"
+  )
+    return;
+  const target = event.target;
+  if (!(target instanceof Element) || getSelection()?.toString()) return;
+  if (
+    target.closest(
+      ".reading-line, .annotation-line, .annotation-box, .context-block, button, a, input, textarea, select, label, summary, [role='button'], [contenteditable='true'], #action-bar, #toast, .popover, .modal-backdrop",
+    )
+  )
+    return;
+  // It also ends editing.
+  if (app.editingLine) {
+    app.selected.clear();
+    stopEditing(app);
+    return;
+  }
+  app.selected.clear();
+  renderSelection(app);
 }
 export function addMenu(
   app: ReaderContext,

@@ -110,7 +110,7 @@ The [home page](CHARACTER_PAGE_V2.md#import-and-backup) handles 「导入」 and
 Plain text buttons follow the description:
 - **「按原作排序」** (not for the original collection): sorts copies with an original source by episode and time. Keep lines without a timestamp after the preceding sourced line. It can be undone.
 - **「分享」:** the share-link panel.
-- **「⋯」:** a menu with 「导出这个台词集」, and 「删除台词集」 for the user's own collections only.
+- **「⋯」:** a menu with 「导出这个台词集」, and 「删除台词集」 for the user's own collections only. After deleting, the reader returns to 「角色后台」 with 「原作台词」 selected; 「撤销」 restores the collection and its selection.
 
 **Sharing and privacy.** Both 「分享」 and 「导出这个台词集」 include dialogue
 and script annotations (「注记」) and omit private notes (「备注」) by default.

@@ -175,16 +175,38 @@ export function newLineSpeakers(
   if (!isGroupId(owner)) return [owner];
   return [...(data.groups.find((g) => g.id === owner)?.memberIds ?? [])];
 }
+/**
+ * A new line's speaker in the reader (FRONTEND_DESIGN_V2 §3.5): the other
+ * party to the previous dialogue line. After the main character, the most
+ * recent other speaker, else the first other cast member; otherwise main.
+ * `cast` is main first, in strip order.
+ */
+export function defaultSpeakers(
+  before: readonly Line[],
+  cast: readonly CharacterId[],
+): CharacterId[] {
+  const [main, ...others] = cast;
+  if (!main) return [];
+  const dialogue = before.filter((line) => line.kind !== "annotation");
+  if (!dialogue.at(-1)?.speakers.includes(main)) return [main];
+  const other =
+    dialogue
+      .flatMap((line) => line.speakers)
+      .reverse()
+      .find((id) => id !== main) ?? others[0];
+  return [other ?? main];
+}
 /** Add an empty self-written line after `after`, or at the end. */
 export function insertCustom(
   data: ReaderData,
   collection: Collection,
   after?: string,
+  speakerIds: CharacterId[] = newLineSpeakers(data, collection),
 ): CustomLine {
   const line: CustomLine = {
     id: newId("U"),
     kind: "dialogue",
-    speakerIds: newLineSpeakers(data, collection),
+    speakerIds,
     ja: "",
     zh: "",
     source: "custom",
@@ -196,6 +218,75 @@ export function insertCustom(
   collection.lines ??= [];
   collection.lines.splice(index, 0, line.id);
   return line;
+}
+/** 「台词 | 注记」: an annotation has no speaker; dialogue gets `speakers`. */
+export function setKind(
+  data: Pick<ReaderData, "userLines">,
+  id: string,
+  kind: CustomLine["kind"],
+  speakers: CharacterId[] = [],
+): void {
+  const line = data.userLines.find((l) => l.id === id);
+  if (!line) return;
+  line.kind = kind;
+  line.speakerIds = kind === "annotation" ? [] : [...speakers];
+}
+/** A speaker chip: one character, or [] for 「?」 (未标注). */
+export function setSpeakers(
+  data: Pick<ReaderData, "userLines">,
+  id: string,
+  speakers: CharacterId[],
+): void {
+  const line = data.userLines.find((l) => l.id === id);
+  if (line?.kind === "dialogue") line.speakerIds = [...speakers];
+}
+/**
+ * Tab in an empty line: the main character, then the other cast members,
+ * then 注记, then main again (FRONTEND_DESIGN_V2 §3.5).
+ */
+export function nextSpeaker(
+  line: Pick<CustomLine, "kind" | "speakerIds">,
+  cast: readonly CharacterId[],
+): { kind: CustomLine["kind"]; speakerIds: CharacterId[] } {
+  const steps = [
+    ...cast.map((id) => ({ kind: "dialogue" as const, speakerIds: [id] })),
+    { kind: "annotation" as const, speakerIds: [] },
+  ];
+  const index =
+    line.kind === "annotation"
+      ? steps.length - 1
+      : line.speakerIds.length === 1
+        ? cast.indexOf(line.speakerIds[0])
+        : -1;
+  return steps[(index + 1) % steps.length];
+}
+/** Speaker chips: the cast in strip order, then everyone else. */
+export function speakerChoices<T extends { id: CharacterId }>(
+  characters: readonly T[],
+  cast: readonly CharacterId[],
+): T[] {
+  const inCast = cast.flatMap((id) => characters.filter((c) => c.id === id));
+  return [...inCast, ...characters.filter((c) => !cast.includes(c.id))];
+}
+export type Field = "ja" | "zh" | "note";
+/**
+ * Write a field while editing: the text of a self-written line, or a line's
+ * note in this collection (an empty note is dropped).
+ */
+export function setField(
+  data: ReaderData,
+  collection: Collection,
+  id: string,
+  field: Field,
+  value: string,
+): void {
+  if (field === "note") {
+    if (value) collection.notes[id] = value;
+    else delete collection.notes[id];
+    return;
+  }
+  const line = data.userLines.find((l) => l.id === id);
+  if (line) line[field] = value;
 }
 /** A self-written line with no text and no note in this collection. */
 export function isEmptyCustom(

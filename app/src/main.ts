@@ -39,9 +39,12 @@ import {
   memberIds,
 } from "./reading";
 import { hasOverlay } from "./overlay";
+import { stopEditing } from "./reader/edit";
+import { collectionSubtitle, collectionTitle } from "./reader/header";
 import type { Page } from "./reader/context";
 import {
   addMenu,
+  clearOnEmptyClick,
   offStageAll,
   renderSelection,
   toggleOffStage,
@@ -75,6 +78,7 @@ import {
 } from "./characters";
 import { searchEpisodes, searchHits } from "./search";
 import {
+  type Field,
   insertCustom,
   isEmptyCustom,
   moveLine,
@@ -124,6 +128,9 @@ class ReaderApp {
   shown: Line[] = [];
   selected = new Set<string>();
   lastSelected: string | null = null;
+  /** The line being edited in place in text mode (reader/edit.ts). */
+  editingLine: string | null = null;
+  editField: Field | null = null;
   current = 0;
   private stageEnded = false;
   visible: number[] = [];
@@ -202,6 +209,9 @@ class ReaderApp {
       closeOverlay();
       this.updateVisible();
     });
+    document.addEventListener("click", (event) =>
+      clearOnEmptyClick(this, event),
+    );
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         this.selected.clear();
@@ -316,9 +326,11 @@ class ReaderApp {
     );
   }
   focused(line: Line) {
+    // The line being edited is never folded away.
     return (
-      memberIds(line).some((id) => this.revealed.has(id)) ||
-      this.hasSelectedSpeaker(line)
+      memberIds(line).some(
+        (id) => this.revealed.has(id) || id === this.editingLine,
+      ) || this.hasSelectedSpeaker(line)
     );
   }
   selectionIds() {
@@ -405,6 +417,7 @@ class ReaderApp {
     this.navigate("read");
   }
   navigate(page: Page) {
+    this.editingLine = null;
     this.page = page;
     this.selected.clear();
     this.disposeModels();
@@ -432,6 +445,17 @@ class ReaderApp {
       this.page === "read" && this.mode === "stage",
     );
     this.units = this.readingUnits();
+    // Editing ends when its line is no longer on screen (another collection,
+    // episode or page).
+    if (
+      this.editingLine &&
+      (this.page !== "read" ||
+        this.mode !== "text" ||
+        !this.units.some((unit) =>
+          unit.members.some((line) => line.id === this.editingLine),
+        ))
+    )
+      this.editingLine = null;
     const sequence = dialogueSteps(this.units);
     this.steps = sequence.steps;
     this.trailingAnnotations = sequence.trailing;
@@ -451,21 +475,16 @@ class ReaderApp {
       characterId && this.avatarLibrary
         ? this.resolveAvatar(line.id, characterId)
         : undefined;
-    const library = this.avatarLibrary;
-    const defaultModel = library?.defaultFor(characterId);
     const avatar = button(
       "",
       onClick,
       `avatar ${line.custom || line.speakerSource === "guess" ? "dashed" : ""}`,
-      `${this.name(line)}${editing ? "：模型与状态" : "：逐句阅读"}`,
+      `${this.name(line)}：模型与状态`,
     );
     if (editing) avatar.dataset.uiKey = `editor-avatar:${line.id}`;
     avatar.style.setProperty("--character", this.color(line));
     avatar.append(
-      thumbnail(
-        editing ? appearance?.model : defaultModel,
-        this.name(line).slice(0, 1),
-      ),
+      thumbnail(appearance?.model, this.name(line).slice(0, 1)),
     );
     if (editing) {
       const state = appearance?.model?.states.find(
@@ -484,6 +503,8 @@ class ReaderApp {
         this.resolveAvatar(line.id, characterId),
       );
     }
+    // Text mode shows no tooltip on the avatar (§3.5).
+    if (!editing) avatar.removeAttribute("title");
     return avatar;
   }
   avatarOrder(characterId: string): string[] {
@@ -733,22 +754,12 @@ class ReaderApp {
     openPopover(anchor, menu);
   }
   renderReader() {
-    const collection = this.collection();
     const header = element("header", "reader-header");
     const row = element("div", "reader-title-row");
     const titleGroup = element("div", "title-group");
-    // Collections are chosen on the home page (doc/CHARACTER_PAGE_V2.md).
-    const title = element("h1", "collection-title", collection.name);
-    titleGroup.append(
-      title,
-      element(
-        "span",
-        "muted",
-        collection.type === "orig"
-          ? `第 ${this.episode} 集`
-          : `${this.shown.length} 条对话`,
-      ),
-    );
+    // Collections are chosen on the home page (doc/CHARACTER_PAGE_V2.md);
+    // the title of the user's own collection edits in place (reader/header.ts).
+    titleGroup.append(collectionTitle(this));
     const tools = element("div", "reader-tools");
     const people = button(
       "",
@@ -792,7 +803,7 @@ class ReaderApp {
     switcher.append(text, stage);
     tools.append(people, search, display, switcher);
     row.append(titleGroup, tools);
-    header.append(row);
+    header.append(row, collectionSubtitle(this));
     this.progress = element("div", "progress");
     header.append(this.progress);
     root.append(header);
@@ -881,6 +892,12 @@ class ReaderApp {
       const toggle = button(
         name,
         () => {
+          // At least one of 原文 and 翻译 stays on (§3.3).
+          const other = key === "ja" ? "zh" : key === "zh" ? "ja" : null;
+          if (other && collection.display[key] && !collection.display[other]) {
+            notify("至少显示一种语言");
+            return;
+          }
           collection.display[key] = !collection.display[key];
           toggle.setAttribute("aria-checked", String(collection.display[key]));
           this.persist();
@@ -1082,27 +1099,6 @@ class ReaderApp {
     const next = this.archive.episodes[index + delta];
     if (next) void this.setEpisode(next.episode);
   }
-  async openEditorLine(id: string) {
-    const collection = this.collection();
-    this.editing = collection.id;
-    if (collection.type === "orig")
-      this.episode = this.line(id).episode ?? this.episode;
-    this.page = "edit";
-    this.selected.clear();
-    await this.refresh();
-    const row = [...root.querySelectorAll<HTMLElement>(".editor-row")].find(
-      (item) => item.dataset.id === id,
-    );
-    if (!row) return;
-    for (let parent = row.parentElement; parent; parent = parent.parentElement)
-      if (parent instanceof HTMLDetailsElement) parent.open = true;
-    row.scrollIntoView({ block: "center", behavior: "instant" });
-    row
-      .querySelector<HTMLInputElement>(".editable-field")
-      ?.focus({ preventScroll: true });
-    row.classList.add("search-hit");
-    setTimeout(() => row.classList.remove("search-hit"), 1600);
-  }
   snapshot() {
     return structuredClone(this.data);
   }
@@ -1114,6 +1110,7 @@ class ReaderApp {
   }
   setMode(mode: "text" | "stage") {
     if (mode === this.mode) return;
+    stopEditing(this, false);
     this.updateVisible();
     const id =
       this.mode === "stage"
@@ -1454,7 +1451,6 @@ class ReaderApp {
         return;
       suppressClick = false;
       this.cancelAvatarDrag?.();
-      closeOverlay();
       const rect = portrait.getBoundingClientRect();
       const controller = new AbortController();
       let preview: HTMLElement | undefined;
@@ -1478,6 +1474,9 @@ class ReaderApp {
           );
           if (!preview && distance < 8) return;
           if (!preview) {
+            // Only a real drag closes popovers: a click on the avatar must
+            // still toggle its own model picker.
+            closeOverlay();
             suppressClick = true;
             portrait.classList.add("avatar-dragging");
             preview = element("div", "avatar-drag-preview");
@@ -2182,11 +2181,17 @@ class ReaderApp {
             (c) => c.id !== collection.id,
           );
           this.editing = "orig";
+          const reading =
+            this.page === "read" &&
+            this.data.settings.collectionId === collection.id;
           if (this.data.settings.collectionId === collection.id)
             selectCollection(this.data.settings, "orig");
           closeOverlay();
           this.persist();
-          void this.refresh();
+          // Deleting the collection being read returns to the home page,
+          // with 原作台词 selected.
+          if (reading) this.navigate("home");
+          else void this.refresh();
           notify("已删除台词集", () => {
             this.editing = collection.id;
             this.undo(before);
@@ -2220,7 +2225,7 @@ class ReaderApp {
       element(
         "p",
         "muted",
-        "原作台词只带 ID；自写台词带全文。模型设置包含在内，本地模型文件需另行导入",
+        "台词带全文，不含私人备注。模型设置包含在内，本地模型文件需另行导入",
       ),
     );
     const input = element("textarea");

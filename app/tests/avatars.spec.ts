@@ -27,10 +27,10 @@ async function editor(page: Page) {
   await expect(page.locator(".collection-editor")).toBeVisible();
 }
 async function linePicker(row: Locator) {
-  // Keep the metadata button below the sticky reader header before hovering it.
+  // Keep the avatar below the sticky reader header before clicking it.
   await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
-  await row.locator(".line-area").hover();
-  await row.getByRole("button", { name: "选择模型状态" }).click();
+  // The avatar opens the line's model picker.
+  await row.locator(":scope > .avatar").click();
 }
 async function upload(
   page: Page,

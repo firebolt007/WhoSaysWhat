@@ -348,7 +348,23 @@ h1.collection-title {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.7rem;
+  margin-bottom: 0.3rem;
+}
+/* 「N 句 · description」 and 按原作排序 / 分享 / ⋯ (§3.2). */
+.reader-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  margin-bottom: 1.2rem;
+  font-size: 0.85rem;
+}
+.reader-subtitle .text-button {
+  padding: 0.15rem 0.3rem;
+}
+.reader-header .editable-title {
+  font-size: clamp(1.3rem, 2.4vw, 2rem);
+  max-width: min(38vw, 32rem);
 }
 .title-group {
   display: flex;
@@ -540,6 +556,7 @@ h1.collection-title {
   font-size: 0.875rem;
 }
 .reading-line {
+  position: relative;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
   gap: 12px;
@@ -616,15 +633,53 @@ h1.collection-title {
   opacity: 1;
   pointer-events: auto;
 }
-.emotion-button {
+/* ⋮⋮ (and from 4c2 ＋) in the line's outer margin (§3.5). */
+.line-margin {
+  position: absolute;
+  top: 0.4rem;
+  right: 100%;
+  margin-right: 0.3rem;
+  display: flex;
+  gap: 0.1rem;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.other-side > .line-margin {
+  right: auto;
+  left: 100%;
+  margin: 0 0 0 0.3rem;
+}
+.reading-line:hover > .line-margin,
+.reading-line:focus-within > .line-margin,
+.reading-line.selected > .line-margin,
+.reading-line:has(.line-area.peek) > .line-margin {
+  opacity: 1;
+}
+.grip {
   border: 0;
   background: none;
-  font-size: 1.15rem;
-  min-width: 28px;
+  color: var(--muted);
+  padding: 0.2rem 0.15rem;
   min-height: 28px;
-  padding: 0;
+  cursor: pointer;
+  letter-spacing: -0.2em;
 }
-.emotion-button:hover {
+.grip[draggable="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+.dragging {
+  opacity: 0.45;
+}
+/* Where a dragged line will land. */
+.drop-before {
+  box-shadow: 0 -3px 0 var(--ink);
+}
+.drop-after {
+  box-shadow: 0 3px 0 var(--ink);
+}
+.grip:hover {
+  color: var(--ink);
   background: #dce1d7;
 }
 .bubble {
@@ -652,6 +707,197 @@ h1.collection-title {
 .selected .bubble {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+/* Editing in place (§3.5): the reading look, framed in the speaker's colour. */
+.editing-bubble {
+  width: min(32rem, 100%);
+  cursor: text;
+  outline: 2px solid var(--character);
+  outline-offset: 3px;
+}
+.editing-bubble .line-body .note {
+  display: none;
+}
+.edit-field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+/* The frame around the line marks editing; fields keep the reading look. */
+.edit-field:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.edit-field::placeholder {
+  color: currentColor;
+  opacity: 0.55;
+}
+.edit-field.ja {
+  font-size: 1.1rem;
+  line-height: 1.9;
+  letter-spacing: 0.025em;
+}
+.edit-field.zh {
+  font-size: 0.9rem;
+  line-height: 1.75;
+  margin-top: 0.35rem;
+  opacity: 0.88;
+}
+.edit-field.note {
+  border-top: 1px dashed #839285;
+  padding-top: 0.45rem;
+  margin-top: 0.55rem;
+  color: #9c6520;
+  font-size: 0.9rem;
+}
+.main-side .edit-field.note {
+  color: #ffe7bd;
+}
+.read-only-hint {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+.insert-below,
+.margin-insert {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px dashed var(--muted);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.insert-below {
+  margin-top: 0.6rem;
+}
+.other-side .insert-below {
+  margin-left: auto;
+}
+.empty .insert-below {
+  margin: 1rem auto 0;
+  width: 40px;
+  height: 40px;
+}
+.margin-insert {
+  border: 0;
+}
+.selecting .margin-insert {
+  display: none;
+}
+/* The line toolbar (§3.5): [台词 | 注记] │ speakers │ 来源 ▾ │ 移除 */
+.line-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  margin-top: 0.7rem;
+  font-size: 0.8rem;
+}
+.other-side .line-toolbar {
+  justify-content: end;
+}
+.kind-switch {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+.kind-switch button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+}
+.kind-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.speaker-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.speaker-chip {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--character, var(--muted));
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.speaker-chip[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--ink);
+}
+.speaker-chip.unknown,
+.speaker-chip.more {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--muted);
+}
+.speaker-chip.unknown[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.all-speakers {
+  max-width: 16rem;
+  padding: 0.4rem;
+}
+.source-button,
+.remove-line {
+  padding: 0.2rem 0.3rem;
+}
+.remove-line {
+  color: #b34837;
+}
+/* The user's own annotations: centred, editable boxes. */
+.annotation-line {
+  position: relative;
+  width: fit-content;
+  max-width: min(36rem, 100%);
+  margin: 0.8rem auto;
+  text-align: center;
+}
+.annotation-line > .annotation-box {
+  cursor: text;
+}
+.annotation-line > .editing-bubble {
+  background: #ebece6;
+  color: var(--ink);
+  border-color: #d6d7d0;
+  outline-color: var(--muted);
+}
+.annotation-line > .line-margin {
+  opacity: 0;
+}
+.annotation-line:hover > .line-margin,
+.annotation-line:focus-within > .line-margin {
+  opacity: 1;
+}
+.annotation-line .line-toolbar {
+  justify-content: center;
+}
+.insert-below:hover,
+.margin-insert:hover {
+  color: var(--ink);
+  background: #dce1d7;
 }
 .search-hit .bubble {
   box-shadow: 0 0 0 5px #e8ad5e;

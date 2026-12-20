@@ -101,6 +101,8 @@ export function foldContext(
   units: ReadingUnit[],
   focused: (line: Line) => boolean,
   selected: (line: Line) => boolean = focused,
+  // An annotation that must stay out of any fold (the one being edited).
+  pinned: (line: Line) => boolean = () => false,
 ): ReaderBlock[] {
   const blocks: ReaderBlock[] = [];
   const sameSection = (a: Line, b: Line) =>
@@ -140,9 +142,10 @@ export function foldContext(
       const annotation = units[i];
       append(
         annotation,
-        betweenSelected &&
-          sameSection(before!.line, annotation.line) &&
-          sameSection(annotation.line, after.line),
+        pinned(annotation.line) ||
+          (betweenSelected &&
+            sameSection(before!.line, annotation.line) &&
+            sameSection(annotation.line, after.line)),
       );
     }
   }

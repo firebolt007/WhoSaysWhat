@@ -158,7 +158,9 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await picker.click();
   await menu.getByRole("button", { name: /冲田日记/ }).click();
   await page.getByRole("button", { name: "开始！", exact: true }).click();
-  await expect(page.locator("h1.collection-title")).toHaveText("冲田日记");
+  await expect(
+    page.getByRole("textbox", { name: "台词集名称", exact: true }),
+  ).toHaveValue("冲田日记");
   await expect(page.locator(".reader-header .collection-menu")).toHaveCount(0);
 
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();

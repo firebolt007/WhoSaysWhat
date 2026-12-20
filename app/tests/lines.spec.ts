@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
   copyLines,
+  defaultSpeakers,
+  nextSpeaker,
+  setField,
+  setKind,
+  setSpeakers,
+  speakerChoices,
   inPools,
   insertCustom,
   isEmptyCustom,
@@ -193,4 +199,67 @@ test("台下 copies lines into each speaker's list; 从台下移除 deletes the 
   expect(togglePools(data, ["a", "c"], lineOf).removed).toBe(true);
   expect(copied("gintama:katsura")).toEqual(["both"]);
   expect(data.userLines.map((l) => l.copiedFrom)).toEqual(["both", "both"]);
+});
+
+test("a new line is said by the other party to the previous dialogue line", () => {
+  const k = "gintama:katsura", t = "gintama:takasugi", o = "gintama:okita";
+  const say = (...speakers: string[]) => ({ speakers }) as unknown as Line;
+  const note = { speakers: [], kind: "annotation" } as unknown as Line;
+  const cast = [k, t, o] as never[];
+  // No previous line, or the previous one is not main's: main.
+  expect(defaultSpeakers([], cast)).toEqual([k]);
+  expect(defaultSpeakers([say(t)], cast)).toEqual([k]);
+  expect(defaultSpeakers([say()], cast)).toEqual([k]);
+  // After main: the most recent other speaker, annotations skipped.
+  expect(defaultSpeakers([say(o), say(t), say(k), note], cast)).toEqual([t]);
+  // After main with no one else yet: the first other cast member.
+  expect(defaultSpeakers([say(k)], cast)).toEqual([t]);
+  expect(defaultSpeakers([say(k)], [k] as never[])).toEqual([k]);
+  expect(defaultSpeakers([say(k)], [])).toEqual([]);
+});
+
+test("editing writes a self-written line's text or a line's note", () => {
+  const { data, collection } = setup();
+  const line = insertCustom(data, collection);
+  setField(data, collection, line.id, "ja", "攘夷");
+  setField(data, collection, line.id, "zh", "攘夷志士");
+  setField(data, collection, line.id, "note", "备注");
+  expect(data.userLines[0]).toMatchObject({ ja: "攘夷", zh: "攘夷志士" });
+  expect(collection.notes).toEqual({ [line.id]: "备注" });
+  setField(data, collection, line.id, "note", "");
+  expect(collection.notes).toEqual({});
+  // An original line's text never changes; its note does.
+  const original = data.collections.find((c) => c.type === "orig")!;
+  setField(data, original, "a", "ja", "改");
+  setField(data, original, "a", "note", "原作备注");
+  expect(data.userLines).toHaveLength(1);
+  expect(original.notes).toEqual({ a: "原作备注" });
+});
+
+test("the line toolbar sets kind and speaker; Tab cycles main, the cast, then 注记", () => {
+  const { data, collection } = setup();
+  const k = "gintama:katsura" as never, t = "gintama:takasugi" as never;
+  const line = insertCustom(data, collection, undefined, [k]);
+  setKind(data, line.id, "annotation", [k]);
+  expect(data.userLines[0]).toMatchObject({ kind: "annotation", speakerIds: [] });
+  setSpeakers(data, line.id, [t]);
+  expect(data.userLines[0].speakerIds).toEqual([]);
+  setKind(data, line.id, "dialogue", [t]);
+  setSpeakers(data, line.id, []);
+  expect(data.userLines[0]).toMatchObject({ kind: "dialogue", speakerIds: [] });
+
+  const cast = [k, t];
+  const say = (speakerIds: never[]) => ({ kind: "dialogue" as const, speakerIds });
+  expect(nextSpeaker(say([]), cast)).toEqual(say([k]));
+  expect(nextSpeaker(say([k]), cast)).toEqual(say([t]));
+  expect(nextSpeaker(say([t]), cast)).toEqual({ kind: "annotation", speakerIds: [] });
+  expect(nextSpeaker({ kind: "annotation", speakerIds: [] }, cast)).toEqual(say([k]));
+
+  const people = ["a", "b", "c", "d"].map((id) => ({ id: id as never }));
+  expect(speakerChoices(people, ["c", "a"] as never[]).map((c) => c.id)).toEqual([
+    "c",
+    "a",
+    "b",
+    "d",
+  ]);
 });
