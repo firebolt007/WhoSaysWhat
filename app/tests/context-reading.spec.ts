@@ -464,7 +464,7 @@ test("user collections follow the same selected-speaker folding rules", async ({
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
   await expect(
     page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
   await page.getByRole("button", { name: "角色选择", exact: true }).click();
   await page
@@ -555,7 +555,7 @@ test("unresolved dialogue in a user collection remains removable and undoable in
   await expect(row).toBeVisible();
   await expect(
     page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
 });
 
 test("unlabeled stage dialogue offers a one-off skip beside the advance hint", async ({

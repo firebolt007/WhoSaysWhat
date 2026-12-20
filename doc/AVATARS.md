@@ -173,19 +173,19 @@ source-state selection, not the old four reader emotion categories.
 ## Developer-provided models
 
 Add entries to `app/public/avatars/catalog.json`; paths are relative to that
-folder. Use stable `site:` IDs and actual character IDs from `characters.json`.
-Current catalog IDs are canonical names; do not derive identity from filenames.
+folder. Use stable `site:` IDs and the built-in character IDs from
+`app/public/characters.json`, such as `gintama:katsura`. Do not derive identity
+from names or filenames.
 
 ```json
 {
   "models": [
     {
       "id": "site:character:portrait",
-      "characterId": "桂",
+      "characterId": "gintama:katsura",
       "name": "默认立绘",
       "kind": "image",
-      "file": "katsura/portrait.png",
-      "default": true
+      "file": "katsura/portrait.png"
     }
   ]
 }
@@ -197,8 +197,8 @@ or private user uploads were added. Declare animated site models with kind
 `pngtuber` or `live2d`, a self-contained ZIP/RAR `file`, a thumbnail, and optional
 `states: [{id, label, emoji}]` matching its source expression/state IDs. Source
 states are discovered from the package on first render; supplied emojis are kept
-for matching IDs. Only `default: true` static images act as the site's final fallback. Keep one such
-entry per character. Site assets and imported models use the same Pixi renderer.
+for matching IDs. A character's default model is its `defaultModelId` in
+`app/public/characters.json`, not a flag in this catalog. Site assets and imported models use the same Pixi renderer.
 
 ## Import and runtime assets
 

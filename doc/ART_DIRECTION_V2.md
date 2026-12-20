@@ -3,8 +3,8 @@
 The [character page](CHARACTER_PAGE_V2.md) and [reader](FRONTEND_DESIGN_V2.md)
 share characters and dialogue. Their layouts and interactions are described
 in the page documents. The character page lighting and deep grey-violet
-primary action are approved. The coordinated control set below is a visual
-proposal for the character page only.
+primary action are approved. The control studies below are visual
+proposals for both pages.
 
 ## Shared priorities
 
@@ -75,15 +75,15 @@ keyboard focus ring, a light hover tint and muted disabled controls.
 | --- | --- |
 | Cast and collection | Highlight the main character with a filled star and 「主视角」. The collection menu marks the selection with a check and separates the create action with a rule. |
 | Scene | Show the nameplate and its separate ＋ or − action on hover or keyboard focus. Use warm white and pale violet for speech bubbles, nameplates and the new-character sign. Keep Japanese above the smaller translation. |
-| Lantern | Show a fine dashed ring only during a drag. When the pointer enters the target, use a soft amber glow and the hint 「松开以悬浮」. Remove both on release or cancellation. |
+| Lantern | Show the same fine dashed ring while dragging a character or a combined group. When the pointer enters the target, use a soft amber glow and the hint 「松开以悬浮」. Remove both on release or cancellation. |
 | Roster | Use a small left-pointing triangle at the right edge. Highlight the row reached from a nameplate with a tint and a thin band in the character’s colour. Pair portraits and names with the same cast controls. Put 「显示银魂人物」 at the bottom. An active group gets a temporary row with a blended tint and an edit icon. |
 | Character card | Outline the chosen diamond. Separate model selection from removal and use a dashed tile for adding a model. Keep the play action, editable text and delete action on one row. Show 「出现在」 as quiet read-only text labels. |
 | Group editor | Reuse the model and line controls. Show the blended colour and omit the swatches and collection labels. |
 | Menus and dialogs | Anchor choice menus to their triggers. Centre creation and confirmation dialogs over a dimmed scene. Put the primary action on the right and use a muted brick red for destructive confirmation. |
 
-The study uses temporary sample data. Model types use stand-ins, group
-encounters show the participating figures together, and file operations and
-reader entry are previews. Reloading restores the samples. The
+The study uses temporary sample data. Model types use stand-ins. Pairs
+and trios use draggable chibi stacks. The study opens the reader
+in text mode. File imports are previews. Reloading restores the samples. The
 [character page specification](CHARACTER_PAGE_V2.md) describes the product behaviour.
 
 ## Chibi poses
@@ -103,6 +103,10 @@ Use the blended group colour for the group identity. A slight squash and
 rebound helps the stack settle. Keep idle motion subtle, with occasional
 blinks, small foot movements and gentle breathing.
 
+**Floating group.** Keep the pair or trio together in one floating window.
+Scale the whole stack to fit, keeping every face visible and leaving the
+same clearance for the model picker as for a single character.
+
 Draw the poses as SVG in code. Keep proportions, face and limb placement,
 accessory offsets, stack spacing and motion timing easy to adjust by hand.
 
@@ -117,9 +121,43 @@ The exact shapes and proportions are still open.
 
 ## Reader
 
-The current reader design uses the following palette and typefaces.
-These choices apply independently of the character page palette.
+### Reader control study (proposed)
 
-- Paper `#f2f1ec`, ink `#202322`, red accent `#d94932`.
-- Each character's own colour for avatars, name plates and line bars.
-- Noto Sans JP for text, DM Mono for small captions.
+Open [the reader study](http://127.0.0.1:8765/controls/#reader) or choose a
+collection on the veranda and press 「开始！」. The [Hybrid board](../prototype/project/Hybrid.dc.html)
+preserves the earlier paper `#f2f1ec`, ink `#202322`, red `#d94932`, Noto Sans JP
+and DM Mono treatment. The new study keeps
+its reading order and uses the character page’s ink, primary action, seal,
+line icons and typefaces. See the [reader specification](FRONTEND_DESIGN_V2.md#3-reader-page)
+for behaviour.
+
+**Text mode.** Keep the navigation grey-violet. Use a warm-to-cool wash
+behind the title, cast, search, Aa and mode switch. A fine divider separates
+these controls from the episode distribution or collection progress.
+Keep the background close to white. A faint silhouette of the garden sits
+at the outer edges of the page, away from the words.
+
+- Arrange dialogue around a fine centre rule. Match each small diamond,
+  avatar rim and outer edge of the speech bubble to the speaker. Leave
+  enough room above Japanese text for ruby. Set translations slightly
+  smaller unless they are the only language shown.
+- Centre script annotations on neutral grey. Private notes use warm brown
+  ink below a dashed divider. Use a dashed outline for collapsed context.
+- Reveal handles and sources on demand. When editing, extend the speaker’s
+  colour around the text. Place the square type switch and round speaker
+  chips below. Keep the selection bar at the bottom.
+- On phones, keep the left and right alignment in a single column. Place
+  the mode switch beside the title. Wrap the line toolbar beneath its line
+  and open the model picker in a bottom sheet.
+
+**Stage mode.** Use the garden at dusk, with a pale sun and layers of
+blue-violet hills. Keep the header compact. Reserve the middle for the
+last five steps and the current annotation. On small screens, move that
+timeline above the portraits. Keep each portrait in place as turns change.
+Light the speaker, dim the listener and dim both during an annotation.
+
+Anchor the speaker’s name to the corresponding end of the dialogue box.
+Keep the words left-aligned on warm paper. During an annotation, clear
+the box and darken it to match the stage, keeping the advance control.
+The annotation stays centred until the next click. It then fades together
+with its neutral background as it moves into history.

@@ -390,7 +390,8 @@ If a default model is deleted, `defaultModelId` falls back to `"chibi"`.
 
 | Where | What |
 | --- | --- |
-| Site `data/views/web/characters.json` | Built-in characters; gains `id`, `aliases`, `color`, `defaultModelId`, `chibi` |
+| Site `app/public/characters.json` | The site catalog: built-in characters with `id`, `name`, `aliases`, `color`, `defaultModelId`, `chibi`. Written by hand. |
+| Pipeline `data/views/web/characters.json` | Line statistics per speaker name (unchanged). Joined to the site catalog by `name` and `aliases` on load. A name in neither is not a character. |
 | Site `app/public/avatars/catalog.json` | Built-in models; loses `default` |
 | Site `data/views/web/episodes/` | Original lines (unchanged) |
 | localStorage `whosayswhat.reader.v2` | `ReaderData` |

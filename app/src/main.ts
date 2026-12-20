@@ -111,6 +111,9 @@ class ReaderApp {
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
+      this.avatarLibrary.useDefaults(
+        (id) => this.archive.character(id)?.defaultModelId,
+      );
       this.floating = new FloatingAvatarController(this.avatarLibrary, () =>
         this.render(),
       );

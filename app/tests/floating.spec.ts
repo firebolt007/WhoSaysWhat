@@ -11,32 +11,41 @@ const image =
 async function open(page: Page) {
   const png = await readFile(image);
   const layered = await readFile("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
+  // Built-in defaults now come from the site character catalog.
+  await page.route(
+    (url) => url.pathname === "/characters.json",
+    async (route) => {
+      const json = await (await route.fetch()).json();
+      const defaults: Record<string, string> = { "桂": "site:k-image", "高杉": "site:t-image" };
+      for (const c of json.characters)
+        c.defaultModelId = defaults[c.name] ?? "chibi";
+      await route.fulfill({ json });
+    },
+  );
   await page.route("**/avatars/catalog.json", (route) =>
     route.fulfill({
       json: {
         models: [
           {
             id: "site:k-image",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "桂图片",
             kind: "image",
             file: "image.png",
-            default: true,
           },
           {
             id: "site:k-png",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "桂分层模型",
             kind: "pngtuber",
             file: "layered.zip",
           },
           {
             id: "site:t-image",
-            characterId: "高杉",
+            characterId: "gintama:takasugi",
             name: "高杉图片",
             kind: "image",
             file: "image.png",
-            default: true,
           },
         ],
       },

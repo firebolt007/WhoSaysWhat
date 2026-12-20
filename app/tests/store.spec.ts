@@ -9,7 +9,15 @@ import {
 
 test("inheritance distinguishes absence, explicit none, and empty note", () => {
   const data = initialData([
-    { id: "桂", name: "桂", color: "#123456", lineCount: 1, episodes: [1] },
+    {
+      id: "gintama:katsura",
+      name: "桂",
+      aliases: [],
+      color: "#123456",
+      defaultModelId: "chibi",
+      lineCount: 1,
+      episodes: [1],
+    },
   ]);
   const original = data.collections[0],
     pool = data.collections[1];

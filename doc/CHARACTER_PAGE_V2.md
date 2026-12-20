@@ -169,21 +169,29 @@ leave the saved stage default and all line settings untouched.
 
 ### Floating window
 
-Drag an individual character onto the hanging lantern. Release inside its
-highlighted area to request the [native floating window](FLOATING.md).
+Drag a character or a combined group onto the hanging lantern. Release inside
+the highlighted area to request the [native floating window](FLOATING.md).
 Passing over the lantern alone has no effect. Escape cancels the drag.
 A lantern drop never triggers a body click or creates a group.
 
-- Start with the character’s current appearance. Once the window opens,
-  hide the figure on the veranda and mark the roster row 「浮窗中」. If
-  the character was part of an encounter, release the members and keep
-  the saved group. Leave the cast, viewpoint and collection unchanged.
-- The floating window has its own temporary model and expression.
-  Dropping a second character onto the lantern replaces the first.
-  On replacement or close, return the previous character to the scene
-  under the usual visibility rules. Keep the saved stage default intact.
-- If the browser cannot open the window, keep the figure in the scene
-  and show a brief message. The reader keeps its existing drag gesture.
+- **Single character.** When members appear separately, only the dragged
+  character floats. End any encounter involving that character.
+- **Combined group.** Drag the pair or trio as one figure, whether it shows
+  the default stack or a custom group model. The whole group shares one
+  window. Hide the temporary editor entry while the group floats.
+- **While floating.** Start with the current appearance. Hide the figure on
+  the veranda and mark each affected roster row 「浮窗中」. A group uses its
+  own models and chibi. Model and expression changes in the window are
+  temporary. Keep the cast, viewpoint, collection and saved defaults intact.
+- **Replacement and close.** A new drop replaces the current character or
+  group in the same window. Return the previous figure to the veranda on
+  replacement or close. Restore the combined group if all members are still
+  visible and no other encounter is active. Otherwise return eligible members
+  separately. Keep the saved group, its models and its lines.
+- **Failure.** If the browser cannot open the window, leave the figure and
+  any encounter in place and show a brief message.
+
+The reader keeps its existing drag gesture.
 
 ### Character groups (Easter egg)
 
@@ -264,6 +272,9 @@ The saved group, its models and its lines remain intact.
   together. Choose another model for 桂. 桂 appears in that model, the
   members separate and the entry disappears. Verify that the group and its
   content return on the next encounter.
+- Drop a pair and then a trio on the lantern. Check that each floats as one
+  figure, with no duplicates on the veranda. Switch to a solo character or
+  close the window and verify that the group returns with its models and lines.
 - Cancel deletion and verify that the group survives. Confirm deletion and
   verify that both characters keep their own models and lines. Subsequent
   natural encounters leave them separate until the group is created again.

@@ -28,7 +28,6 @@ export interface SiteAvatar {
   kind: ModelKind
   file: string
   thumbnail?: string
-  default?: boolean
   states?: ModelState[]
   motions?: ModelState[]
 }
@@ -94,6 +93,9 @@ export class AvatarLibrary {
   private site = new Map<string, SiteAvatar>()
   private urls = new Map<string, string>()
   private packages = new Map<string, Promise<ModelPackage>>()
+  // Each character's default model ID comes from the character catalog.
+  private defaults: (characterId: string) => string | undefined = () =>
+    undefined
   private listeners = new Set<
     (change: 'models' | 'states' | 'thumbnail') => void
   >()
@@ -187,14 +189,13 @@ export class AvatarLibrary {
   get(id: string | undefined | null): AvatarModel | undefined {
     return id ? this.list().find((model) => model.id === id) : undefined
   }
+  /** Where each character's default model ID is read from. */
+  useDefaults(lookup: (characterId: string) => string | undefined): void {
+    this.defaults = lookup
+  }
   defaultFor(characterId: string): AvatarModel | undefined {
-    const site = [...this.site.values()].find(
-      (model) =>
-        model.characterId === characterId &&
-        model.default &&
-        model.kind === 'image',
-    )
-    return site ? this.get(site.id) : undefined
+    const model = this.get(this.defaults(characterId))
+    return model?.characterId === characterId ? model : undefined
   }
   async import(
     characterId: string,

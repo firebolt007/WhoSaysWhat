@@ -44,6 +44,12 @@ test("reader imports native model states, remembers each model state, and persis
   await upload(page);
   const data = await saved(page);
   const character = Object.keys(data.collections[0].avatars.lines[uuid])[0];
+  const names: Record<string, string> = {
+    "gintama:katsura": "桂",
+    "gintama:takasugi": "高杉",
+    "gintama:okita": "冲田",
+    "gintama:sakamoto": "坂本",
+  };
   const modelId = data.collections[0].avatars.lines[uuid][character].modelId;
   await linePicker(first);
   await expect(
@@ -123,7 +129,10 @@ test("reader imports native model states, remembers each model state, and persis
   await page.keyboard.press("Escape");
   await editor(page);
   await page
-    .getByRole("button", { name: `${character} 的默认模型`, exact: true })
+    .getByRole("button", {
+      name: `${names[character] ?? character} 的默认模型`,
+      exact: true,
+    })
     .click();
   await page
     .locator(".avatar-picker .avatar-choice")
@@ -213,28 +222,38 @@ test("site defaults retain both models, show only the speaker, and keep mobile s
   const image = await readFile(
     "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png",
   );
+  // Built-in defaults now come from the site character catalog.
+  await page.route(
+    (url) => url.pathname === "/characters.json",
+    async (route) => {
+      const json = await (await route.fetch()).json();
+      const defaults: Record<string, string> = { "桂": "site:katsura" };
+      for (const c of json.characters)
+        c.defaultModelId = defaults[c.name] ?? "chibi";
+      await route.fulfill({ json });
+    },
+  );
   await page.route("**/avatars/catalog.json", (route) =>
     route.fulfill({
       json: {
         models: [
           {
             id: "site:katsura",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "网站图片",
             kind: "image",
             file: "image.png",
-            default: true,
           },
           {
             id: "site:k-png",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "桂 PNGTuber",
             kind: "pngtuber",
             file: "model.zip",
           },
           {
             id: "site:takasugi",
-            characterId: "高杉",
+            characterId: "gintama:takasugi",
             name: "网站 PNGTuber",
             kind: "pngtuber",
             file: "model.zip",
@@ -322,7 +341,7 @@ test("site defaults retain both models, show only the speaker, and keep mobile s
   const chosenState = await state.getAttribute("data-choice-id");
   await state.click();
   const chosen = (await saved(page)).collections[0].avatars.lines[firstUuid][
-    "桂"
+    "gintama:katsura"
   ];
   expect(chosen.modelId).toBe("site:k-png");
   expect(chosen.stateByModel["site:k-png"]).toBe(chosenState);

@@ -6,12 +6,29 @@ export interface Display {
   zh: boolean;
   note: boolean;
 }
+export interface Chibi {
+  base: "elizabeth" | "stick";
+  outfit?: string;
+}
+// A built-in character: the site catalog (app/public/characters.json) joined
+// with the pipeline's line statistics for its name and aliases.
 export interface Character {
   id: string;
   name: string;
+  aliases: string[];
   color: string;
+  defaultModelId: string;
+  chibi?: Chibi;
   lineCount: number;
   episodes: number[];
+}
+export interface SiteCharacter {
+  id: string;
+  name: string;
+  aliases?: string[];
+  color: string;
+  defaultModelId?: string;
+  chibi?: Chibi;
 }
 export interface Episode {
   episode: number;
