@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  addLines,
+  copyLines,
   inPools,
   insertCustom,
   isEmptyCustom,
@@ -60,20 +60,68 @@ test("a line resolves to a self-written line, an original or a placeholder", () 
   expect(resolveLine(data, originals, "gone")).toMatchObject({ missing: true });
 });
 
-test("adding, removing, moving and sorting change only the list order", () => {
-  const { collection, lineOf } = setup();
-  addLines(collection, ["c", "a"]);
-  addLines(collection, ["a", "b"]);
-  expect(collection.lines).toEqual(["c", "a", "b"]);
-  expect(moveLine(collection, "b", "c")).toBe(true);
-  expect(collection.lines).toEqual(["b", "c", "a"]);
-  expect(moveLine(collection, "b", "a", true)).toBe(true);
-  expect(collection.lines).toEqual(["c", "a", "b"]);
-  expect(moveLine(collection, "missing", "a")).toBe(false);
+test("moving and sorting change only the list order; sorting uses a copy's origin", () => {
+  const { data, collection, lineOf } = setup();
+  const original = data.collections.find((c) => c.type === "orig")!;
+  const [c, a] = copyLines(data, original, collection, ["c", "a"], lineOf);
+  const written = insertCustom(data, collection, c);
+  expect(collection.lines).toEqual([c, written.id, a]);
+  expect(moveLine(collection, a, c)).toBe(true);
+  expect(collection.lines).toEqual([a, c, written.id]);
+  expect(moveLine(collection, a, written.id, true)).toBe(true);
+  expect(collection.lines).toEqual([c, written.id, a]);
+  expect(moveLine(collection, "missing", a)).toBe(false);
+  // The written line has no place in the original: it stays after c.
   expect(sortLines(collection, lineOf)).toBe(true);
-  expect(collection.lines).toEqual(["a", "b", "c"]);
-  removeLines(collection, ["b"]);
-  expect(collection.lines).toEqual(["a", "c"]);
+  expect(collection.lines).toEqual([a, c, written.id]);
+});
+
+test("「＋台词集」 copies dialogue with its note and models; removing deletes the copy", () => {
+  const { data, collection, lineOf } = setup();
+  const original = data.collections.find((c) => c.type === "orig")!;
+  original.notes.a = "原作备注";
+  original.avatars = {
+    defaults: {},
+    lines: { a: { "gintama:katsura": { modelId: "m1", stateByModel: { m1: "s" } } } },
+  };
+  data.userLines.push({
+    id: "U_note",
+    kind: "annotation",
+    speakerIds: [],
+    ja: "（足音）",
+    zh: "",
+    source: "custom",
+  });
+  const [copy] = copyLines(data, original, collection, ["a", "U_note", "gone"], lineOf);
+  expect(collection.lines).toEqual([copy]);
+  expect(data.userLines.find((l) => l.id === copy)).toMatchObject({
+    kind: "dialogue",
+    speakerIds: ["gintama:katsura"],
+    ja: "a",
+    source: "anime",
+    origin: { uuid: "a", episode: 1, start_ms: 10, end_ms: 11 },
+    copiedFrom: "a",
+  });
+  expect(lineOf(copy)).toMatchObject({ custom: true, episode: 1, start: 10 });
+  expect(collection.notes[copy]).toBe("原作备注");
+  expect(collection.avatars!.lines[copy]).toEqual(original.avatars.lines.a);
+
+  // A copy of a copy is independent of it.
+  const other = newCollection("别处");
+  data.collections.push(other);
+  const [again] = copyLines(data, collection, other, [copy], lineOf);
+  data.userLines.find((l) => l.id === again)!.ja = "改过";
+  expect(lineOf(copy).ja).toBe("a");
+  expect(data.userLines.find((l) => l.id === again)).toMatchObject({
+    copiedFrom: copy,
+    origin: { uuid: "a" },
+  });
+
+  removeLines(data, collection, [copy]);
+  expect(collection.lines).toEqual([]);
+  expect(collection.notes).toEqual({});
+  expect(collection.avatars!.lines).toEqual({});
+  expect(data.userLines.map((l) => l.id)).toEqual(["U_note", again]);
 });
 
 test("a new line is said by the pool's owner, a group's members, or main", () => {
@@ -95,7 +143,7 @@ test("a new line is said by the pool's owner, a group's members, or main", () =>
 
 test("an empty self-written line is inserted in place and removed when left empty", () => {
   const { data, collection } = setup();
-  addLines(collection, ["a", "b"]);
+  collection.lines = ["a", "b"];
   const line = insertCustom(data, collection, "a");
   expect(collection.lines).toEqual(["a", line.id, "b"]);
   expect(isEmptyCustom(data, collection, line.id)).toBe(true);
@@ -108,15 +156,41 @@ test("an empty self-written line is inserted in place and removed when left empt
   expect(removeEmptyCustom(data, collection, kept.id)).toBe(false);
 });
 
-test("台下 adds lines to their speakers' lists and removes them when all are there", () => {
-  const { data, pool, lineOf } = setup();
+test("台下 copies lines into each speaker's list; 从台下移除 deletes the copies", () => {
+  const takasugi = { ...katsura, id: "gintama:takasugi" as never, name: "高杉" };
+  const data = initialData([katsura, takasugi]);
+  const lines = new Map([
+    ...originals,
+    ["both", original("both", 40, ["gintama:katsura", "gintama:takasugi"])],
+  ]);
+  const lineOf = (id: string) => resolveLine(data, lines, id);
+  const pool = (owner: string) =>
+    data.collections.find((c) => c.type === "pool" && c.owner === owner)!;
+  const copied = (owner: string) =>
+    (pool(owner).lines ?? []).map(
+      (id) => data.userLines.find((l) => l.id === id)!.copiedFrom,
+    );
+  data.collections[0].notes.a = "不带进台下";
+
   expect(inPools(data, ["a", "b"], lineOf)).toBe(false);
-  expect(togglePools(data, ["a", "b"], lineOf)).toEqual({
-    removed: false,
-    targets: 1,
-  });
-  expect(pool.lines).toEqual(["a"]);
+  // b has no speaker: skipped.
+  expect(togglePools(data, ["a", "b"], lineOf)).toEqual({ removed: false, placed: 1 });
+  expect(copied("gintama:katsura")).toEqual(["a"]);
+  const [copy] = pool("gintama:katsura").lines!;
+  expect(lineOf(copy)).toMatchObject({ custom: true, source: "anime", episode: 1 });
+  expect(pool("gintama:katsura").notes).toEqual({});
   expect(inPools(data, ["a", "b"], lineOf)).toBe(true);
-  expect(togglePools(data, ["a"], lineOf).removed).toBe(true);
-  expect(pool.lines).toEqual([]);
+
+  // A line said by two characters goes to both lists, as two copies.
+  togglePools(data, ["both"], lineOf);
+  expect(copied("gintama:katsura")).toEqual(["a", "both"]);
+  expect(copied("gintama:takasugi")).toEqual(["both"]);
+  expect(pool("gintama:katsura").lines![1]).not.toBe(pool("gintama:takasugi").lines![0]);
+
+  // Only when every line is in every list does 台下 remove: here c is missing.
+  expect(togglePools(data, ["a", "c"], lineOf).removed).toBe(false);
+  expect(copied("gintama:katsura")).toEqual(["a", "both", "c"]);
+  expect(togglePools(data, ["a", "c"], lineOf).removed).toBe(true);
+  expect(copied("gintama:katsura")).toEqual(["both"]);
+  expect(data.userLines.map((l) => l.copiedFrom)).toEqual(["both", "both"]);
 });

@@ -1,3 +1,4 @@
+import { avatarPreferences } from "./avatar/appearance";
 import { isGroupId } from "./characters";
 import { newId, noteFor, sortedWithCustomAnchors } from "./store";
 import type {
@@ -10,8 +11,8 @@ import type {
 
 // Lines and the collections that list them: plain functions over the saved
 // data. They change it in place; callers persist, render and notify.
-// These still follow v1 rules where v2 differs (see local/implement_progress.md,
-// step 4): removing a line keeps it, and 「台下」 lists the same line.
+// One owner per line (doc/READER_DATA_V2.md): adding a line to a collection
+// or to an off-stage list copies it, and removing a line deletes it.
 
 type LineOf = (id: string) => Line;
 
@@ -29,8 +30,10 @@ export function resolveLine(
       ja: custom.ja,
       zh: custom.zh,
       speakers: [...custom.speakerIds],
-      start: 0,
-      end: 0,
+      // A copy of an original line keeps its place in the original.
+      episode: custom.origin?.episode,
+      start: custom.origin?.start_ms ?? 0,
+      end: custom.origin?.end_ms ?? 0,
       scene: "自写",
       custom: true,
       source: custom.source,
@@ -49,12 +52,87 @@ export function resolveLine(
   );
 }
 
-/** Append lines a collection does not list yet. */
-export function addLines(collection: Collection, ids: string[]): void {
-  collection.lines = [...new Set([...(collection.lines ?? []), ...ids])];
+/**
+ * 「＋台词集」: append a copy of each dialogue line to a personal collection
+ * (doc/READER_DATA_V2.md, "Copying dialogue"). A copy of an original line is
+ * 「动画原作」 and keeps the line's place in `origin`; a self-written line is
+ * copied as it is. The note and model settings in `source` come along.
+ * Returns the new line IDs.
+ */
+export function copyLines(
+  data: ReaderData,
+  source: Collection,
+  target: Collection,
+  ids: string[],
+  lineOf: LineOf,
+): string[] {
+  const copies: string[] = [];
+  for (const id of ids) {
+    const line = lineOf(id);
+    if (line.missing || line.kind === "annotation") continue;
+    const copy = copyOf(data, id, lineOf);
+    data.userLines.push(copy);
+    const note = noteFor(data, source, id);
+    if (note) target.notes[copy.id] = note;
+    const looks = source.avatars?.lines[id];
+    if (looks) avatarPreferences(target).lines[copy.id] = structuredClone(looks);
+    copies.push(copy.id);
+  }
+  target.lines = [...(target.lines ?? []), ...copies];
+  return copies;
 }
-export function removeLines(collection: Collection, ids: string[]): void {
-  collection.lines = collection.lines?.filter((id) => !ids.includes(id));
+/**
+ * A new, independent copy of a line (not yet stored). An original becomes
+ * 「动画原作」 and keeps its place in `origin`; a self-written line is copied as
+ * it is, origin included.
+ */
+function copyOf(
+  data: Pick<ReaderData, "userLines">,
+  id: string,
+  lineOf: LineOf,
+): CustomLine {
+  const custom = data.userLines.find((l) => l.id === id);
+  if (custom) return { ...structuredClone(custom), id: newId("U"), copiedFrom: id };
+  const line = lineOf(id);
+  return {
+    id: newId("U"),
+    kind: "dialogue",
+    speakerIds: [...line.speakers],
+    ja: line.ja,
+    zh: line.zh,
+    source: "anime",
+    ...(line.episode !== undefined && {
+      origin: {
+        uuid: line.id,
+        episode: line.episode,
+        start_ms: line.start,
+        end_ms: line.end,
+      },
+    }),
+    copiedFrom: id,
+  };
+}
+/**
+ * Remove lines from a collection, with their notes and model settings there.
+ * A self-written line is deleted, since the collection owns it (older data
+ * listing one line in two collections keeps it for the other).
+ */
+export function removeLines(
+  data: ReaderData,
+  collection: Collection,
+  ids: string[],
+): void {
+  const gone = new Set(ids);
+  collection.lines = collection.lines?.filter((id) => !gone.has(id));
+  for (const id of gone) {
+    delete collection.notes[id];
+    delete collection.avatars?.lines[id];
+  }
+  data.userLines = data.userLines.filter(
+    (line) =>
+      !gone.has(line.id) ||
+      data.collections.some((c) => c.lines?.includes(line.id)),
+  );
 }
 /** Move a line before (or after) another; false when nothing moved. */
 export function moveLine(
@@ -69,12 +147,17 @@ export function moveLine(
   collection.lines = lines;
   return true;
 }
-/** Original order; self-written lines stay after the line they follow. */
+/**
+ * 「按原作排序」: lines with a place in the original by episode and time; the
+ * others stay after the line before them.
+ */
 export function sortLines(collection: Collection, lineOf: LineOf): boolean {
   if (!collection.lines) return false;
   collection.lines = sortedWithCustomAnchors(collection.lines, (id) => {
     const line = lineOf(id);
-    return (line.episode ?? 99999) * 100000000 + line.start;
+    return line.episode === undefined
+      ? undefined
+      : line.episode * 100000000 + line.start;
   });
   return true;
 }
@@ -136,53 +219,71 @@ export function removeEmptyCustom(
 ): boolean {
   if (!isEmptyCustom(data, collection, id) || !collection.lines?.includes(id))
     return false;
-  removeLines(collection, [id]);
-  // Keep a custom line if another collection still references it.
-  if (!data.collections.some((c) => c.lines?.includes(id)))
-    data.userLines = data.userLines.filter((l) => l.id !== id);
+  removeLines(data, collection, [id]);
   return true;
 }
 
-/** Each line paired with the off-stage list of every speaker that has one. */
+/** Each dialogue line paired with the off-stage list of every speaker that has one. */
 export function poolTargets(
   data: Pick<ReaderData, "collections">,
   ids: string[],
   lineOf: LineOf,
 ): { pool: Collection; id: string }[] {
-  return ids.flatMap((id) =>
-    lineOf(id).speakers.flatMap((speaker) => {
+  return ids.flatMap((id) => {
+    const line = lineOf(id);
+    if (line.missing || line.kind === "annotation") return [];
+    return line.speakers.flatMap((speaker) => {
       const pool = data.collections.find(
         (c) => c.type === "pool" && c.owner === speaker,
       );
       return pool ? [{ pool, id }] : [];
-    }),
+    });
+  });
+}
+/** The copies of a line in an off-stage list. */
+function copiesIn(
+  data: Pick<ReaderData, "userLines">,
+  pool: Collection,
+  id: string,
+): string[] {
+  return (pool.lines ?? []).filter(
+    (item) =>
+      data.userLines.find((line) => line.id === item)?.copiedFrom === id,
   );
 }
+/** 「从台下移除」 applies: every line has a copy in every speaker's list. */
 export function inPools(
-  data: Pick<ReaderData, "collections">,
+  data: Pick<ReaderData, "collections" | "userLines">,
   ids: string[],
   lineOf: LineOf,
 ): boolean {
   const targets = poolTargets(data, ids, lineOf);
   return (
     targets.length > 0 &&
-    targets.every(({ pool, id }) => pool.lines?.includes(id))
+    targets.every(({ pool, id }) => copiesIn(data, pool, id).length > 0)
   );
 }
 /**
- * 「台下」: add the lines to their speakers' off-stage lists, or remove them
- * when every one is listed already.
+ * 「台下」: copy each line into the off-stage list of every speaker that lacks
+ * one, without its note or model settings (the card shows neither).
+ * 「从台下移除」, when every line is there already: delete those copies.
+ * Returns whether copies were removed, and how many lines had a list.
  */
 export function togglePools(
-  data: Pick<ReaderData, "collections">,
+  data: ReaderData,
   ids: string[],
   lineOf: LineOf,
-): { removed: boolean; targets: number } {
+): { removed: boolean; placed: number } {
   const targets = poolTargets(data, ids, lineOf);
   const removed = inPools(data, ids, lineOf);
-  for (const { pool, id } of targets)
-    pool.lines = removed
-      ? pool.lines?.filter((item) => item !== id)
-      : [...new Set([...(pool.lines ?? []), id])];
-  return { removed, targets: targets.length };
+  for (const { pool, id } of targets) {
+    const copies = copiesIn(data, pool, id);
+    if (removed) removeLines(data, pool, copies);
+    else if (!copies.length) {
+      const copy = copyOf(data, id, lineOf);
+      data.userLines.push(copy);
+      pool.lines = [...(pool.lines ?? []), copy.id];
+    }
+  }
+  return { removed, placed: new Set(targets.map((t) => t.id)).size };
 }

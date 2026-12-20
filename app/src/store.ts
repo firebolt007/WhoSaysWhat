@@ -54,7 +54,6 @@ export function ensurePools(data: ReaderData, characters: Character[]): void {
       pool.notes = { ...duplicate.notes, ...pool.notes };
       if (duplicate.avatars)
         pool.avatars = {
-          defaults: { ...duplicate.avatars.defaults, ...pool.avatars?.defaults },
           lines: { ...duplicate.avatars.lines, ...pool.avatars?.lines },
         };
     }
@@ -143,9 +142,7 @@ export function validateData(value: unknown): ReaderData {
       const a = c.avatars;
       if (
         !safeRecord(a) ||
-        !safeRecord(a.defaults) ||
         !safeRecord(a.lines) ||
-        !Object.values(a.defaults).every((v) => typeof v === "string") ||
         !Object.values(a.lines).every(
           (characters) =>
             safeRecord(characters) &&
@@ -185,6 +182,12 @@ export function validateData(value: unknown): ReaderData {
       !l.speakerIds.every((v) => typeof v === "string") ||
       (l.kind === "annotation" && l.speakerIds.length > 0) ||
       (l.copiedFrom !== undefined && typeof l.copiedFrom !== "string") ||
+      (l.origin !== undefined &&
+        (!safeRecord(l.origin) ||
+          typeof l.origin.uuid !== "string" ||
+          !["episode", "start_ms", "end_ms"].every(
+            (key) => typeof (l.origin as Record<string, unknown>)[key] === "number",
+          ))) ||
       !sources.has(String(l.source))
     )
       throw new Error("自写台词格式无效");
@@ -290,13 +293,18 @@ export function noteFor(data: ReaderData, collection: Collection, id: string) {
     ""
   );
 }
+/**
+ * Sort by `order`; a line without a place in the original (order undefined)
+ * stays after the line before it.
+ */
 export function sortedWithCustomAnchors(
   ids: string[],
-  order: (id: string) => number,
+  order: (id: string) => number | undefined,
 ) {
   const blocks: { anchor: number; ids: string[] }[] = [{ anchor: -1, ids: [] }];
   for (const id of ids) {
-    if (!id.startsWith("U_")) blocks.push({ anchor: order(id), ids: [id] });
+    const anchor = order(id);
+    if (anchor !== undefined) blocks.push({ anchor, ids: [id] });
     else blocks[blocks.length - 1].ids.push(id);
   }
   return blocks

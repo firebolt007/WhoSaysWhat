@@ -3,6 +3,7 @@ import { avatarFormats } from './formats'
 import { ModelImporter } from 'untitled-pixi-live2d-engine/import'
 import type { ImportOptions, ModelKind, ModelPackage } from './types'
 import type { Appearance, ModelInfo } from './types'
+import type { CharacterId } from '../types'
 import { AvatarRepository } from './repository'
 
 export interface ModelState {
@@ -10,9 +11,11 @@ export interface ModelState {
   label: string
   emoji: string
 }
+// A model's owner is a typed ID: set only when importing a model and when
+// reading the site catalog or the stored records. Lookups take any string.
 export interface AvatarModel {
   id: string
-  characterId: string
+  characterId: CharacterId
   name: string
   kind: ModelKind
   states: ModelState[]
@@ -23,7 +26,7 @@ export interface AvatarModel {
 }
 export interface SiteAvatar {
   id: string
-  characterId: string
+  characterId: CharacterId
   name: string
   kind: ModelKind
   file: string
@@ -165,7 +168,7 @@ export class AvatarLibrary {
         this.urls.set(model.id, URL.createObjectURL(model.thumbnail))
       return {
         id: model.id,
-        characterId: model.characterId,
+        characterId: model.characterId as CharacterId, // a stored record
         name: model.name,
         kind: model.kind,
         source: 'local',
@@ -198,7 +201,7 @@ export class AvatarLibrary {
     return model?.characterId === characterId ? model : undefined
   }
   async import(
-    characterId: string,
+    characterId: CharacterId,
     file: File,
     options?: ImportOptions,
   ): Promise<AvatarModel> {

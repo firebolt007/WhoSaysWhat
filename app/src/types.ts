@@ -150,6 +150,8 @@ export interface CustomLine {
   ja: string;
   zh: string;
   source: Source;
+  // Where a copy of an original line came from: for attribution and sorting.
+  origin?: { uuid: string; episode: number; start_ms: number; end_ms: number };
   copiedFrom?: string; // the line this copy was made from, original or custom
 }
 export interface Collection {

@@ -22,8 +22,6 @@ import { FloatingAvatarController } from "./floating/controller";
 import { AvatarLibrary } from "./avatar/library";
 import type { AvatarStage, StageAvatar } from "./avatar-ui/stage";
 import {
-  avatarPreferences,
-  collectionDefault,
   removeModelReferences,
   resolveAppearances,
   resolveAppearance,
@@ -54,6 +52,7 @@ import {
 import { renderHome } from "./home";
 import {
   allCharacters,
+  setDefaultModel,
   speakerColor,
   speakerNames,
   speaks,
@@ -61,7 +60,7 @@ import {
 } from "./characters";
 import { searchEpisodes, searchHits } from "./search";
 import {
-  addLines,
+  copyLines,
   inPools,
   insertCustom,
   isEmptyCustom,
@@ -279,12 +278,6 @@ class ReaderApp {
       notify("浏览器未能保存，请导出备份以保留修改。");
     }
   }
-  remember(ids: string[]) {
-    for (const id of ids) {
-      const line = this.archive.lines.get(id);
-      if (line?.episode) this.data.locations[id] = line.episode;
-    }
-  }
   line(id: string): Line {
     return resolveLine(this.data, this.archive.lines, id);
   }
@@ -458,9 +451,7 @@ class ReaderApp {
         ? this.resolveAvatar(line.id, characterId)
         : undefined;
     const library = this.avatarLibrary;
-    const defaultModel = library
-      ? collectionDefault(this.collection(), characterId, library)
-      : undefined;
+    const defaultModel = library?.defaultFor(characterId);
     const avatar = button(
       "",
       onClick,
@@ -501,7 +492,7 @@ class ReaderApp {
       );
     return this.collection().lines ?? [];
   }
-  resolveAvatar(uuid: string, characterId: string): ResolvedAppearance {
+  resolveAvatar(uuid: string, characterId: CharacterId): ResolvedAppearance {
     let resolved = this.avatarResolutions.get(characterId);
     if (!resolved) {
       const ids = this.avatarOrder(characterId);
@@ -537,7 +528,7 @@ class ReaderApp {
     anchor: HTMLElement,
     ids: string[],
     options: {
-      characterId?: string;
+      characterId?: CharacterId;
       side?: "left" | "right";
       rings?: boolean;
       defaults?: boolean;
@@ -578,14 +569,22 @@ class ReaderApp {
       speaks(this.line(id), characterId),
     );
     const uuid = relevant[0] ?? ids[0] ?? "";
+    // options.defaults: the character's default model (until the character
+    // card, step 6). Its source is "line" when the user chose it.
     const read = () =>
       options.defaults
         ? {
             ...this.resolveAvatar(uuid, characterId),
-            model: collectionDefault(collection, characterId, library),
-            source: collection.avatars?.defaults[characterId]
-              ? ("collection" as const)
-              : ("site" as const),
+            model: library.defaultFor(characterId),
+            source:
+              this.data.builtinOverrides.some(
+                (o) => o.id === characterId && o.defaultModelId !== undefined,
+              ) ||
+              this.data.userCharacters.some(
+                (c) => c.id === characterId && c.defaultModelId !== "chibi",
+              )
+                ? ("line" as const)
+                : ("character" as const),
           }
         : this.resolveAvatar(uuid, characterId);
     const commit = (operation: () => void) => {
@@ -617,9 +616,8 @@ class ReaderApp {
             return;
           commit(() => {
             if (options.defaults) {
-              const defaults = avatarPreferences(collection).defaults;
-              if (modelId) defaults[characterId] = modelId;
-              else delete defaults[characterId];
+              const character = this.character(characterId);
+              if (character) setDefaultModel(this.data, character.id, modelId);
             } else
               for (const id of relevant) {
                 if (
@@ -1545,7 +1543,7 @@ class ReaderApp {
       ),
       element("span", "bar-divider"),
       button(
-        this.inPools(ids) ? "移出台下" : "台下",
+        this.inPools(ids) ? "从台下移除" : "台下",
         () => this.togglePools(ids),
         "bar-button",
       ),
@@ -1592,16 +1590,15 @@ class ReaderApp {
     this.persist();
     void this.refresh();
   }
-  addMenu(anchor: HTMLElement, ids: string[], toggle = false) {
+  addMenu(anchor: HTMLElement, ids: string[]) {
     const content = element("div", "add-menu");
     content.append(element("h3", "", `把 ${ids.length} 句加入到`));
     for (const collection of this.data.collections.filter(
       (c) => c.type === "user",
     )) {
-      const checked = ids.every((id) => collection.lines?.includes(id));
       const pick = button(
-        `${toggle ? (checked ? "☑ " : "☐ ") : ""}${collection.name}`,
-        () => this.addToCollection(collection, ids, toggle && checked),
+        collection.name,
+        () => this.addToCollection(collection, ids),
         "menu-item",
       );
       content.append(pick);
@@ -1622,19 +1619,22 @@ class ReaderApp {
     content.append(form);
     openPopover(anchor, content);
   }
-  addToCollection(collection: Collection, ids: string[], remove = false) {
+  /** 「＋台词集」: copies of the lines (doc/READER_DATA_V2.md). */
+  addToCollection(collection: Collection, ids: string[]) {
     const before = this.snapshot();
-    if (remove) removeLines(collection, ids);
-    else addLines(collection, ids);
-    this.remember(ids);
+    const copies = copyLines(
+      this.data,
+      this.collection(),
+      collection,
+      ids,
+      this.lineOf,
+    );
     this.selected.clear();
     closeOverlay();
     this.persist();
     this.render();
     notify(
-      remove
-        ? `已从「${collection.name}」移除 ${ids.length} 句`
-        : `已把 ${ids.length} 句加入「${collection.name}」`,
+      `已把 ${copies.length} 句加入「${collection.name}」`,
       () => this.undo(before, ids),
       () => {
         this.editing = collection.id;
@@ -1651,12 +1651,11 @@ class ReaderApp {
       return;
     }
     const before = this.snapshot();
-    const { removed: remove, targets } = togglePools(
+    const { removed: remove, placed } = togglePools(
       this.data,
       ids,
       this.lineOf,
     );
-    this.remember(ids);
     this.selected.clear();
     this.persist();
     closeOverlay();
@@ -1664,7 +1663,7 @@ class ReaderApp {
     notify(
       remove
         ? "已移出台下台词"
-        : `已加入台下台词${targets < ids.length ? "（跳过未标注角色）" : ""}`,
+        : `已加入台下台词${placed < ids.length ? "（跳过未标注角色）" : ""}`,
       () => this.undo(before, ids),
     );
   }
@@ -1889,7 +1888,7 @@ class ReaderApp {
     const namePlate = element("div", "name-plate", this.name(line));
     const organising = element("div", "stage-organise");
     const pool = button(
-      this.inPools(memberIds(line)) ? "移出台下" : "台下",
+      this.inPools(memberIds(line)) ? "从台下移除" : "台下",
       (event) => {
         event.stopPropagation();
         this.togglePools(memberIds(line));
@@ -1900,7 +1899,7 @@ class ReaderApp {
       "＋台词集",
       (event) => {
         event.stopPropagation();
-        this.addMenu(add, memberIds(line), true);
+        this.addMenu(add, memberIds(line));
       },
       "bar-button",
     );
@@ -2121,14 +2120,14 @@ class ReaderApp {
       return slot;
     }
     const appearance = this.avatarLibrary
-      ? this.resolveAvatar(target?.id ?? "", characterId)
+      ? this.resolveAvatar(target?.id ?? "", character.id)
       : undefined;
     const portrait = button(
       "",
       () => {
         if (speaking)
           this.openAppearance(portrait, memberIds(line), {
-            characterId,
+            characterId: character.id,
             side,
             rings: true,
           });
@@ -2148,7 +2147,7 @@ class ReaderApp {
         hover = setTimeout(() => {
           if (portrait.isConnected && !hasOverlay())
             this.openAppearance(portrait, memberIds(line), {
-              characterId,
+              characterId: character.id,
               side,
               rings: true,
             });
@@ -2176,7 +2175,7 @@ class ReaderApp {
     if (appearance && !floating)
       avatars.push({ ...appearance, anchor: portrait, speaking });
     this.bindAvatarDrag(portrait, characterId, () =>
-      this.resolveAvatar(target?.id ?? "", characterId),
+      this.resolveAvatar(target?.id ?? "", character.id),
     );
     return slot;
   }
@@ -2294,9 +2293,7 @@ class ReaderApp {
     // Defaults can be configured before this character has any lines in the collection.
     for (const character of this.characters()) {
       const id = character.id;
-      const model = this.avatarLibrary
-        ? collectionDefault(collection, id, this.avatarLibrary)
-        : undefined;
+      const model = this.avatarLibrary?.defaultFor(id);
       const chip = button(
         "",
         () =>
@@ -2610,7 +2607,7 @@ class ReaderApp {
     const collection = this.collection();
     if (collection.type === "orig") return;
     const before = this.snapshot();
-    removeLines(collection, [id]);
+    removeLines(this.data, collection, [id]);
     this.persist();
     this.render();
     notify("已移除台词", () => this.undo(before));

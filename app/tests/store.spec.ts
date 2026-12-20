@@ -27,12 +27,12 @@ test("notes inherit from the original only when a collection has none", () => {
   pool.notes.line = "";
   expect(noteFor(data, pool, "line")).toBe("");
 });
-test("sorting keeps custom lines attached to their preceding original", () => {
+test("sorting keeps lines without a timestamp after the line before them", () => {
+  const order = (id: string) =>
+    ({ a: 1, b: 2, U_copyOfA: 1 })[id as "a"] as number | undefined;
   expect(
-    sortedWithCustomAnchors(["U_first", "b", "U_b", "a", "U_a"], (id) =>
-      id === "a" ? 1 : 2,
-    ),
-  ).toEqual(["U_first", "a", "U_a", "b", "U_b"]);
+    sortedWithCustomAnchors(["U_first", "b", "U_b", "U_copyOfA", "U_a"], order),
+  ).toEqual(["U_first", "U_copyOfA", "U_a", "b", "U_b"]);
 });
 test("import validation rejects duplicate IDs and prototype keys", () => {
   const duplicate = initialData([]);

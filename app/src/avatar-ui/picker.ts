@@ -7,6 +7,7 @@ import {
 } from '../overlay'
 import type { AvatarLibrary } from '../avatar/library'
 import type { ResolvedAppearance } from '../avatar/appearance'
+import type { CharacterId } from '../types'
 import { thumbnail } from './thumbnails'
 import { openAvatarImport } from './import'
 import { openAvatarRing } from './radial'
@@ -17,7 +18,7 @@ export interface AvatarChoice {
 }
 export interface AvatarPickerContext {
   name: string
-  characterId: string
+  characterId: CharacterId
   side?: 'left' | 'right'
   read(): ResolvedAppearance
   select(modelId: string | null, choice?: AvatarChoice): void
@@ -31,8 +32,7 @@ export interface AvatarPickerContext {
 const sources = {
   line: '本句设置',
   previous: '沿用上一句',
-  collection: '台词集默认',
-  site: '网站默认',
+  character: '角色默认',
   initial: '姓名首字',
 }
 export function appearanceLabel(appearance: ResolvedAppearance): string {
@@ -91,9 +91,8 @@ export function openAvatarPicker(
       item(
         context.defaultModel ? '网站默认' : '沿用',
         element('span', 'avatar-thumbnail', '↶'),
-        context.defaultModel
-          ? appearance.source !== 'collection'
-          : appearance.source !== 'line',
+        // For a character's default, 'line' marks the user's own choice.
+        appearance.source !== 'line',
         () => change(() => context.select(null)),
       ),
     )

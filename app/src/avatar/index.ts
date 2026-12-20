@@ -35,7 +35,6 @@ export {
   selectLineState,
   selectLineMotion,
   avatarPreferences,
-  collectionDefault,
   removeModelReferences,
 } from './appearance'
 export type {

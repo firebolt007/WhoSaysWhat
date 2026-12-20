@@ -1,4 +1,4 @@
-import type { Collection, ReaderData } from '../types'
+import type { CharacterId, Collection, ReaderData } from '../types'
 import type { Appearance } from './types'
 import type { AvatarLibrary, AvatarModel } from './library'
 
@@ -9,45 +9,41 @@ export interface LineAppearance {
   stateByModel: Record<string, string | null>
   motionByModel?: Record<string, string | null>
 }
+// Model settings per line and speaker. Collections have no default model of
+// their own: the character's default applies (doc/READER_DATA_V2.md).
 export interface CollectionAvatars {
-  defaults: Record<string, string>
-  lines: Record<string, Record<string, LineAppearance>>
+  lines: Record<string, Record<CharacterId, LineAppearance>>
 }
 export interface ResolvedAppearance {
-  characterId: string
+  characterId: CharacterId
   lineUuid: string
   model: AvatarModel | undefined
   stateId: string | null
   motionId: string | null
-  source: 'line' | 'previous' | 'collection' | 'site' | 'initial'
+  source: 'line' | 'previous' | 'character' | 'initial'
   missingModel: boolean
 }
 export function avatarPreferences(collection: Collection): CollectionAvatars {
-  return (collection.avatars ??= { defaults: {}, lines: {} })
+  return (collection.avatars ??= { lines: {} })
 }
 export function lineAppearance(
   collection: Collection,
   uuid: string,
-  characterId: string,
+  characterId: CharacterId,
 ): LineAppearance {
   const prefs = avatarPreferences(collection)
   const line = (prefs.lines[uuid] ??= {})
   return (line[characterId] ??= { stateByModel: {} })
 }
-export function collectionDefault(
-  collection: Collection,
-  characterId: string,
-  library: ModelCatalog,
-): AvatarModel | undefined {
-  const model = library.get(collection.avatars?.defaults[characterId])
-  return model?.characterId === characterId
-    ? model
-    : library.defaultFor(characterId)
-}
-/** Resolve once per character/order, rather than rescanning the script for every row. */
+/**
+ * Resolve once per character/order, rather than rescanning the script for
+ * every row. The first match wins: this line's model, the last one chosen
+ * earlier in the collection, the character's default, then none (the
+ * initial; the chibi from step 7).
+ */
 export function resolveAppearances(
   collection: Collection,
-  characterId: string,
+  characterId: CharacterId,
   orderedIds: readonly string[],
   library: ModelCatalog,
 ): Map<string, ResolvedAppearance> {
@@ -57,23 +53,20 @@ export function resolveAppearances(
     const model = library.get(id)
     return model?.characterId === characterId ? model : undefined
   }
-  const collectionModel = owned(prefs?.defaults[characterId])
-  const siteModel = library.defaultFor(characterId)
+  const characterModel = library.defaultFor(characterId)
   let previousModel: AvatarModel | undefined
   let previousAppearance: ResolvedAppearance | undefined
   for (const uuid of orderedIds) {
     const explicit = prefs?.lines[uuid]?.[characterId]
     const selected = owned(explicit?.modelId)
-    const model = selected ?? previousModel ?? collectionModel ?? siteModel
+    const model = selected ?? previousModel ?? characterModel
     const source: ResolvedAppearance['source'] = selected
       ? 'line'
       : previousModel
         ? 'previous'
-        : collectionModel
-          ? 'collection'
-          : siteModel
-            ? 'site'
-            : 'initial'
+        : characterModel
+          ? 'character'
+          : 'initial'
     const sameModel = Boolean(
       model && model.id === previousAppearance?.model?.id,
     )
@@ -99,9 +92,7 @@ export function resolveAppearances(
         ? motionId!
         : null,
       source,
-      missingModel:
-        Boolean(explicit?.modelId && !selected) ||
-        Boolean(prefs?.defaults[characterId] && !collectionModel),
+      missingModel: Boolean(explicit?.modelId && !selected),
     }
     result.set(uuid, appearance)
     previousAppearance = appearance
@@ -112,7 +103,7 @@ export function resolveAppearances(
 export function resolveAppearance(
   collection: Collection,
   lineUuid: string,
-  characterId: string,
+  characterId: CharacterId,
   orderedIds: readonly string[],
   library: ModelCatalog,
 ): ResolvedAppearance {
@@ -126,7 +117,7 @@ export function resolveAppearance(
 export function selectLineModel(
   collection: Collection,
   uuid: string,
-  characterId: string,
+  characterId: CharacterId,
   modelId: string | null,
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
@@ -136,7 +127,7 @@ export function selectLineModel(
 export function selectLineState(
   collection: Collection,
   uuid: string,
-  characterId: string,
+  characterId: CharacterId,
   modelId: string,
   stateId: string | null,
 ): void {
@@ -146,7 +137,7 @@ export function selectLineState(
 export function selectLineMotion(
   collection: Collection,
   uuid: string,
-  characterId: string,
+  characterId: CharacterId,
   modelId: string,
   motionId: string | null,
 ): void {
@@ -154,11 +145,14 @@ export function selectLineMotion(
   line.motionByModel ??= {}
   line.motionByModel[modelId] = motionId
 }
+/** A deleted model: drop line choices; a default on it falls back to the chibi. */
 export function removeModelReferences(data: ReaderData, modelId: string): void {
+  for (const override of data.builtinOverrides)
+    if (override.defaultModelId === modelId) delete override.defaultModelId
+  for (const character of data.userCharacters)
+    if (character.defaultModelId === modelId) character.defaultModelId = 'chibi'
   for (const collection of data.collections) {
     if (!collection.avatars) continue
-    for (const [characterId, id] of Object.entries(collection.avatars.defaults))
-      if (id === modelId) delete collection.avatars.defaults[characterId]
     for (const characters of Object.values(collection.avatars.lines))
       for (const line of Object.values(characters)) {
         if (line.modelId === modelId) delete line.modelId

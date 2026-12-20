@@ -191,54 +191,58 @@ test("range selection, outside click consumption, add and undo", async ({
   expect(saved.userLines).toHaveLength(0);
 });
 
-test("collection custom rows, note inheritance and reload", async ({
+test("collection custom rows, copied note snapshots and reload", async ({
   page,
 }) => {
   await open(page);
-  const id = await page
+  const id = (await page
     .locator(".reading-line")
     .first()
-    .getAttribute("data-id");
+    .getAttribute("data-id"))!;
+  // A note on the original before copying travels with the copy.
+  await page.evaluate((id) => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.collections[0].notes[id] = "原作的备注";
+    localStorage.setItem(key, JSON.stringify(data));
+  }, id);
+  await page.reload();
   await createFromSelection(page, "收藏");
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "台词集名称" })).toHaveValue(
     "收藏",
   );
-  await page.locator(".editor-row").hover();
+  const collected = (await state(page)).collections.find(
+    (c: { name: string }) => c.name === "收藏",
+  ).lines;
+  const copy = page.locator(`.editor-row[data-id='${collected[0]}']`);
+  await expect(
+    copy.getByRole("textbox", { name: "备注", exact: true }),
+  ).toHaveValue("原作的备注");
+  const rows = await page.locator(".editor-row").count();
+  await page.locator(".editor-row").last().hover();
   await page.getByRole("button", { name: "在下方插入台词" }).click();
-  await page
+  const written = page.locator(".editor-row").last();
+  await written
     .getByRole("textbox", { name: "翻译", exact: true })
     .fill("只有中文，也应该保留");
-  await page.getByRole("textbox", { name: "翻译", exact: true }).press("Enter");
-  await expect(page.locator(".editor-row")).toHaveCount(2);
+  await written.getByRole("textbox", { name: "翻译", exact: true }).press("Enter");
+  await expect(page.locator(".editor-row")).toHaveCount(rows + 1);
   await page.reload();
   await page.getByRole("button", { name: /^我的台词集/ }).click();
   await page.getByRole("button", { name: "切换台词集" }).click();
   await page.getByRole("button", { name: /^收藏/ }).click();
-  await expect(page.locator(".editor-row")).toHaveCount(2);
-  await page.getByRole("button", { name: "切换台词集" }).click();
-  await page.getByRole("button", { name: /^原作台词/ }).click();
-  const original = page.locator(`.editor-row[data-id='${id}']`);
-  await original
-    .getByRole("textbox", { name: "备注", exact: true })
-    .fill("原作的备注");
-  await page.getByRole("button", { name: "切换台词集" }).click();
-  await page.getByRole("button", { name: /^收藏/ }).click();
-  const saved = page.locator(`.editor-row[data-id='${id}']`);
-  await expect(
-    saved.getByRole("textbox", { name: "备注", exact: true }),
-  ).toHaveValue("原作的备注");
-  await expect(
-    saved.getByRole("textbox", { name: "备注", exact: true }),
-  ).toHaveClass(/inherited/);
-  await saved
+  await expect(page.locator(".editor-row")).toHaveCount(rows + 1);
+  // The copy's note is its own: changing it leaves the original's alone.
+  await copy
     .getByRole("textbox", { name: "备注", exact: true })
     .fill("只改收藏");
+  await copy.getByRole("textbox", { name: "备注", exact: true }).blur();
   const data = await state(page);
-  expect(data.collections[0].notes[id!]).toBe("原作的备注");
+  expect(data.collections[0].notes[id]).toBe("原作的备注");
   expect(
     data.collections.find((c: { name: string }) => c.name === "收藏").notes[
-      id!
+      collected[0]
     ],
   ).toBe("只改收藏");
 });
@@ -364,7 +368,7 @@ test("off-stage pools stay stored and undoable but are absent from the editor me
   ).toHaveLength(catalog.length);
 });
 
-test("export, validated import and share round trip preserve UUID references", async ({
+test("export, validated import and share round trip keep copies' origins", async ({
   page,
   browser,
 }) => {
@@ -375,12 +379,14 @@ test("export, validated import and share round trip preserve UUID references", a
     .getAttribute("data-id");
   await createFromSelection(page, "分享验证");
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
-  await page.locator(".editor-row").hover();
+  const copied = await page.locator(".editor-row").count();
+  await page.locator(".editor-row").last().hover();
   await page.getByRole("button", { name: "在下方插入台词" }).click();
-  await page
+  const written = page.locator(".editor-row").last();
+  await written
     .getByRole("textbox", { name: "台词", exact: true })
     .fill("自写台词");
-  await page.getByRole("textbox", { name: "台词", exact: true }).press("Enter");
+  await written.getByRole("textbox", { name: "台词", exact: true }).press("Enter");
   await page.getByRole("button", { name: "分享", exact: true }).click();
   const link = await page
     .getByRole("textbox", { name: "台词集分享链接" })
@@ -399,7 +405,7 @@ test("export, validated import and share round trip preserve UUID references", a
   expect(
     received.collections.find((c: { name: string }) => c.name === "分享验证")
       .lines,
-  ).toHaveLength(2);
+  ).toHaveLength(copied + 1);
   await context.close();
   await page.keyboard.press("Escape");
 
@@ -408,11 +414,14 @@ test("export, validated import and share round trip preserve UUID references", a
   await page.getByRole("button", { name: "导出全部", exact: true }).click();
   const download = await pending;
   const backup = JSON.parse(await readFile((await download.path())!, "utf8"));
-  expect(backup.userLines).toHaveLength(1);
+  // Every line is the collection's own: copies of the original plus one written.
+  const shared = backup.collections.find(
+    (c: { name: string }) => c.name === "分享验证",
+  );
+  expect(backup.userLines).toHaveLength(copied + 1);
   expect(
-    backup.collections.find((c: { name: string }) => c.name === "分享验证")
-      .lines[0],
-  ).toBe(originalId);
+    backup.userLines.find((l: { id: string }) => l.id === shared.lines[0]),
+  ).toMatchObject({ copiedFrom: originalId, origin: { uuid: originalId } });
   expect(backup.collections[0]).not.toHaveProperty("lines");
   await page.getByRole("button", { name: "导入", exact: true }).click();
   await page.locator("#import-file").setInputFiles({

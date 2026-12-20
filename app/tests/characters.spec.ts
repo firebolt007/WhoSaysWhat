@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   allCharacters,
   isGroupId,
+  setDefaultModel,
   speakerColor,
   speakerNames,
   speaks,
@@ -86,4 +87,31 @@ test("a line is labelled with its speakers' names and the first one's colour", (
   expect(speakerNames({ speakers: ["gone"] as never[] }, lookup)).toBe("未标注");
   expect(speakerNames({ speakers: [] }, lookup)).toBe("未标注");
   expect(speakerColor({ speakers: [] }, lookup)).toBe("#686966");
+});
+
+test("a default model is the user's override for a built-in, or a user character's own", () => {
+  const data = initialData(builtins);
+  setDefaultModel(data, "gintama:katsura" as never, "m1");
+  expect(allCharacters(builtins, data)[0].defaultModelId).toBe("m1");
+  setDefaultModel(data, "gintama:katsura" as never, null);
+  expect(data.builtinOverrides).toEqual([]);
+  expect(allCharacters(builtins, data)[0].defaultModelId).toBe("chibi");
+  data.builtinOverrides.push({ id: "gintama:takasugi" as never, color: "#ff0000" });
+  setDefaultModel(data, "gintama:takasugi" as never, "m2");
+  setDefaultModel(data, "gintama:takasugi" as never, null);
+  expect(data.builtinOverrides).toEqual([{ id: "gintama:takasugi", color: "#ff0000" }]);
+  data.userCharacters.push({
+    id: "ch_a" as never,
+    origin: "user",
+    name: "阿星",
+    aliases: [],
+    color: "#00ff00",
+    defaultModelId: "chibi",
+    createdAt: "2026-12-20T00:00:00Z",
+    updatedAt: "2026-12-20T00:00:00Z",
+  });
+  setDefaultModel(data, "ch_a" as never, "m3");
+  expect(data.userCharacters[0].defaultModelId).toBe("m3");
+  setDefaultModel(data, "ch_a" as never, null);
+  expect(data.userCharacters[0].defaultModelId).toBe("chibi");
 });

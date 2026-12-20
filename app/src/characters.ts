@@ -47,6 +47,29 @@ export function speakerNames(line: Pick<Line, "speakers">, character: Lookup): s
 export function speakerColor(line: Pick<Line, "speakers">, character: Lookup): string {
   return character(line.speakers[0])?.color ?? "#686966";
 }
+/**
+ * Set a character's default model; null restores the site's (a built-in's
+ * override is dropped) or the chibi (a user character).
+ */
+export function setDefaultModel(
+  data: Pick<ReaderData, "builtinOverrides" | "userCharacters">,
+  id: CharacterId,
+  modelId: string | null,
+): void {
+  const user = data.userCharacters.find((c) => c.id === id);
+  if (user) {
+    user.defaultModelId = modelId ?? "chibi";
+    user.updatedAt = new Date().toISOString();
+    return;
+  }
+  let override = data.builtinOverrides.find((o) => o.id === id);
+  if (!override && modelId === null) return;
+  if (!override) data.builtinOverrides.push((override = { id }));
+  if (modelId === null) delete override.defaultModelId;
+  else override.defaultModelId = modelId;
+  if (override.color === undefined && override.defaultModelId === undefined)
+    data.builtinOverrides = data.builtinOverrides.filter((o) => o !== override);
+}
 /** The characters offered in pickers and lists: hidden built-ins left out. */
 export function visibleCharacters(
   builtins: Character[],

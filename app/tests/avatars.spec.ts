@@ -45,7 +45,7 @@ async function upload(
   await expect(page.locator(".modal")).toHaveCount(0);
 }
 
-test("reader imports native model states, remembers each model state, and persists collection defaults", async ({
+test("reader imports native model states, remembers each model state, and persists the character's default", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -152,9 +152,11 @@ test("reader imports native model states, remembers each model state, and persis
     .filter({ hasText: "layered-package" })
     .click();
   await page.keyboard.press("Escape");
-  expect((await saved(page)).collections[0].avatars.defaults[character]).toBe(
-    modelId,
-  );
+  // The strip sets the character's default (an override for a built-in).
+  expect((await saved(page)).builtinOverrides).toContainEqual({
+    id: character,
+    defaultModelId: modelId,
+  });
   await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
   await expect(
     page.locator(".reading-line .avatar .avatar-thumbnail").first(),

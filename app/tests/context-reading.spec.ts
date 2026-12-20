@@ -346,7 +346,7 @@ for (const viewport of [
   });
 }
 
-test("group selection stores member UUIDs; original annotations have no editor fields", async ({
+test("group selection copies each member; original annotations have no editor fields", async ({
   page,
 }) => {
   await fixture(page);
@@ -358,8 +358,14 @@ test("group selection stores member UUIDs; original annotations have no editor f
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
+  const lines: string[] = saved.collections.find(
+    (c: { name: string }) => c.name === "组合",
+  ).lines;
   expect(
-    saved.collections.find((c: { name: string }) => c.name === "组合").lines,
+    lines.map(
+      (id) =>
+        saved.userLines.find((l: { id: string }) => l.id === id).copiedFrom,
+    ),
   ).toEqual(["jp-1", "jp-2"]);
   await page.getByRole("button", { name: /^我的台词集/ }).click();
   await expect(page.locator(".editor-annotation")).toHaveCount(3);
@@ -484,9 +490,11 @@ test("user collections follow the same selected-speaker folding rules", async ({
   ).toHaveText("高杉");
   await expect(page.locator(".context-block")).toHaveCount(1);
   await page.locator(".context-summary").click();
-  await expect(page.locator(".context-content .line-name strong")).toHaveText(
+  // The two Japanese lines that shared a translation are separate copies.
+  await expect(page.locator(".context-content .line-name strong")).toHaveText([
     "桂",
-  );
+    "桂",
+  ]);
 });
 
 test("editor folds unresolved dialogue with situation lines and preserves editing across redraws", async ({
@@ -544,8 +552,13 @@ test("unresolved dialogue in a user collection remains removable and undoable in
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("未标注收藏");
   await page.getByRole("button", { name: "新建", exact: true }).click();
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
+  const [copy] = (
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+    )
+  ).collections.find((c: { name: string }) => c.name === "未标注收藏").lines;
   const folded = page.locator(".editor-context-block");
-  const row = folded.locator('.editor-row[data-id="context-1"]');
+  const row = folded.locator(`.editor-row[data-id="${copy}"]`);
   await expect(row).toBeHidden();
   await folded.locator("summary").click();
   await expect(row).toBeVisible();

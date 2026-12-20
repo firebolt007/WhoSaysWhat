@@ -1,20 +1,22 @@
 import { avatarPreferences } from "./avatar/appearance";
 import { allCharacters } from "./characters";
 import { ensurePools, newId } from "./store";
-import type { Character, Collection, ReaderData } from "./types";
+import type { Character, Collection, CustomLine, ReaderData } from "./types";
 
 // Export, share links and import: plain functions over the saved data.
 // Callers validate (validateData), persist, render and notify.
-// Import still keeps line IDs unless they collide; v2 gives fresh IDs (step 4).
 
-/** One collection as a backup file: with the original's notes and models for its lines. */
+/**
+ * One collection for 「分享」 and 「导出这个台词集」, with the original's model
+ * settings for its lines. Private notes (备注) are left out of every
+ * collection in it; 「导出全部」 exports `data` itself, notes included.
+ */
 export function exportCollection(
   data: ReaderData,
   collection: Collection,
 ): ReaderData {
   const ids = new Set([
     ...(collection.lines ?? []),
-    ...Object.keys(collection.notes),
     ...Object.keys(collection.avatars?.lines ?? {}),
   ]);
   const original = data.collections.find((c) => c.type === "orig")!;
@@ -32,7 +34,7 @@ export function exportCollection(
     groups: [],
     collections:
       collection.type === "orig"
-        ? [collection]
+        ? [{ ...collection, notes: {} }]
         : [
             {
               ...original,
@@ -46,11 +48,9 @@ export function exportCollection(
                     ),
                   }
                 : undefined,
-              notes: Object.fromEntries(
-                Object.entries(original.notes).filter(([id]) => ids.has(id)),
-              ),
+              notes: {},
             },
-            collection,
+            { ...collection, notes: {} },
           ],
     userLines: data.userLines.filter((line) => ids.has(line.id)),
     settings: data.settings,
@@ -76,8 +76,10 @@ export function decodeShare(encoded: string): unknown {
 }
 
 /**
- * Merge a validated backup into the saved data. Returns the ID of the last
- * user collection added, the one to open.
+ * Merge a validated backup into the saved data. Every self-written line of an
+ * imported collection gets a fresh ID, so each collection owns its lines
+ * (doc/READER_DATA_V2.md, "Import"). Returns the ID of the last user
+ * collection added, the one to open.
  */
 export function mergeImport(
   data: ReaderData,
@@ -94,15 +96,7 @@ export function mergeImport(
     if (!before.has(character.id))
       data.userCharacters.push(structuredClone(character));
   const characters = known();
-  const remap = new Map<string, string>();
-  for (const line of imported.userLines) {
-    const duplicate = data.userLines.find((l) => l.id === line.id);
-    if (duplicate && JSON.stringify(duplicate) !== JSON.stringify(line))
-      remap.set(line.id, newId("U"));
-    const id = remap.get(line.id) ?? line.id;
-    if (!data.userLines.some((l) => l.id === id))
-      data.userLines.push({ ...line, id });
-  }
+  const incomingLines = new Map(imported.userLines.map((l) => [l.id, l]));
   for (const incoming of imported.collections) {
     if (
       incoming.type === "pool" &&
@@ -110,20 +104,28 @@ export function mergeImport(
     )
       continue;
     const copy = structuredClone(incoming);
-    copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
-    copy.notes = Object.fromEntries(
-      Object.entries(copy.notes).map(([id, value]) => [
-        remap.get(id) ?? id,
-        value,
-      ]),
-    );
-    if (copy.avatars)
-      copy.avatars.lines = Object.fromEntries(
-        Object.entries(copy.avatars.lines).map(([id, value]) => [
-          remap.get(id) ?? id,
+    // Fresh IDs for its self-written lines; original line IDs stay.
+    const fresh = new Map<string, CustomLine>();
+    copy.lines = copy.lines?.map((id) => {
+      const line = incomingLines.get(id);
+      if (!line) return id;
+      const renamed = { ...structuredClone(line), id: newId("U") };
+      fresh.set(id, renamed);
+      return renamed.id;
+    });
+    const rename = <T>(record: Record<string, T>) =>
+      Object.fromEntries(
+        Object.entries(record).map(([id, value]) => [
+          fresh.get(id)?.id ?? id,
           value,
         ]),
       );
+    copy.notes = rename(copy.notes);
+    if (copy.avatars) copy.avatars.lines = rename(copy.avatars.lines);
+    const keep = (ids: string[]) => {
+      const lines = [...fresh.values()].filter((l) => ids.includes(l.id));
+      data.userLines.push(...lines);
+    };
     // Off-stage lists merge by owner; other collections by ID.
     const existing = data.collections.find((c) =>
       copy.type === "pool"
@@ -136,22 +138,33 @@ export function mergeImport(
         copy.name += "（导入）";
       }
       data.collections.push(copy);
+      keep(copy.lines ?? []);
       opened = copy.id;
     } else if (existing) {
       existing.notes = { ...existing.notes, ...copy.notes };
       if (copy.avatars) {
         const target = avatarPreferences(existing);
-        Object.assign(target.defaults, copy.avatars.defaults);
         for (const [uuid, characters] of Object.entries(copy.avatars.lines))
           target.lines[uuid] = { ...target.lines[uuid], ...characters };
       }
-      if (existing.type === "pool")
-        existing.lines = [
-          ...new Set([...(existing.lines ?? []), ...(copy.lines ?? [])]),
-        ];
+      if (existing.type === "pool") {
+        // Re-importing a backup must not double the list: skip a line that
+        // is already there, or whose content matches one that is.
+        const content = (id: string) => {
+          const line =
+            [...fresh.values()].find((l) => l.id === id) ??
+            data.userLines.find((l) => l.id === id);
+          return line ? JSON.stringify({ ...line, id: "" }) : id;
+        };
+        const present = new Set((existing.lines ?? []).map(content));
+        const added = (copy.lines ?? []).filter((id) => !present.has(content(id)));
+        existing.lines = [...(existing.lines ?? []), ...added];
+        keep(added);
+      }
     } else if (copy.type === "pool") {
       if (data.collections.some((c) => c.id === copy.id)) copy.id = newId("c");
       data.collections.push(copy);
+      keep(copy.lines ?? []);
     }
   }
   data.locations = { ...data.locations, ...imported.locations };
