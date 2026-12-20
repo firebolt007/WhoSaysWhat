@@ -42,9 +42,11 @@ import {
 } from "./reading";
 import { hasOverlay } from "./overlay";
 import {
+  addedMembers,
   addToCast,
   castIds,
   inCast,
+  pickerCollections,
   selectCollection,
   setMain,
   toggleOther,
@@ -79,6 +81,7 @@ import {
 } from "./transfer";
 import type {
   Character,
+  CharacterId,
   Collection,
   Display,
   Line,
@@ -211,6 +214,35 @@ class ReaderApp {
   }
   // Rebuilt after every save, since characters only change through saved data.
   private characterCache?: { all: Character[]; visible: Character[] };
+  private addedCache?: CharacterId[];
+  /** An original or self-written line's speakers, without loading its episode. */
+  speakersOf = (id: string): readonly CharacterId[] =>
+    this.data.userLines.find((line) => line.id === id)?.speakerIds ??
+    this.archive.lineSpeakers.get(id) ??
+    this.archive.lines.get(id)?.speakers ??
+    [];
+  /** Members the selected collection adds to the cast (never stored). */
+  added(): CharacterId[] {
+    return (this.addedCache ??= addedMembers(
+      this.data.settings,
+      this.collection(this.data.settings.collectionId),
+      this.speakersOf,
+      new Set(this.characters().map((c) => c.id)),
+    ));
+  }
+  pickable(): Collection[] {
+    return pickerCollections(
+      this.data.settings,
+      this.data.collections,
+      this.speakersOf,
+    );
+  }
+  castIds(): CharacterId[] {
+    return castIds(this.data.settings, this.added());
+  }
+  isCast(id: string): boolean {
+    return inCast(this.data.settings, id, this.added());
+  }
   private characterLists() {
     return (this.characterCache ??= {
       all: allCharacters(this.archive.characters, this.data),
@@ -236,6 +268,7 @@ class ReaderApp {
   }
   persist() {
     this.characterCache = undefined;
+    this.addedCache = undefined;
     if (!this.storageWritable) {
       notify("本地存储尚未恢复；请导出备份后再刷新。");
       return;
@@ -285,7 +318,7 @@ class ReaderApp {
   hasSelectedSpeaker(line: Line) {
     return line.speakers.some(
       (id) =>
-        this.character(id) && inCast(this.data.settings, id),
+        this.character(id) && this.isCast(id),
     );
   }
   focused(line: Line) {
@@ -336,9 +369,24 @@ class ReaderApp {
       this.navigate("home");
     };
     nav.append(brand);
-    if (this.page === "home")
-      nav.append(element("span", "nav-link active", "角色后台"));
-    else
+    if (this.page === "home") {
+      // Backup lives on the home page (doc/CHARACTER_PAGE_V2.md).
+      const backup = element("div", "nav-backup");
+      backup.append(
+        element("span", "muted", "我的台词集 · 保存在这个浏览器里"),
+        button(
+          "导入",
+          () => document.querySelector<HTMLInputElement>("#import-file")!.click(),
+          "text-button",
+        ),
+        button(
+          "导出全部",
+          () => this.download(this.data, "whosayswhat-backup.json"),
+          "text-button",
+        ),
+      );
+      nav.append(element("span", "nav-link active", "角色后台"), backup);
+    } else
       nav.append(
         button("← 角色后台", () => this.navigate("home"), "nav-link"),
         // The editor page's entry until step 4 merges it into the reader.
@@ -349,6 +397,11 @@ class ReaderApp {
         ),
       );
     nav.append(element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"));
+  }
+  /** The home page changed saved data. */
+  changed() {
+    this.persist();
+    this.render();
   }
   /** 「开始！」: the selected collection in text mode. */
   start() {
@@ -644,38 +697,25 @@ class ReaderApp {
       options.rings,
     );
   }
-  collectionMenu(anchor: HTMLElement, editing: boolean) {
+  /** A collection's size as menus show it: the original counts every episode. */
+  lineCount(c: Collection): number {
+    return c.type === "orig"
+      ? this.archive.episodes.reduce((n, e) => n + e.counts.spoken_lines, 0)
+      : (c.lines?.length ?? 0);
+  }
+  /** The editor page's collection menu (until step 4). Off-stage lists are left out. */
+  collectionMenu(anchor: HTMLElement) {
     const menu = element("div", "collection-menu");
-    const current = editing
-      ? this.editing
-      : this.data.settings.collectionId;
     for (const [type, title] of [
       ["orig", "原作"],
-      ["pool", "台下台词"],
       ["user", "我的台词集"],
     ]) {
-      if (editing && type === "pool") continue;
       menu.append(element("p", "menu-heading", title));
-      const collections = this.data.collections.filter(
-        (c) =>
-          c.type === type && (editing || c.type !== "pool" || c.lines?.length),
-      );
-      for (const c of collections) {
-        const count =
-          c.type === "orig"
-            ? this.archive.episodes.reduce(
-                (n, e) => n + e.counts.spoken_lines,
-                0,
-              )
-            : (c.lines?.length ?? 0);
+      for (const c of this.data.collections.filter((c) => c.type === type)) {
         const pick = button(
-          `${c.name}　${count}`,
+          `${c.name}　${this.lineCount(c)}`,
           () => {
-            if (editing) this.editing = c.id;
-            else {
-              selectCollection(this.data.settings, c.id);
-              this.persist();
-            }
+            this.editing = c.id;
             this.current = 0;
             this.selected.clear();
             this.revealed.clear();
@@ -684,14 +724,13 @@ class ReaderApp {
           },
           "menu-item",
         );
-        pick.setAttribute("aria-current", String(c.id === current));
+        pick.setAttribute("aria-current", String(c.id === this.editing));
         menu.append(pick);
       }
     }
-    if (editing)
-      menu.append(
-        button("＋ 新建台词集", () => this.createCollection(), "menu-item"),
-      );
+    menu.append(
+      button("＋ 新建台词集", () => this.createCollection(), "menu-item"),
+    );
     openPopover(anchor, menu);
   }
   renderReader() {
@@ -699,11 +738,8 @@ class ReaderApp {
     const header = element("header", "reader-header");
     const row = element("div", "reader-title-row");
     const titleGroup = element("div", "title-group");
-    const title = button(
-      `${collection.name} ▾`,
-      () => this.collectionMenu(title, false),
-      "collection-title",
-    );
+    // Collections are chosen on the home page (doc/CHARACTER_PAGE_V2.md).
+    const title = element("h1", "collection-title", collection.name);
     titleGroup.append(
       title,
       element(
@@ -723,7 +759,7 @@ class ReaderApp {
     );
     people.dataset.uiKey = "people";
     const active = this.characters().filter((c) =>
-      inCast(this.data.settings, c.id),
+      this.isCast(c.id),
     );
     active.sort(
       (a, b) =>
@@ -819,7 +855,7 @@ class ReaderApp {
       const pick = button(
         c.name,
         () => {
-          toggleOther(this.data.settings, c.id);
+          toggleOther(this.data.settings, c.id, this.added());
           update("others", c.id);
         },
         "person",
@@ -828,7 +864,7 @@ class ReaderApp {
       pick.style.setProperty("--character", c.color);
       pick.setAttribute(
         "aria-pressed",
-        String(inCast(this.data.settings, c.id)),
+        String(this.isCast(c.id)),
       );
       others.append(pick);
     }
@@ -868,7 +904,7 @@ class ReaderApp {
       const episodeBar = element("div", "episode-bar");
       episodeBar.setAttribute("aria-label", "按集数浏览");
       const activeCharacters = this.characters().filter((c) =>
-        inCast(this.data.settings, c.id),
+        this.isCast(c.id),
       );
       const maximum = Math.max(
         1,
@@ -1100,7 +1136,7 @@ class ReaderApp {
   renderText() {
     const section = element(
       "main",
-      `reading-content ${castIds(this.data.settings).length <= 1 ? "single-speaker" : ""}`,
+      `reading-content ${this.castIds().length <= 1 ? "single-speaker" : ""}`,
     );
     if (this.collection().type === "orig") {
       const info = this.archive.episodes.find(
@@ -1132,7 +1168,7 @@ class ReaderApp {
             e.episode > this.episode &&
             this.characters().some(
               (c) =>
-                inCast(this.data.settings, c.id) &&
+                this.isCast(c.id) &&
                 c.episodes.includes(e.episode),
             ),
         );
@@ -2147,24 +2183,6 @@ class ReaderApp {
   renderEditor() {
     const collection = this.collection();
     const page = element("main", "collection-editor");
-    const eyebrow = element("div", "editor-eyebrow");
-    const backup = element("div");
-    backup.append(
-      button(
-        "导入",
-        () => document.querySelector<HTMLInputElement>("#import-file")!.click(),
-        "text-button",
-      ),
-      button(
-        "导出全部",
-        () => this.download(this.data, "whosayswhat-backup.json"),
-        "text-button",
-      ),
-    );
-    eyebrow.append(
-      element("span", "muted", "我的台词集 · 保存在这个浏览器里"),
-      backup,
-    );
     const titleRow = element("div", "editor-title-row");
     if (collection.type === "user") {
       const title = element("input", "editable-title");
@@ -2182,7 +2200,7 @@ class ReaderApp {
     } else titleRow.append(element("h1", "", collection.name));
     const menu = button(
       "▾",
-      () => this.collectionMenu(menu, true),
+      () => this.collectionMenu(menu),
       "tool",
       "切换台词集",
     );
@@ -2248,7 +2266,7 @@ class ReaderApp {
     );
     actions.append(more);
     sub.append(actions);
-    page.append(eyebrow, titleRow, sub);
+    page.append(titleRow, sub);
     if (collection.type === "orig") {
       const episodeSelect = element("select", "editor-episode-select");
       episodeSelect.setAttribute("aria-label", "编辑原作集数");
@@ -2874,9 +2892,10 @@ class ReaderApp {
   }
   mergeImport(imported: ReaderData) {
     const before = this.snapshot();
+    // Stay on the page; an imported collection becomes the home page's
+    // selection, ready for 「开始！」.
     const opened = mergeImport(this.data, imported, this.archive.characters);
-    if (opened) this.editing = opened;
-    this.page = "edit";
+    if (opened) selectCollection(this.data.settings, opened);
     this.persist();
     notify("已导入台词集", () => this.undo(before));
   }
@@ -2902,7 +2921,7 @@ class ReaderApp {
     );
     const selected = button(
       `只搜 ${this.characters()
-        .filter((c) => inCast(this.data.settings, c.id))
+        .filter((c) => this.isCast(c.id))
         .map((c) => c.name)
         .join("、")}`,
       () => {
@@ -2943,7 +2962,7 @@ class ReaderApp {
       const episodes = searchEpisodes(
         this.archive.episodes,
         this.characters(),
-        this.data.settings,
+        new Set(this.castIds()),
         selectedOnly,
       );
       let count = 0,
@@ -3015,7 +3034,7 @@ class ReaderApp {
             const hits = searchHits(
               lines,
               query,
-              this.data.settings,
+              new Set(this.castIds()),
               selectedOnly,
             );
             if (hits.length) matches.set(episode.episode, hits);

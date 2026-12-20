@@ -7,6 +7,19 @@ const saved = (page: Page) =>
   );
 async function open(page: Page) {
   await page.goto("/#/read");
+  // These tests are about models, written against a cast of everyone.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.settings.main = "gintama:katsura";
+    data.settings.others = [
+      "gintama:okita",
+      "gintama:sakamoto",
+      "gintama:takasugi",
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
   await expect(page.locator(".reading-line").first()).toBeVisible();
 }
 async function editor(page: Page) {
@@ -393,7 +406,7 @@ test("collection backups preserve native state choices and report missing model 
   await page.locator(".avatar-state-options .avatar-choice").last().click();
   await page.keyboard.press("Escape");
   const original = (await saved(page)).collections[0];
-  await editor(page);
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出全部", exact: true }).click();
   const download = await pending;

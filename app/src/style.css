@@ -266,9 +266,73 @@ select {
   font-size: 0.7rem;
   opacity: 0.85;
 }
+.cast-chip.added {
+  border-style: dashed;
+}
+.collection-picker {
+  border: 1px solid var(--line);
+  background: transparent;
+  padding: 0.6rem 0.8rem;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+h1.collection-title {
+  margin: 0;
+}
+.cast-star,
+.cast-remove {
+  border: 0;
+  background: none;
+  padding: 0 0.1rem;
+  color: inherit;
+  cursor: pointer;
+}
+.cast-remove {
+  opacity: 0.6;
+}
+.cast-remove:hover,
+.cast-star:hover {
+  opacity: 1;
+  color: var(--red);
+}
+.home-roster {
+  list-style: none;
+  margin: 1.2rem 0 0 auto;
+  padding: 0;
+  max-width: 320px;
+  display: grid;
+  gap: 0.4rem;
+}
+.home-roster-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.home-roster-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--character);
+}
+.home-roster-name {
+  flex: 1;
+}
 .start:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+.nav-backup {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+}
+.nav-backup + .nav-caption {
+  margin-left: 0;
 }
 .reader-header {
   position: sticky;
@@ -1232,13 +1296,6 @@ select {
   padding: 2.5rem 2rem 7rem;
   margin: 0 auto;
 }
-.editor-eyebrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
 .editor-title-row {
   display: flex;
   align-items: center;
@@ -1569,18 +1626,6 @@ select {
   }
   .collection-editor {
     padding: 1.5rem 1.2rem 6rem 2.5rem;
-  }
-  .editor-eyebrow {
-    align-items: start;
-    font-size: 0.8rem;
-    gap: 0.4rem;
-  }
-  .editor-eyebrow > .muted {
-    font-size: 0.75rem;
-  }
-  .editor-eyebrow .text-button {
-    font-size: 0.75rem;
-    padding: 0.2rem;
   }
   .editor-title-row h1,
   .editable-title {

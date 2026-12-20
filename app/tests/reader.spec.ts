@@ -381,16 +381,6 @@ test("export, validated import and share round trip preserve UUID references", a
     .getByRole("textbox", { name: "台词", exact: true })
     .fill("自写台词");
   await page.getByRole("textbox", { name: "台词", exact: true }).press("Enter");
-  const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出全部", exact: true }).click();
-  const download = await pending;
-  const backup = JSON.parse(await readFile((await download.path())!, "utf8"));
-  expect(backup.userLines).toHaveLength(1);
-  expect(
-    backup.collections.find((c: { name: string }) => c.name === "分享验证")
-      .lines[0],
-  ).toBe(originalId);
-  expect(backup.collections[0]).not.toHaveProperty("lines");
   await page.getByRole("button", { name: "分享", exact: true }).click();
   const link = await page
     .getByRole("textbox", { name: "台词集分享链接" })
@@ -401,20 +391,38 @@ test("export, validated import and share round trip preserve UUID references", a
   await receiver
     .getByRole("button", { name: "导入台词集", exact: true })
     .click();
+  // A shared collection lands on the home page, selected.
   await expect(
-    receiver.getByRole("textbox", { name: "台词集名称" }),
-  ).toHaveValue("分享验证");
-  await expect(receiver.locator(".editor-row")).toHaveCount(2);
+    receiver.getByRole("button", { name: "选择台词集" }),
+  ).toHaveText("分享验证 ▾");
+  const received = await state(receiver);
+  expect(
+    received.collections.find((c: { name: string }) => c.name === "分享验证")
+      .lines,
+  ).toHaveLength(2);
   await context.close();
   await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出全部", exact: true }).click();
+  const download = await pending;
+  const backup = JSON.parse(await readFile((await download.path())!, "utf8"));
+  expect(backup.userLines).toHaveLength(1);
+  expect(
+    backup.collections.find((c: { name: string }) => c.name === "分享验证")
+      .lines[0],
+  ).toBe(originalId);
+  expect(backup.collections[0]).not.toHaveProperty("lines");
+  await page.getByRole("button", { name: "导入", exact: true }).click();
   await page.locator("#import-file").setInputFiles({
     name: "backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
   await page.getByRole("button", { name: "确认导入", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "台词集名称" })).toHaveValue(
-    "分享验证（导入）",
+  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText(
+    "分享验证（导入） ▾",
   );
 });
 

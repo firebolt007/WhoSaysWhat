@@ -61,11 +61,15 @@ export function ensurePools(data: ReaderData, characters: Character[]): void {
     data.collections = data.collections.filter((c) => !extra.includes(c));
   }
 }
+// The first visit's cast (doc/CHARACTER_PAGE_V2.md): 桂 as main, then 高杉.
+const firstCast = ["gintama:katsura", "gintama:takasugi"];
 export function initialData(characters: Character[]): ReaderData {
-  // Until the home page exists, the cast starts with everyone, led by the
-  // character with the most lines. The home page sets 桂 + 高杉 (step 3).
-  const main =
-    [...characters].sort((a, b) => b.lineCount - a.lineCount)[0]?.id ?? null;
+  // Without them in the catalog, the character with the most lines leads.
+  const known = characters.filter((c) => firstCast.includes(c.id));
+  const cast = known.length
+    ? firstCast.flatMap((id) => known.filter((c) => c.id === id))
+    : [...characters].sort((a, b) => b.lineCount - a.lineCount).slice(0, 1);
+  const main = cast[0]?.id ?? null;
   return {
     version: 2,
     userCharacters: [],
@@ -85,7 +89,7 @@ export function initialData(characters: Character[]): ReaderData {
     userLines: [],
     settings: {
       main,
-      others: characters.map((c) => c.id).filter((id) => id !== main),
+      others: cast.slice(1).map((c) => c.id),
       collectionId: "orig",
       castDismissed: [],
     },
@@ -261,7 +265,12 @@ export function loadData(builtins: Character[]): {
       data.settings,
       new Set(visibleCharacters(builtins, data).map((c) => c.id)),
     );
-    if (!data.collections.some((c) => c.id === data.settings.collectionId))
+    // The reader opens the original and personal collections, never a pool.
+    if (
+      !data.collections.some(
+        (c) => c.id === data.settings.collectionId && c.type !== "pool",
+      )
+    )
       data.settings.collectionId = "orig";
     return { data };
   } catch {

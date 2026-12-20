@@ -619,11 +619,13 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
       notes: {},
       display: { ja: true, zh: true, note: true },
     });
+    data.settings.collectionId = "raw-only";
+    // Lines added in the app record their episode; unlabeled lines are not
+    // in the character index.
+    data.locations = { "context-1": 1, "context-2": 1 };
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
-  await page.getByRole("button", { name: "原作台词 ▾", exact: true }).click();
-  await page.getByRole("button", { name: /^未标注测试/ }).click();
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   const skip = page.getByRole("button", {
     name: "跳过未标注对白",
@@ -747,11 +749,10 @@ test("selection edit stays in the current user collection and targets its first 
       notes: {},
       display: { ja: true, zh: true, note: true },
     });
+    data.settings.collectionId = "editing-link";
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
-  await page.getByRole("button", { name: "原作台词 ▾", exact: true }).click();
-  await page.getByRole("button", { name: /^编辑定位测试/ }).click();
   await page.locator(".reading-line .bubble").first().click();
   await page
     .locator(".reading-line .bubble")

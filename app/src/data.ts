@@ -31,6 +31,9 @@ export class Archive {
     { uuid: string; episode: number; start: number }[]
   >();
   counts = new Map<number, Record<string, number>>();
+  // Original line → speakers, from the character index: known without
+  // loading the line's episode.
+  lineSpeakers = new Map<string, CharacterId[]>();
   locations: Record<string, number> = {};
   reading = new Map<number, ReadingUnit[]>();
   private frontend!: FrontendManifest;
@@ -104,6 +107,9 @@ export class Archive {
       counts[id] = (counts[id] ?? 0) + 1;
       this.counts.set(entry.episode, counts);
       this.locations[entry.uuid] = entry.episode;
+      const speakers = this.lineSpeakers.get(entry.uuid) ?? [];
+      if (!speakers.includes(id)) speakers.push(id);
+      this.lineSpeakers.set(entry.uuid, speakers);
       const lines = this.characterLines.get(id) ?? [];
       lines.push({
         uuid: entry.uuid,

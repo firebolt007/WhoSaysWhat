@@ -260,7 +260,7 @@ interface ReaderData {                  // key "whosayswhat.reader.v2"
     main: CharacterId | null            // 主视角, always chosen by hand; null when the cast is empty
     others: CharacterId[]               // 对话角色 chosen by hand, in the order the cast strip shows them
     collectionId: string                // the collection selected on the character page; default "orig"
-    castDismissed: CharacterId[]        // added members the user removed; cleared when the collection changes
+    castDismissed: CharacterId[]        // members the user removed; cleared when the collection changes
   }
   locations: Record<LineId, number>     // original line → episode; a fetch hint
 }
@@ -295,6 +295,7 @@ the same fields.
 - When `main` leaves the stage, the first of `others` takes its place. With no one chosen by hand `main` is `null`, and 「开始！」 is disabled.
 - Starring or moving an added member makes it chosen by hand: it is written into `main` or `others`.
 - Removing an added member puts it in `castDismissed`. Choosing it again takes it out and writes it into `others`.
+- Removing a member chosen by hand also puts it in `castDismissed`, so the selected collection does not add it straight back.
 - Selecting a different collection clears `castDismissed`. `main` and `others` stay unchanged.
 - If `collectionId` names a collection that no longer exists, it becomes `"orig"`.
 

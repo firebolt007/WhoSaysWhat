@@ -1,14 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { searchEpisodes, searchHits } from "../src/search";
 import { plainJapanese } from "../src/text";
-import type { CastSettings, Character, Episode, Line } from "../src/types";
+import type { Character, Episode, Line } from "../src/types";
 
-const settings: CastSettings = {
-  main: "gintama:katsura" as never,
-  others: [],
-  collectionId: "orig",
-  castDismissed: [],
-};
+const cast = new Set(["gintama:katsura"]);
 const character = (id: string, episodes: number[]) =>
   ({ id, episodes }) as unknown as Character;
 const episode = (n: number) => ({ episode: n }) as Episode;
@@ -21,9 +16,9 @@ test("cast-only search loads just the episodes where a cast member speaks", () =
     character("gintama:katsura", [2]),
     character("gintama:takasugi", [3]),
   ];
-  expect(searchEpisodes(episodes, characters, settings, false)).toBe(episodes);
+  expect(searchEpisodes(episodes, characters, cast, false)).toBe(episodes);
   expect(
-    searchEpisodes(episodes, characters, settings, true).map((e) => e.episode),
+    searchEpisodes(episodes, characters, cast, true).map((e) => e.episode),
   ).toEqual([2]);
 });
 
@@ -34,8 +29,8 @@ test("search matches Japanese without furigana or Chinese, case-insensitive", ()
     line("c", "銀髪", "注释", [], "annotation"),
   ];
   expect(plainJapanese("銀髪（ぎんぱつ）の侍")).toBe("銀髪の侍");
-  expect(searchHits(lines, "銀髪の", settings, false).map((l) => l.id)).toEqual(["a"]);
-  expect(searchHits(lines, " zura ", settings, false).map((l) => l.id)).toEqual(["b"]);
-  expect(searchHits(lines, "假发", settings, true)).toEqual([]);
-  expect(searchHits(lines, "  ", settings, false)).toEqual([]);
+  expect(searchHits(lines, "銀髪の", cast, false).map((l) => l.id)).toEqual(["a"]);
+  expect(searchHits(lines, " zura ", cast, false).map((l) => l.id)).toEqual(["b"]);
+  expect(searchHits(lines, "假发", cast, true)).toEqual([]);
+  expect(searchHits(lines, "  ", cast, false)).toEqual([]);
 });

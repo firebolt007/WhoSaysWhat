@@ -166,7 +166,7 @@ export interface CastSettings {
   main: CharacterId | null; // 主视角, chosen by hand; null when the cast is empty
   others: CharacterId[]; // 对话角色 chosen by hand, in strip order
   collectionId: string; // the collection selected on the home page
-  castDismissed: CharacterId[]; // added members removed until the collection changes
+  castDismissed: CharacterId[]; // members removed until the collection changes
 }
 export interface ReaderData {
   version: 2;
