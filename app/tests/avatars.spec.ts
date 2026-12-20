@@ -6,7 +6,7 @@ const saved = (page: Page) =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
 async function open(page: Page) {
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
 }
 async function editor(page: Page) {

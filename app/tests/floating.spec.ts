@@ -57,7 +57,7 @@ async function open(page: Page) {
   await page.route("**/avatars/layered.zip", (route) =>
     route.fulfill({ contentType: "application/zip", body: layered }),
   );
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();

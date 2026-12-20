@@ -109,7 +109,7 @@ async function fixture(page: Page, stale = false, sourceRows = rows) {
     if (files[path]) return route.fulfill({ json: files[path] });
     return route.fulfill({ status: 404 });
   });
-  await page.goto("/");
+  await page.goto("/#/read");
 }
 
 test("text mode groups Japanese and shows read-only centered annotations around context folds", async ({

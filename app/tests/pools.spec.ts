@@ -8,7 +8,7 @@ const read = (page: import("@playwright/test").Page) =>
 test("discard legacy raw pools, retain canonical contents and hide pools only from the editor list", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   const uuid = (await page
     .locator(".reading-line")
@@ -94,7 +94,8 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
       (collection: { id: string }) => collection.id === canonical.id,
     ),
   ).toMatchObject({ lines: [uuid], notes: { [uuid]: "保留人物的台下台词" } });
-  await page.getByRole("button", { name: "阅读", exact: true }).click();
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("button", { name: "开始！", exact: true }).click();
   await page.locator(".collection-title").click();
   await expect(page.locator(".collection-menu")).toContainText(canonical.name);
   await expect(page.locator(".collection-menu")).not.toContainText(raw.name);

@@ -35,6 +35,12 @@ export function toggleOther(settings: CastSettings, id: CharacterId): void {
   if (inCast(settings, id)) removeFromCast(settings, id);
   else addToCast(settings, id);
 }
+/** Select the home page's collection; a different one clears dismissals. */
+export function selectCollection(settings: CastSettings, id: string): void {
+  if (settings.collectionId === id) return;
+  settings.collectionId = id;
+  settings.castDismissed = [];
+}
 /** Drop unknown IDs and duplicates after loading or importing. */
 export function normalizeCast(settings: CastSettings, known: Set<CharacterId>): void {
   if (settings.main && !known.has(settings.main)) settings.main = null;

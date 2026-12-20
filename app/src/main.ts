@@ -41,7 +41,15 @@ import {
   memberIds,
 } from "./reading";
 import { hasOverlay } from "./overlay";
-import { addToCast, castIds, inCast, setMain, toggleOther } from "./cast";
+import {
+  addToCast,
+  castIds,
+  inCast,
+  selectCollection,
+  setMain,
+  toggleOther,
+} from "./cast";
+import { renderHome } from "./home";
 import {
   allCharacters,
   speakerColor,
@@ -91,12 +99,22 @@ const root = document.querySelector<HTMLElement>("#app")!;
 const nav = document.querySelector<HTMLElement>("#nav")!;
 const bar = document.querySelector<HTMLElement>("#action-bar")!;
 
+// Pages and their addresses: home at the site root, the reader and the
+// editor page (until step 4 merges it into the reader) in the hash.
+type Page = "home" | "read" | "edit";
+const routes: Record<Page, string> = { home: "", read: "#/read", edit: "#/edit" };
+const pageFromHash = (): Page =>
+  location.hash === routes.read
+    ? "read"
+    : location.hash === routes.edit
+      ? "edit"
+      : "home";
+
 class ReaderApp {
   archive = new Archive();
   data!: ReaderData;
-  page: "read" | "edit" = "read";
+  page: Page = "home";
   mode: "text" | "stage" = "text";
-  reading = "orig";
   editing = "orig";
   episode = 1;
   episodeLines: Line[] = [];
@@ -166,6 +184,13 @@ class ReaderApp {
       if (event.persisted) this.render();
     });
     await this.readShare();
+    if (this.page === "home") this.page = pageFromHash();
+    window.addEventListener("popstate", () => {
+      this.page = pageFromHash();
+      this.selected.clear();
+      this.disposeModels();
+      void this.refresh();
+    });
     await this.refresh();
     window.addEventListener("scroll", () => this.updateVisible(), {
       passive: true,
@@ -202,7 +227,9 @@ class ReaderApp {
       ? this.characterLists().all.find((c) => c.id === id)
       : undefined;
   }
-  collection(id = this.page === "read" ? this.reading : this.editing) {
+  collection(
+    id = this.page === "edit" ? this.editing : this.data.settings.collectionId,
+  ) {
     return (
       this.data.collections.find((c) => c.id === id) ?? this.data.collections[0]
     );
@@ -276,7 +303,9 @@ class ReaderApp {
     closeOverlay();
     try {
       const collection = this.collection();
-      if (collection.type === "orig")
+      if (this.page === "home") {
+        // Nothing to load: the home page shows only saved data.
+      } else if (collection.type === "orig")
         this.episodeLines = await this.archive.load(this.episode);
       else
         await this.archive.resolve(collection.lines ?? [], this.data.locations);
@@ -301,30 +330,34 @@ class ReaderApp {
   renderNav() {
     nav.replaceChildren();
     const brand = element("a", "brand", "銀魂台詞");
-    brand.href = "#";
+    brand.href = location.pathname + location.search;
     brand.onclick = (event) => {
       event.preventDefault();
-      this.page = "read";
-      void this.refresh();
+      this.navigate("home");
     };
-    const read = button(
-      "阅读",
-      () => this.navigate("read"),
-      `nav-link ${this.page === "read" ? "active" : ""}`,
-    );
-    const edit = button(
-      `我的台词集 ${this.data.collections.filter((collection) => collection.type !== "pool").length}`,
-      () => this.navigate("edit"),
-      `nav-link ${this.page === "edit" ? "active" : ""}`,
-    );
-    nav.append(
-      brand,
-      read,
-      edit,
-      element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
-    );
+    nav.append(brand);
+    if (this.page === "home")
+      nav.append(element("span", "nav-link active", "角色后台"));
+    else
+      nav.append(
+        button("← 角色后台", () => this.navigate("home"), "nav-link"),
+        // The editor page's entry until step 4 merges it into the reader.
+        button(
+          `我的台词集 ${this.data.collections.filter((collection) => collection.type !== "pool").length}`,
+          () => this.navigate("edit"),
+          `nav-link ${this.page === "edit" ? "active" : ""}`,
+        ),
+      );
+    nav.append(element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"));
   }
-  navigate(page: "read" | "edit") {
+  /** 「开始！」: the selected collection in text mode. */
+  start() {
+    this.mode = "text";
+    this.current = 0;
+    this.revealed.clear();
+    this.navigate("read");
+  }
+  navigate(page: Page) {
     this.page = page;
     this.selected.clear();
     this.disposeModels();
@@ -335,8 +368,18 @@ class ReaderApp {
     this.cancelAvatarDrag?.();
     this.avatarResolutions.clear();
     this.disposeModels();
+    const route = location.pathname + location.search + routes[this.page];
+    if (location.pathname + location.search + location.hash !== route)
+      history.pushState(null, "", route);
     this.renderNav();
     root.replaceChildren();
+    if (this.page === "home") {
+      root.classList.remove("stage-mode");
+      this.shown = [];
+      root.append(renderHome(this));
+      this.renderSelection();
+      return;
+    }
     root.classList.toggle(
       "stage-mode",
       this.page === "read" && this.mode === "stage",
@@ -603,7 +646,9 @@ class ReaderApp {
   }
   collectionMenu(anchor: HTMLElement, editing: boolean) {
     const menu = element("div", "collection-menu");
-    const current = editing ? this.editing : this.reading;
+    const current = editing
+      ? this.editing
+      : this.data.settings.collectionId;
     for (const [type, title] of [
       ["orig", "原作"],
       ["pool", "台下台词"],
@@ -627,7 +672,10 @@ class ReaderApp {
           `${c.name}　${count}`,
           () => {
             if (editing) this.editing = c.id;
-            else this.reading = c.id;
+            else {
+              selectCollection(this.data.settings, c.id);
+              this.persist();
+            }
             this.current = 0;
             this.selected.clear();
             this.revealed.clear();
@@ -984,7 +1032,10 @@ class ReaderApp {
     this.selected.clear();
     this.current = 0;
     this.revealed.clear();
-    this.reading = "orig";
+    if (this.data.settings.collectionId !== "orig") {
+      selectCollection(this.data.settings, "orig");
+      this.persist();
+    }
     this.page = "read";
     await this.refresh();
     window.scrollTo(0, 0);
@@ -2152,7 +2203,8 @@ class ReaderApp {
       button(
         "在阅读页查看",
         () => {
-          this.reading = collection.id;
+          selectCollection(this.data.settings, collection.id);
+          this.persist();
           this.current = 0;
           this.navigate("read");
         },
@@ -2687,7 +2739,8 @@ class ReaderApp {
             (c) => c.id !== collection.id,
           );
           this.editing = "orig";
-          if (this.reading === collection.id) this.reading = "orig";
+          if (this.data.settings.collectionId === collection.id)
+            selectCollection(this.data.settings, "orig");
           closeOverlay();
           this.persist();
           void this.refresh();
@@ -2910,7 +2963,7 @@ class ReaderApp {
             const hit = button(
               "",
               () => {
-                this.reading = "orig";
+                selectCollection(this.data.settings, "orig");
                 this.page = "read";
                 this.mode = "text";
                 this.episode = episode;

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 async function open(page: Page) {
   const catalogResponse = page.waitForResponse("**/data/characters.json");
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   return (await (await catalogResponse).json()).characters as {
     name: string;

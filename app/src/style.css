@@ -225,6 +225,51 @@ select {
   letter-spacing: 0.12em;
   color: var(--muted);
 }
+/* Home page (角色后台): doc/CHARACTER_PAGE_V2.md. Layout only; the visual
+   pass (step 10) follows ART_DIRECTION_V2.md. */
+.home {
+  padding: 1.2rem var(--reader-gutter);
+}
+.cast-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.cast-label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.cast-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+.cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--character);
+  border-radius: 999px;
+}
+.cast-chip.main {
+  background: var(--character);
+  color: white;
+}
+.cast-role {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+.start:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .reader-header {
   position: sticky;
   top: 0;
