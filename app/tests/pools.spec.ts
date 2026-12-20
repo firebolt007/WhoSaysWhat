@@ -22,8 +22,8 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
   canonical.notes[uuid] = "保留人物的台下台词";
   const raw = {
     ...structuredClone(canonical),
-    id: "pool_RAW_LABEL",
-    character: "RAW_LABEL",
+    id: "c_RAW_LABEL",
+    owner: "RAW_LABEL",
     name: "RAW_LABEL的台下台词",
     lines: ["discarded-raw-uuid"],
     notes: { [uuid]: "discarded" },
@@ -35,7 +35,6 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
     name: "RAW_LABEL的笔记",
     lines: [uuid],
     notes: {},
-    emotions: {},
     display: { ja: true, zh: true, note: true },
   });
   await page.evaluate(

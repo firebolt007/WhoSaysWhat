@@ -25,7 +25,6 @@ import type { AvatarStage, StageAvatar } from "./avatar-ui/stage";
 import {
   avatarPreferences,
   collectionDefault,
-  migrateAppearances,
   removeModelReferences,
   resolveAppearances,
   resolveAppearance,
@@ -46,6 +45,7 @@ import { hasOverlay } from "./overlay";
 import { addToCast, castIds, inCast, setMain, toggleOther } from "./cast";
 import type {
   Collection,
+  CustomLine,
   Display,
   Line,
   ReaderData,
@@ -55,7 +55,8 @@ import type {
 } from "./types";
 
 const sources: Record<Source, string> = {
-  original: "原创",
+  custom: "原创",
+  anime: "动画原作",
   manga: "漫画",
   fan: "同人",
   other: "其他",
@@ -123,11 +124,6 @@ class ReaderApp {
         if (change === "states") this.render();
         else this.refreshAvatarThumbnails();
       });
-      migrateAppearances(
-        this.data,
-        await this.avatarLibrary.legacyAppearances(),
-        this.archive.characters.map((c) => c.id),
-      );
     } catch (error) {
       notify(`头像库未能打开：${String(error)}。台词仍可阅读。`);
     }
@@ -185,13 +181,14 @@ class ReaderApp {
     }
   }
   line(id: string): Line {
-    const custom = this.data.customLines.find((l) => l.id === id);
+    const custom = this.data.userLines.find((l) => l.id === id);
     if (custom)
       return {
         id,
+        kind: custom.kind,
         ja: custom.ja,
         zh: custom.zh,
-        speakers: [custom.speaker],
+        speakers: [...custom.speakerIds],
         start: 0,
         end: 0,
         scene: "自写",
@@ -1139,7 +1136,7 @@ class ReaderApp {
       "span",
       "hover-meta",
       line.custom
-        ? sources[line.source ?? "original"]
+        ? sources[line.source ?? "custom"]
         : `第 ${line.episode} 集 · ${line.scene} · ${time(line.start)}`,
     );
     const stateAppearance =
@@ -1546,7 +1543,7 @@ class ReaderApp {
     return ids.flatMap((id) =>
       this.line(id).speakers.flatMap((speaker) => {
         const pool = this.data.collections.find(
-          (c) => c.type === "pool" && c.character === speaker,
+          (c) => c.type === "pool" && c.owner === speaker,
         );
         return pool ? [{ pool, id }] : [];
       }),
@@ -2343,17 +2340,17 @@ class ReaderApp {
     const content = element("div", "editor-row-content");
     const name = element("div", "editor-name");
     if (line.custom) {
-      const original = this.data.customLines.find((c) => c.id === line.id)!;
+      const original = this.data.userLines.find((c) => c.id === line.id)!;
       const speaker = element("select");
       speaker.setAttribute("aria-label", "说话角色");
       for (const character of this.archive.characters) {
         const opt = element("option", "", character.name);
         opt.value = character.id;
-        opt.selected = character.id === original.speaker;
+        opt.selected = character.id === original.speakerIds[0];
         speaker.append(opt);
       }
       speaker.onchange = () => {
-        original.speaker = speaker.value;
+        original.speakerIds = [speaker.value];
         this.persist();
         this.render();
         Array.from(root.querySelectorAll<HTMLElement>(".editor-row"))
@@ -2363,7 +2360,10 @@ class ReaderApp {
       };
       const source = element("select");
       source.setAttribute("aria-label", "自写台词来源");
-      for (const [value, label] of Object.entries(sources)) {
+      // 「动画原作」 is only for copies of original lines, never picked by hand.
+      for (const [value, label] of Object.entries(sources).filter(
+        ([value]) => value !== "anime" || original.source === "anime",
+      )) {
         const opt = element("option", "", label);
         opt.value = value;
         opt.selected = value === original.source;
@@ -2467,7 +2467,7 @@ class ReaderApp {
     input.addEventListener("input", () => {
       if (field === "note") this.collection().notes[id] = input.value;
       else {
-        const custom = this.data.customLines.find((l) => l.id === id);
+        const custom = this.data.userLines.find((l) => l.id === id);
         if (custom) custom[field] = input.value;
       }
       input.classList.toggle("empty-field", !input.value);
@@ -2514,14 +2514,16 @@ class ReaderApp {
   insertCustom(after?: string) {
     const collection = this.collection();
     if (collection.type === "orig") return;
-    const line = {
+    const speaker = collection.owner ?? this.data.settings.main;
+    const line: CustomLine = {
       id: newId("U"),
-      speaker: collection.character ?? this.data.settings.main ?? "",
+      kind: "dialogue",
+      speakerIds: speaker ? [speaker] : [],
       ja: "",
       zh: "",
-      source: "original" as Source,
+      source: "custom",
     };
-    this.data.customLines.push(line);
+    this.data.userLines.push(line);
     const index = after
       ? (collection.lines?.indexOf(after) ?? -1) + 1
       : (collection.lines?.length ?? 0);
@@ -2538,7 +2540,7 @@ class ReaderApp {
     row?.querySelector<HTMLInputElement>("[data-field='ja']")?.focus();
   }
   isEmptyCustom(id: string, collection = this.collection()) {
-    const line = this.data.customLines.find((l) => l.id === id);
+    const line = this.data.userLines.find((l) => l.id === id);
     return (
       !!line &&
       !line.ja.trim() &&
@@ -2552,7 +2554,7 @@ class ReaderApp {
     collection.lines = collection.lines?.filter((item) => item !== id);
     // Keep a custom line if another collection still references it.
     if (!this.data.collections.some((c) => c.lines?.includes(id)))
-      this.data.customLines = this.data.customLines.filter((l) => l.id !== id);
+      this.data.userLines = this.data.userLines.filter((l) => l.id !== id);
     this.persist();
     if (this.collection().id === collection.id) this.render();
   }
@@ -2733,7 +2735,6 @@ class ReaderApp {
     const ids = new Set([
       ...(collection.lines ?? []),
       ...Object.keys(collection.notes),
-      ...Object.keys(collection.emotions),
       ...Object.keys(collection.avatars?.lines ?? {}),
     ]);
     const original = this.data.collections.find((c) => c.type === "orig")!;
@@ -2758,15 +2759,10 @@ class ReaderApp {
                 notes: Object.fromEntries(
                   Object.entries(original.notes).filter(([id]) => ids.has(id)),
                 ),
-                emotions: Object.fromEntries(
-                  Object.entries(original.emotions).filter(([id]) =>
-                    ids.has(id),
-                  ),
-                ),
               },
               collection,
             ],
-      customLines: this.data.customLines.filter((line) => ids.has(line.id)),
+      userLines: this.data.userLines.filter((line) => ids.has(line.id)),
       settings: this.data.settings,
       locations: Object.fromEntries(
         Object.entries(this.data.locations).filter(([id]) => ids.has(id)),
@@ -2903,30 +2899,21 @@ class ReaderApp {
   mergeImport(imported: ReaderData) {
     const before = this.snapshot();
     const remap = new Map<string, string>();
-    for (const line of imported.customLines) {
-      const duplicate = this.data.customLines.find((l) => l.id === line.id);
+    for (const line of imported.userLines) {
+      const duplicate = this.data.userLines.find((l) => l.id === line.id);
       if (duplicate && JSON.stringify(duplicate) !== JSON.stringify(line))
         remap.set(line.id, newId("U"));
       const id = remap.get(line.id) ?? line.id;
-      if (!this.data.customLines.some((l) => l.id === id))
-        this.data.customLines.push({ ...line, id });
+      if (!this.data.userLines.some((l) => l.id === id))
+        this.data.userLines.push({ ...line, id });
     }
     for (const incoming of imported.collections) {
-      if (
-        incoming.type === "pool" &&
-        !this.archive.character(incoming.character)
-      )
+      if (incoming.type === "pool" && !this.archive.character(incoming.owner))
         continue;
       const copy = structuredClone(incoming);
       copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
       copy.notes = Object.fromEntries(
         Object.entries(copy.notes).map(([id, value]) => [
-          remap.get(id) ?? id,
-          value,
-        ]),
-      );
-      copy.emotions = Object.fromEntries(
-        Object.entries(copy.emotions).map(([id, value]) => [
           remap.get(id) ?? id,
           value,
         ]),
@@ -2938,7 +2925,12 @@ class ReaderApp {
             value,
           ]),
         );
-      const existing = this.data.collections.find((c) => c.id === copy.id);
+      // Off-stage lists merge by owner; other collections by ID.
+      const existing = this.data.collections.find((c) =>
+        copy.type === "pool"
+          ? c.type === "pool" && c.owner === copy.owner
+          : c.id === copy.id,
+      );
       if (copy.type === "user") {
         if (existing) {
           copy.id = newId("c");
@@ -2948,7 +2940,6 @@ class ReaderApp {
         this.editing = copy.id;
       } else if (existing) {
         existing.notes = { ...existing.notes, ...copy.notes };
-        existing.emotions = { ...existing.emotions, ...copy.emotions };
         if (copy.avatars) {
           const target = avatarPreferences(existing);
           Object.assign(target.defaults, copy.avatars.defaults);
@@ -2959,8 +2950,11 @@ class ReaderApp {
           existing.lines = [
             ...new Set([...(existing.lines ?? []), ...(copy.lines ?? [])]),
           ];
-      } else if (copy.type === "pool" && this.archive.character(copy.character))
+      } else if (copy.type === "pool") {
+        if (this.data.collections.some((c) => c.id === copy.id))
+          copy.id = newId("c");
         this.data.collections.push(copy);
+      }
     }
     this.data.locations = { ...this.data.locations, ...imported.locations };
     this.page = "edit";

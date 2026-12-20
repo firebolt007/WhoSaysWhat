@@ -119,11 +119,14 @@ character page (「导出全部」) preserves all notes.
 
 ### 3.3 Text mode toolbar
 
-Unchanged from the current reader.
-
-- **People:** small coloured initials of the main and ticked characters, plus 「▾」. They open the people panel:
-  - **「主视角」 · 「显示在左边」:** pick one. Picking a character that was unticked ticks it again.
-  - **「对话角色」 · 「展开显示，可多选；其他对话折叠保留」:** tick or untick each other character.
+- **People.** The coloured initials and 「▾」 open 「选择人物」. Each available
+  character has one row.
+  - Click the checkbox or name to expand or fold that character's dialogue.
+    The main character stays checked and speaks on the left.
+  - Click the star to set 「主视角」. This also selects the character if needed.
+    The previous main character remains checked.
+  - Keep the panel open and the rows in place during selection. On reopening,
+    list the main character first, then the rest of the cast, then everyone else.
   - The panel edits the same cast as the character page's 今天上场 strip ([the cast](READER_DATA_V2.md#everything-saved-in-localstorage)). Members added by the collection start ticked. Unticking one removes them until the collection changes. Making one 主视角 makes them a manual member.
 - **Search** (modal 「搜索台词」):
   - placeholder 「输入日文或中文，例如：銀髪、切腹、危险」;

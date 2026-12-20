@@ -188,7 +188,7 @@ test("range selection, outside click consumption, add and undo", async ({
       .lines,
   ).toEqual([]);
   expect(saved.collections[0]).not.toHaveProperty("lines");
-  expect(saved.customLines).toHaveLength(0);
+  expect(saved.userLines).toHaveLength(0);
 });
 
 test("collection custom rows, note inheritance and reload", async ({
@@ -329,7 +329,7 @@ test("search highlights results, opens original line and does not persist origin
   await expect(page.locator(".modal")).toHaveCount(0);
   await expect(page.locator(".reading-line.search-hit")).toHaveCount(1);
   const data = await state(page);
-  expect(data.customLines).toEqual([]);
+  expect(data.userLines).toEqual([]);
   expect(data.collections[0]).not.toHaveProperty("lines");
 });
 
@@ -385,7 +385,7 @@ test("export, validated import and share round trip preserve UUID references", a
   await page.getByRole("button", { name: "导出全部", exact: true }).click();
   const download = await pending;
   const backup = JSON.parse(await readFile((await download.path())!, "utf8"));
-  expect(backup.customLines).toHaveLength(1);
+  expect(backup.userLines).toHaveLength(1);
   expect(
     backup.collections.find((c: { name: string }) => c.name === "分享验证")
       .lines[0],

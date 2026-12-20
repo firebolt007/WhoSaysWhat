@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 import { newCollection, initialData, validateData } from "../src/store";
 import {
   avatarPreferences,
-  migrateAppearances,
   removeModelReferences,
   resolveAppearance,
   resolveAppearances,
@@ -93,17 +92,10 @@ test("states inherit along the same model while collections and model choices st
   ).toBeNull();
 });
 
-test("migration preserves real identities, skips demo identities and model deletion clears every collection", () => {
+test("model deletion clears its line choices and defaults in every collection", () => {
   const data = initialData([]);
-  const legacy = (characterId: string) => ({
-    key: characterId,
-    collectorId: "orig",
-    lineUuid: "same",
-    characterId,
-    selectedModelId: "png",
-    emotionByModel: { png: "state:1" },
-  });
-  migrateAppearances(data, [legacy("桂"), legacy("A")], ["桂"]);
+  selectLineModel(data.collections[0], "same", "桂", "png");
+  selectLineState(data.collections[0], "same", "桂", "png", "state:1");
   expect(data.collections[0].avatars?.lines.same).toEqual({
     桂: { modelId: "png", stateByModel: { png: "state:1" } },
   });

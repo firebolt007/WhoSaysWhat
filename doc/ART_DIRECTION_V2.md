@@ -140,6 +140,10 @@ identify the current episode.
 Keep the background close to white. A faint silhouette of the garden sits
 at the outer edges of the page, away from the words.
 
+- In 「选择人物」, use one compact list with the checkbox and name on the
+  left and a star on the right. Fill each checked box with the character's
+  colour. Show 「主视角」 beside the filled star only. Use a single divider
+  below the title. On phones, open the same list in a bottom sheet.
 - Arrange dialogue around a fine centre rule. Match each small diamond,
   avatar rim and outer edge of the speech bubble to the speaker. Leave
   enough room above Japanese text for ruby. Set translations slightly

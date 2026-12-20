@@ -341,9 +341,6 @@ export class AvatarLibrary {
     this.urls.delete(id)
     this.emit('models')
   }
-  async legacyAppearances(): Promise<Appearance[]> {
-    return (await this.repository.read()).appearances
-  }
   dispose(): void {
     this.listeners.clear()
     this.urls.forEach((url) => URL.revokeObjectURL(url))

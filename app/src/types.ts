@@ -1,6 +1,6 @@
 import type { CollectionAvatars } from "./avatar/appearance";
-export type Emotion = "happy" | "sad" | "angry" | "calm" | "none";
-export type Source = "original" | "manga" | "fan" | "other";
+// "custom" = 「原创」, written by the user; "anime" = 「动画原作」, a copy of an original line.
+export type Source = "custom" | "anime" | "manga" | "fan" | "other";
 export interface Display {
   ja: boolean;
   zh: boolean;
@@ -109,21 +109,23 @@ export interface DialogueStep {
   line: Line;
   annotations: Line[];
 }
+// A self-written line, owned by one collection (doc/READER_DATA_V2.md).
 export interface CustomLine {
-  id: string;
-  speaker: string;
+  id: string; // "U_<uuid>"
+  kind: "dialogue" | "annotation";
+  speakerIds: string[]; // always [] for an annotation
   ja: string;
   zh: string;
   source: Source;
+  copiedFrom?: string; // the line this copy was made from, original or custom
 }
 export interface Collection {
   id: string;
   type: "orig" | "pool" | "user";
   name: string;
-  character?: string;
+  owner?: string; // pool collections only: whose off-stage list it is
   lines?: string[];
   notes: Record<string, string>;
-  emotions: Record<string, Emotion>;
   display: Display;
   avatars?: CollectionAvatars;
 }
@@ -135,9 +137,8 @@ export interface CastSettings {
 }
 export interface ReaderData {
   version: 2;
-  avatarMigration?: 1;
   collections: Collection[];
-  customLines: CustomLine[];
+  userLines: CustomLine[];
   settings: CastSettings;
   // Fetch hints, never copies of original subtitles. Included in backups/shares.
   locations: Record<string, number>;

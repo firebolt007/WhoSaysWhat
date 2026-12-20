@@ -167,25 +167,3 @@ export function removeModelReferences(data: ReaderData, modelId: string): void {
       }
   }
 }
-/** Preserve the old preview store. Never assign its demo A/B models to real people. */
-export function migrateAppearances(
-  data: ReaderData,
-  legacy: Appearance[],
-  characterIds: readonly string[],
-): void {
-  if (data.avatarMigration === 1) return
-  for (const appearance of legacy) {
-    const collection = data.collections.find(
-      (item) => item.id === appearance.collectorId,
-    )
-    if (!collection || !characterIds.includes(appearance.characterId)) continue
-    const line = lineAppearance(
-      collection,
-      appearance.lineUuid,
-      appearance.characterId,
-    )
-    line.modelId ??= appearance.selectedModelId ?? undefined
-    line.stateByModel = { ...appearance.emotionByModel, ...line.stateByModel }
-  }
-  data.avatarMigration = 1
-}

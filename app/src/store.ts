@@ -1,4 +1,4 @@
-import type { Character, Collection, Emotion, ReaderData } from "./types";
+import type { Character, Collection, ReaderData } from "./types";
 import { normalizeCast } from "./cast";
 
 const KEY = "whosayswhat.reader.v2";
@@ -11,9 +11,49 @@ export function newCollection(name: string): Collection {
     name,
     lines: [],
     notes: {},
-    emotions: {},
     display: defaultDisplay(),
   };
+}
+/** A character's off-stage list (台下台词). Found by `owner`, never by its ID. */
+export function newPool(character: Character): Collection {
+  return {
+    id: newId("c"),
+    type: "pool",
+    owner: character.id,
+    name: `${character.name}的台下台词`,
+    lines: [],
+    notes: {},
+    display: defaultDisplay(),
+  };
+}
+/**
+ * Give every known character exactly one off-stage list: drop lists of unknown
+ * owners, create missing ones and merge duplicates into the first.
+ */
+export function ensurePools(data: ReaderData, characters: Character[]): void {
+  const known = new Set(characters.map((c) => c.id));
+  data.collections = data.collections.filter(
+    (c) => c.type !== "pool" || known.has(c.owner!),
+  );
+  for (const character of characters) {
+    const [pool, ...extra] = data.collections.filter(
+      (c) => c.type === "pool" && c.owner === character.id,
+    );
+    if (!pool) {
+      data.collections.push(newPool(character));
+      continue;
+    }
+    for (const duplicate of extra) {
+      pool.lines = [...new Set([...(pool.lines ?? []), ...(duplicate.lines ?? [])])];
+      pool.notes = { ...duplicate.notes, ...pool.notes };
+      if (duplicate.avatars)
+        pool.avatars = {
+          defaults: { ...duplicate.avatars.defaults, ...pool.avatars?.defaults },
+          lines: { ...duplicate.avatars.lines, ...pool.avatars?.lines },
+        };
+    }
+    data.collections = data.collections.filter((c) => !extra.includes(c));
+  }
 }
 export function initialData(characters: Character[]): ReaderData {
   // Until the home page exists, the cast starts with everyone, led by the
@@ -28,21 +68,11 @@ export function initialData(characters: Character[]): ReaderData {
         type: "orig",
         name: "原作台词",
         notes: {},
-        emotions: {},
         display: defaultDisplay(),
       },
-      ...characters.map((c): Collection => ({
-        id: `pool_${c.id}`,
-        type: "pool",
-        character: c.id,
-        name: `${c.name}的台下台词`,
-        lines: [],
-        notes: {},
-        emotions: {},
-        display: defaultDisplay(),
-      })),
+      ...characters.map(newPool),
     ],
-    customLines: [],
+    userLines: [],
     settings: {
       main,
       others: characters.map((c) => c.id).filter((id) => id !== main),
@@ -52,8 +82,7 @@ export function initialData(characters: Character[]): ReaderData {
     locations: {},
   };
 }
-const emotions = new Set(["happy", "sad", "angry", "calm", "none"]);
-const sources = new Set(["original", "manga", "fan", "other"]);
+const sources = new Set(["custom", "anime", "manga", "fan", "other"]);
 const forbiddenKeys = new Set(["__proto__", "constructor", "prototype"]);
 function safeRecord(value: unknown): value is Record<string, unknown> {
   return (
@@ -68,7 +97,7 @@ export function validateData(value: unknown): ReaderData {
     !safeRecord(value) ||
     value.version !== 2 ||
     !Array.isArray(value.collections) ||
-    !Array.isArray(value.customLines) ||
+    !Array.isArray(value.userLines) ||
     !safeRecord(value.settings) ||
     (value.settings.main !== null && typeof value.settings.main !== "string") ||
     typeof value.settings.collectionId !== "string" ||
@@ -86,16 +115,14 @@ export function validateData(value: unknown): ReaderData {
       typeof c.name !== "string" ||
       !["orig", "pool", "user"].includes(String(c.type)) ||
       !safeRecord(c.notes) ||
-      !safeRecord(c.emotions) ||
       !safeRecord(c.display) ||
       !Object.values(c.notes).every((v) => typeof v === "string") ||
-      !Object.values(c.emotions).every((v) => emotions.has(String(v))) ||
       !Object.values(c.display).every((v) => typeof v === "boolean") ||
       (c.type === "orig"
         ? c.id !== "orig"
         : !Array.isArray(c.lines) ||
           !c.lines.every((v) => typeof v === "string")) ||
-      (c.type === "pool" && typeof c.character !== "string")
+      (c.type === "pool" && typeof c.owner !== "string")
     )
       throw new Error("台词集格式无效");
     if (c.avatars !== undefined) {
@@ -131,7 +158,7 @@ export function validateData(value: unknown): ReaderData {
     c.display = { ...defaultDisplay(), ...c.display };
   }
   const customIds = new Set<string>();
-  for (const l of value.customLines) {
+  for (const l of value.userLines) {
     if (
       !safeRecord(l) ||
       typeof l.id !== "string" ||
@@ -139,7 +166,11 @@ export function validateData(value: unknown): ReaderData {
       customIds.has(l.id) ||
       typeof l.ja !== "string" ||
       typeof l.zh !== "string" ||
-      typeof l.speaker !== "string" ||
+      !["dialogue", "annotation"].includes(String(l.kind)) ||
+      !Array.isArray(l.speakerIds) ||
+      !l.speakerIds.every((v) => typeof v === "string") ||
+      (l.kind === "annotation" && l.speakerIds.length > 0) ||
+      (l.copiedFrom !== undefined && typeof l.copiedFrom !== "string") ||
       !sources.has(String(l.source))
     )
       throw new Error("自写台词格式无效");
@@ -167,14 +198,7 @@ export function loadData(characters: Character[]): {
     if (!saved) return { data: defaults };
     const data = validateData(JSON.parse(saved));
     const canonicalIds = new Set(characters.map((character) => character.id));
-    data.collections = data.collections.filter(
-      (collection) =>
-        collection.type !== "pool" || canonicalIds.has(collection.character!),
-    );
-    for (const pool of defaults.collections.filter((c) => c.type === "pool")) {
-      if (!data.collections.some((c) => c.id === pool.id))
-        data.collections.push(pool);
-    }
+    ensurePools(data, characters);
     normalizeCast(data.settings, canonicalIds);
     if (!data.collections.some((c) => c.id === data.settings.collectionId))
       data.settings.collectionId = "orig";
@@ -188,17 +212,6 @@ export function loadData(characters: Character[]): {
 }
 export function saveData(data: ReaderData) {
   localStorage.setItem(KEY, JSON.stringify(data));
-}
-export function emotionFor(
-  data: ReaderData,
-  collection: Collection,
-  id: string,
-): Emotion {
-  return (
-    collection.emotions[id] ??
-    data.collections.find((c) => c.id === "orig")?.emotions[id] ??
-    "none"
-  );
 }
 export function noteFor(data: ReaderData, collection: Collection, id: string) {
   return (

@@ -617,7 +617,6 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
       type: "user",
       lines: ["context-1", "context-2"],
       notes: {},
-      emotions: {},
       display: { ja: true, zh: true, note: true },
     });
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
@@ -746,7 +745,6 @@ test("selection edit stays in the current user collection and targets its first 
       type: "user",
       lines: ["jp-3", "jp-1"],
       notes: {},
-      emotions: {},
       display: { ja: true, zh: true, note: true },
     });
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
