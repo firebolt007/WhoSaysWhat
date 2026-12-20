@@ -1,6 +1,12 @@
 import type { CollectionAvatars } from "./avatar/appearance";
 // "custom" = 「原创」, written by the user; "anime" = 「动画原作」, a copy of an original line.
 export type Source = "custom" | "anime" | "manga" | "fan" | "other";
+// Branded IDs (doc/READER_DATA_V2.md, "Types"): the compiler rejects a group
+// where a character is expected, and the reverse. Only code that parses stored
+// data or the catalog produces them (later also the code that creates
+// characters and groups). Code that only reads or compares an ID takes a string.
+export type CharacterId = string & { readonly __brand: "CharacterId" }; // "gintama:takasugi" | "ch_<uuid>"
+export type GroupId = string & { readonly __brand: "GroupId" }; // "group_<uuid>"
 export interface Display {
   ja: boolean;
   zh: boolean;
@@ -15,7 +21,7 @@ export interface Chibi {
 // with the user's override applied) or a user character (no statistics).
 // Built from saved data in characters.ts; never stored in this shape.
 export interface Character {
-  id: string;
+  id: CharacterId;
   origin: "builtin" | "user";
   name: string;
   aliases: string[];
@@ -27,7 +33,7 @@ export interface Character {
 }
 // A character the user created, as saved in ReaderData.userCharacters.
 export interface UserCharacter {
-  id: string; // "ch_<uuid>"
+  id: CharacterId; // "ch_<uuid>"
   origin: "user";
   name: string;
   aliases: string[];
@@ -39,14 +45,14 @@ export interface UserCharacter {
 }
 // The user's changes to a built-in, applied on top of the site catalog.
 export interface CharacterOverride {
-  id: string; // a built-in ID
+  id: CharacterId; // a built-in ID
   color?: string;
   defaultModelId?: string;
 }
 // A group discovered backstage. Never a speaker or a cast member.
 export interface Group {
-  id: string; // "group_<uuid>"
-  memberIds: string[]; // two or three character IDs, a set
+  id: GroupId; // "group_<uuid>"
+  memberIds: CharacterId[]; // two or three character IDs, a set
   defaultModelId: string; // "chibi" (the group chibi) or one of its own models
 }
 export interface SiteCharacter {
@@ -115,7 +121,7 @@ export interface Line {
   end: number;
   ja: string;
   zh: string;
-  speakers: string[];
+  speakers: CharacterId[];
   speakerSource?: string;
   rawLabels?: string[];
   group?: string;
@@ -140,7 +146,7 @@ export interface DialogueStep {
 export interface CustomLine {
   id: string; // "U_<uuid>"
   kind: "dialogue" | "annotation";
-  speakerIds: string[]; // always [] for an annotation
+  speakerIds: CharacterId[]; // always [] for an annotation
   ja: string;
   zh: string;
   source: Source;
@@ -150,23 +156,23 @@ export interface Collection {
   id: string;
   type: "orig" | "pool" | "user";
   name: string;
-  owner?: string; // pool collections only: whose off-stage list it is
+  owner?: CharacterId | GroupId; // pool collections only: whose off-stage list it is
   lines?: string[];
   notes: Record<string, string>;
   display: Display;
   avatars?: CollectionAvatars;
 }
 export interface CastSettings {
-  main: string | null; // 主视角, chosen by hand; null when the cast is empty
-  others: string[]; // 对话角色 chosen by hand, in strip order
+  main: CharacterId | null; // 主视角, chosen by hand; null when the cast is empty
+  others: CharacterId[]; // 对话角色 chosen by hand, in strip order
   collectionId: string; // the collection selected on the home page
-  castDismissed: string[]; // added members removed until the collection changes
+  castDismissed: CharacterId[]; // added members removed until the collection changes
 }
 export interface ReaderData {
   version: 2;
   userCharacters: UserCharacter[];
   builtinOverrides: CharacterOverride[];
-  hiddenBuiltins: string[]; // built-ins removed from the character page
+  hiddenBuiltins: CharacterId[]; // built-ins removed from the character page
   groups: Group[];
   collections: Collection[];
   userLines: CustomLine[];

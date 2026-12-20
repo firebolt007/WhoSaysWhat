@@ -98,6 +98,34 @@ test("each character keeps exactly one off-stage list, found by owner", () => {
   expect(pools[0]).toMatchObject({ id: pool.id, lines: ["a", "b"] });
 });
 
+test("a group's pool is kept while the group exists", () => {
+  const katsura = {
+    id: "gintama:katsura",
+    origin: "builtin" as const,
+    name: "桂",
+    aliases: [],
+    color: "#123456",
+    defaultModelId: "chibi",
+    lineCount: 1,
+    episodes: [1],
+  };
+  const data = initialData([katsura]);
+  const pool = data.collections.find((c) => c.type === "pool")!;
+  data.groups.push({
+    id: "group_a",
+    memberIds: ["gintama:katsura", "gintama:takasugi"],
+    defaultModelId: "chibi",
+  } as never);
+  data.collections.push(
+    { ...structuredClone(pool), id: "c_group", owner: "group_a" as never },
+    { ...structuredClone(pool), id: "c_old", owner: "group_gone" as never },
+  );
+  ensurePools(data, [katsura]);
+  expect(
+    data.collections.filter((c) => c.type === "pool").map((c) => c.id),
+  ).toEqual([pool.id, "c_group"]);
+});
+
 test("character data needs well-formed user characters, overrides and groups", () => {
   const valid = initialData([]);
   valid.userCharacters.push({

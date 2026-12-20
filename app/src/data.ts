@@ -1,5 +1,6 @@
 import type {
   Character,
+  CharacterId,
   SiteCharacter,
   Episode,
   FrontendManifest,
@@ -34,7 +35,7 @@ export class Archive {
   reading = new Map<number, ReadingUnit[]>();
   private frontend!: FrontendManifest;
   // Speaker names and aliases from the dataset → built-in character IDs.
-  private ids = new Map<string, string>();
+  private ids = new Map<string, CharacterId>();
 
   async init() {
     const [manifest, stats, catalog] = await Promise.all([
@@ -66,7 +67,7 @@ export class Archive {
       for (const name of [c.name, ...(c.aliases ?? [])]) {
         if (this.ids.has(name) || this.ids.has(c.id))
           throw new Error(`网站角色目录重复：${name}`);
-        this.ids.set(name, c.id);
+        this.ids.set(name, c.id as CharacterId); // validated above
       }
     }
     this.characters = catalog.characters.map((c) => {
@@ -74,7 +75,7 @@ export class Archive {
         (row) => this.ids.get(row.name) === c.id,
       );
       return {
-        id: c.id,
+        id: c.id as CharacterId,
         origin: "builtin" as const,
         name: c.name,
         aliases: c.aliases ?? [],
@@ -122,7 +123,7 @@ export class Archive {
     return this.characters.find((c) => c.id === id);
   }
   /** The built-in character ID for a dataset speaker name or alias. */
-  characterId(name: string): string | undefined {
+  characterId(name: string): CharacterId | undefined {
     return this.ids.get(name);
   }
   load(episode: number): Promise<Line[]> {

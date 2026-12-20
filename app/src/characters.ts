@@ -1,4 +1,4 @@
-import type { Character, ReaderData } from "./types";
+import type { Character, CharacterId, GroupId, Line, ReaderData } from "./types";
 
 type Saved = Pick<
   ReaderData,
@@ -26,6 +26,14 @@ export function allCharacters(builtins: Character[], data: Saved): Character[] {
       (c): Character => ({ ...c, lineCount: 0, episodes: [] }),
     ),
   ];
+}
+/** Pool owners are characters or groups; group IDs start "group_". */
+export function isGroupId(id: CharacterId | GroupId): id is GroupId {
+  return id.startsWith("group_");
+}
+/** Whether a character speaks a line; any string compares, nothing is stored. */
+export function speaks(line: Pick<Line, "speakers">, id?: string | null): boolean {
+  return !!id && line.speakers.some((speaker) => speaker === id);
 }
 /** The characters offered in pickers and lists: hidden built-ins left out. */
 export function visibleCharacters(

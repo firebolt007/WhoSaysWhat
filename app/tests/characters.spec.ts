@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { allCharacters, visibleCharacters } from "../src/characters";
+import {
+  allCharacters,
+  isGroupId,
+  speaks,
+  visibleCharacters,
+} from "../src/characters";
 import { initialData } from "../src/store";
 import type { Character } from "../src/types";
 
@@ -58,4 +63,15 @@ test("hidden built-ins stay known but are left out of lists", () => {
   expect(visibleCharacters(builtins, data).map((c) => c.id)).toEqual([
     "gintama:katsura",
   ]);
+});
+
+test("group IDs are told apart from character IDs; speaks compares IDs", () => {
+  expect(isGroupId("group_a" as never)).toBe(true);
+  expect(isGroupId("gintama:katsura" as never)).toBe(false);
+  expect(isGroupId("ch_a" as never)).toBe(false);
+  const line = { speakers: ["gintama:katsura"] as never[] };
+  expect(speaks(line, "gintama:katsura")).toBe(true);
+  expect(speaks(line, "gintama:takasugi")).toBe(false);
+  expect(speaks(line, null)).toBe(false);
+  expect(speaks({ speakers: [] }, "unknown")).toBe(false);
 });

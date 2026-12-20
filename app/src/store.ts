@@ -32,9 +32,14 @@ export function newPool(character: Character): Collection {
  * owners, create missing ones and merge duplicates into the first.
  */
 export function ensurePools(data: ReaderData, characters: Character[]): void {
-  const known = new Set(characters.map((c) => c.id));
+  // Groups own pools too; theirs are kept while the group exists. Creating a
+  // missing group pool comes with groups (step 9).
+  const known = new Set<string>([
+    ...characters.map((c) => c.id),
+    ...data.groups.map((g) => g.id),
+  ]);
   data.collections = data.collections.filter(
-    (c) => c.type !== "pool" || known.has(c.owner!),
+    (c) => c.type !== "pool" || (!!c.owner && known.has(c.owner)),
   );
   for (const character of characters) {
     const [pool, ...extra] = data.collections.filter(
