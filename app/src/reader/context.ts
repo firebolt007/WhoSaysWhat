@@ -1,11 +1,14 @@
 import type { ResolvedAppearance } from "../avatar/appearance";
 import type { AvatarLibrary } from "../avatar/library";
+import type { AvatarStage } from "../avatar-ui/stage";
 import type { Archive } from "../data";
+import type { FloatingAvatarController } from "../floating/controller";
 import type { Field } from "../lines";
 import type {
   Character,
   CharacterId,
   Collection,
+  DialogueStep,
   Line,
   ReaderData,
   ReadingUnit,
@@ -27,6 +30,7 @@ export interface ReaderContext {
   page: Page;
   mode: "text" | "stage";
   episode: number;
+  /** The step on stage: an index into `shown`. */
   current: number;
   /** The dialogue steps on screen, in order. */
   shown: Line[];
@@ -56,7 +60,6 @@ export interface ReaderContext {
   resolveAvatar(uuid: string, characterId: CharacterId): ResolvedAppearance;
   // Actions.
   avatar(line: Line, onClick: (event: MouseEvent) => void): HTMLElement;
-  openAppearance(anchor: HTMLElement, ids: string[]): void;
   persist(): void;
   render(): void;
   refresh(focusId?: string): Promise<void>;
@@ -72,4 +75,35 @@ export interface ReaderContext {
   exportCollection(collection: Collection): ReaderData;
   download(value: ReaderData, name: string): void;
   confirmDelete(collection: Collection): void;
+  // Stage mode (reader/stage.ts).
+  stageEnded: boolean;
+  steps: DialogueStep[];
+  trailingAnnotations: Line[];
+  avatarStage?: AvatarStage;
+  openingStage?: Promise<AvatarStage>;
+  avatarResolutions: Map<string, Map<string, ResolvedAppearance>>;
+  floating?: FloatingAvatarController;
+  cancelAvatarDrag?: () => void;
+  character(id?: string | null): Character | undefined;
+  hasCanonicalSpeaker(line: Line): boolean;
+  jump(id: string): void;
+  setMode(mode: "text" | "stage"): void;
+  updateProgress(): void;
+  refreshAvatarThumbnails(): void;
+  disposeModels(): void;
+  adjacentEpisode(delta: number): void;
+  bindAvatarDrag(
+    portrait: HTMLElement,
+    characterId: string,
+    appearance: () => ResolvedAppearance,
+  ): void;
+  openAppearance(
+    anchor: HTMLElement,
+    ids: string[],
+    options?: {
+      characterId?: CharacterId;
+      side?: "left" | "right";
+      rings?: boolean;
+    },
+  ): void;
 }
