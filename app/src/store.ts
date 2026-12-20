@@ -1,5 +1,6 @@
 import type { Character, Collection, ReaderData } from "./types";
 import { normalizeCast } from "./cast";
+import { allCharacters, visibleCharacters } from "./characters";
 
 const KEY = "whosayswhat.reader.v2";
 export const defaultDisplay = () => ({ ja: true, zh: true, note: true });
@@ -62,6 +63,10 @@ export function initialData(characters: Character[]): ReaderData {
     [...characters].sort((a, b) => b.lineCount - a.lineCount)[0]?.id ?? null;
   return {
     version: 2,
+    userCharacters: [],
+    builtinOverrides: [],
+    hiddenBuiltins: [],
+    groups: [],
     collections: [
       {
         id: "orig",
@@ -176,6 +181,7 @@ export function validateData(value: unknown): ReaderData {
       throw new Error("自写台词格式无效");
     customIds.add(l.id);
   }
+  validateCharacters(value);
   if (!value.collections.some((c) => c.type === "orig"))
     throw new Error("缺少原作台词集");
   value.locations ??= {};
@@ -188,18 +194,68 @@ export function validateData(value: unknown): ReaderData {
     throw new Error("集数索引格式无效");
   return value as unknown as ReaderData;
 }
-export function loadData(characters: Character[]): {
+const strings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((v) => typeof v === "string");
+const optionalString = (value: unknown) =>
+  value === undefined || typeof value === "string";
+function validateCharacters(value: Record<string, unknown>) {
+  const ids = new Set<string>();
+  const fresh = (id: unknown, prefix: string) =>
+    typeof id === "string" && id.startsWith(prefix) && !ids.has(id) && !!ids.add(id);
+  if (
+    !Array.isArray(value.userCharacters) ||
+    !value.userCharacters.every(
+      (c) =>
+        safeRecord(c) &&
+        fresh(c.id, "ch_") &&
+        c.origin === "user" &&
+        typeof c.name === "string" &&
+        !!c.name.trim() &&
+        strings(c.aliases) &&
+        typeof c.color === "string" &&
+        typeof c.defaultModelId === "string" &&
+        (c.chibi === undefined || safeRecord(c.chibi)) &&
+        typeof c.createdAt === "string" &&
+        typeof c.updatedAt === "string",
+    ) ||
+    !Array.isArray(value.builtinOverrides) ||
+    !value.builtinOverrides.every(
+      (o) =>
+        safeRecord(o) &&
+        fresh(o.id, "") &&
+        optionalString(o.color) &&
+        optionalString(o.defaultModelId),
+    ) ||
+    !strings(value.hiddenBuiltins) ||
+    !Array.isArray(value.groups) ||
+    !value.groups.every(
+      (g) =>
+        safeRecord(g) &&
+        fresh(g.id, "group_") &&
+        strings(g.memberIds) &&
+        new Set(g.memberIds).size === g.memberIds.length &&
+        g.memberIds.length >= 2 &&
+        g.memberIds.length <= 3 &&
+        typeof g.defaultModelId === "string",
+    )
+  )
+    throw new Error("角色数据格式无效");
+}
+/** `builtins` are the site's characters; user characters come from saved data. */
+export function loadData(builtins: Character[]): {
   data: ReaderData;
   warning?: string;
 } {
-  const defaults = initialData(characters);
+  const defaults = initialData(builtins);
   try {
     const saved = localStorage.getItem(KEY);
     if (!saved) return { data: defaults };
     const data = validateData(JSON.parse(saved));
-    const canonicalIds = new Set(characters.map((character) => character.id));
-    ensurePools(data, characters);
-    normalizeCast(data.settings, canonicalIds);
+    ensurePools(data, allCharacters(builtins, data));
+    normalizeCast(
+      data.settings,
+      new Set(visibleCharacters(builtins, data).map((c) => c.id)),
+    );
     if (!data.collections.some((c) => c.id === data.settings.collectionId))
       data.settings.collectionId = "orig";
     return { data };

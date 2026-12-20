@@ -11,6 +11,7 @@ test("notes inherit from the original only when a collection has none", () => {
   const data = initialData([
     {
       id: "gintama:katsura",
+      origin: "builtin" as const,
       name: "桂",
       aliases: [],
       color: "#123456",
@@ -70,6 +71,7 @@ test("self-written lines need a kind, speaker IDs and a known source", () => {
 test("each character keeps exactly one off-stage list, found by owner", () => {
   const katsura = {
     id: "gintama:katsura",
+    origin: "builtin" as const,
     name: "桂",
     aliases: [],
     color: "#123456",
@@ -94,4 +96,39 @@ test("each character keeps exactly one off-stage list, found by owner", () => {
     "gintama:takasugi",
   ]);
   expect(pools[0]).toMatchObject({ id: pool.id, lines: ["a", "b"] });
+});
+
+test("character data needs well-formed user characters, overrides and groups", () => {
+  const valid = initialData([]);
+  valid.userCharacters.push({
+    id: "ch_a",
+    origin: "user",
+    name: "阿星",
+    aliases: [],
+    color: "#123456",
+    defaultModelId: "chibi",
+    chibi: { base: "stick" },
+    createdAt: "2026-12-20T00:00:00Z",
+    updatedAt: "2026-12-20T00:00:00Z",
+  });
+  valid.builtinOverrides.push({ id: "gintama:katsura", color: "#000000" });
+  valid.hiddenBuiltins.push("gintama:okita");
+  valid.groups.push({
+    id: "group_a",
+    memberIds: ["gintama:katsura", "ch_a"],
+    defaultModelId: "chibi",
+  });
+  expect(() => validateData(structuredClone(valid))).not.toThrow();
+  const bad = (change: (data: typeof valid) => void) => {
+    const data = structuredClone(valid);
+    change(data);
+    return () => validateData(data);
+  };
+  expect(bad((d) => (d.userCharacters[0].id = "gintama:x"))).toThrow("角色数据格式无效");
+  expect(bad((d) => (d.userCharacters[0].name = " "))).toThrow("角色数据格式无效");
+  expect(bad((d) => d.userCharacters.push(d.userCharacters[0]))).toThrow("角色数据格式无效");
+  expect(bad((d) => (d.builtinOverrides[0].color = 1 as unknown as string))).toThrow("角色数据格式无效");
+  expect(bad((d) => (d.groups[0].memberIds = ["ch_a"]))).toThrow("角色数据格式无效");
+  expect(bad((d) => (d.groups[0].memberIds = ["ch_a", "ch_a"]))).toThrow("角色数据格式无效");
+  expect(bad((d) => (d.groups[0].memberIds = ["a", "b", "c", "d"]))).toThrow("角色数据格式无效");
 });

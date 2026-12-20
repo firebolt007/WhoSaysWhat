@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+import { allCharacters, visibleCharacters } from "../src/characters";
+import { initialData } from "../src/store";
+import type { Character } from "../src/types";
+
+const builtin = (id: string, name: string): Character => ({
+  id,
+  origin: "builtin",
+  name,
+  aliases: [],
+  color: "#111111",
+  defaultModelId: "chibi",
+  lineCount: 3,
+  episodes: [1],
+});
+const builtins = [
+  builtin("gintama:katsura", "桂"),
+  builtin("gintama:takasugi", "高杉"),
+];
+
+test("built-ins take the user's colour and default model; user characters follow", () => {
+  const data = initialData(builtins);
+  data.builtinOverrides.push({
+    id: "gintama:katsura",
+    color: "#ff0000",
+    defaultModelId: "site:katsura:portrait",
+  });
+  data.userCharacters.push({
+    id: "ch_a",
+    origin: "user",
+    name: "阿星",
+    aliases: [],
+    color: "#00ff00",
+    defaultModelId: "chibi",
+    createdAt: "2026-12-20T00:00:00Z",
+    updatedAt: "2026-12-20T00:00:00Z",
+  });
+  const all = allCharacters(builtins, data);
+  expect(all.map((c) => c.id)).toEqual([
+    "gintama:katsura",
+    "gintama:takasugi",
+    "ch_a",
+  ]);
+  expect(all[0]).toMatchObject({
+    color: "#ff0000",
+    defaultModelId: "site:katsura:portrait",
+    name: "桂",
+  });
+  expect(all[1].color).toBe("#111111");
+  expect(all[2]).toMatchObject({ origin: "user", lineCount: 0, episodes: [] });
+  expect(builtins[0].color).toBe("#111111");
+});
+
+test("hidden built-ins stay known but are left out of lists", () => {
+  const data = initialData(builtins);
+  data.hiddenBuiltins.push("gintama:takasugi");
+  expect(allCharacters(builtins, data)).toHaveLength(2);
+  expect(visibleCharacters(builtins, data).map((c) => c.id)).toEqual([
+    "gintama:katsura",
+  ]);
+});

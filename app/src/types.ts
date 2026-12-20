@@ -10,10 +10,13 @@ export interface Chibi {
   base: "elizabeth" | "stick";
   outfit?: string;
 }
-// A built-in character: the site catalog (app/public/characters.json) joined
-// with the pipeline's line statistics for its name and aliases.
+// A character as the rest of the code sees it: a built-in (the site catalog,
+// app/public/characters.json, joined with the pipeline's line statistics and
+// with the user's override applied) or a user character (no statistics).
+// Built from saved data in characters.ts; never stored in this shape.
 export interface Character {
   id: string;
+  origin: "builtin" | "user";
   name: string;
   aliases: string[];
   color: string;
@@ -21,6 +24,30 @@ export interface Character {
   chibi?: Chibi;
   lineCount: number;
   episodes: number[];
+}
+// A character the user created, as saved in ReaderData.userCharacters.
+export interface UserCharacter {
+  id: string; // "ch_<uuid>"
+  origin: "user";
+  name: string;
+  aliases: string[];
+  color: string;
+  defaultModelId: string; // one of its own models, or "chibi"
+  chibi?: Chibi;
+  createdAt: string; // ISO 8601
+  updatedAt: string;
+}
+// The user's changes to a built-in, applied on top of the site catalog.
+export interface CharacterOverride {
+  id: string; // a built-in ID
+  color?: string;
+  defaultModelId?: string;
+}
+// A group discovered backstage. Never a speaker or a cast member.
+export interface Group {
+  id: string; // "group_<uuid>"
+  memberIds: string[]; // two or three character IDs, a set
+  defaultModelId: string; // "chibi" (the group chibi) or one of its own models
 }
 export interface SiteCharacter {
   id: string;
@@ -137,6 +164,10 @@ export interface CastSettings {
 }
 export interface ReaderData {
   version: 2;
+  userCharacters: UserCharacter[];
+  builtinOverrides: CharacterOverride[];
+  hiddenBuiltins: string[]; // built-ins removed from the character page
+  groups: Group[];
   collections: Collection[];
   userLines: CustomLine[];
   settings: CastSettings;

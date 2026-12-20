@@ -75,6 +75,7 @@ export class Archive {
       );
       return {
         id: c.id,
+        origin: "builtin" as const,
         name: c.name,
         aliases: c.aliases ?? [],
         color: c.color,

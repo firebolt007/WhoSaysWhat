@@ -10,6 +10,7 @@ import {
 } from "./overlay";
 import {
   defaultDisplay,
+  ensurePools,
   initialData,
   loadData,
   newCollection,
@@ -43,7 +44,9 @@ import {
 } from "./reading";
 import { hasOverlay } from "./overlay";
 import { addToCast, castIds, inCast, setMain, toggleOther } from "./cast";
+import { allCharacters, visibleCharacters } from "./characters";
 import type {
+  Character,
   Collection,
   CustomLine,
   Display,
@@ -102,19 +105,19 @@ class ReaderApp {
 
   async init() {
     await this.archive.init();
-    const saved = loadData(this.archive.characters);
+    const saved = loadData(this.archive.characters /* built-ins */);
     this.data = saved.data;
     if (saved.warning) {
       this.storageWritable = false;
       notify(saved.warning);
     }
     this.episode =
-      this.archive.character(this.data.settings.main ?? undefined)?.episodes[0] ??
+      this.character(this.data.settings.main)?.episodes[0] ??
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
       this.avatarLibrary.useDefaults(
-        (id) => this.archive.character(id)?.defaultModelId,
+        (id) => this.character(id)?.defaultModelId,
       );
       this.floating = new FloatingAvatarController(this.avatarLibrary, () =>
         this.render(),
@@ -158,12 +161,31 @@ class ReaderApp {
       .querySelector<HTMLInputElement>("#import-file")!
       .addEventListener("change", (event) => this.importFile(event));
   }
+  // Rebuilt after every save, since characters only change through saved data.
+  private characterCache?: { all: Character[]; visible: Character[] };
+  private characterLists() {
+    return (this.characterCache ??= {
+      all: allCharacters(this.archive.characters, this.data),
+      visible: visibleCharacters(this.archive.characters, this.data),
+    });
+  }
+  /** Characters offered in pickers and lists: hidden built-ins left out. */
+  characters(): Character[] {
+    return this.characterLists().visible;
+  }
+  /** Any character by ID, hidden built-ins included: for names and colours. */
+  character(id?: string | null): Character | undefined {
+    return id
+      ? this.characterLists().all.find((c) => c.id === id)
+      : undefined;
+  }
   collection(id = this.page === "read" ? this.reading : this.editing) {
     return (
       this.data.collections.find((c) => c.id === id) ?? this.data.collections[0]
     );
   }
   persist() {
+    this.characterCache = undefined;
     if (!this.storageWritable) {
       notify("本地存储尚未恢复；请导出备份后再刷新。");
       return;
@@ -211,12 +233,12 @@ class ReaderApp {
   name(line: Line) {
     return (
       line.speakers
-        .map((id) => this.archive.character(id)?.name ?? "未标注")
+        .map((id) => this.character(id)?.name ?? "未标注")
         .join("・") || "未标注"
     );
   }
   color(line: Line) {
-    return this.archive.character(line.speakers[0])?.color ?? "#686966";
+    return this.character(line.speakers[0])?.color ?? "#686966";
   }
   isMain(line: Line) {
     const main = this.data.settings.main;
@@ -236,12 +258,12 @@ class ReaderApp {
     );
   }
   hasCanonicalSpeaker(line: Line) {
-    return line.speakers.some((id) => this.archive.character(id));
+    return line.speakers.some((id) => this.character(id));
   }
   hasSelectedSpeaker(line: Line) {
     return line.speakers.some(
       (id) =>
-        this.archive.character(id) && inCast(this.data.settings, id),
+        this.character(id) && inCast(this.data.settings, id),
     );
   }
   focused(line: Line) {
@@ -448,7 +470,7 @@ class ReaderApp {
       for (const id of characters)
         choices.append(
           button(
-            this.archive.character(id)?.name ?? id,
+            this.character(id)?.name ?? id,
             () => {
               closeOverlay();
               this.openAppearance(anchor, ids, { ...options, characterId: id });
@@ -484,7 +506,7 @@ class ReaderApp {
       anchor,
       library,
       {
-        name: this.archive.character(characterId)?.name ?? characterId,
+        name: this.character(characterId)?.name ?? characterId,
         characterId,
         side: options.side,
         defaultModel: options.defaults,
@@ -657,7 +679,7 @@ class ReaderApp {
       "角色选择",
     );
     people.dataset.uiKey = "people";
-    const active = this.archive.characters.filter((c) =>
+    const active = this.characters().filter((c) =>
       inCast(this.data.settings, c.id),
     );
     active.sort(
@@ -723,7 +745,7 @@ class ReaderApp {
     );
     const main = element("div", "people-options");
     main.dataset.peopleGroup = "main";
-    for (const c of this.archive.characters) {
+    for (const c of this.characters()) {
       const pick = button(
         c.name,
         () => {
@@ -748,7 +770,7 @@ class ReaderApp {
     );
     const others = element("div", "people-options");
     others.dataset.peopleGroup = "others";
-    for (const c of this.archive.characters.filter(
+    for (const c of this.characters().filter(
       (c) => c.id !== this.data.settings.main,
     )) {
       const pick = button(
@@ -802,7 +824,7 @@ class ReaderApp {
     if (collection.type === "orig") {
       const episodeBar = element("div", "episode-bar");
       episodeBar.setAttribute("aria-label", "按集数浏览");
-      const activeCharacters = this.archive.characters.filter((c) =>
+      const activeCharacters = this.characters().filter((c) =>
         inCast(this.data.settings, c.id),
       );
       const maximum = Math.max(
@@ -1062,7 +1084,7 @@ class ReaderApp {
         const next = this.archive.episodes.find(
           (e) =>
             e.episode > this.episode &&
-            this.archive.characters.some(
+            this.characters().some(
               (c) =>
                 inCast(this.data.settings, c.id) &&
                 c.episodes.includes(e.episode),
@@ -1914,7 +1936,7 @@ class ReaderApp {
     appearance: () => ResolvedAppearance,
   ) {
     const floating = this.floating;
-    const character = this.archive.character(characterId);
+    const character = this.character(characterId);
     if (!floating?.supported || !character) return;
     portrait.classList.add("avatar-draggable");
     portrait.title = "拖出头像区域以悬浮";
@@ -2012,7 +2034,7 @@ class ReaderApp {
     side: "left" | "right",
     avatars: StageAvatar[],
   ) {
-    const character = this.archive.character(characterId);
+    const character = this.character(characterId);
     const speaking =
       line.speakers.includes(characterId) ||
       (!line.speakers.length && side === "right");
@@ -2221,7 +2243,7 @@ class ReaderApp {
     const cast = element("div", "avatar-default-strip");
     cast.append(element("small", "muted", "人物头像"));
     // Defaults can be configured before this character has any lines in the collection.
-    for (const character of this.archive.characters) {
+    for (const character of this.characters()) {
       const id = character.id;
       const model = this.avatarLibrary
         ? collectionDefault(collection, id, this.avatarLibrary)
@@ -2343,7 +2365,7 @@ class ReaderApp {
       const original = this.data.userLines.find((c) => c.id === line.id)!;
       const speaker = element("select");
       speaker.setAttribute("aria-label", "说话角色");
-      for (const character of this.archive.characters) {
+      for (const character of this.characters()) {
         const opt = element("option", "", character.name);
         opt.value = character.id;
         opt.selected = character.id === original.speakerIds[0];
@@ -2738,8 +2760,18 @@ class ReaderApp {
       ...Object.keys(collection.avatars?.lines ?? {}),
     ]);
     const original = this.data.collections.find((c) => c.type === "orig")!;
+    const speakers = new Set(
+      this.data.userLines
+        .filter((line) => ids.has(line.id))
+        .flatMap((line) => line.speakerIds),
+    );
     return {
       version: 2,
+      // Exported files carry the user characters their lines use.
+      userCharacters: this.data.userCharacters.filter((c) => speakers.has(c.id)),
+      builtinOverrides: [],
+      hiddenBuiltins: [],
+      groups: [],
       collections:
         collection.type === "orig"
           ? [collection]
@@ -2898,6 +2930,11 @@ class ReaderApp {
   }
   mergeImport(imported: ReaderData) {
     const before = this.snapshot();
+    // Importing characters is not designed yet: add a user character only when
+    // its ID is missing here, and never change one that exists.
+    for (const character of imported.userCharacters)
+      if (!this.character(character.id))
+        this.data.userCharacters.push(structuredClone(character));
     const remap = new Map<string, string>();
     for (const line of imported.userLines) {
       const duplicate = this.data.userLines.find((l) => l.id === line.id);
@@ -2908,7 +2945,7 @@ class ReaderApp {
         this.data.userLines.push({ ...line, id });
     }
     for (const incoming of imported.collections) {
-      if (incoming.type === "pool" && !this.archive.character(incoming.owner))
+      if (incoming.type === "pool" && !this.character(incoming.owner))
         continue;
       const copy = structuredClone(incoming);
       copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
@@ -2957,6 +2994,7 @@ class ReaderApp {
       }
     }
     this.data.locations = { ...this.data.locations, ...imported.locations };
+    ensurePools(this.data, allCharacters(this.archive.characters, this.data));
     this.page = "edit";
     this.persist();
     notify("已导入台词集", () => this.undo(before));
@@ -2982,7 +3020,7 @@ class ReaderApp {
       "scope-button",
     );
     const selected = button(
-      `只搜 ${this.archive.characters
+      `只搜 ${this.characters()
         .filter((c) => inCast(this.data.settings, c.id))
         .map((c) => c.name)
         .join("、")}`,
@@ -3023,7 +3061,7 @@ class ReaderApp {
       }
       const episodes = selectedOnly
         ? this.archive.episodes.filter((ep) =>
-            this.archive.characters.some(
+            this.characters().some(
               (c) =>
                 inCast(this.data.settings, c.id) &&
                 c.episodes.includes(ep.episode),
