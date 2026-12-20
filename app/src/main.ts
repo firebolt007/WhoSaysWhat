@@ -1,5 +1,6 @@
 import "./style.css";
-import { Archive, plainJapanese, time } from "./data";
+import { Archive } from "./data";
+import { plainJapanese, time } from "./text";
 import { button, element, highlighted, ruby } from "./dom";
 import {
   closeOverlay,
@@ -10,14 +11,11 @@ import {
 } from "./overlay";
 import {
   defaultDisplay,
-  ensurePools,
   initialData,
   loadData,
   newCollection,
-  newId,
   noteFor,
   saveData,
-  sortedWithCustomAnchors,
   validateData,
 } from "./store";
 import { FloatingAvatarController } from "./floating/controller";
@@ -44,11 +42,36 @@ import {
 } from "./reading";
 import { hasOverlay } from "./overlay";
 import { addToCast, castIds, inCast, setMain, toggleOther } from "./cast";
-import { allCharacters, visibleCharacters } from "./characters";
+import {
+  allCharacters,
+  speakerColor,
+  speakerNames,
+  speaks,
+  visibleCharacters,
+} from "./characters";
+import { searchEpisodes, searchHits } from "./search";
+import {
+  addLines,
+  inPools,
+  insertCustom,
+  isEmptyCustom,
+  moveLine,
+  poolTargets,
+  removeEmptyCustom,
+  removeLines,
+  resolveLine,
+  sortLines,
+  togglePools,
+} from "./lines";
+import {
+  decodeShare,
+  encodeShare,
+  exportCollection,
+  mergeImport,
+} from "./transfer";
 import type {
   Character,
   Collection,
-  CustomLine,
   Display,
   Line,
   ReaderData,
@@ -203,46 +226,18 @@ class ReaderApp {
     }
   }
   line(id: string): Line {
-    const custom = this.data.userLines.find((l) => l.id === id);
-    if (custom)
-      return {
-        id,
-        kind: custom.kind,
-        ja: custom.ja,
-        zh: custom.zh,
-        speakers: [...custom.speakerIds],
-        start: 0,
-        end: 0,
-        scene: "自写",
-        custom: true,
-        source: custom.source,
-      };
-    return (
-      this.archive.lines.get(id) ?? {
-        id,
-        ja: "这句台词已不存在",
-        zh: "",
-        speakers: [],
-        start: 0,
-        end: 0,
-        scene: "",
-        missing: true,
-      }
-    );
+    return resolveLine(this.data, this.archive.lines, id);
   }
+  lineOf = (id: string) => this.line(id);
   name(line: Line) {
-    return (
-      line.speakers
-        .map((id) => this.character(id)?.name ?? "未标注")
-        .join("・") || "未标注"
-    );
+    return speakerNames(line, (id) => this.character(id));
   }
   color(line: Line) {
-    return this.character(line.speakers[0])?.color ?? "#686966";
+    return speakerColor(line, (id) => this.character(id));
   }
   isMain(line: Line) {
     const main = this.data.settings.main;
-    return !!main && line.speakers.includes(main);
+    return speaks(line, main);
   }
   displayLines(collection = this.collection()) {
     if (collection.type !== "orig")
@@ -484,7 +479,7 @@ class ReaderApp {
     const characterId = characters[0],
       collection = this.collection();
     const relevant = ids.filter((id) =>
-      this.line(id).speakers.includes(characterId),
+      speaks(this.line(id), characterId),
     );
     const uuid = relevant[0] ?? ids[0] ?? "";
     const read = () =>
@@ -581,7 +576,7 @@ class ReaderApp {
                   .map((line) => line.uuid)
               : (collection.lines ?? []).filter(
                   (id) =>
-                    this.line(id).speakers.includes(characterId) &&
+                    speaks(this.line(id), characterId) &&
                     (scope !== "episode" || this.line(id).episode === episode),
                 );
           const before = this.snapshot();
@@ -1542,9 +1537,8 @@ class ReaderApp {
   }
   addToCollection(collection: Collection, ids: string[], remove = false) {
     const before = this.snapshot();
-    collection.lines = remove
-      ? collection.lines?.filter((id) => !ids.includes(id))
-      : [...new Set([...(collection.lines ?? []), ...ids])];
+    if (remove) removeLines(collection, ids);
+    else addLines(collection, ids);
     this.remember(ids);
     this.selected.clear();
     closeOverlay();
@@ -1561,35 +1555,20 @@ class ReaderApp {
       },
     );
   }
-  poolTargets(ids: string[]) {
-    return ids.flatMap((id) =>
-      this.line(id).speakers.flatMap((speaker) => {
-        const pool = this.data.collections.find(
-          (c) => c.type === "pool" && c.owner === speaker,
-        );
-        return pool ? [{ pool, id }] : [];
-      }),
-    );
-  }
   inPools(ids: string[]) {
-    const targets = this.poolTargets(ids);
-    return (
-      targets.length > 0 &&
-      targets.every(({ pool, id }) => pool.lines?.includes(id))
-    );
+    return inPools(this.data, ids, this.lineOf);
   }
   togglePools(ids: string[]) {
-    const targets = this.poolTargets(ids);
-    if (!targets.length) {
+    if (!poolTargets(this.data, ids, this.lineOf).length) {
       notify("这些台词没有已确认的目录角色，暂不能加入台下台词。");
       return;
     }
     const before = this.snapshot();
-    const remove = this.inPools(ids);
-    for (const { pool, id } of targets)
-      pool.lines = remove
-        ? pool.lines?.filter((item) => item !== id)
-        : [...new Set([...(pool.lines ?? []), id])];
+    const { removed: remove, targets } = togglePools(
+      this.data,
+      ids,
+      this.lineOf,
+    );
     this.remember(ids);
     this.selected.clear();
     this.persist();
@@ -1598,7 +1577,7 @@ class ReaderApp {
     notify(
       remove
         ? "已移出台下台词"
-        : `已加入台下台词${targets.length < ids.length ? "（跳过未标注角色）" : ""}`,
+        : `已加入台下台词${targets < ids.length ? "（跳过未标注角色）" : ""}`,
       () => this.undo(before, ids),
     );
   }
@@ -1775,10 +1754,10 @@ class ReaderApp {
     const previousOther = this.shown
       .slice(0, this.current + 1)
       .reverse()
-      .find((l) => l.speakers[0] && !l.speakers.includes(main));
+      .find((l) => l.speakers[0] && !speaks(l, main));
     const nextOther = this.shown
       .slice(this.current + 1)
-      .find((l) => l.speakers[0] && !l.speakers.includes(main));
+      .find((l) => l.speakers[0] && !speaks(l, main));
     const other = !line.speakers.length
       ? "unknown"
       : (previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "unknown");
@@ -2036,12 +2015,12 @@ class ReaderApp {
   ) {
     const character = this.character(characterId);
     const speaking =
-      line.speakers.includes(characterId) ||
+      speaks(line, characterId) ||
       (!line.speakers.length && side === "right");
     const previous = this.shown
       .slice(0, this.current + 1)
       .reverse()
-      .find((item) => item.speakers.includes(characterId));
+      .find((item) => speaks(item, characterId));
     const target = speaking ? line : previous;
     const slot = element(
       "div",
@@ -2372,7 +2351,9 @@ class ReaderApp {
         speaker.append(opt);
       }
       speaker.onchange = () => {
-        original.speakerIds = [speaker.value];
+        const id = this.character(speaker.value)?.id;
+        if (!id) return;
+        original.speakerIds = [id];
         this.persist();
         this.render();
         Array.from(root.querySelectorAll<HTMLElement>(".editor-row"))
@@ -2536,21 +2517,7 @@ class ReaderApp {
   insertCustom(after?: string) {
     const collection = this.collection();
     if (collection.type === "orig") return;
-    const speaker = collection.owner ?? this.data.settings.main;
-    const line: CustomLine = {
-      id: newId("U"),
-      kind: "dialogue",
-      speakerIds: speaker ? [speaker] : [],
-      ja: "",
-      zh: "",
-      source: "custom",
-    };
-    this.data.userLines.push(line);
-    const index = after
-      ? (collection.lines?.indexOf(after) ?? -1) + 1
-      : (collection.lines?.length ?? 0);
-    collection.lines ??= [];
-    collection.lines.splice(index, 0, line.id);
+    const line = insertCustom(this.data, collection, after);
     this.persist();
     this.render();
     requestAnimationFrame(() => this.focusCustom(line.id));
@@ -2562,21 +2529,10 @@ class ReaderApp {
     row?.querySelector<HTMLInputElement>("[data-field='ja']")?.focus();
   }
   isEmptyCustom(id: string, collection = this.collection()) {
-    const line = this.data.userLines.find((l) => l.id === id);
-    return (
-      !!line &&
-      !line.ja.trim() &&
-      !line.zh.trim() &&
-      !noteFor(this.data, collection, id).trim()
-    );
+    return isEmptyCustom(this.data, collection, id);
   }
   removeEmptyCustom(id: string, collection = this.collection()) {
-    if (!this.isEmptyCustom(id, collection) || !collection.lines?.includes(id))
-      return;
-    collection.lines = collection.lines?.filter((item) => item !== id);
-    // Keep a custom line if another collection still references it.
-    if (!this.data.collections.some((c) => c.lines?.includes(id)))
-      this.data.userLines = this.data.userLines.filter((l) => l.id !== id);
+    if (!removeEmptyCustom(this.data, collection, id)) return;
     this.persist();
     if (this.collection().id === collection.id) this.render();
   }
@@ -2584,7 +2540,7 @@ class ReaderApp {
     const collection = this.collection();
     if (collection.type === "orig") return;
     const before = this.snapshot();
-    collection.lines = collection.lines?.filter((item) => item !== id);
+    removeLines(collection, [id]);
     this.persist();
     this.render();
     notify("已移除台词", () => this.undo(before));
@@ -2704,23 +2660,15 @@ class ReaderApp {
   }
   moveLine(from: string, before: string, after = false) {
     const collection = this.collection();
-    if (!collection.lines?.includes(from) || from === before) return;
     const snapshot = this.snapshot();
-    const lines = collection.lines.filter((id) => id !== from);
-    lines.splice(lines.indexOf(before) + Number(after), 0, from);
-    collection.lines = lines;
+    if (!moveLine(collection, from, before, after)) return;
     this.persist();
     this.render();
     notify("已调整顺序", () => this.undo(snapshot));
   }
   sortCollection() {
-    const collection = this.collection();
-    if (!collection.lines) return;
     const before = this.snapshot();
-    collection.lines = sortedWithCustomAnchors(collection.lines, (id) => {
-      const line = this.line(id);
-      return (line.episode ?? 99999) * 100000000 + line.start;
-    });
+    if (!sortLines(this.collection(), this.lineOf)) return;
     this.persist();
     this.render();
     notify("已按原作排序", () => this.undo(before));
@@ -2754,52 +2702,7 @@ class ReaderApp {
     openModal("删除台词集", panel);
   }
   exportCollection(collection: Collection): ReaderData {
-    const ids = new Set([
-      ...(collection.lines ?? []),
-      ...Object.keys(collection.notes),
-      ...Object.keys(collection.avatars?.lines ?? {}),
-    ]);
-    const original = this.data.collections.find((c) => c.type === "orig")!;
-    const speakers = new Set(
-      this.data.userLines
-        .filter((line) => ids.has(line.id))
-        .flatMap((line) => line.speakerIds),
-    );
-    return {
-      version: 2,
-      // Exported files carry the user characters their lines use.
-      userCharacters: this.data.userCharacters.filter((c) => speakers.has(c.id)),
-      builtinOverrides: [],
-      hiddenBuiltins: [],
-      groups: [],
-      collections:
-        collection.type === "orig"
-          ? [collection]
-          : [
-              {
-                ...original,
-                avatars: original.avatars
-                  ? {
-                      ...original.avatars,
-                      lines: Object.fromEntries(
-                        Object.entries(original.avatars.lines).filter(([id]) =>
-                          ids.has(id),
-                        ),
-                      ),
-                    }
-                  : undefined,
-                notes: Object.fromEntries(
-                  Object.entries(original.notes).filter(([id]) => ids.has(id)),
-                ),
-              },
-              collection,
-            ],
-      userLines: this.data.userLines.filter((line) => ids.has(line.id)),
-      settings: this.data.settings,
-      locations: Object.fromEntries(
-        Object.entries(this.data.locations).filter(([id]) => ids.has(id)),
-      ),
-    };
+    return exportCollection(this.data, collection);
   }
   download(value: ReaderData, name: string) {
     const url = URL.createObjectURL(
@@ -2814,14 +2717,8 @@ class ReaderApp {
   }
   shareCollection() {
     const collection = this.collection();
-    const data = this.exportCollection(collection);
-    const bytes = new TextEncoder().encode(JSON.stringify(data));
-    let binary = "";
-    bytes.forEach((byte) => {
-      binary += String.fromCharCode(byte);
-    });
     const url = new URL(location.href);
-    url.hash = `collection=${btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+    url.hash = `collection=${encodeShare(this.exportCollection(collection))}`;
     const panel = element("div", "share-panel");
     panel.append(
       element(
@@ -2860,13 +2757,7 @@ class ReaderApp {
   async readShare() {
     if (!location.hash.startsWith("#collection=")) return;
     try {
-      const encoded = location.hash
-        .slice(12)
-        .replace(/-/g, "+")
-        .replace(/_/g, "/");
-      const binary = atob(encoded);
-      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const data = validateData(JSON.parse(new TextDecoder().decode(bytes)));
+      const data = validateData(decodeShare(location.hash.slice(12)));
       const panel = element("div", "confirm-panel");
       panel.append(
         element(
@@ -2930,71 +2821,8 @@ class ReaderApp {
   }
   mergeImport(imported: ReaderData) {
     const before = this.snapshot();
-    // Importing characters is not designed yet: add a user character only when
-    // its ID is missing here, and never change one that exists.
-    for (const character of imported.userCharacters)
-      if (!this.character(character.id))
-        this.data.userCharacters.push(structuredClone(character));
-    const remap = new Map<string, string>();
-    for (const line of imported.userLines) {
-      const duplicate = this.data.userLines.find((l) => l.id === line.id);
-      if (duplicate && JSON.stringify(duplicate) !== JSON.stringify(line))
-        remap.set(line.id, newId("U"));
-      const id = remap.get(line.id) ?? line.id;
-      if (!this.data.userLines.some((l) => l.id === id))
-        this.data.userLines.push({ ...line, id });
-    }
-    for (const incoming of imported.collections) {
-      if (incoming.type === "pool" && !this.character(incoming.owner))
-        continue;
-      const copy = structuredClone(incoming);
-      copy.lines = copy.lines?.map((id) => remap.get(id) ?? id);
-      copy.notes = Object.fromEntries(
-        Object.entries(copy.notes).map(([id, value]) => [
-          remap.get(id) ?? id,
-          value,
-        ]),
-      );
-      if (copy.avatars)
-        copy.avatars.lines = Object.fromEntries(
-          Object.entries(copy.avatars.lines).map(([id, value]) => [
-            remap.get(id) ?? id,
-            value,
-          ]),
-        );
-      // Off-stage lists merge by owner; other collections by ID.
-      const existing = this.data.collections.find((c) =>
-        copy.type === "pool"
-          ? c.type === "pool" && c.owner === copy.owner
-          : c.id === copy.id,
-      );
-      if (copy.type === "user") {
-        if (existing) {
-          copy.id = newId("c");
-          copy.name += "（导入）";
-        }
-        this.data.collections.push(copy);
-        this.editing = copy.id;
-      } else if (existing) {
-        existing.notes = { ...existing.notes, ...copy.notes };
-        if (copy.avatars) {
-          const target = avatarPreferences(existing);
-          Object.assign(target.defaults, copy.avatars.defaults);
-          for (const [uuid, characters] of Object.entries(copy.avatars.lines))
-            target.lines[uuid] = { ...target.lines[uuid], ...characters };
-        }
-        if (existing.type === "pool")
-          existing.lines = [
-            ...new Set([...(existing.lines ?? []), ...(copy.lines ?? [])]),
-          ];
-      } else if (copy.type === "pool") {
-        if (this.data.collections.some((c) => c.id === copy.id))
-          copy.id = newId("c");
-        this.data.collections.push(copy);
-      }
-    }
-    this.data.locations = { ...this.data.locations, ...imported.locations };
-    ensurePools(this.data, allCharacters(this.archive.characters, this.data));
+    const opened = mergeImport(this.data, imported, this.archive.characters);
+    if (opened) this.editing = opened;
     this.page = "edit";
     this.persist();
     notify("已导入台词集", () => this.undo(before));
@@ -3059,15 +2887,12 @@ class ReaderApp {
         results.append(element("p", "empty muted", "输入关键词开始搜索。"));
         return;
       }
-      const episodes = selectedOnly
-        ? this.archive.episodes.filter((ep) =>
-            this.characters().some(
-              (c) =>
-                inCast(this.data.settings, c.id) &&
-                c.episodes.includes(ep.episode),
-            ),
-          )
-        : this.archive.episodes;
+      const episodes = searchEpisodes(
+        this.archive.episodes,
+        this.characters(),
+        this.data.settings,
+        selectedOnly,
+      );
       let count = 0,
         loaded = 0,
         failed = 0;
@@ -3134,15 +2959,11 @@ class ReaderApp {
           try {
             const lines = await this.archive.load(episode.episode);
             if (token !== generation || !content.isConnected) return;
-            const hits = lines.filter(
-              (line) =>
-                line.kind !== "annotation" &&
-                (!selectedOnly ||
-                  line.speakers.some((id) =>
-                    inCast(this.data.settings, id),
-                  )) &&
-                (plainJapanese(line.ja).toLocaleLowerCase().includes(query) ||
-                  line.zh.toLocaleLowerCase().includes(query)),
+            const hits = searchHits(
+              lines,
+              query,
+              this.data.settings,
+              selectedOnly,
             );
             if (hits.length) matches.set(episode.episode, hits);
             count += hits.length;

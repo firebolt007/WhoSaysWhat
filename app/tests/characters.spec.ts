@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import {
   allCharacters,
   isGroupId,
+  speakerColor,
+  speakerNames,
   speaks,
   visibleCharacters,
 } from "../src/characters";
@@ -74,4 +76,14 @@ test("group IDs are told apart from character IDs; speaks compares IDs", () => {
   expect(speaks(line, "gintama:takasugi")).toBe(false);
   expect(speaks(line, null)).toBe(false);
   expect(speaks({ speakers: [] }, "unknown")).toBe(false);
+});
+
+test("a line is labelled with its speakers' names and the first one's colour", () => {
+  const lookup = (id: string) => builtins.find((c) => c.id === id);
+  const both = { speakers: ["gintama:katsura", "gintama:takasugi"] as never[] };
+  expect(speakerNames(both, lookup)).toBe("桂・高杉");
+  expect(speakerColor(both, lookup)).toBe("#111111");
+  expect(speakerNames({ speakers: ["gone"] as never[] }, lookup)).toBe("未标注");
+  expect(speakerNames({ speakers: [] }, lookup)).toBe("未标注");
+  expect(speakerColor({ speakers: [] }, lookup)).toBe("#686966");
 });
