@@ -22,6 +22,12 @@ function grip(page: Page, index: number) {
     .nth(index)
     .getByRole("button", { name: "选择台词", exact: true });
 }
+// A field of the line being edited in place.
+function editingField(page: Page, name: string) {
+  return page
+    .locator(".reading-line.editing")
+    .getByRole("textbox", { name, exact: true });
+}
 async function createFromSelection(page: Page, name: string) {
   await grip(page, 0).click();
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
@@ -198,7 +204,7 @@ test("range selection, outside click consumption, add and undo", async ({
   expect(saved.userLines).toHaveLength(0);
 });
 
-test("collection custom rows, copied note snapshots and reload", async ({
+test("copies carry a note snapshot; written lines, Chinese-only too, survive a reload", async ({
   page,
 }) => {
   await open(page);
@@ -215,36 +221,28 @@ test("collection custom rows, copied note snapshots and reload", async ({
   }, id);
   await page.reload();
   await createFromSelection(page, "收藏");
+  // 「去编辑」 switches the reader to the collection.
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "台词集名称" })).toHaveValue(
     "收藏",
   );
-  const collected = (await state(page)).collections.find(
+  const collected: string[] = (await state(page)).collections.find(
     (c: { name: string }) => c.name === "收藏",
   ).lines;
-  const copy = page.locator(`.editor-row[data-id='${collected[0]}']`);
-  await expect(
-    copy.getByRole("textbox", { name: "备注", exact: true }),
-  ).toHaveValue("原作的备注");
-  const rows = await page.locator(".editor-row").count();
-  await page.locator(".editor-row").last().hover();
-  await page.getByRole("button", { name: "在下方插入台词" }).click();
-  const written = page.locator(".editor-row").last();
-  await written
-    .getByRole("textbox", { name: "翻译", exact: true })
-    .fill("只有中文，也应该保留");
-  await written.getByRole("textbox", { name: "翻译", exact: true }).press("Enter");
-  await expect(page.locator(".editor-row")).toHaveCount(rows + 1);
+  await page.locator(`.reading-line[data-id='${collected[0]}'] .bubble`).click();
+  await expect(editingField(page, "备注")).toHaveValue("原作的备注");
+  // Enter adds a line below; one with only Chinese stays.
+  await editingField(page, "备注").press("Enter");
+  await editingField(page, "翻译").fill("只有中文，也应该保留");
+  await page.mouse.click(5, 500);
   await page.reload();
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await page.getByRole("button", { name: "切换台词集" }).click();
-  await page.getByRole("button", { name: /^收藏/ }).click();
-  await expect(page.locator(".editor-row")).toHaveCount(rows + 1);
+  const lines = (await state(page)).collections.find(
+    (c: { name: string }) => c.name === "收藏",
+  ).lines;
+  expect(lines).toHaveLength(collected.length + 1);
   // The copy's note is its own: changing it leaves the original's alone.
-  await copy
-    .getByRole("textbox", { name: "备注", exact: true })
-    .fill("只改收藏");
-  await copy.getByRole("textbox", { name: "备注", exact: true }).blur();
+  await page.locator(`.reading-line[data-id='${collected[0]}'] .bubble`).click();
+  await editingField(page, "备注").fill("只改收藏");
   const data = await state(page);
   expect(data.collections[0].notes[id]).toBe("原作的备注");
   expect(
@@ -252,27 +250,9 @@ test("collection custom rows, copied note snapshots and reload", async ({
       collected[0]
     ],
   ).toBe("只改收藏");
-});
-
-test("new empty custom rows disappear, Chinese-only rows remain and Enter never inserts", async ({
-  page,
-}) => {
-  await open(page);
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await page.getByRole("button", { name: "新建台词集", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "台词集名称" })).toBeFocused();
-  await page.getByRole("button", { name: "＋ 写一句台词" }).click();
-  await page.getByRole("textbox", { name: "台词", exact: true }).fill("自写");
-  await page.getByRole("textbox", { name: "台词", exact: true }).press("Enter");
-  await expect(page.locator(".editor-row")).toHaveCount(1);
-  await page.locator(".editor-row").hover();
-  await page.getByRole("button", { name: "在下方插入台词" }).click();
-  await expect(page.locator(".editor-row")).toHaveCount(2);
-  await expect(
-    page.getByRole("textbox", { name: "台词", exact: true }).nth(1),
-  ).toBeFocused();
-  await page.getByRole("textbox", { name: "台词集名称" }).focus();
-  await expect(page.locator(".editor-row")).toHaveCount(1);
+  expect(
+    data.userLines.find((l: { zh: string }) => l.zh === "只有中文，也应该保留"),
+  ).toBeTruthy();
 });
 
 test("line bar, stage progress, model picker and return to current record", async ({
@@ -344,12 +324,14 @@ test("search highlights results, opens original line and does not persist origin
   expect(data.collections[0]).not.toHaveProperty("lines");
 });
 
-test("off-stage pools stay stored and undoable but are absent from the editor menu", async ({
+test("off-stage pools stay stored and undoable but are absent from the collection picker", async ({
   page,
 }) => {
   const catalog = await open(page);
   await grip(page, 0).click();
   await page.getByRole("button", { name: "台下", exact: true }).click();
+  // Hovering keeps the toast open (it hides after 5 s) while we read storage.
+  await page.locator("#toast").hover();
   expect(
     (await state(page)).collections.find(
       (c: { type: string; lines?: string[] }) =>
@@ -358,8 +340,8 @@ test("off-stage pools stay stored and undoable but are absent from the editor me
   ).toHaveLength(1);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await expect(page.locator(".selected")).toHaveCount(1);
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await page.getByRole("button", { name: "切换台词集" }).click();
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("button", { name: "选择台词集" }).click();
   await expect(
     page
       .locator(".collection-menu .menu-item")
@@ -386,14 +368,15 @@ test("export, validated import and share round trip keep copies' origins", async
     .getAttribute("data-id");
   await createFromSelection(page, "分享验证");
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
-  const copied = await page.locator(".editor-row").count();
-  await page.locator(".editor-row").last().hover();
-  await page.getByRole("button", { name: "在下方插入台词" }).click();
-  const written = page.locator(".editor-row").last();
-  await written
-    .getByRole("textbox", { name: "台词", exact: true })
-    .fill("自写台词");
-  await written.getByRole("textbox", { name: "台词", exact: true }).press("Enter");
+  const copies: string[] = (await state(page)).collections.find(
+    (c: { name: string }) => c.name === "分享验证",
+  ).lines;
+  const copied = copies.length;
+  // Write one line after the copies, in place.
+  await page.locator(`.reading-line[data-id='${copies.at(-1)}'] .bubble`).click();
+  await editingField(page, "备注").press("Enter");
+  await editingField(page, "台词").fill("自写台词");
+  await page.mouse.click(5, 500);
   await page.getByRole("button", { name: "分享", exact: true }).click();
   const link = await page
     .getByRole("textbox", { name: "台词集分享链接" })
@@ -442,7 +425,7 @@ test("export, validated import and share round trip keep copies' origins", async
   );
 });
 
-test("native dragging and chronological sort are undoable", async ({
+test("dragging ⋮⋮ and chronological sort are undoable", async ({
   page,
 }) => {
   await open(page);
@@ -455,35 +438,21 @@ test("native dragging and chronological sort are undoable", async ({
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("排序");
   await page.getByRole("button", { name: "新建", exact: true }).click();
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
-  const ids = await page
-    .locator(".editor-row")
-    .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.id));
+  const ids: string[] = (await state(page)).collections.find(
+    (c: { name: string }) => c.name === "排序",
+  ).lines;
+  const first = () => page.locator(".reading-line").first();
   const transfer = await page.evaluateHandle(() => new DataTransfer());
-  await transfer.evaluate(
-    (data, id) => data.setData("text/plain", id!),
-    ids[2],
-  );
-  await page
-    .locator(".editor-row")
-    .first()
-    .dispatchEvent("drop", { dataTransfer: transfer });
-  await expect(page.locator(".editor-row").first()).toHaveAttribute(
-    "data-id",
-    ids[2]!,
-  );
+  await transfer.evaluate((data, id) => data.setData("text/plain", id), ids[2]);
+  await first().dispatchEvent("drop", { dataTransfer: transfer, clientY: 0 });
+  await expect(first()).toHaveAttribute("data-id", ids[2]);
   await page.getByRole("button", { name: "按原作排序", exact: true }).click();
-  await expect(page.locator(".editor-row").first()).toHaveAttribute(
-    "data-id",
-    ids[0]!,
-  );
+  await expect(first()).toHaveAttribute("data-id", ids[0]);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect(page.locator(".editor-row").first()).toHaveAttribute(
-    "data-id",
-    ids[2]!,
-  );
+  await expect(first()).toHaveAttribute("data-id", ids[2]);
 });
 
-test("touch long press reveals metadata and supports avatar drag and swipe delete", async ({
+test("touch: a long press reveals metadata; ⋮⋮ drags a line", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -517,27 +486,20 @@ test("touch long press reveals metadata and supports avatar drag and swipe delet
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("触屏排序");
   await page.getByRole("button", { name: "新建", exact: true }).tap();
   await page.getByRole("button", { name: "去编辑", exact: true }).tap();
-  const ids = await page
-    .locator(".editor-row")
-    .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.id));
-  const first = (await page
-    .locator(".editor-row .avatar")
-    .first()
-    .boundingBox())!;
-  const second = (await page.locator(".editor-row").nth(1).boundingBox())!;
-  await touch("touchStart", first.x + 15, first.y + 15);
-  await page.waitForTimeout(500);
-  await touch("touchMove", second.x + 25, second.y + second.height - 15);
+  const ids: string[] = (await state(page)).collections.find(
+    (c: { name: string }) => c.name === "触屏排序",
+  ).lines;
+  // The handle is on screen on a phone, and drags its line.
+  const handle = (await grip(page, 0).boundingBox())!;
+  expect(handle.x).toBeGreaterThanOrEqual(0);
+  const second = (await page.locator(".reading-line").nth(1).boundingBox())!;
+  await touch("touchStart", handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await touch("touchMove", second.x + second.width / 2, second.y + second.height - 10);
   await touch("touchEnd", 0, 0);
-  await expect(page.locator(".editor-row").first()).toHaveAttribute(
+  await expect(page.locator(".reading-line").first()).toHaveAttribute(
     "data-id",
-    ids[1]!,
+    ids[1],
   );
-  const row = (await page.locator(".editor-row").first().boundingBox())!;
-  await touch("touchStart", row.x + row.width - 30, row.y + 30);
-  await touch("touchMove", row.x + row.width - 140, row.y + 30);
-  await touch("touchEnd", 0, 0);
-  await expect(page.locator(".editor-row.swiped .swipe-delete")).toBeVisible();
   await context.close();
 });
 

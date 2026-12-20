@@ -11,7 +11,7 @@ import type {
   ReadingUnit,
 } from "../types";
 
-export type Page = "home" | "read" | "edit";
+export type Page = "home" | "read";
 
 /**
  * What the reader's screen modules (text, selection; later edit, header and
@@ -27,7 +27,6 @@ export interface ReaderContext {
   page: Page;
   mode: "text" | "stage";
   episode: number;
-  editing: string;
   current: number;
   /** The dialogue steps on screen, in order. */
   shown: Line[];

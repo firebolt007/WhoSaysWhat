@@ -22,10 +22,6 @@ async function open(page: Page) {
   await page.reload();
   await expect(page.locator(".reading-line").first()).toBeVisible();
 }
-async function editor(page: Page) {
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await expect(page.locator(".collection-editor")).toBeVisible();
-}
 async function linePicker(row: Locator) {
   // Keep the avatar below the sticky reader header before clicking it.
   await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
@@ -45,7 +41,7 @@ async function upload(
   await expect(page.locator(".modal")).toHaveCount(0);
 }
 
-test("reader imports native model states, remembers each model state, and persists the character's default", async ({
+test("reader imports native model states, remembers each model state, and shows the line's model", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -57,12 +53,6 @@ test("reader imports native model states, remembers each model state, and persis
   await upload(page);
   const data = await saved(page);
   const character = Object.keys(data.collections[0].avatars.lines[uuid])[0];
-  const names: Record<string, string> = {
-    "gintama:katsura": "桂",
-    "gintama:takasugi": "高杉",
-    "gintama:okita": "冲田",
-    "gintama:sakamoto": "坂本",
-  };
   const modelId = data.collections[0].avatars.lines[uuid][character].modelId;
   await linePicker(first);
   await expect(
@@ -140,24 +130,7 @@ test("reader imports native model states, remembers each model state, and persis
     page.locator(".avatar-state-options .avatar-choice").last(),
   ).toHaveAttribute("aria-label", label!);
   await page.keyboard.press("Escape");
-  await editor(page);
-  await page
-    .getByRole("button", {
-      name: `${names[character] ?? character} 的默认模型`,
-      exact: true,
-    })
-    .click();
-  await page
-    .locator(".avatar-picker .avatar-choice")
-    .filter({ hasText: "layered-package" })
-    .click();
-  await page.keyboard.press("Escape");
-  // The strip sets the character's default (an override for a built-in).
-  expect((await saved(page)).builtinOverrides).toContainEqual({
-    id: character,
-    defaultModelId: modelId,
-  });
-  await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
+  // The avatar shows the line's model.
   await expect(
     page.locator(".reading-line .avatar .avatar-thumbnail").first(),
   ).toHaveAttribute("data-model-id", modelId);
@@ -284,22 +257,22 @@ test("site defaults retain both models, show only the speaker, and keep mobile s
     route.fulfill({ contentType: "application/zip", body: png }),
   );
   await open(page);
+  // The other character's default (set on the character card from step 6).
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.builtinOverrides = [
+      { id: "gintama:takasugi", defaultModelId: "site:takasugi" },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
   await expect(page.locator(".episode-divider")).toContainText("第 17 集");
   const firstUuid = (await page
     .locator(".reading-line")
     .first()
     .getAttribute("data-id"))!;
-  // Pick a default for the other character in the original collection.
-  await editor(page);
-  await page
-    .getByRole("button", { name: "高杉 的默认模型", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "网站 PNGTuber", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(
     page.locator('.stage-portrait[data-render-state="ready"]'),
@@ -418,7 +391,6 @@ test("collection backups preserve native state choices and report missing model 
   const other = await context.newPage();
   try {
     await open(other);
-    await editor(other);
     await other.locator("#import-file").setInputFiles({
       name: "backup.json",
       mimeType: "application/json",
@@ -426,10 +398,7 @@ test("collection backups preserve native state choices and report missing model 
     });
     await other.getByRole("button", { name: "确认导入", exact: true }).click();
     const uuid = Object.keys(original.avatars.lines)[0];
-    await other
-      .locator(`.editor-row[data-id="${uuid}"]`)
-      .getByRole("button", { name: /模型与状态/ })
-      .click();
+    await other.locator(`.reading-line[data-id="${uuid}"] > .avatar`).click();
     await expect(other.locator(".avatar-picker")).toContainText(
       "部分模型不可用",
     );

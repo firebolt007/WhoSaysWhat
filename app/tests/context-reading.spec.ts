@@ -346,7 +346,7 @@ for (const viewport of [
   });
 }
 
-test("group selection copies each member; original annotations have no editor fields", async ({
+test("group selection copies each member; original annotations stay read-only", async ({
   page,
 }) => {
   await fixture(page);
@@ -367,10 +367,13 @@ test("group selection copies each member; original annotations have no editor fi
         saved.userLines.find((l: { id: string }) => l.id === id).copiedFrom,
     ),
   ).toEqual(["jp-1", "jp-2"]);
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await expect(page.locator(".editor-annotation")).toHaveCount(3);
+  // The original's annotations have no fields and a click does not edit them.
+  await page.locator(".context-summary").first().click();
+  const annotation = page.locator(".context-content .annotation-box").first();
+  await annotation.click();
+  await expect(page.locator(".editing")).toHaveCount(0);
   await expect(
-    page.locator(".editor-annotation input, .editor-annotation button"),
+    page.locator(".annotation-box textarea, .annotation-box button"),
   ).toHaveCount(0);
 });
 
@@ -467,11 +470,8 @@ test("user collections follow the same selected-speaker folding rules", async ({
   await page.getByRole("button", { name: "＋台词集", exact: true }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("人物筛选");
   await page.getByRole("button", { name: "新建", exact: true }).click();
+  // 「去编辑」 switches the reader to the new collection.
   await page.getByRole("button", { name: "去编辑", exact: true }).click();
-  await expect(
-    page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(4);
-  await page.getByRole("button", { name: "在阅读页查看", exact: true }).click();
   await page.getByRole("button", { name: "角色选择", exact: true }).click();
   await page
     .locator(".people-options")
@@ -497,43 +497,36 @@ test("user collections follow the same selected-speaker folding rules", async ({
   ]);
 });
 
-test("editor folds unresolved dialogue with situation lines and preserves editing across redraws", async ({
+test("an unlabeled line inside a fold edits its note in place and stays open across redraws", async ({
   page,
 }) => {
   await fixture(page);
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  const folded = page.locator(".editor-context-block").filter({
-    has: page.locator(".context-summary").filter({ hasText: "未标注对话" }),
-  });
-  await expect(folded).toHaveCount(1);
-  await expect(folded.locator("summary")).toContainText("3 句 · 1 条注记");
-  const unresolved = folded.locator('.editor-row[data-id="context-1"]');
-  await expect(unresolved).toBeHidden();
-  await expect(page.locator('.editor-row[data-id="jp-1"]')).toBeVisible();
-  await expect(page.locator('.editor-row[data-id="jp-3"]')).toBeVisible();
+  const folded = page
+    .locator(".context-block")
+    .filter({ has: page.locator(".context-summary").filter({ hasText: "其他对话" }) })
+    .first();
   await folded.locator("summary").click();
-  await expect(unresolved).toBeVisible();
-  await expect(folded.locator(".editor-annotation")).toHaveText("（足音）");
-  await expect(
-    folded.locator(".editor-annotation input, .editor-annotation button"),
-  ).toHaveCount(0);
+  const unresolved = page.locator('.reading-line[data-id="context-1"]');
+  await unresolved.locator(".bubble").click();
+  await expect(unresolved).toHaveClass(/editing/);
   const note = unresolved.getByRole("textbox", { name: "备注", exact: true });
+  await expect(unresolved.getByRole("textbox", { name: "台词", exact: true })).toHaveCount(0);
   await note.fill("未标注台词的备注");
-  await note.press("Enter");
   const data = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
   expect(data.collections[0].notes["context-1"]).toBe("未标注台词的备注");
-  await page
-    .getByRole("button", { name: "桂 的默认模型", exact: true })
-    .click();
+  // A redraw (a model choice on another line) keeps the line being edited.
+  await page.locator('.reading-line[data-id="jp-1"] > .avatar').click();
   await page
     .locator(".avatar-picker")
-    .getByRole("button", { name: "网站默认", exact: true })
+    .getByRole("button", { name: "沿用", exact: true })
     .click();
   await page.keyboard.press("Escape");
-  await expect(unresolved).toBeVisible();
+  await expect(unresolved).toHaveClass(/editing/);
   await expect(note).toHaveValue("未标注台词的备注");
+  await page.mouse.click(5, 500);
+  await expect(page.locator(".editing")).toHaveCount(0);
   await folded.locator("summary").click();
   await expect(unresolved).toBeHidden();
 });
@@ -557,18 +550,17 @@ test("unresolved dialogue in a user collection remains removable and undoable in
       JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
     )
   ).collections.find((c: { name: string }) => c.name === "未标注收藏").lines;
-  const folded = page.locator(".editor-context-block");
-  const row = folded.locator(`.editor-row[data-id="${copy}"]`);
+  // Unlabeled, the copy folds; open the fold, edit it and remove it.
+  const folded = page.locator(".context-block");
+  const row = page.locator(`.reading-line[data-id="${copy}"]`);
   await expect(row).toBeHidden();
   await folded.locator("summary").click();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "移除台词", exact: true }).click();
-  await expect(page.locator(".editor-context-block")).toHaveCount(0);
+  await row.locator(".bubble").click();
+  await row.getByRole("button", { name: "移除", exact: true }).click();
+  await expect(page.locator(".context-block")).toHaveCount(0);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await expect(row).toBeVisible();
-  await expect(
-    page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(4);
 });
 
 test("unlabeled stage dialogue offers a one-off skip beside the advance hint", async ({

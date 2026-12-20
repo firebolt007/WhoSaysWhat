@@ -1,7 +1,7 @@
 import "./style.css";
 import { Archive } from "./data";
 import { plainJapanese, time } from "./text";
-import { button, element, highlighted, ruby } from "./dom";
+import { button, element, highlighted } from "./dom";
 import {
   closeOverlay,
   notify,
@@ -10,11 +10,7 @@ import {
   refreshPopoverAnchor,
 } from "./overlay";
 import {
-  defaultDisplay,
-  initialData,
   loadData,
-  newCollection,
-  noteFor,
   saveData,
   validateData,
 } from "./store";
@@ -35,7 +31,6 @@ import { thumbnail } from "./avatar-ui/thumbnails";
 import {
   collectionUnits,
   dialogueSteps,
-  foldContext,
   memberIds,
 } from "./reading";
 import { hasOverlay } from "./overlay";
@@ -54,7 +49,6 @@ import {
   body,
   longPress,
   renderText,
-  sources,
   translationVisible,
 } from "./reader/text";
 import {
@@ -79,11 +73,7 @@ import {
 import { searchEpisodes, searchHits } from "./search";
 import {
   type Field,
-  insertCustom,
-  isEmptyCustom,
   moveLine,
-  removeEmptyCustom,
-  removeLines,
   resolveLine,
   sortLines,
 } from "./lines";
@@ -99,7 +89,6 @@ import type {
   Collection,
   Line,
   ReaderData,
-  Source,
   ReadingUnit,
   DialogueStep,
 } from "./types";
@@ -107,22 +96,16 @@ import type {
 const root = document.querySelector<HTMLElement>("#app")!;
 const nav = document.querySelector<HTMLElement>("#nav")!;
 
-// Pages and their addresses: home at the site root, the reader and the
-// editor page (until step 4 merges it into the reader) in the hash.
-const routes: Record<Page, string> = { home: "", read: "#/read", edit: "#/edit" };
+// Pages and their addresses: home at the site root, the reader in the hash.
+const routes: Record<Page, string> = { home: "", read: "#/read" };
 const pageFromHash = (): Page =>
-  location.hash === routes.read
-    ? "read"
-    : location.hash === routes.edit
-      ? "edit"
-      : "home";
+  location.hash === routes.read ? "read" : "home";
 
 class ReaderApp {
   archive = new Archive();
   data!: ReaderData;
   page: Page = "home";
   mode: "text" | "stage" = "text";
-  editing = "orig";
   episode = 1;
   episodeLines: Line[] = [];
   shown: Line[] = [];
@@ -151,7 +134,6 @@ class ReaderApp {
   private steps: DialogueStep[] = [];
   private trailingAnnotations: Line[] = [];
   contextOpen = new Set<string>();
-  private editorContextOpen = new Set<string>();
   contextReveals = new Map<string, () => void>();
 
   async init() {
@@ -270,7 +252,7 @@ class ReaderApp {
       : undefined;
   }
   collection(
-    id = this.page === "edit" ? this.editing : this.data.settings.collectionId,
+    id = this.data.settings.collectionId,
   ) {
     return (
       this.data.collections.find((c) => c.id === id) ?? this.data.collections[0]
@@ -395,12 +377,6 @@ class ReaderApp {
     } else
       nav.append(
         button("← 角色后台", () => this.navigate("home"), "nav-link"),
-        // The editor page's entry until step 4 merges it into the reader.
-        button(
-          `我的台词集 ${this.data.collections.filter((collection) => collection.type !== "pool").length}`,
-          () => this.navigate("edit"),
-          `nav-link ${this.page === "edit" ? "active" : ""}`,
-        ),
       );
     nav.append(element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"));
   }
@@ -459,17 +435,13 @@ class ReaderApp {
     const sequence = dialogueSteps(this.units);
     this.steps = sequence.steps;
     this.trailingAnnotations = sequence.trailing;
-    this.shown =
-      this.page === "read"
-        ? this.steps.map((step) => step.line)
-        : this.displayLines();
-    if (this.page === "read") this.renderReader();
-    else this.renderEditor();
+    this.shown = this.steps.map((step) => step.line);
+    this.renderReader();
     renderSelection(this);
     refreshPopoverAnchor();
     requestAnimationFrame(() => this.updateVisible());
   }
-  avatar(line: Line, onClick: (event: MouseEvent) => void, editing = false) {
+  avatar(line: Line, onClick: (event: MouseEvent) => void) {
     const characterId = line.speakers[0];
     const appearance =
       characterId && this.avatarLibrary
@@ -481,20 +453,11 @@ class ReaderApp {
       `avatar ${line.custom || line.speakerSource === "guess" ? "dashed" : ""}`,
       `${this.name(line)}：模型与状态`,
     );
-    if (editing) avatar.dataset.uiKey = `editor-avatar:${line.id}`;
     avatar.style.setProperty("--character", this.color(line));
     avatar.append(
       thumbnail(appearance?.model, this.name(line).slice(0, 1)),
     );
-    if (editing) {
-      const state = appearance?.model?.states.find(
-        (item) => item.id === appearance.stateId,
-      );
-      const badge = element("span", "emotion-badge", state?.emoji ?? "◌");
-      badge.title = state?.label ?? "模型默认状态";
-      avatar.append(badge);
-    }
-    if (!editing && characterId) {
+    if (characterId) {
       avatar.classList.toggle(
         "avatar-detached",
         this.floating?.isFloating(characterId) ?? false,
@@ -504,7 +467,7 @@ class ReaderApp {
       );
     }
     // Text mode shows no tooltip on the avatar (§3.5).
-    if (!editing) avatar.removeAttribute("title");
+    avatar.removeAttribute("title");
     return avatar;
   }
   avatarOrder(characterId: string): string[] {
@@ -722,36 +685,6 @@ class ReaderApp {
     return c.type === "orig"
       ? this.archive.episodes.reduce((n, e) => n + e.counts.spoken_lines, 0)
       : (c.lines?.length ?? 0);
-  }
-  /** The editor page's collection menu (until step 4). Off-stage lists are left out. */
-  collectionMenu(anchor: HTMLElement) {
-    const menu = element("div", "collection-menu");
-    for (const [type, title] of [
-      ["orig", "原作"],
-      ["user", "我的台词集"],
-    ]) {
-      menu.append(element("p", "menu-heading", title));
-      for (const c of this.data.collections.filter((c) => c.type === type)) {
-        const pick = button(
-          `${c.name}　${this.lineCount(c)}`,
-          () => {
-            this.editing = c.id;
-            this.current = 0;
-            this.selected.clear();
-            this.revealed.clear();
-            window.scrollTo(0, 0);
-            void this.refresh();
-          },
-          "menu-item",
-        );
-        pick.setAttribute("aria-current", String(c.id === this.editing));
-        menu.append(pick);
-      }
-    }
-    menu.append(
-      button("＋ 新建台词集", () => this.createCollection(), "menu-item"),
-    );
-    openPopover(anchor, menu);
   }
   renderReader() {
     const header = element("header", "reader-header");
@@ -1606,552 +1539,6 @@ class ReaderApp {
     );
     return slot;
   }
-  renderEditor() {
-    const collection = this.collection();
-    const page = element("main", "collection-editor");
-    const titleRow = element("div", "editor-title-row");
-    if (collection.type === "user") {
-      const title = element("input", "editable-title");
-      title.value = collection.name;
-      title.setAttribute("aria-label", "台词集名称");
-      title.onchange = () => {
-        collection.name = title.value.trim() || "未命名台词集";
-        title.value = collection.name;
-        this.persist();
-      };
-      title.onkeydown = (event) => {
-        if (event.key === "Enter") title.blur();
-      };
-      titleRow.append(title);
-    } else titleRow.append(element("h1", "", collection.name));
-    const menu = button(
-      "▾",
-      () => this.collectionMenu(menu),
-      "tool",
-      "切换台词集",
-    );
-    titleRow.append(
-      menu,
-      button("＋", () => this.createCollection(), "tool", "新建台词集"),
-    );
-    const sub = element("div", "editor-subtitle");
-    sub.append(
-      element(
-        "span",
-        "muted",
-        `${this.shown.length} 句 · ${collection.type === "orig" ? `原作台词：可修改备注、模型与状态 · 当前第 ${this.episode} 集` : collection.type === "pool" ? "台下台词：为浮窗的 Q 版人物准备的台词" : "拖动排序，点文字直接编辑"}`,
-      ),
-    );
-    const actions = element("div", "editor-tools");
-    actions.append(
-      button(
-        "在阅读页查看",
-        () => {
-          selectCollection(this.data.settings, collection.id);
-          this.persist();
-          this.current = 0;
-          this.navigate("read");
-        },
-        "text-button strong",
-      ),
-    );
-    if (collection.type !== "orig")
-      actions.append(
-        button("按原作排序", () => this.sortCollection(), "text-button"),
-      );
-    actions.append(button("分享", () => this.shareCollection(), "text-button"));
-    const more = button(
-      "⋯",
-      () => {
-        const content = element("div");
-        content.append(
-          button(
-            "导出这个台词集",
-            () => {
-              this.download(
-                this.exportCollection(collection),
-                `collection-${collection.id}.json`,
-              );
-              closeOverlay();
-            },
-            "menu-item",
-          ),
-        );
-        if (collection.type === "user")
-          content.append(
-            button(
-              "删除台词集",
-              () => this.confirmDelete(collection),
-              "menu-item danger",
-            ),
-          );
-        openPopover(more, content);
-      },
-      "tool",
-      "更多台词集操作",
-    );
-    actions.append(more);
-    sub.append(actions);
-    page.append(titleRow, sub);
-    if (collection.type === "orig") {
-      const episodeSelect = element("select", "editor-episode-select");
-      episodeSelect.setAttribute("aria-label", "编辑原作集数");
-      for (const ep of this.archive.episodes) {
-        const opt = element(
-          "option",
-          "",
-          `第 ${ep.episode} 集 · ${ep.netflix_episode}`,
-        );
-        opt.value = String(ep.episode);
-        opt.selected = ep.episode === this.episode;
-        episodeSelect.append(opt);
-      }
-      episodeSelect.onchange = () => {
-        this.episode = Number(episodeSelect.value);
-        void this.refresh();
-      };
-      page.append(episodeSelect);
-      // Keep every original entry; lines without a canonical speaker are
-      // folded into collapsible context blocks below.
-      this.shown = this.episodeLines;
-    }
-    const cast = element("div", "avatar-default-strip");
-    cast.append(element("small", "muted", "人物头像"));
-    // Defaults can be configured before this character has any lines in the collection.
-    for (const character of this.characters()) {
-      const id = character.id;
-      const model = this.avatarLibrary?.defaultFor(id);
-      const chip = button(
-        "",
-        () =>
-          this.openAppearance(chip, [], { characterId: id, defaults: true }),
-        "avatar-default-chip",
-        `${character.name} 的默认模型`,
-      );
-      chip.dataset.uiKey = `default-avatar:${id}`;
-      chip.append(
-        thumbnail(model, character.name[0]),
-        element("strong", "", character.name),
-        element("small", "muted", model?.name ?? "姓名首字"),
-      );
-      cast.append(chip);
-    }
-    page.append(cast);
-    const rows = element("div", "editor-rows");
-    const units: ReadingUnit[] = this.shown.map((line) => ({
-      kind: line.kind ?? "dialogue",
-      line,
-      members: [line],
-    }));
-    for (const block of foldContext(units, (line) =>
-      this.hasCanonicalSpeaker(line),
-    )) {
-      rows.append(
-        block.kind === "context"
-          ? this.editorContextBlock(
-              block.units.flatMap((item) => item.members),
-              collection,
-            )
-          : this.editorRow(block.line, collection),
-      );
-    }
-    page.append(rows);
-    if (!this.shown.length) {
-      const empty = element("div", "empty");
-      empty.append(
-        element(
-          "p",
-          "",
-          "还没有台词。在阅读页选中台词加进来，或者自己写一句。",
-        ),
-      );
-      if (collection.type !== "orig")
-        empty.append(
-          button("＋ 写一句台词", () => this.insertCustom(), "primary"),
-        );
-      page.append(empty);
-    }
-    root.append(page);
-  }
-  editorContextBlock(lines: Line[], collection: Collection) {
-    const details = element("details", "context-block editor-context-block");
-    const key = JSON.stringify([collection.id, lines[0].id]);
-    const dialogueCount = lines.filter(
-      (line) => line.kind !== "annotation",
-    ).length;
-    const annotationCount = lines.length - dialogueCount;
-    const label = dialogueCount
-      ? `未标注对话 · ${dialogueCount} 句${annotationCount ? ` · ${annotationCount} 条注记` : ""}`
-      : `字幕注记 · ${annotationCount} 条`;
-    const summary = element("summary", "context-summary", label);
-    const hint = element("small", "context-hint");
-    summary.append(hint);
-    const content = element("div", "context-content editor-context-content");
-    content.append(...lines.map((line) => this.editorRow(line, collection)));
-    details.append(summary, content);
-    const update = () => {
-      hint.textContent = details.open ? "点击收起" : "点击展开编辑";
-      if (details.open) this.editorContextOpen.add(key);
-      else this.editorContextOpen.delete(key);
-    };
-    details.open = this.editorContextOpen.has(key);
-    details.addEventListener("toggle", update);
-    update();
-    return details;
-  }
-  editorRow(line: Line, collection: Collection) {
-    if (line.kind === "annotation") {
-      const annotation = annotationBox([line], "editor-annotation");
-      annotation.dataset.id = line.id;
-      return annotation;
-    }
-    const row = element("article", "editor-row");
-    row.dataset.id = line.id;
-    if (collection.type !== "orig") {
-      const gutter = element("div", "row-gutter");
-      gutter.append(
-        button(
-          "＋",
-          () => this.insertCustom(line.id),
-          "row-action",
-          "在下方插入台词",
-        ),
-        button(
-          "−",
-          () => this.removeLine(line.id),
-          "row-action danger",
-          "移除台词",
-        ),
-      );
-      row.append(gutter);
-      this.bindReorder(row, line.id);
-    }
-    const avatar = this.avatar(
-      line,
-      () => this.openAppearance(avatar, [line.id]),
-      true,
-    );
-    row.append(avatar);
-    const content = element("div", "editor-row-content");
-    const name = element("div", "editor-name");
-    if (line.custom) {
-      const original = this.data.userLines.find((c) => c.id === line.id)!;
-      const speaker = element("select");
-      speaker.setAttribute("aria-label", "说话角色");
-      for (const character of this.characters()) {
-        const opt = element("option", "", character.name);
-        opt.value = character.id;
-        opt.selected = character.id === original.speakerIds[0];
-        speaker.append(opt);
-      }
-      speaker.onchange = () => {
-        const id = this.character(speaker.value)?.id;
-        if (!id) return;
-        original.speakerIds = [id];
-        this.persist();
-        this.render();
-        Array.from(root.querySelectorAll<HTMLElement>(".editor-row"))
-          .find((row) => row.dataset.id === line.id)
-          ?.querySelector<HTMLSelectElement>("select")
-          ?.focus();
-      };
-      const source = element("select");
-      source.setAttribute("aria-label", "自写台词来源");
-      // 「动画原作」 is only for copies of original lines, never picked by hand.
-      for (const [value, label] of Object.entries(sources).filter(
-        ([value]) => value !== "anime" || original.source === "anime",
-      )) {
-        const opt = element("option", "", label);
-        opt.value = value;
-        opt.selected = value === original.source;
-        source.append(opt);
-      }
-      source.onchange = () => {
-        original.source = source.value as Source;
-        this.persist();
-      };
-      name.append(speaker, element("span", "tag", "自写"), source);
-      content.append(
-        name,
-        this.editable(
-          line.id,
-          "ja",
-          original.ja,
-          "台词（台词、翻译、备注写一项就行）",
-        ),
-        this.editable(line.id, "zh", original.zh, "添加翻译…"),
-      );
-    } else {
-      name.append(
-        element("strong", "", this.name(line)),
-        element(
-          "span",
-          "muted source-info",
-          line.missing
-            ? "引用未找到"
-            : `第 ${line.episode} 集 · ${time(line.start)}`,
-        ),
-      );
-      content.append(name);
-      const ja = element("p", "ja");
-      ja.lang = "ja";
-      ja.append(ruby(line.ja));
-      content.append(ja);
-      if (line.zh) content.append(element("p", "zh", line.zh));
-    }
-    const note = noteFor(this.data, collection, line.id);
-    const noteInput = this.editable(line.id, "note", note, "添加备注…");
-    if (collection.type !== "orig" && !(line.id in collection.notes) && note) {
-      noteInput.classList.add("inherited");
-      noteInput.title = "继承自原作的备注，修改后只影响这个台词集";
-    }
-    content.append(noteInput);
-    row.append(content);
-    row.addEventListener("focusout", () => {
-      // Focus may move to another editable field inside the same row.
-      setTimeout(() => {
-        if (!row.contains(document.activeElement))
-          this.removeEmptyCustom(line.id, collection);
-      }, 0);
-    });
-    if (collection.type !== "orig") {
-      const swipe = button(
-        "删除",
-        () => this.removeLine(line.id),
-        "swipe-delete",
-      );
-      row.append(swipe);
-      let startX = 0,
-        startY = 0;
-      row.addEventListener(
-        "touchstart",
-        (event) => {
-          startX = event.touches[0].clientX;
-          startY = event.touches[0].clientY;
-        },
-        { passive: true },
-      );
-      row.addEventListener(
-        "touchend",
-        (event) => {
-          const dx = event.changedTouches[0].clientX - startX,
-            dy = event.changedTouches[0].clientY - startY;
-          if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5)
-            row.classList.toggle("swiped", dx < 0);
-        },
-        { passive: true },
-      );
-    }
-    return row;
-  }
-  editable(
-    id: string,
-    field: "ja" | "zh" | "note",
-    value: string,
-    placeholder: string,
-  ) {
-    const input = element(
-      "input",
-      `editable-field ${field} ${value ? "" : "empty-field"}`,
-    );
-    input.value = value;
-    input.placeholder = placeholder;
-    input.dataset.field = field;
-    input.setAttribute(
-      "aria-label",
-      field === "ja" ? "台词" : field === "zh" ? "翻译" : "备注",
-    );
-    input.addEventListener("input", () => {
-      if (field === "note") this.collection().notes[id] = input.value;
-      else {
-        const custom = this.data.userLines.find((l) => l.id === id);
-        if (custom) custom[field] = input.value;
-      }
-      input.classList.toggle("empty-field", !input.value);
-      input.classList.remove("inherited");
-      this.persist();
-    });
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        input.blur();
-      }
-      if (
-        event.key === "Backspace" &&
-        field === "ja" &&
-        this.isEmptyCustom(id)
-      ) {
-        event.preventDefault();
-        const index = this.collection().lines?.indexOf(id) ?? -1;
-        const previous = this.collection()
-          .lines?.slice(0, index)
-          .reverse()
-          .find((item) => item.startsWith("U_"));
-        this.removeEmptyCustom(id);
-        if (previous) requestAnimationFrame(() => this.focusCustom(previous));
-      }
-    });
-    return input;
-  }
-  createCollection() {
-    const collection = newCollection("未命名台词集");
-    this.data.collections.push(collection);
-    this.editing = collection.id;
-    this.page = "edit";
-    this.persist();
-    closeOverlay();
-    this.render();
-    window.scrollTo(0, 0);
-    requestAnimationFrame(() => {
-      const input = document.querySelector<HTMLInputElement>(".editable-title");
-      input?.focus();
-      input?.select();
-    });
-  }
-  insertCustom(after?: string) {
-    const collection = this.collection();
-    if (collection.type === "orig") return;
-    const line = insertCustom(this.data, collection, after);
-    this.persist();
-    this.render();
-    requestAnimationFrame(() => this.focusCustom(line.id));
-  }
-  focusCustom(id: string) {
-    const row = [...document.querySelectorAll<HTMLElement>(".editor-row")].find(
-      (r) => r.dataset.id === id,
-    );
-    row?.querySelector<HTMLInputElement>("[data-field='ja']")?.focus();
-  }
-  isEmptyCustom(id: string, collection = this.collection()) {
-    return isEmptyCustom(this.data, collection, id);
-  }
-  removeEmptyCustom(id: string, collection = this.collection()) {
-    if (!removeEmptyCustom(this.data, collection, id)) return;
-    this.persist();
-    if (this.collection().id === collection.id) this.render();
-  }
-  removeLine(id: string) {
-    const collection = this.collection();
-    if (collection.type === "orig") return;
-    const before = this.snapshot();
-    removeLines(this.data, collection, [id]);
-    this.persist();
-    this.render();
-    notify("已移除台词", () => this.undo(before));
-  }
-  bindReorder(row: HTMLElement, id: string) {
-    row.draggable = true;
-    let startedInText = false;
-    row.addEventListener("mousedown", (event) => {
-      startedInText = !!(event.target as HTMLElement).closest(
-        "input,select,button,p,.editor-name",
-      );
-    });
-    row.ondragstart = (event) => {
-      if (startedInText) {
-        event.preventDefault();
-        return;
-      }
-      event.dataTransfer?.setData("text/plain", id);
-      row.classList.add("dragging");
-    };
-    row.ondragend = () => {
-      row.classList.remove("dragging");
-      document
-        .querySelectorAll(".drop-target")
-        .forEach((n) => n.classList.remove("drop-target"));
-    };
-    row.ondragover = (event) => {
-      event.preventDefault();
-      row.classList.add("drop-target");
-    };
-    row.ondragleave = () => row.classList.remove("drop-target");
-    row.ondrop = (event) => {
-      event.preventDefault();
-      row.classList.remove("drop-target");
-      this.moveLine(
-        event.dataTransfer?.getData("text/plain") ?? "",
-        id,
-        event.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2,
-      );
-    };
-    // Pointer-based long-press dragging supplements native drag on touch.
-    let timer: ReturnType<typeof setTimeout>,
-      dragging = false,
-      target: string | null = null,
-      after = false,
-      consumed = false;
-    let startX = 0,
-      startY = 0;
-    row.addEventListener("pointerdown", (event) => {
-      if (
-        event.pointerType !== "touch" ||
-        !(event.target as HTMLElement).closest(".avatar")
-      )
-        return;
-      startX = event.clientX;
-      startY = event.clientY;
-      consumed = false;
-      timer = setTimeout(() => {
-        dragging = true;
-        consumed = true;
-        row.classList.add("dragging");
-        row.setPointerCapture(event.pointerId);
-      }, 450);
-    });
-    row.addEventListener(
-      "pointermove",
-      (event) => {
-        if (!dragging) {
-          if (Math.hypot(event.clientX - startX, event.clientY - startY) > 12)
-            clearTimeout(timer);
-          return;
-        }
-        event.preventDefault();
-        document
-          .querySelectorAll(".drop-target")
-          .forEach((n) => n.classList.remove("drop-target"));
-        const over = document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>(".editor-row");
-        if (over && over !== row) {
-          over.classList.add("drop-target");
-          target = over.dataset.id ?? null;
-          after =
-            event.clientY >
-            over.getBoundingClientRect().top + over.offsetHeight / 2;
-        }
-        if (event.clientY < 120) window.scrollBy(0, -12);
-        else if (event.clientY > innerHeight - 80) window.scrollBy(0, 12);
-      },
-      { passive: false },
-    );
-    row.addEventListener("pointerup", (event) => {
-      clearTimeout(timer);
-      if (!dragging) return;
-      dragging = false;
-      row.classList.remove("dragging");
-      if (row.hasPointerCapture(event.pointerId))
-        row.releasePointerCapture(event.pointerId);
-      if (target) this.moveLine(id, target, after);
-    });
-    row.addEventListener("pointercancel", () => {
-      clearTimeout(timer);
-      dragging = false;
-      row.classList.remove("dragging");
-    });
-    row.addEventListener(
-      "click",
-      (event) => {
-        if (consumed) {
-          consumed = false;
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        }
-      },
-      true,
-    );
-  }
   moveLine(from: string, before: string, after = false) {
     const collection = this.collection();
     const snapshot = this.snapshot();
@@ -2180,7 +1567,6 @@ class ReaderApp {
           this.data.collections = this.data.collections.filter(
             (c) => c.id !== collection.id,
           );
-          this.editing = "orig";
           const reading =
             this.page === "read" &&
             this.data.settings.collectionId === collection.id;
@@ -2192,10 +1578,7 @@ class ReaderApp {
           // with 原作台词 selected.
           if (reading) this.navigate("home");
           else void this.refresh();
-          notify("已删除台词集", () => {
-            this.editing = collection.id;
-            this.undo(before);
-          });
+          notify("已删除台词集", () => this.undo(before));
         },
         "primary danger",
       ),

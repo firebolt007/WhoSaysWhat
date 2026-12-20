@@ -10,6 +10,7 @@ import { closeOverlay, notify, openPopover } from "../overlay";
 import { newCollection } from "../store";
 import { plainJapanese } from "../text";
 import type { Collection } from "../types";
+import { selectCollection } from "../cast";
 import type { ReaderContext } from "./context";
 import { stopEditing } from "./edit";
 
@@ -181,9 +182,12 @@ export function addToCollection(
   notify(
     `已把 ${copies.length} 句加入「${collection.name}」`,
     () => app.undo(before, ids),
+    // 「去编辑」: the reader switches to that collection.
     () => {
-      app.editing = collection.id;
-      app.navigate("edit");
+      selectCollection(app.data.settings, collection.id);
+      app.persist();
+      app.current = 0;
+      app.navigate("read");
     },
   );
 }

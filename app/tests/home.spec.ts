@@ -169,7 +169,7 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await expect(picker).toHaveText("未命名台词集 ▾");
 });
 
-test("import and export all sit in the home header, not on the editor page", async ({
+test("import and export all sit in the home header, not in the reader", async ({
   page,
 }) => {
   await page.goto("/");
@@ -181,8 +181,9 @@ test("import and export all sit in the home header, not on the editor page", asy
   expect((await pending).suggestedFilename()).toBe("whosayswhat-backup.json");
 
   await page.getByRole("button", { name: "开始！", exact: true }).click();
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await expect(page.locator(".collection-editor")).toBeVisible();
+  await expect(page.locator(".reading-line").first()).toBeVisible();
+  // The reader has no 「我的台词集」 link and no backup controls.
+  await expect(page.locator("#nav")).not.toContainText("我的台词集");
   await expect(page.getByRole("button", { name: "导出全部", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "导入", exact: true })).toHaveCount(0);
 });

@@ -87,45 +87,36 @@ test("model picker follows its replacement trigger and closes with one click", a
   expect(errors).toEqual([]);
 });
 
-test("editor lists all canonical characters even in empty collections and after speaker changes", async ({
+test("speaker chips list every character, even in an empty collection, and follow a speaker change", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: /^我的台词集/ }).click();
-  await page.getByRole("button", { name: "新建台词集", exact: true }).click();
-  const catalog = await (
-    await page.request.get("/data/characters.json")
-  ).json();
-  await expect(
-    page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(catalog.characters.length);
-  await page
-    .getByRole("button", { name: "＋ 写一句台词", exact: true })
-    .click();
-  const text = page.getByRole("textbox", { name: "台词", exact: true });
-  await text.fill("测试人物切换");
-  await text.press("Enter");
-  const speaker = page.getByRole("combobox", { name: "说话角色", exact: true });
-  const oldValue = await speaker.inputValue();
-  const next = await speaker.locator("option").evaluateAll(
-    (options, old) =>
-      options
-        .map((node) => ({
-          value: (node as HTMLOptionElement).value,
-          label: node.textContent!,
-        }))
-        .find((option) => option.value !== old)!,
-    oldValue,
+  const catalog = await (await page.request.get("/characters.json")).json();
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("button", { name: "选择台词集" }).click();
+  await page.getByRole("button", { name: "＋ 新建台词集" }).click();
+  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "添加第一句台词", exact: true }).click();
+  const editing = page.locator(".reading-line.editing");
+  await editing
+    .getByRole("textbox", { name: "台词", exact: true })
+    .fill("测试人物切换");
+  const chips = editing.locator(".speaker-chip:not(.unknown):not(.more)");
+  await expect(chips).toHaveCount(catalog.characters.length);
+  // A character other than the line's speaker.
+  const name = (await chips.evaluateAll((nodes) =>
+    nodes
+      .filter((node) => node.getAttribute("aria-pressed") === "false")
+      .map((node) => node.getAttribute("aria-label")!),
+  ))[0];
+  await editing.getByRole("button", { name, exact: true }).click();
+  await expect(page.locator(".reading-line.editing .speaker-chip:not(.unknown):not(.more)")).toHaveCount(
+    catalog.characters.length,
   );
-  await speaker.selectOption(next.value);
-  await expect(
-    page.locator(".avatar-default-strip .avatar-default-chip"),
-  ).toHaveCount(catalog.characters.length);
-  await expect(page.locator(".editor-row > .avatar")).toHaveAttribute(
+  await expect(page.locator(".reading-line.editing > .avatar")).toHaveAttribute(
     "aria-label",
-    `${next.label}：模型与状态`,
+    `${name}：模型与状态`,
   );
-  await expect(page.locator(".avatar-default-strip")).toContainText(next.label);
 });
 
 test("an explicit picker button switches an open popover without consuming the click", async ({

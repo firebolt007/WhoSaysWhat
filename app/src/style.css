@@ -983,15 +983,6 @@ h1.collection-title {
   border-radius: 5px;
   min-height: 36px;
 }
-.selection-edit-link {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.editor-row.search-hit {
-  outline: 2px solid var(--red);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
 .bar-button:hover {
   background: #ffffff20;
 }
@@ -1537,18 +1528,6 @@ h1.collection-title {
 .stage-advance:hover {
   text-decoration: underline;
 }
-.collection-editor {
-  max-width: 940px;
-  padding: 2.5rem 2rem 7rem;
-  margin: 0 auto;
-}
-.editor-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  margin-bottom: 1rem;
-}
-.editor-title-row h1,
 .editable-title {
   font-size: 2rem;
   line-height: 1.3;
@@ -1568,147 +1547,8 @@ h1.collection-title {
 .editable-title:focus {
   background: #fff;
 }
-.editor-subtitle {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--ink);
-  flex-wrap: wrap;
-}
-.editor-tools {
-  display: flex;
-  gap: 0.1rem;
-  flex-wrap: wrap;
-}
-.editor-episode-select {
-  margin: 1rem 0;
-}
-.editor-row {
-  display: flex;
-  gap: 0.9rem;
-  position: relative;
-  align-items: start;
-  padding: 1.15rem 0.4rem;
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-}
-.editor-row .avatar {
-  margin-top: 0.25rem;
-  touch-action: none;
-}
-.editor-row-content {
-  min-width: 0;
-  flex: 1;
-}
-.editor-name {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.3rem;
-  flex-wrap: wrap;
-  font-size: 0.875rem;
-}
-.editor-name select {
-  font-size: 0.85rem;
-  padding: 0.25rem 1.6rem 0.25rem 0.4rem;
-}
-.editor-row .ja {
-  margin: 0;
-}
-.editor-row .zh {
-  margin-top: 0.2rem;
-}
-.source-info {
-  font-size: 0.75rem;
-}
-.editable-field {
-  display: block;
-  width: 100%;
-  background: transparent;
-  border: 1px solid transparent;
-  margin: 0;
-  padding: 0.15rem 0.25rem 0.15rem 0;
-  min-height: 32px;
-  line-height: 1.75;
-}
-.editable-field:hover {
-  border-color: var(--line);
-}
-.editable-field:focus {
-  background: #fff;
-  border-color: #b9c9bd;
-}
-.editable-field.note {
-  color: #95622c;
-  font-size: 0.9rem;
-}
-.empty-field:not(:focus) {
-  opacity: 0;
-}
-.editor-row:hover .empty-field,
-.editor-row:focus-within .empty-field {
-  opacity: 1;
-}
-.row-gutter {
-  position: absolute;
-  left: -32px;
-  top: 1.2rem;
-  display: grid;
-  opacity: 0;
-}
-.editor-row:hover .row-gutter,
-.editor-row:focus-within .row-gutter {
-  opacity: 1;
-}
-.row-action {
-  border: 0;
-  background: none;
-  width: 28px;
-  height: 28px;
-  color: var(--muted);
-  padding: 0;
-  font-size: 1.1rem;
-}
-.row-action:hover {
-  background: #dbe4d9;
-}
-.emotion-badge {
-  position: absolute;
-  right: -5px;
-  bottom: -3px;
-  background: #fff;
-  border-radius: 50%;
-  width: 22px;
-  height: 22px;
-  color: var(--character);
-  font-size: 1.1rem;
-  border: 1px solid #cad4c6;
-  display: grid;
-  place-items: center;
-}
-.emotion-badge.unset {
-  opacity: 0;
-}
-.editor-row:hover .emotion-badge.unset {
-  opacity: 0.7;
-}
 .dragging {
   opacity: 0.35;
-}
-.drop-target {
-  box-shadow: 0 -3px 0 #4c96b1;
-}
-.swipe-delete {
-  display: none;
-  border: 0;
-  background: #ac392b;
-  color: #fff;
-  padding: 0.6rem;
-}
-.swiped .swipe-delete {
-  display: block;
 }
 @media (min-width: 1500px) {
   :root {
@@ -1727,12 +1567,6 @@ h1.collection-title {
   }
   .progress-caption {
     display: none;
-  }
-  .editor-subtitle {
-    display: block;
-  }
-  .editor-tools {
-    margin-top: 0.8rem;
   }
   .reading-line {
     width: calc(50% - 0.8rem);
@@ -1754,6 +1588,19 @@ h1.collection-title {
   }
 }
 @media (max-width: 640px) {
+  /* The page gutter is too narrow for ＋ and ⋮⋮: stack them under the
+     avatar, inside the line. */
+  .reading-line > .line-margin {
+    top: 40px;
+    right: auto;
+    left: 0;
+    margin: 0;
+    flex-direction: column;
+  }
+  .reading-line.other-side > .line-margin {
+    left: auto;
+    right: 0;
+  }
   #nav {
     gap: 1rem;
     padding: 1rem;
@@ -1870,33 +1717,8 @@ h1.collection-title {
   .selection-count {
     font-size: 0.8rem;
   }
-  .collection-editor {
-    padding: 1.5rem 1.2rem 6rem 2.5rem;
-  }
-  .editor-title-row h1,
   .editable-title {
     font-size: 1.5rem;
-  }
-  .editor-row {
-    gap: 0.65rem;
-  }
-  .editor-row .avatar {
-    width: 36px;
-    height: 36px;
-  }
-  .row-gutter {
-    opacity: 1;
-    left: -27px;
-  }
-  .empty-field:not(:focus) {
-    opacity: 0.7;
-  }
-  .editor-tools .text-button {
-    font-size: 0.75rem;
-    padding: 0.3rem;
-  }
-  .editor-subtitle > .muted {
-    font-size: 0.75rem;
   }
   .stage-mode {
     --stage-avatar-rise: clamp(120px, 18svh, 160px);
@@ -1980,17 +1802,11 @@ h1.collection-title {
   }
 }
 @media (hover: none) {
-  .row-gutter {
-    opacity: 1;
-  }
   .stage-slot .avatar {
     touch-action: none;
   }
   .bubble {
     touch-action: pan-y;
-  }
-  .emotion-badge.unset {
-    opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2088,11 +1904,6 @@ h1.collection-title {
   color: var(--muted);
   font-size: 0.875rem;
 }
-.editor-annotation {
-  display: block;
-  width: fit-content;
-  margin-block: 1.2rem;
-}
 @media (max-width: 640px) {
   .context-summary {
     font-size: 0.8rem;
@@ -2129,32 +1940,6 @@ h1.collection-title {
 .avatar .avatar-thumbnail {
   position: absolute;
   inset: 0;
-}
-.avatar-default-strip {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 1rem 0;
-}
-.avatar-default-chip {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  padding: 0.3rem 0.6rem 0.3rem 0.3rem;
-  background: #fffc;
-  border: 1px solid var(--line);
-  border-radius: 2rem;
-}
-.avatar-default-chip .avatar-thumbnail {
-  width: 30px;
-  height: 30px;
-}
-.avatar-default-chip small {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .avatar-model-popover {
   width: min(350px, calc(100vw - 16px));
@@ -2374,11 +2159,6 @@ h1.collection-title {
   to {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
-  }
-}
-@media (max-width: 600px) {
-  .avatar-default-chip small {
-    max-width: 80px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

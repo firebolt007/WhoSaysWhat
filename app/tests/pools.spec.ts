@@ -5,7 +5,7 @@ const read = (page: import("@playwright/test").Page) =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
 
-test("discard legacy raw pools, retain canonical contents and hide pools only from the editor list", async ({
+test("discard legacy raw pools, retain canonical contents and keep pools out of the collection picker", async ({
   page,
 }) => {
   await page.goto("/#/read");
@@ -60,11 +60,8 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
       (collection: { id: string }) => collection.id === "keep-user",
     ),
   ).toBe(true);
-  await expect(
-    page.getByRole("button", { name: "我的台词集 2", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "我的台词集 2", exact: true }).click();
-  await page.getByRole("button", { name: "切换台词集", exact: true }).click();
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("button", { name: "选择台词集" }).click();
   await expect(page.locator(".collection-menu")).not.toContainText("台下台词");
   await expect(page.locator(".collection-menu")).toContainText(
     "RAW_LABEL的笔记",
