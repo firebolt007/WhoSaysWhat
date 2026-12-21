@@ -70,6 +70,8 @@ test("the first visit casts 桂 as main and 高杉; the strip and the list edit 
   await expect(chips).toHaveText([/高杉/, /桂/]);
   await expect(chips.first()).toContainText("主视角");
 
+  // The roster starts closed behind its handle.
+  await page.getByRole("button", { name: "选择角色" }).click();
   await page.getByRole("button", { name: "请冲田上场" }).click();
   await expect(chips).toHaveText([/高杉/, /桂/, /冲田/]);
   await expect(page.getByRole("button", { name: "让冲田下场" })).toHaveCount(2);
@@ -186,4 +188,114 @@ test("import and export all sit in the home header, not in the reader", async ({
   await expect(page.locator("#nav")).not.toContainText("我的台词集");
   await expect(page.getByRole("button", { name: "导出全部", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "导入", exact: true })).toHaveCount(0);
+});
+
+test("the roster opens a character card: colour, default model, hide and show again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
+  const panel = page.getByRole("region", { name: "角色" });
+  // Closed, previewed on hover.
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "选择角色" }).hover();
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".roster-row").filter({ hasText: "桂" })).toContainText(
+    "★ 主视角",
+  );
+  await panel.getByRole("button", { name: "打开桂的角色卡" }).click();
+
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  await expect(card).toContainText("内置角色 · 改动只保存在这个浏览器");
+  // A built-in's name is read-only.
+  await expect(card.getByRole("textbox", { name: "名字" })).toHaveCount(0);
+  await card.getByRole("button", { name: "颜色 #e06a8c" }).click();
+  expect((await saved()).builtinOverrides).toContainEqual(
+    expect.objectContaining({ id: "gintama:katsura", color: "#e06a8c" }),
+  );
+  // The site portrait is 桂's default; one click makes the chibi the default.
+  const chibi = card.getByRole("button", { name: "Q版（Q版）" });
+  await expect(chibi).toHaveAttribute("aria-pressed", "false");
+  await chibi.click();
+  await expect(chibi).toHaveAttribute("aria-pressed", "true");
+  expect((await saved()).builtinOverrides).toContainEqual(
+    expect.objectContaining({ id: "gintama:katsura", defaultModelId: "chibi" }),
+  );
+  await card.locator(".card-model-tile").nth(1).click();
+  await expect(chibi).toHaveAttribute("aria-pressed", "false");
+
+  // Hiding takes 桂 off the cast; 「已隐藏 1」 shows him again, outside it.
+  await card.getByRole("button", { name: "隐藏桂" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(".cast-chip")).toHaveText([/高杉.*主视角/]);
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "已隐藏 1" }).click();
+  await page.getByRole("button", { name: "显示桂" }).click();
+  await expect(panel.getByRole("button", { name: "打开桂的角色卡" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "已隐藏 1" })).toHaveCount(0);
+  await expect(page.locator(".cast-chip")).toHaveText([/高杉/]);
+});
+
+test("a user character's card edits its name; a blank name is refused", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.userCharacters.push({
+      id: "ch_a",
+      origin: "user",
+      name: "阿星",
+      aliases: [],
+      color: "#5d9b4a",
+      defaultModelId: "chibi",
+      createdAt: "2026-12-21T00:00:00Z",
+      updatedAt: "2026-12-21T00:00:00Z",
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开阿星的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "阿星 的角色卡" });
+  await expect(card).toContainText("你创造的角色 · 保存在这个浏览器");
+  await expect(card.getByRole("button", { name: /^隐藏/ })).toHaveCount(0);
+  const name = card.getByRole("textbox", { name: "名字" });
+  await name.fill("星星");
+  await name.press("Enter");
+  await expect(page.getByRole("dialog", { name: "星星 的角色卡" })).toBeVisible();
+  await page.getByRole("textbox", { name: "名字" }).fill(" ");
+  await page.getByRole("textbox", { name: "名字" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "名字" })).toHaveValue("星星");
+  // Esc closes the card.
+  await page.getByRole("textbox", { name: "名字" }).press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a model added on the card becomes the default; deleting it falls back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  await card.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  const added = page.getByRole("button", { name: /^layered-package（/ });
+  await expect(added).toHaveAttribute("aria-pressed", "true");
+  // Site models cannot be deleted; the added one can, after a confirmation.
+  await page.getByRole("button", { name: "删除模型 layered-package" }).click();
+  await page.locator(".modal").getByRole("button", { name: "删除模型" }).click();
+  await expect(added).toHaveCount(0);
+  await expect(page.locator(".card-model-tile[aria-pressed='true']")).toHaveCount(1);
+  await expect(page.locator(".card-model-tile").nth(1)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".card-model-delete")).toHaveCount(0);
 });

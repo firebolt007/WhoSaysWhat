@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import {
   allCharacters,
+  hideBuiltin,
   isGroupId,
+  renameCharacter,
+  setColor,
+  showBuiltin,
   setDefaultModel,
   speakerColor,
   speakerNames,
@@ -114,4 +118,35 @@ test("a default model is the user's override for a built-in, or a user character
   expect(data.userCharacters[0].defaultModelId).toBe("m3");
   setDefaultModel(data, "ch_a" as never, null);
   expect(data.userCharacters[0].defaultModelId).toBe("chibi");
+});
+
+test("the card sets colour and a user character's name; hiding takes a built-in off the cast", () => {
+  const data = initialData(builtins);
+  const k = "gintama:katsura" as never, t = "gintama:takasugi" as never;
+  setColor(data, k, "#123123");
+  expect(allCharacters(builtins, data)[0].color).toBe("#123123");
+  data.userCharacters.push({
+    id: "ch_a" as never,
+    origin: "user",
+    name: "阿星",
+    aliases: [],
+    color: "#00ff00",
+    defaultModelId: "chibi",
+    createdAt: "2026-12-20T00:00:00Z",
+    updatedAt: "2026-12-20T00:00:00Z",
+  });
+  setColor(data, "ch_a" as never, "#ff00ff");
+  expect(renameCharacter(data, "ch_a" as never, " 星星 ")).toBe(true);
+  expect(renameCharacter(data, "ch_a" as never, "  ")).toBe(false);
+  expect(renameCharacter(data, k, "改名")).toBe(false);
+  expect(data.userCharacters[0]).toMatchObject({ name: "星星", color: "#ff00ff" });
+
+  expect(data.settings).toMatchObject({ main: k, others: [t] });
+  hideBuiltin(data, k);
+  expect(data.settings).toMatchObject({ main: t, others: [] });
+  expect(visibleCharacters(builtins, data).map((c) => c.id)).toEqual([t, "ch_a"]);
+  showBuiltin(data, k);
+  // Shown again: back on the page, but not in the cast.
+  expect(visibleCharacters(builtins, data)).toHaveLength(3);
+  expect(data.settings).toMatchObject({ main: t, others: [] });
 });

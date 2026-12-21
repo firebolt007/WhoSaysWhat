@@ -70,6 +70,55 @@ export function setDefaultModel(
   if (override.color === undefined && override.defaultModelId === undefined)
     data.builtinOverrides = data.builtinOverrides.filter((o) => o !== override);
 }
+/** The card's colour: a built-in's override, or a user character's own. */
+export function setColor(
+  data: Pick<ReaderData, "builtinOverrides" | "userCharacters">,
+  id: CharacterId,
+  color: string,
+): void {
+  const user = data.userCharacters.find((c) => c.id === id);
+  if (user) {
+    user.color = color;
+    user.updatedAt = new Date().toISOString();
+    return;
+  }
+  const override = data.builtinOverrides.find((o) => o.id === id);
+  if (override) override.color = color;
+  else data.builtinOverrides.push({ id, color });
+}
+/** A user character's name; a blank name is refused. Built-in names are read-only. */
+export function renameCharacter(
+  data: Pick<ReaderData, "userCharacters">,
+  id: CharacterId,
+  name: string,
+): boolean {
+  const user = data.userCharacters.find((c) => c.id === id);
+  if (!user || !name.trim()) return false;
+  user.name = name.trim();
+  user.updatedAt = new Date().toISOString();
+  return true;
+}
+/**
+ * Hide a built-in from the character page: it leaves the cast (main passes
+ * to the first other) and its groups stay inactive (READER_DATA_V2.md).
+ */
+export function hideBuiltin(
+  data: Pick<ReaderData, "hiddenBuiltins" | "settings">,
+  id: CharacterId,
+): void {
+  if (!data.hiddenBuiltins.includes(id)) data.hiddenBuiltins.push(id);
+  const settings = data.settings;
+  settings.others = settings.others.filter((other) => other !== id);
+  if (settings.main === id) settings.main = settings.others.shift() ?? null;
+  settings.castDismissed = settings.castDismissed.filter((other) => other !== id);
+}
+/** Show a hidden built-in again: backstage, outside the cast. */
+export function showBuiltin(
+  data: Pick<ReaderData, "hiddenBuiltins">,
+  id: CharacterId,
+): void {
+  data.hiddenBuiltins = data.hiddenBuiltins.filter((other) => other !== id);
+}
 /** The characters offered in pickers and lists: hidden built-ins left out. */
 export function visibleCharacters(
   builtins: Character[],

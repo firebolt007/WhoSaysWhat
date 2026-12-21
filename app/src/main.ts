@@ -53,7 +53,7 @@ import {
   setMain,
   toggleOther,
 } from "./cast";
-import { renderHome } from "./home";
+import { renderHome } from "./home/index";
 import {
   allCharacters,
   setDefaultModel,
@@ -376,6 +376,25 @@ class ReaderApp {
       );
     nav.append(element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"));
   }
+  /** Delete a model file and every reference to it (picker and card). */
+  async deleteModel(modelId: string) {
+    if (!this.avatarLibrary) return;
+    await this.avatarLibrary.delete(modelId);
+    removeModelReferences(this.data, modelId);
+    closeOverlay();
+    this.persist();
+    this.render();
+    notify("已删除模型及其引用");
+  }
+  /** Hidden built-ins, for the home roster's 「已隐藏 N」. */
+  hiddenCharacters(): Character[] {
+    const hidden = new Set<string>(this.data.hiddenBuiltins);
+    return this.characterLists().all.filter((c) => hidden.has(c.id));
+  }
+  /** Redraw without saving: the home page's roster or card. */
+  redraw() {
+    this.render();
+  }
   /** The home page changed saved data. */
   changed() {
     this.persist();
@@ -670,14 +689,7 @@ class ReaderApp {
             this.undo(before),
           );
         },
-        remove: async (modelId) => {
-          await library.delete(modelId);
-          removeModelReferences(this.data, modelId);
-          closeOverlay();
-          this.persist();
-          this.render();
-          notify("已删除模型及其引用");
-        },
+        remove: (modelId) => this.deleteModel(modelId),
       },
       options.rings,
     );

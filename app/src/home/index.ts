@@ -1,40 +1,30 @@
 import {
-  addToCast,
   castIds,
-  inCast,
   removeFromCast,
   selectCollection,
   setMain,
-} from "./cast";
-import { button, element } from "./dom";
-import { closeOverlay, openPopover } from "./overlay";
-import { newCollection } from "./store";
-import type { Character, CharacterId, Collection, ReaderData } from "./types";
+} from "../cast";
+import { button, element } from "../dom";
+import { closeOverlay, openPopover } from "../overlay";
+import { newCollection } from "../store";
+import { renderCard } from "./card";
+import type { HomeContext } from "./context";
+import { renderRoster } from "./roster";
 
 // The character page (角色后台), the home page: doc/CHARACTER_PAGE_V2.md.
-// So far: the cast strip, the collection picker, a plain character list
-// standing in for the roster (step 6) and 「开始！」. Import and export follow
-// (local/implement_progress.md, step 3).
+// The cast strip, the collection picker and 「开始！」 (this file), the roster
+// (roster.ts) and the character card (card.ts). The backstage scene follows
+// in step 8.
 
-export interface HomeContext {
-  data: ReaderData;
-  /** Characters offered in lists: hidden built-ins left out. */
-  characters(): Character[];
-  character(id: string): Character | undefined;
-  collection(): Collection;
-  /** Members the selected collection adds to the cast (never stored). */
-  added(): CharacterId[];
-  /** The collections the picker lists, the original first. */
-  pickable(): Collection[];
-  lineCount(collection: Collection): number;
-  /** Save and redraw after a change to the saved data. */
-  changed(): void;
-  start(): void;
-}
+export type { HomeContext } from "./context";
 
 export function renderHome(app: HomeContext): HTMLElement {
   const page = element("section", "home");
-  page.append(castStrip(app), roster(app));
+  // The backstage scene (step 8) will fill this area; the roster or an open
+  // character card sits at its right edge.
+  const scene = element("div", "home-scene");
+  scene.append(renderCard(app) ?? renderRoster(app));
+  page.append(castStrip(app), scene);
   return page;
 }
 
@@ -129,34 +119,6 @@ function openPicker(app: HomeContext, anchor: HTMLElement) {
     ),
   );
   openPopover(anchor, menu);
-}
-
-// Stands in for the roster until the character card (step 6).
-function roster(app: HomeContext): HTMLElement {
-  const settings = app.data.settings;
-  const list = element("ul", "home-roster");
-  list.setAttribute("aria-label", "角色");
-  for (const character of app.characters()) {
-    const id: CharacterId = character.id;
-    const on = inCast(settings, id, app.added());
-    const row = element("li", "home-roster-row");
-    row.style.setProperty("--character", character.color);
-    row.append(
-      element("span", "home-roster-dot"),
-      element("span", "home-roster-name", character.name),
-      button(
-        on ? "下场" : "上场",
-        () =>
-          change(app, () =>
-            on ? removeFromCast(settings, id) : addToCast(settings, id),
-          ),
-        "outlined",
-        `${on ? "让" : "请"}${character.name}${on ? "下场" : "上场"}`,
-      ),
-    );
-    list.append(row);
-  }
-  return list;
 }
 
 function change(app: HomeContext, edit: () => void) {

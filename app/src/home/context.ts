@@ -1,0 +1,36 @@
+import type { AvatarLibrary } from "../avatar/library";
+import type { Character, CharacterId, Collection, ReaderData } from "../types";
+
+/** What the home page uses of the app (main.ts provides it). */
+export interface HomeContext {
+  data: ReaderData;
+  /** Characters offered in lists: hidden built-ins left out. */
+  characters(): Character[];
+  /** Hidden built-ins, for the roster's 「已隐藏 N」. */
+  hiddenCharacters(): Character[];
+  character(id: string): Character | undefined;
+  collection(): Collection;
+  /** Members the selected collection adds to the cast (never stored). */
+  added(): CharacterId[];
+  /** The collections the picker lists, the original first. */
+  pickable(): Collection[];
+  lineCount(collection: Collection): number;
+  avatarLibrary?: AvatarLibrary;
+  /** Delete a model file and every reference to it. */
+  deleteModel(modelId: string): Promise<void>;
+  /** Save and redraw after a change to the saved data. */
+  changed(): void;
+  /** Redraw only: the roster or card opened or closed. */
+  redraw(): void;
+  start(): void;
+}
+
+/**
+ * The page's own state, kept across redraws: whether the roster is pinned
+ * open, which character's card is open, and whether 「已隐藏」 is expanded.
+ */
+export const view: {
+  pinned: boolean;
+  card: CharacterId | null;
+  hiddenOpen: boolean;
+} = { pinned: false, card: null, hiddenOpen: false };
