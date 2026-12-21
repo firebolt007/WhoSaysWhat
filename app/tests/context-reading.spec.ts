@@ -283,11 +283,10 @@ for (const viewport of [
     expect(portrait.y).toBeLessThan(header.y + header.height);
     expect(initial[0].width).toBeCloseTo(header.width, 0);
     await expect(page.locator(".stage-speaking-status")).toHaveText("发言中");
-    const initialBadge = (await page
-      .locator('.stage-portrait[data-model-kind="initial"] .avatar-thumbnail')
-      .first()
-      .boundingBox())!;
-    expect(initialBadge.width).toBeLessThanOrEqual(52);
+    // A character with no model of its own is drawn as its chibi.
+    await expect(
+      page.locator('.stage-portrait[data-model-kind="chibi"]').first(),
+    ).toHaveAttribute("data-render-state", "ready");
     const next = page.getByRole("button", { name: "下一句", exact: true });
     await next.click();
     expect(await geometry()).toEqual(initial);

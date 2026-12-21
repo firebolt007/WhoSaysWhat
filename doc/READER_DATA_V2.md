@@ -89,12 +89,15 @@ outfits leave this default unchanged. There is no separate icon field.
 
 ### Chibi
 
-The chibi is a model with no file: the site's code draws it as SVG. It implements the
+The chibi is a model with no file: the site's code draws it with Pixi `Graphics`
+(`app/src/chibi/`), from a table of adjustable sizes and offsets. It implements the
 same `AvatarInstance` interface as image, PNGTuber and Live2D models, so the stage, the
 reader and the floating window treat it like any other model. Its expressions and
 motions are fixed by the code and listed through `choices()`, like a real model's.
 
 - Its `ModelId` is `"chibi"` for every character and group. It never appears without its owner's ID (`defaultModelId` and the keys of `avatars.lines`), so the shared ID is never ambiguous.
+- In memory each chibi has its own ID, `chibi:<look>:<owner>`, where the look covers the design and the owner's colour. The avatar library builds it when it reads `"chibi"` with an owner, and saving turns it back into `"chibi"`. One ID therefore always means one picture, and a colour change redraws every canvas and thumbnail.
+- Page elements (thumbnails, the card's tile) show a picture exported from a small hidden Pixi renderer, cached per look and never saved.
 - It is not stored as a `Model` record, has no row in IndexedDB, and cannot be deleted.
 - The rounded figure's scarf uses `Character.color`. Elizabeth's sash uses it too.
 - Built-ins get `chibi` from the site catalog. User characters are created with `{ base: "stick" }`. Keep the existing `"stick"` identifier for the rounded design. V2 supports tuning the artwork in code only.

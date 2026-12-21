@@ -1,4 +1,5 @@
 import { collectionSpeakers } from "./cast";
+import { CHIBI, storedModelId } from "./chibi/id";
 import { removeLines } from "./lines";
 import { newId, newPool } from "./store";
 import type {
@@ -62,16 +63,18 @@ export function speakerColor(line: Pick<Line, "speakers">, character: Lookup): s
 }
 /**
  * Set a character's default model; null restores the site's (a built-in's
- * override is dropped) or the chibi (a user character).
+ * override is dropped) or the chibi (a user character). A chibi is saved as
+ * "chibi" (chibi/id.ts).
  */
 export function setDefaultModel(
   data: Pick<ReaderData, "builtinOverrides" | "userCharacters">,
   id: CharacterId,
-  modelId: string | null,
+  chosen: string | null,
 ): void {
+  const modelId = chosen === null ? null : storedModelId(chosen);
   const user = data.userCharacters.find((c) => c.id === id);
   if (user) {
-    user.defaultModelId = modelId ?? "chibi";
+    user.defaultModelId = modelId ?? CHIBI;
     user.updatedAt = new Date().toISOString();
     return;
   }

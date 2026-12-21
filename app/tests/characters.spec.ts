@@ -178,6 +178,18 @@ test("「出现在」: the original when a character has lines there, then colle
   expect(names({ ...builtins[1], lineCount: 0 })).toEqual(["withK", "onlyT"]);
 });
 
+test("choosing a chibi as the default saves 「chibi」", () => {
+  const data = initialData(builtins);
+  const made = createCharacter(data, "小樱", "#d94932")!;
+  setDefaultModel(data, made.id, "local-1");
+  setDefaultModel(data, made.id, `chibi:abc:${made.id}`);
+  expect(data.userCharacters[0].defaultModelId).toBe("chibi");
+  setDefaultModel(data, "gintama:katsura" as CharacterId, "chibi:def:gintama:katsura");
+  expect(data.builtinOverrides).toEqual([
+    { id: "gintama:katsura", defaultModelId: "chibi" },
+  ]);
+});
+
 test("a new character is a stick chibi with an empty off-stage list, outside the cast", () => {
   const data = initialData(builtins);
   expect(createCharacter(data, "  ", "#d94932")).toBeNull();

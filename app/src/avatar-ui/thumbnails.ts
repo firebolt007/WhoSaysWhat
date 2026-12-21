@@ -14,8 +14,10 @@ export function thumbnail(
     image.loading = 'lazy'
     face.append(image)
   } else
-    face.textContent = model
-      ? ({ live2d: '◉', pngtuber: '▧', image: '▣' }[model.kind] ?? '◈')
-      : initial
+    // A chibi's picture is still being drawn: its owner's initial meanwhile.
+    face.textContent =
+      model && model.kind !== 'chibi'
+        ? ({ live2d: '◉', pngtuber: '▧', image: '▣' }[model.kind] ?? '◈')
+        : initial
   return face
 }

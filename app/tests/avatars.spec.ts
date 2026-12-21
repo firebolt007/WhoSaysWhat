@@ -78,9 +78,10 @@ test("reader imports native model states, remembers each model state, and shows 
   await expect(page.locator(".avatar-picker")).toContainText(
     "图片没有表情；可在动作中选择精灵动画",
   );
+  // The uploaded image and the chibi (Q版) have pictures.
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
-  ).toHaveCount(1);
+  ).toHaveCount(2);
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),
   ).toHaveCount(0);
@@ -553,4 +554,31 @@ test("a later line shows its inherited state and can explicitly reset it to defa
   await expect(
     page.locator(".avatar-state-options .avatar-choice").first(),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the chibi is every character's model: drawn on the stage, chosen on a line, saved as 「chibi」", async ({
+  page,
+}) => {
+  await open(page);
+  const first = page
+    .locator(".reading-line")
+    .filter({ has: page.locator(':scope > .avatar[aria-label^="桂"]') })
+    .first();
+  await linePicker(first);
+  const chibi = page
+    .locator(".avatar-model-options")
+    .getByRole("button", { name: "Q版", exact: true });
+  // Its picture is drawn by the site's code.
+  await expect(chibi.locator("img")).toHaveCount(1);
+  await chibi.click();
+  await page.keyboard.press("Escape");
+  const uuid = await first.getAttribute("data-id");
+  expect(
+    (await saved(page)).collections[0].avatars.lines[uuid!]["gintama:katsura"]
+      .modelId,
+  ).toBe("chibi");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const portrait = page.locator(".stage-portrait").first();
+  await expect(page.locator('.stage-portrait[data-model-kind="chibi"]')).not.toHaveCount(0);
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
 });

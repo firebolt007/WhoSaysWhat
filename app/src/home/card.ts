@@ -23,6 +23,7 @@ import { confirmDeleteCharacter, swatches } from "./manage";
 // character can be deleted (manage.ts).
 
 const KINDS: Record<string, string> = {
+  chibi: "Q版",
   image: "图片",
   pngtuber: "PNGTuber",
   live2d: "Live2D",
@@ -123,34 +124,29 @@ function models(app: HomeContext, character: Character): HTMLElement {
   );
   section.append(heading);
   const library = app.avatarLibrary;
-  const owned = library?.list(character.id) ?? [];
-  // If the saved default is gone, the chibi is the default.
-  const current = owned.some((m) => m.id === character.defaultModelId)
-    ? character.defaultModelId
-    : "chibi";
+  // The chibi's tile comes first; it is the default when the saved one is
+  // gone. Without a library, only the chibi's tile shows.
+  const current = library?.defaultFor(character.id)?.id;
   const choose = (modelId: string) => {
     setDefaultModel(app.data, character.id, modelId);
     app.changed();
   };
   const tiles = element("div", "card-models");
-  const tile = (
-    id: string,
-    label: string,
-    kind: string,
-    face: HTMLElement,
-    model?: AvatarModel,
-  ) => {
+  const tile = (model: AvatarModel | undefined) => {
+    const id = model?.id ?? "chibi";
+    const label = model?.name ?? "Q版";
     const wrap = element("div", "card-model");
     const pick = button(
       "",
       () => choose(id),
       "card-model-tile",
-      `${label}（${kind}）`,
+      `${label}（${KINDS[model?.kind ?? "chibi"] ?? model?.kind}）`,
     );
-    pick.setAttribute("aria-pressed", String(id === current));
-    pick.append(face, element("small", "", label));
+    const isDefault = model ? id === current : true;
+    pick.setAttribute("aria-pressed", String(isDefault));
+    pick.append(thumbnail(model, character.name[0]), element("small", "", label));
     wrap.append(pick);
-    if (id === current) wrap.append(element("span", "card-default", "默认"));
+    if (isDefault) wrap.append(element("span", "card-default", "默认"));
     // Models the user added can be deleted; site models and the chibi stay.
     if (model?.source === "local")
       wrap.append(
@@ -163,21 +159,13 @@ function models(app: HomeContext, character: Character): HTMLElement {
       );
     tiles.append(wrap);
   };
-  // The chibi is always available (drawn from step 7).
-  tile(
-    "chibi",
-    "Q版",
-    "Q版",
-    element("span", "avatar-thumbnail initial", character.name[0]),
-  );
-  for (const model of owned)
-    tile(
-      model.id,
-      model.name,
-      KINDS[model.kind] ?? model.kind,
-      thumbnail(model, character.name[0]),
-      model,
-    );
+  const models = library?.list(character.id) ?? [];
+  if (models.length)
+    [
+      ...models.filter((m) => m.source === "chibi"),
+      ...models.filter((m) => m.source !== "chibi"),
+    ].forEach(tile);
+  else tile(undefined);
   if (library)
     tiles.append(
       button(

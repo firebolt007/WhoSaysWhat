@@ -1,6 +1,7 @@
 import type { CharacterId, Collection, ReaderData } from '../types'
 import type { Appearance } from './types'
 import type { AvatarLibrary, AvatarModel } from './library'
+import { storedModelId } from '../chibi/id'
 
 type ModelCatalog = Pick<AvatarLibrary, 'get' | 'defaultFor'>
 
@@ -11,6 +12,8 @@ export interface LineAppearance {
 }
 // Model settings per line and speaker. Collections have no default model of
 // their own: the character's default applies (doc/READER_DATA_V2.md).
+// Saved model IDs spell every chibi "chibi" (chibi/id.ts): reading passes the
+// owner to the library, writing stores `storedModelId`.
 export interface CollectionAvatars {
   lines: Record<string, Record<CharacterId, LineAppearance>>
 }
@@ -38,8 +41,8 @@ export function lineAppearance(
 /**
  * Resolve once per character/order, rather than rescanning the script for
  * every row. The first match wins: this line's model, the last one chosen
- * earlier in the collection, the character's default, then none (the
- * initial; the chibi from step 7).
+ * earlier in the collection, the character's default (the chibi when that is
+ * gone), then none for a character the library does not know (the initial).
  */
 export function resolveAppearances(
   collection: Collection,
@@ -50,7 +53,7 @@ export function resolveAppearances(
   const result = new Map<string, ResolvedAppearance>()
   const prefs = collection.avatars
   const owned = (id: string | undefined) => {
-    const model = library.get(id)
+    const model = library.get(id, characterId)
     return model?.characterId === characterId ? model : undefined
   }
   const characterModel = library.defaultFor(characterId)
@@ -70,8 +73,9 @@ export function resolveAppearances(
     const sameModel = Boolean(
       model && model.id === previousAppearance?.model?.id,
     )
-    const savedState = model ? explicit?.stateByModel[model.id] : undefined
-    const savedMotion = model ? explicit?.motionByModel?.[model.id] : undefined
+    const key = model && storedModelId(model.id)
+    const savedState = key ? explicit?.stateByModel[key] : undefined
+    const savedMotion = key ? explicit?.motionByModel?.[key] : undefined
     // Missing means inherit; null explicitly restores the model's default.
     const stateId =
       savedState === undefined && sameModel
@@ -122,7 +126,7 @@ export function selectLineModel(
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
   if (modelId === null) delete line.modelId
-  else line.modelId = modelId
+  else line.modelId = storedModelId(modelId)
 }
 export function selectLineState(
   collection: Collection,
@@ -132,7 +136,7 @@ export function selectLineState(
   stateId: string | null,
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
-  line.stateByModel[modelId] = stateId
+  line.stateByModel[storedModelId(modelId)] = stateId
 }
 export function selectLineMotion(
   collection: Collection,
@@ -143,7 +147,7 @@ export function selectLineMotion(
 ): void {
   const line = lineAppearance(collection, uuid, characterId)
   line.motionByModel ??= {}
-  line.motionByModel[modelId] = motionId
+  line.motionByModel[storedModelId(modelId)] = motionId
 }
 /** A deleted model: drop line choices; a default on it falls back to the chibi. */
 export function removeModelReferences(data: ReaderData, modelId: string): void {

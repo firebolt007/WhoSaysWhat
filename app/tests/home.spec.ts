@@ -507,3 +507,21 @@ test("deleting a user character deletes the models it owns", async ({ page }) =>
   await expect(page.locator("#toast")).toContainText("已删除小樱");
   expect(await stored()).toBe(0);
 });
+
+test("the card's Q版 tile shows the chibi in the character's colour", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "＋ 新角色" }).click();
+  await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
+  await page.getByRole("button", { name: "放进后台" }).click();
+  const tile = page.getByRole("button", { name: "Q版（Q版）" });
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  const face = tile.locator(".avatar-thumbnail");
+  await expect(face.locator("img")).toHaveCount(1);
+  const before = await face.getAttribute("data-model-id");
+  // A new colour is a new picture.
+  await page.getByRole("button", { name: "颜色 #5d9b4a" }).click();
+  await expect(face).not.toHaveAttribute("data-model-id", before!);
+  await expect(face.locator("img")).toHaveCount(1);
+});
