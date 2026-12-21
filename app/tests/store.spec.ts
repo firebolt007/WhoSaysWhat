@@ -7,6 +7,26 @@ import {
   validateData,
 } from "../src/store";
 
+test("the first visit has an empty cast and selects the original", () => {
+  const data = initialData([
+    {
+      id: "gintama:katsura" as never,
+      origin: "builtin" as const,
+      name: "桂",
+      aliases: [],
+      color: "#123456",
+      defaultModelId: "chibi",
+      lineCount: 1,
+      episodes: [1],
+    },
+  ]);
+  expect(data.settings).toEqual({
+    main: null,
+    others: [],
+    collectionId: "orig",
+    castDismissed: [],
+  });
+});
 test("notes inherit from the original only when a collection has none", () => {
   const data = initialData([
     {

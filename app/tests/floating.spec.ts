@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 test.use({ headless: false });
 test.skip(

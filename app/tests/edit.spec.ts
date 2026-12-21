@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 // Editing in place in text mode (FRONTEND_DESIGN_V2 §3.5).
 const KEY = "whosayswhat.reader.v2";

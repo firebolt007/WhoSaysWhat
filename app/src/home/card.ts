@@ -18,8 +18,7 @@ import { confirmDeleteCharacter, swatches } from "./manage";
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
 // lines (台下台词) and 「出现在」. A model tile clicked once becomes the
-// character's default (the stage's too). Playing a line in the scene comes
-// with the backstage scene (step 8). A built-in can be hidden; a user
+// character's default (the stage's too). A built-in can be hidden; a user
 // character can be deleted (manage.ts).
 
 const KINDS: Record<string, string> = {

@@ -26,7 +26,6 @@ export interface AvatarPickerContext {
   clearPreview(): void
   bulk(scope: 'episode' | 'collection', modelId: string): Promise<void>
   remove(modelId: string): Promise<void>
-  defaultModel?: boolean
   original?: boolean
 }
 const sources = {
@@ -91,16 +90,13 @@ export function openAvatarPicker(
       })
     }
     content.replaceChildren()
-    hint.textContent = context.defaultModel
-      ? `${context.name} 的头像 · 也是逐句模式的默认模型`
-      : `模型：${appearanceLabel(appearance)}`
+    hint.textContent = `模型：${appearanceLabel(appearance)}`
     content.append(hint)
     const modelItems: HTMLElement[] = []
     modelItems.push(
       item(
-        context.defaultModel ? '网站默认' : inheritLabel(appearance),
+        inheritLabel(appearance),
         element('span', 'avatar-thumbnail', '↶'),
-        // For a character's default, 'line' marks the user's own choice.
         appearance.source !== 'line',
         () => change(() => context.select(null)),
       ),
@@ -111,8 +107,7 @@ export function openAvatarPicker(
           entry.name,
           thumbnail(entry, context.name[0]!),
           // An inherited model is shown by 「沿用」, not by its tile.
-          model?.id === entry.id &&
-            (context.defaultModel || appearance.source === 'line'),
+          model?.id === entry.id && appearance.source === 'line',
           () => {
             change(() => context.select(entry.id))
           },
@@ -130,7 +125,7 @@ export function openAvatarPicker(
     )
     modelItems.push(upload)
     const options = (kind: 'state' | 'motion'): HTMLElement[] => {
-      if (context.defaultModel || !model) return []
+      if (!model) return []
       const available = kind === 'state' ? model.states : model.motions
       if (!available.length) return []
       return [{ id: null, label: '默认', emoji: '◌' }, ...available].map(
@@ -163,45 +158,38 @@ export function openAvatarPicker(
     const list = element('div', 'avatar-model-options')
     list.append(...modelItems)
     content.append(list)
-    if (!context.defaultModel) {
-      if (stateItems.length) {
-        content.append(element('small', 'muted', '状态 / 表情'))
-        const states = element('div', 'avatar-state-options')
-        states.append(...stateItems)
-        content.append(states)
-      }
-      if (motionItems.length) {
-        content.append(element('small', 'muted', '动作'))
-        const motions = element('div', 'avatar-motion-options')
-        motions.append(...motionItems)
-        content.append(motions)
-      }
+    if (stateItems.length) {
+      content.append(element('small', 'muted', '状态 / 表情'))
+      const states = element('div', 'avatar-state-options')
+      states.append(...stateItems)
+      content.append(states)
     }
-    if (!context.defaultModel) {
-      const bulk = element('div', 'avatar-bulk')
-      for (const [scope, label] of [
-        ['episode', '应用到本集'],
-        [
-          'collection',
-          context.original ? '应用到整部原作' : '应用到整个台词集',
-        ],
-      ] as const) {
-        const apply = button(
-          label,
-          () => {
-            if (model)
-              void context
-                .bulk(scope, model.id)
-                .catch((error) => notify(String(error)))
-          },
-          'outlined',
-        )
-        apply.disabled = !model
-        bulk.append(apply)
-      }
-      content.append(bulk)
+    if (motionItems.length) {
+      content.append(element('small', 'muted', '动作'))
+      const motions = element('div', 'avatar-motion-options')
+      motions.append(...motionItems)
+      content.append(motions)
     }
-    if (!context.defaultModel && !model?.states.length)
+    const bulk = element('div', 'avatar-bulk')
+    for (const [scope, label] of [
+      ['episode', '应用到本集'],
+      ['collection', context.original ? '应用到整部原作' : '应用到整个台词集'],
+    ] as const) {
+      const apply = button(
+        label,
+        () => {
+          if (model)
+            void context
+              .bulk(scope, model.id)
+              .catch((error) => notify(String(error)))
+        },
+        'outlined',
+      )
+      apply.disabled = !model
+      bulk.append(apply)
+    }
+    content.append(bulk)
+    if (!model?.states.length)
       content.append(
         element(
           'small',
@@ -213,7 +201,7 @@ export function openAvatarPicker(
               : '先选择或上传模型',
         ),
       )
-    if (!context.defaultModel && model?.motions.length)
+    if (model?.motions.length)
       content.append(
         element('small', 'muted', '悬停预览，点击保存；默认恢复模型设置。'),
       )

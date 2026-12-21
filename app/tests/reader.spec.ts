@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 async function open(page: Page) {
   const catalogResponse = page.waitForResponse("**/data/characters.json");
@@ -456,6 +460,8 @@ test("touch: a long press reveals metadata; ⋮⋮ drags a line", async ({
     isMobile: true,
   });
   const page = await context.newPage();
+  // Its own context: the beforeEach cast is set on another page's storage.
+  await castKatsuraTakasugi(page);
   await open(page);
   const cdp = await context.newCDPSession(page);
   const touch = async (

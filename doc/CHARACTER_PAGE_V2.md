@@ -39,8 +39,11 @@ scene, lighting, control trial and [chibi poses](ART_DIRECTION_V2.md#chibi-poses
 
 | Visit | Main character | Other cast members | Collection |
 | --- | --- | --- | --- |
-| First visit | 桂 | 高杉 | 「原作台词」 (Original) |
+| First visit | None | None | 「原作台词」 (Original) |
 | Return from the reader or reopen the site | Restore the last main character | Restore the last cast | Restore the last selection |
+
+The first visit starts with an empty cast: 「还没有人上场」, and 「开始！」 is
+disabled until someone is added.
 
 Selections persist in this browser. The reader's people panel and the home page
 share the same cast. Returning home preserves the distinction between manual
@@ -117,26 +120,28 @@ and 「阿星的江户日记」 qualify. A collection featuring only 冲田 does
 
 ### Who appears
 
-1. Always show every member of 「今天上场」, including characters added by
-   the current collection. Cast membership takes priority over guest capacity
-   and the Gintama visibility setting. A character in the floating window
-   retains their cast status and appears there instead of on the veranda.
-2. Fill the remaining places at random from other available characters when
-   entering the page. Keep those guests stable during the visit. The scene
-   capacity will be set after checking how the figures fit the finished scene.
+1. The veranda shows every character that has at least one model checked
+   for the backstage (§4 Models) and is **not** in 「今天上场」. Cast members
+   have gone on stage, so they never appear on the veranda, including
+   characters added by the current collection. Adding a character to the
+   cast sends it off the veranda; removing it brings it back. A character
+   with nothing checked never appears. Hidden built-ins never appear.
+   A character in the floating window appears there instead of on the veranda.
+2. There is no random guest draw. A capacity remains only as a safety cap:
+   above it, pick at random once per visit. The capacity will be set after
+   checking how the figures fit the finished scene.
 3. 「显示银魂人物」 (Show Gintama characters) defaults to on. Turning it off
-   removes Gintama guests and excludes them from future guest draws. A Gintama
-   character in the cast stays visible. If they leave the cast while the
-   switch is off, they leave the scene too.
+   hides the Gintama characters from the veranda.
 
 The switch affects only the backstage scene. It leaves the right-hand roster,
 cast, main character, collection picker and reader unchanged. For example,
-with 桂 in the cast and 高杉 visiting as a guest, switching off 「显示银魂人物」
-keeps 桂 on screen. 高杉 remains available from the roster.
+switching off 「显示银魂人物」 hides 冲田 from the veranda; 冲田 remains
+available from the roster and can still join the cast.
 
-Keep the prototype's character-coloured glow under cast members and the star
-beside the main character’s name when the nameplate is visible. Other
-characters continue their normal activities.
+Groups form only on the veranda (§3 Character groups). To make a group with a
+cast member, take it off the cast first.
+
+Characters on the veranda continue their normal activities.
 
 Start with the roster closed and the nameplates hidden. Hovering over the
 right-edge triangle previews the roster. Keep it open as the pointer moves
@@ -146,11 +151,11 @@ character’s nameplate and its separate cast control.
 
 | Target | Action |
 | --- | --- |
-| Click the character body | Trigger a random interaction such as a model change, an off-stage line, or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
+| Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an off-stage line (「……」 when the list is empty), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
 | Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
 | Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
-| Separate button beside the nameplate | Add the character to the cast or remove them. |
+| Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
@@ -159,9 +164,25 @@ the on-screen instructions so it can be discovered through play.
 ### Random model changes
 
 Characters walk, idle, sleep, speak and hop as in the prototype. They can also
-occasionally change appearance **during the visit**. Each character can use
-their own chibi and all their available models. If only the chibi is available,
-keep it. Avoid frequent model loads.
+occasionally change appearance **during the visit**. Each character switches
+at random among the models checked for the backstage (§4 Models). With one
+checked model, it keeps that model.
+
+**Model pool.** The chibi and image models are light and switch freely.
+Live2D and PNGTuber models are heavy and share a pool:
+
+- All characters together may check at most 8 heavy models. Checking another
+  is refused with 「太多人啦」 until the user unchecks a heavy model.
+- At most 3 heavy models are loaded at once. Over time the pool rotates
+  through every checked heavy model: one active model is released and the
+  next waiting one loads, so the active set slides (a, b, c → b, c, d).
+- The character whose card is open has priority for a slot while the card is
+  open; the others take turns.
+- Load one model at a time. A character keeps its current look until the new
+  model is ready.
+- A character whose checked models are all heavy and none is loaded shows its
+  chibi meanwhile, even if the chibi is unchecked.
+- These numbers are provisional.
 
 Pause random changes for the character whose card is open. Resume them when
 the card closes. Both spontaneous and body-click changes are temporary. They
@@ -251,9 +272,8 @@ wandering when the encounter ends.
 
 **A member's own model takes priority.** During an encounter the right-hand
 roster stays available. Clicking a member there opens their character card as
-usual, and the encounter continues while the card is open. Choosing a model
-tile in that card (§4) shows the member in that model at once and saves it as
-their default, as always. Choosing a model ends the encounter:
+usual, and the encounter continues while the card is open. Changing that
+member's checked backstage models in the card (§4) ends the encounter:
 
 - clear any combined display and release the members;
 - hide the temporary group entry;
@@ -281,17 +301,33 @@ The saved group, its models and its lines remain intact.
 
 ## 4. Character card
 
-Keep the prototype's right-hand panel. Bring the selected character into view
-beside it and let nearby characters move clear. Keep the name, origin, local
+Keep the prototype's right-hand panel. When the character is on the veranda,
+opening its card brings it into view beside the panel and pins it there until
+the card closes; nearby characters move clear. A cast member is not on the
+veranda, so opening its card changes nothing in the scene.
+
+The card has a 「上场」 / 「下场」 button for its character. 「上场」 adds the
+character to the cast: it leaves the veranda, and the card stays open.
+「下场」 removes it from the cast: it returns to the veranda, into view and
+pinned while the card is open.
+
+Keep the name, origin, local
 storage notice and colour palette at the top of an individual character's card.
 A built-in's name is read-only; a user character's name is edited in place.
 There is no 「恢复默认」 (reset) or 「复制角色」 (duplicate).
 
 ### Models
 
-Click a model tile once to show it on the character immediately **and** save it
-as that character's stage default. Highlight the default tile with a border.
-There is no separate model star. The cast star still controls the main character.
+Click a model tile to save it as that character's stage default, which the
+reader uses. Highlight the default tile with a border. There is no separate
+model star. The cast star still controls the main character.
+
+A small check mark at the bottom right of each tile turns that model on or off
+for the backstage, independently of the default. A character may have several
+models checked and switches between them backstage (§3 Random model changes).
+By default only the chibi is checked. With nothing checked, the character does
+not appear on the veranda. Checking a heavy model may be refused with
+「太多人啦」 (§3 Model pool).
 
 Keep the chibi available permanently. The add control supports images or frame
 sequences, PNGTuber and Live2D. If the saved default is deleted, fall back to
@@ -308,8 +344,8 @@ until the next explicit choice.
   line here leaves its source collection unchanged, and the reverse.
   Keep the prototype's full scrollable list. Edit Japanese and
   Chinese inline, press Enter to insert the next line, use ＋ to add a line,
-  and use × to remove one. Play makes the character say that line in the scene.
-  With an empty list the character says 「……」.
+  and use × to remove one. Backstage, a body click may make the character say
+  one of these lines; with an empty list the character says 「……」.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
   Clicking a label does nothing. Only the top picker selects a collection.
 

@@ -145,7 +145,8 @@ test("the card sets colour and a user character's name; hiding takes a built-in 
   expect(renameCharacter(data, k, "改名")).toBe(false);
   expect(data.userCharacters[0]).toMatchObject({ name: "星星", color: "#ff00ff" });
 
-  expect(data.settings).toMatchObject({ main: k, others: [t] });
+  data.settings.main = k;
+  data.settings.others = [t];
   hideBuiltin(data, k);
   expect(data.settings).toMatchObject({ main: t, others: [] });
   expect(visibleCharacters(builtins, data).map((c) => c.id)).toEqual([t, "ch_a"]);

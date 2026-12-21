@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 const rows = [
   { uuid: "ann-1", kind: "annotation", text: "（鍵の音）", speakers: [] },

@@ -58,7 +58,6 @@ import {
   allCharacters,
   deleteCharacter,
   type LineChoice,
-  setDefaultModel,
   speakerColor,
   speakerNames,
   speaks,
@@ -557,7 +556,6 @@ class ReaderApp {
       characterId?: CharacterId;
       side?: "left" | "right";
       rings?: boolean;
-      defaults?: boolean;
     } = {},
   ) {
     const library = this.avatarLibrary;
@@ -595,24 +593,7 @@ class ReaderApp {
       speaks(this.line(id), characterId),
     );
     const uuid = relevant[0] ?? ids[0] ?? "";
-    // options.defaults: the character's default model (until the character
-    // card, step 6). Its source is "line" when the user chose it.
-    const read = () =>
-      options.defaults
-        ? {
-            ...this.resolveAvatar(uuid, characterId),
-            model: library.defaultFor(characterId),
-            source:
-              this.data.builtinOverrides.some(
-                (o) => o.id === characterId && o.defaultModelId !== undefined,
-              ) ||
-              this.data.userCharacters.some(
-                (c) => c.id === characterId && c.defaultModelId !== "chibi",
-              )
-                ? ("line" as const)
-                : ("character" as const),
-          }
-        : this.resolveAvatar(uuid, characterId);
+    const read = () => this.resolveAvatar(uuid, characterId);
     const commit = (operation: () => void) => {
       operation();
       this.persist();
@@ -625,7 +606,6 @@ class ReaderApp {
         name: this.character(characterId)?.name ?? characterId,
         characterId,
         side: options.side,
-        defaultModel: options.defaults,
         original: collection.type === "orig",
         read,
         select: (modelId, choice = {}) => {
@@ -641,33 +621,29 @@ class ReaderApp {
           )
             return;
           commit(() => {
-            if (options.defaults) {
-              const character = this.character(characterId);
-              if (character) setDefaultModel(this.data, character.id, modelId);
-            } else
-              for (const id of relevant) {
-                if (
-                  !Object.keys(choice).length ||
-                  this.resolveAvatar(id, characterId).model?.id !== modelId
-                )
-                  selectLineModel(collection, id, characterId, modelId);
-                if (model && choice.stateId !== undefined)
-                  selectLineState(
-                    collection,
-                    id,
-                    characterId,
-                    model.id,
-                    choice.stateId,
-                  );
-                if (model && choice.motionId !== undefined)
-                  selectLineMotion(
-                    collection,
-                    id,
-                    characterId,
-                    model.id,
-                    choice.motionId,
-                  );
-              }
+            for (const id of relevant) {
+              if (
+                !Object.keys(choice).length ||
+                this.resolveAvatar(id, characterId).model?.id !== modelId
+              )
+                selectLineModel(collection, id, characterId, modelId);
+              if (model && choice.stateId !== undefined)
+                selectLineState(
+                  collection,
+                  id,
+                  characterId,
+                  model.id,
+                  choice.stateId,
+                );
+              if (model && choice.motionId !== undefined)
+                selectLineMotion(
+                  collection,
+                  id,
+                  characterId,
+                  model.id,
+                  choice.motionId,
+                );
+            }
           });
         },
         preview: (modelId, choice) => {

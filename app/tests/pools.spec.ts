@@ -1,4 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 const read = (page: import("@playwright/test").Page) =>
   page.evaluate(() =>

@@ -61,7 +61,7 @@ export function renderRoster(app: HomeContext): HTMLElement {
         settings.main === id ? "★ 主视角" : on ? "上场" : "",
       ),
     );
-    // Until the backstage scene (step 8), the cast toggle lives here too.
+    // Each row has its own cast toggle (ART_DIRECTION_V2 "Roster").
     const cast = button(
       on ? "下场" : "上场",
       () => {

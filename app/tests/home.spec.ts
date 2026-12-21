@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 test("home shows the cast; 开始！ opens the reader in text mode; back and brand return home", async ({
   page,
@@ -58,11 +62,20 @@ test("开始！ is disabled with an empty cast", async ({ page }) => {
   await expect(page.getByRole("button", { name: "开始！", exact: true })).toBeDisabled();
 });
 
-test("the first visit casts 桂 as main and 高杉; the strip and the list edit the cast", async ({
+test("the first visit starts with an empty cast; the strip and the list edit the cast", async ({
   page,
 }) => {
+  // A first visit: no saved data.
+  await page.evaluate(() => localStorage.clear());
   await page.goto("/");
   const chips = page.locator(".cast-chip");
+  await expect(page.getByText("还没有人上场")).toBeVisible();
+  await expect(page.getByRole("button", { name: "开始！", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词 ▾");
+  // The first character added becomes main.
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "请桂上场" }).click();
+  await page.getByRole("button", { name: "请高杉上场" }).click();
   await expect(chips).toHaveText([/桂/, /高杉/]);
   await expect(chips.first()).toContainText("主视角");
 
@@ -70,8 +83,6 @@ test("the first visit casts 桂 as main and 高杉; the strip and the list edit 
   await expect(chips).toHaveText([/高杉/, /桂/]);
   await expect(chips.first()).toContainText("主视角");
 
-  // The roster starts closed behind its handle.
-  await page.getByRole("button", { name: "选择角色" }).click();
   await page.getByRole("button", { name: "请冲田上场" }).click();
   await expect(chips).toHaveText([/高杉/, /桂/, /冲田/]);
   await expect(page.getByRole("button", { name: "让冲田下场" })).toHaveCount(2);
