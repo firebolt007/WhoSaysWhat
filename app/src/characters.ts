@@ -1,4 +1,12 @@
-import type { Character, CharacterId, GroupId, Line, ReaderData } from "./types";
+import { collectionSpeakers } from "./cast";
+import type {
+  Character,
+  CharacterId,
+  Collection,
+  GroupId,
+  Line,
+  ReaderData,
+} from "./types";
 
 type Saved = Pick<
   ReaderData,
@@ -118,6 +126,22 @@ export function showBuiltin(
   id: CharacterId,
 ): void {
   data.hiddenBuiltins = data.hiddenBuiltins.filter((other) => other !== id);
+}
+/**
+ * 「出现在」 on the card: the original when the character has lines there,
+ * then the user's collections it speaks in. Off-stage lists never count.
+ */
+export function appearsIn(
+  character: Pick<Character, "id" | "lineCount">,
+  collections: Collection[],
+  speakersOf: (lineId: string) => readonly CharacterId[],
+): Collection[] {
+  return collections.filter((c) =>
+    c.type === "orig"
+      ? character.lineCount > 0
+      : c.type === "user" &&
+        collectionSpeakers(c, speakersOf).includes(character.id),
+  );
 }
 /** The characters offered in pickers and lists: hidden built-ins left out. */
 export function visibleCharacters(

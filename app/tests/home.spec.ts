@@ -299,3 +299,71 @@ test("a model added on the card becomes the default; deleting it falls back", as
   );
   await expect(page.locator(".card-model-delete")).toHaveCount(0);
 });
+
+test("the card's 台下台词 edit inline; 出现在 lists where the character speaks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // A copy in 桂's off-stage list, and a collection 桂 speaks in.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.userLines.push(
+      { id: "U_p", kind: "dialogue", speakerIds: ["gintama:katsura"], ja: "攘夷だ", zh: "", source: "anime", copiedFrom: "x" },
+      { id: "U_c", kind: "dialogue", speakerIds: ["gintama:katsura"], ja: "ヅラじゃない", zh: "", source: "custom" },
+    );
+    data.collections.find(
+      (c: { type: string; owner?: string }) => c.type === "pool" && c.owner === "gintama:katsura",
+    ).lines = ["U_p"];
+    data.collections.push({
+      id: "c_k",
+      type: "user",
+      name: "桂语录",
+      lines: ["U_c"],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const pool = () =>
+    page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!);
+      const pool = data.collections.find(
+        (c: { type: string; owner?: string }) => c.type === "pool" && c.owner === "gintama:katsura",
+      );
+      return pool.lines.map((id: string) =>
+        data.userLines.find((l: { id: string }) => l.id === id),
+      );
+    });
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  // 出现在: read-only labels.
+  await expect(card.locator(".card-appears-label")).toHaveText(["原作台词", "桂语录"]);
+
+  const lines = card.locator(".card-line");
+  await expect(lines).toHaveCount(1);
+  await lines.first().getByRole("textbox", { name: "中文翻译" }).fill("是攘夷");
+  expect((await pool())[0]).toMatchObject({ ja: "攘夷だ", zh: "是攘夷" });
+  // Enter inserts the next line, said by 桂, 「原创」.
+  await lines.first().getByRole("textbox", { name: "中文翻译" }).press("Enter");
+  await expect(lines).toHaveCount(2);
+  const second = lines.nth(1).getByRole("textbox", { name: "日文台词" });
+  await expect(second).toBeFocused();
+  await second.fill("逃げの小太郎");
+  expect((await pool())[1]).toMatchObject({
+    ja: "逃げの小太郎",
+    speakerIds: ["gintama:katsura"],
+    source: "custom",
+  });
+  // ＋ adds a line at the end; left empty, it goes when focus leaves.
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await expect(lines).toHaveCount(3);
+  await card.locator(".card-origin").click();
+  await expect(lines).toHaveCount(2);
+  // ✕ deletes a line.
+  await lines.first().getByRole("button", { name: "删除这句" }).click();
+  await expect(lines).toHaveCount(1);
+  expect((await pool()).map((l: { ja: string }) => l.ja)).toEqual(["逃げの小太郎"]);
+});

@@ -18,6 +18,10 @@ export interface HomeContext {
   avatarLibrary?: AvatarLibrary;
   /** Delete a model file and every reference to it. */
   deleteModel(modelId: string): Promise<void>;
+  /** An original or self-written line's speakers. */
+  speakersOf(lineId: string): readonly CharacterId[];
+  /** Save without a redraw (typing in the card). */
+  persist(): void;
   /** Save and redraw after a change to the saved data. */
   changed(): void;
   /** Redraw only: the roster or card opened or closed. */

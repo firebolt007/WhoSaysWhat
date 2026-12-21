@@ -558,6 +558,81 @@ input.card-name {
   font-size: 1.5rem;
   color: var(--muted);
 }
+/* 台下台词: the character's own lines, edited inline. */
+.card-line-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+.card-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 0.35rem 0.5rem;
+}
+.card-line:focus-within {
+  border-color: var(--character);
+}
+.card-line-texts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card-line input {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0;
+  outline: none;
+}
+.card-line-ja {
+  font-size: 0.95rem;
+}
+.card-line-zh {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.card-line-remove {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 0.3rem;
+  cursor: pointer;
+}
+.card-line-add {
+  display: block;
+  margin: 0.5rem auto 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px dashed var(--muted);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+}
+.card-lines-empty {
+  margin: 0.2rem 0;
+  font-size: 0.8rem;
+}
+/* 「出现在」: read-only labels. */
+.card-appears-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+}
+.card-appears-label {
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 0 0.6rem;
+}
 .card-hide {
   align-self: flex-start;
   margin-top: auto;

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   allCharacters,
+  appearsIn,
   hideBuiltin,
   isGroupId,
   renameCharacter,
@@ -149,4 +150,27 @@ test("the card sets colour and a user character's name; hiding takes a built-in 
   // Shown again: back on the page, but not in the cast.
   expect(visibleCharacters(builtins, data)).toHaveLength(3);
   expect(data.settings).toMatchObject({ main: t, others: [] });
+});
+
+test("「出现在」: the original when a character has lines there, then collections it speaks in", () => {
+  const data = initialData(builtins);
+  const collection = (id: string, type: "user" | "pool", lines: string[]) => ({
+    id,
+    type,
+    name: id,
+    lines,
+    notes: {},
+    display: { ja: true, zh: true, note: false },
+  });
+  data.collections.push(
+    collection("withK", "user", ["l_k", "l_t"]),
+    collection("onlyT", "user", ["l_t"]),
+  );
+  const speakersOf = (id: string) =>
+    (id === "l_k" ? ["gintama:katsura"] : ["gintama:takasugi"]) as never[];
+  const names = (c: Character) =>
+    appearsIn(c, data.collections, speakersOf).map((x) => x.name);
+  expect(names(builtins[0])).toEqual(["原作台词", "withK"]);
+  // No lines in the original, and the pools are left out.
+  expect(names({ ...builtins[1], lineCount: 0 })).toEqual(["withK", "onlyT"]);
 });

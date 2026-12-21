@@ -2,20 +2,23 @@ import { openAvatarImport } from "../avatar-ui/import";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import type { AvatarModel } from "../avatar/library";
 import {
+  appearsIn,
   hideBuiltin,
   renameCharacter,
   setColor,
   setDefaultModel,
 } from "../characters";
+import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
 import { button, element } from "../dom";
 import { closeOverlay, openModal } from "../overlay";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
 
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
-// name, origin, local storage notice, colour palette and models. A model tile
-// clicked once becomes the character's default (the stage's too). The
-// off-stage lines and 「出现在」 follow in step 6c.
+// name, origin, local storage notice, colour palette, models, the off-stage
+// lines (台下台词) and 「出现在」. A model tile clicked once becomes the
+// character's default (the stage's too). Playing a line in the scene comes
+// with the backstage scene (step 8).
 
 const PALETTE = [
   "#2f556b",
@@ -81,7 +84,13 @@ export function renderCard(app: HomeContext): HTMLElement | null {
         : "你创造的角色 · 保存在这个浏览器",
     ),
   );
-  card.append(head, colours(app, character), models(app, character));
+  card.append(
+    head,
+    colours(app, character),
+    models(app, character),
+    offStage(app, character),
+    appearances(app, character),
+  );
   if (builtin)
     card.append(
       button(
@@ -218,4 +227,115 @@ function confirmDelete(app: HomeContext, model: AvatarModel) {
     ),
   );
   openModal("删除模型", panel);
+}
+
+/**
+ * 台下台词: the character's own lines, edited inline. Enter inserts the next
+ * line, ＋ adds one at the end, ✕ deletes one; a line left empty is removed
+ * when focus leaves it. Lines written here are 「原创」, said by the character.
+ */
+function offStage(app: HomeContext, character: Character): HTMLElement {
+  const section = element("section", "card-section card-lines");
+  const heading = element("div", "card-heading");
+  heading.append(
+    element("h3", "", "台下台词"),
+    element("small", "muted", "回车接着写下一句"),
+  );
+  section.append(heading);
+  const pool = app.data.collections.find(
+    (c) => c.type === "pool" && c.owner === character.id,
+  );
+  if (!pool) return section;
+  const focusLine = (id: string) =>
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLInputElement>(`.card-line[data-id="${id}"] input`)
+        ?.focus(),
+    );
+  const add = (after?: string) => {
+    const line = insertCustom(app.data, pool, after);
+    app.changed();
+    focusLine(line.id);
+  };
+  const list = element("div", "card-line-list");
+  for (const id of pool.lines ?? []) {
+    const line = app.data.userLines.find((l) => l.id === id);
+    if (!line) continue;
+    const row = element("div", "card-line");
+    row.dataset.id = id;
+    const field = (name: "ja" | "zh", label: string, placeholder: string) => {
+      const input = element("input", `card-line-${name}`);
+      input.value = line[name];
+      input.placeholder = placeholder;
+      input.lang = name === "ja" ? "ja" : "zh-CN";
+      input.setAttribute("aria-label", label);
+      input.addEventListener("input", () => {
+        setField(app.data, pool, id, name, input.value);
+        app.persist();
+      });
+      input.addEventListener("keydown", (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          if (!isEmptyCustom(app.data, pool, id)) add(id);
+        }
+      });
+      return input;
+    };
+    const texts = element("div", "card-line-texts");
+    texts.append(
+      field("ja", "日文台词", "台词…"),
+      field("zh", "中文翻译", "中文…"),
+    );
+    row.append(
+      texts,
+      button(
+        "✕",
+        () => {
+          removeLines(app.data, pool, [id]);
+          app.changed();
+        },
+        "card-line-remove",
+        "删除这句",
+      ),
+    );
+    row.addEventListener("focusout", (event) => {
+      if (row.contains(event.relatedTarget as Node)) return;
+      if (isEmptyCustom(app.data, pool, id)) {
+        removeLines(app.data, pool, [id]);
+        app.changed();
+      }
+    });
+    list.append(row);
+  }
+  if (!list.childElementCount)
+    list.append(element("p", "muted card-lines-empty", "还没有台下台词"));
+  section.append(
+    list,
+    button(
+      "＋",
+      () => add(pool.lines?.at(-1)),
+      "card-line-add",
+      "加一句台下台词",
+    ),
+  );
+  return section;
+}
+
+/** 「出现在」: read-only labels; only the top picker selects a collection. */
+function appearances(app: HomeContext, character: Character): HTMLElement {
+  const section = element("section", "card-section card-appears");
+  section.append(element("h3", "", "出现在"));
+  const collections = appearsIn(
+    character,
+    app.data.collections,
+    app.speakersOf,
+  );
+  const labels = element("div", "card-appears-list");
+  for (const collection of collections)
+    labels.append(element("span", "card-appears-label", collection.name));
+  if (!collections.length)
+    labels.append(element("span", "muted", "还没有出现在任何台词集里"));
+  section.append(labels);
+  return section;
 }
