@@ -104,7 +104,9 @@ export class AvatarScene {
     const instance = this.instances.get(id)
     if (!instance) throw new Error('Avatar is not displayed')
     const bounds = instance.root.getLocalBounds()
-    instance.root.visible = true
+    // A thumbnail is taken at full brightness, even of a listener.
+    const tint = instance.root.tint
+    instance.root.tint = 0xffffff
     let data: string
     try {
       data = await this.app.renderer.extract.base64({
@@ -112,8 +114,7 @@ export class AvatarScene {
         resolution: Math.min(1, 128 / Math.max(bounds.width, bounds.height, 1)),
       })
     } finally {
-      const slot = this.slots.get(id)
-      instance.root.visible = !slot || slot.speaking
+      instance.root.tint = tint
     }
     return (await fetch(data)).blob()
   }
@@ -138,6 +139,23 @@ export class AvatarScene {
       this.app.stop()
       this.app.ticker.lastTime = performance.now()
       this.frame = this.viewWindow.requestAnimationFrame(this.tick)
+    }
+  }
+  // Listener dimming (FRONTEND_DESIGN_V2 §3.6): both portraits stay on stage;
+  // one that does not speak is darkened, easing over a few frames.
+  private brightness = new Map<string, number>()
+  private ease = (): void => {
+    for (const [id, instance] of this.instances) {
+      const slot = this.slots.get(id)
+      const target = slot && !slot.speaking ? 0.45 : 1
+      const now = this.brightness.get(id) ?? target
+      const next =
+        this.reducedMotion.matches || Math.abs(target - now) < 0.01
+          ? target
+          : now + (target - now) * 0.18
+      this.brightness.set(id, next)
+      const channel = Math.round(next * 255)
+      instance.root.tint = (channel << 16) | (channel << 8) | channel
     }
   }
   private reducedMotion: MediaQueryList
@@ -169,6 +187,7 @@ export class AvatarScene {
       ),
     })
     scene.app.stage.sortableChildren = true
+    scene.app.ticker.add(scene.ease)
     if (scene.viewWindow !== window) scene.app.stage.eventMode = 'none'
     host.append(scene.app.canvas)
     scene.observer.observe(host)
@@ -210,7 +229,7 @@ export class AvatarScene {
           slotWidth / Math.max(1, width),
           slotHeight / Math.max(1, height),
         ) * (slot ? 0.96 : 0.9)
-      instance.root.visible = !slot || slot.speaking
+      instance.root.visible = true
       instance.root.scale.set(1)
       model.scale.set(factor)
       model.position.set((-width * factor) / 2, -height * factor)

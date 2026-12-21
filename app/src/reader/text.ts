@@ -314,6 +314,7 @@ function annotationLine(app: ReaderContext, line: Line): HTMLElement {
 }
 export function annotationBox(lines: Line[], className = "") {
   const box = element("aside", `annotation-box ${className}`);
+  box.dataset.members = JSON.stringify(lines.map((line) => line.id));
   box.setAttribute("aria-label", "字幕注记（只读）");
   for (const line of lines) {
     const text = element("p", "");

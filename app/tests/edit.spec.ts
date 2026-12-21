@@ -310,3 +310,106 @@ test("the header renames, sorts and shares; ⋯ exports and deletes; ⋮⋮ drag
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("未命名台词集 ▾");
 });
+
+async function stepsCollection(page: Page) {
+  await page.goto("/#/read");
+  await expect(page.locator(".reading-line").first()).toBeVisible();
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const line = (id: string, speaker: string | null, ja: string) => ({
+      id,
+      kind: speaker ? "dialogue" : "annotation",
+      speakerIds: speaker ? [speaker] : [],
+      ja,
+      zh: "",
+      source: "custom",
+    });
+    data.userLines.push(
+      line("U_1", "gintama:katsura", "一つ目"),
+      line("U_n1", null, "（足音）"),
+      line("U_2", "gintama:takasugi", "二つ目"),
+      line("U_3", "gintama:okita", "冲田の台詞"),
+      line("U_n2", null, "（雨）"),
+      line("U_4", "gintama:katsura", "三つ目"),
+      line("U_end", null, "（幕）"),
+    );
+    data.collections.push({
+      id: "steps",
+      name: "注记步骤",
+      type: "user",
+      lines: ["U_1", "U_n1", "U_2", "U_3", "U_n2", "U_4", "U_end"],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    data.settings.collectionId = "steps";
+    data.settings.castDismissed = ["gintama:okita"];
+    localStorage.setItem(key, JSON.stringify(data));
+  }, KEY);
+  await page.reload();
+}
+
+test("stage: an annotation between cast lines is its own step; foldable ones take none", async ({
+  page,
+}) => {
+  await stepsCollection(page);
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  // Steps: 一つ目, (足音), 二つ目, 冲田, 三つ目. (雨) follows 冲田, outside the
+  // cast, so it folds; (幕) comes after the last line, for the end screen.
+  await expect(page.locator(".line-tick")).toHaveCount(5);
+  await expect(page.locator(".annotation-tick")).toHaveCount(1);
+  await expect(page.locator(".stage-counter")).toHaveText("第 1 / 5 条");
+  await page.getByRole("button", { name: "下一句", exact: true }).click();
+  // The annotation step: centred, no speaker, the box cleared.
+  await expect(page.locator(".current-annotation")).toHaveText("（足音）");
+  await expect(page.locator(".stage-slot.speaking")).toHaveCount(0);
+  await expect(page.locator(".dialogue-box .name-plate")).toHaveCount(0);
+  await expect(page.locator(".dialogue-box .ja")).toHaveCount(0);
+  await expect(page.locator(".stage-advance")).toHaveText("点击继续");
+  // A click on the annotation advances; it moves into the history, centred.
+  await page.locator(".current-annotation").click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("二つ目");
+  await expect(page.locator(".history-annotation")).toHaveText("（足音）");
+  // 上一句 steps back onto the annotation.
+  await page.locator(".stage-top").getByRole("button", { name: "上一句" }).click();
+  await expect(page.locator(".current-annotation")).toHaveText("（足音）");
+  // 跳过 only on dialogue no cast member speaks: 冲田 is out of the cast.
+  await expect(page.getByRole("button", { name: "跳过", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "第 4 条：冲田", exact: true }).click();
+  await page.getByRole("button", { name: "跳过", exact: true }).click();
+  await expect(page.locator(".dialogue-box .ja")).toHaveText("三つ目");
+  // The trailing annotation is on the end screen.
+  await page.getByRole("button", { name: "第 5 条：桂", exact: true }).click();
+  await page.getByRole("button", { name: "结束台词集", exact: true }).click();
+  await expect(page.locator(".trailing-annotations")).toContainText("（幕）");
+});
+
+test("stage starts at the selected line, else the edited one; leaving returns to the step, kept visible", async ({
+  page,
+}) => {
+  await stepsCollection(page);
+  const counter = page.locator(".stage-counter");
+  const toText = () => page.getByRole("button", { name: "记录", exact: true }).click();
+  const toStage = () => page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  // A selected line (二つ目 is step 3); entering clears the selection.
+  await page
+    .locator('.reading-line[data-id="U_2"]')
+    .getByRole("button", { name: "选择台词", exact: true })
+    .click();
+  await toStage();
+  await expect(counter).toHaveText("第 3 / 5 条");
+  // From an annotation step, text mode returns to that annotation.
+  await page.getByRole("button", { name: "第 2 条：注记", exact: true }).click();
+  await toText();
+  await expect(page.locator(".selection-actions")).toHaveCount(0);
+  await expect(page.locator('.annotation-line[data-id="U_n1"]')).toBeInViewport();
+  // The line being edited (三つ目, step 5); entering ends editing.
+  await page.locator('.reading-line[data-id="U_4"] .bubble').click();
+  await toStage();
+  await expect(counter).toHaveText("第 5 / 5 条");
+  // 冲田 is not in the cast, yet the line stays visible on return.
+  await page.getByRole("button", { name: "第 4 条：冲田", exact: true }).click();
+  await toText();
+  await expect(page.locator(".editing")).toHaveCount(0);
+  await expect(page.locator('.reading-line[data-id="U_3"]')).toBeInViewport();
+  await expect(page.locator(".search-hit")).toHaveCount(0);
+});

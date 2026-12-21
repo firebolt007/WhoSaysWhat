@@ -6,6 +6,16 @@ import type { ReaderContext } from "./context";
 // editable in place for the user's own collections, and the row
 // 「N 句 · description」 with 按原作排序, 分享 and ⋯.
 
+/** 「文字 | 逐句」: in the text header and in stage mode's compact row. */
+export function modeSwitch(app: ReaderContext): HTMLElement {
+  const switcher = element("div", "mode-switch");
+  const text = button("☰", () => app.setMode("text"), "tool", "文字模式");
+  const stage = button("▣", () => app.setMode("stage"), "tool", "逐句模式");
+  text.setAttribute("aria-pressed", String(app.mode === "text"));
+  stage.setAttribute("aria-pressed", String(app.mode === "stage"));
+  switcher.append(text, stage);
+  return switcher;
+}
 /** The title: a text field for the user's own collections. */
 export function collectionTitle(app: ReaderContext): HTMLElement {
   const collection = app.collection();

@@ -138,10 +138,6 @@ export interface ReadingUnit {
   line: Line;
   members: Line[];
 }
-export interface DialogueStep {
-  line: Line;
-  annotations: Line[];
-}
 // A self-written line, owned by one collection (doc/READER_DATA_V2.md).
 export interface CustomLine {
   id: string; // "U_<uuid>"

@@ -259,29 +259,24 @@ test("line bar, stage progress, model picker and return to current record", asyn
   page,
 }) => {
   await open(page);
-  const records = await page.locator(".reading-line").evaluateAll((rows) =>
-    rows.map((row) => ({
-      id: (row as HTMLElement).dataset.id,
-      index: (row as HTMLElement).dataset.index,
-    })),
-  );
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(page.locator(".line-bar")).toHaveCount(1);
-  const cell = page.getByRole("button", { name: /条对话：桂$/ }).nth(1);
+  const cells = page.locator(".line-tick");
+  const cell = page.getByRole("button", { name: /条：桂$/ }).nth(1);
   const index = Number(await cell.getAttribute("data-index"));
-  const id = records.find((row) => Number(row.index) === index)!.id;
+  const id = (await cell.getAttribute("data-id"))!;
   await cell.click();
-  await expect(page.locator(".stage-top")).toContainText(
-    `第 ${index + 1} 条对话`,
+  await expect(page.locator(".stage-counter")).toHaveText(
+    `第 ${index + 1} / ${await cells.count()} 条`,
   );
   await page.locator(".stage-slot.speaking .stage-portrait").click();
   await expect(page.locator(".avatar-rings")).toBeVisible();
   await page.keyboard.press("Escape");
+  // 记录: back to this line, centred and not highlighted.
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(page.locator(".stage")).toHaveCount(0);
-  await expect(page.locator(`.reading-line[data-id='${id}']`)).toHaveClass(
-    /search-hit/,
-  );
+  await expect(page.locator(`.reading-line[data-id='${id}']`)).toBeInViewport();
+  await expect(page.locator(".search-hit")).toHaveCount(0);
 });
 
 test("mobile layout has no horizontal overflow and browser-local collections work", async ({
@@ -515,7 +510,7 @@ test("episode one can skip its final unlabeled block, revisit it, and proceed to
   await ticks.nth(398).click();
   await expect(page.locator(".dialogue-box .ja")).toContainText("その笠");
   const skip = page.getByRole("button", {
-    name: "跳过未标注对白",
+    name: "跳过",
     exact: true,
   });
   await expect(skip).toBeEnabled();
@@ -524,8 +519,8 @@ test("episode one can skip its final unlabeled block, revisit it, and proceed to
     page.getByRole("heading", { name: "第 1 集结束", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".line-tick.past")).toHaveCount(474);
-  await expect(page.locator(".line-progress-label")).toContainText(
-    "已结束 · 共 474 条对话",
+  await expect(page.locator(".stage-counter")).toContainText(
+    "已结束 · 共 474 条",
   );
   await page.getByRole("button", { name: "上一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toContainText("後半へ続く");
@@ -538,7 +533,7 @@ test("episode one can skip its final unlabeled block, revisit it, and proceed to
   await expect(page.getByLabel("跳到集数", { exact: true })).toHaveValue("2");
   await expect(page.locator(".stage-ending")).toHaveCount(0);
   await expect(ticks).toHaveCount(434);
-  await expect(page.locator(".line-progress-label")).toContainText(
-    "第 1 / 434 条对话",
+  await expect(page.locator(".stage-counter")).toContainText(
+    "第 1 / 434 条",
   );
 });

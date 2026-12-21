@@ -164,7 +164,10 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
   });
   await portrait.click();
   const before = await saved(page);
-  await page.locator(".avatar-ring-item.model").first().hover();
+  // The uploaded model: 桂's site models come first and have no expressions.
+  await page
+    .locator('.avatar-ring-item.model[aria-label="layered-package"]')
+    .hover();
   await page.locator(".avatar-ring-item.state").last().hover();
   expect((await saved(page)).collections).toEqual(before.collections);
   await page.keyboard.press("Escape");
@@ -203,7 +206,7 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
   expect(errors).toEqual([]);
 });
 
-test("site defaults retain both models, show only the speaker, and keep mobile state rings within the viewport", async ({
+test("site defaults retain both models, draw the listener dimmed beside the speaker, and keep mobile state rings within the viewport", async ({
   page,
 }) => {
   const png = await readFile("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
@@ -300,9 +303,11 @@ test("site defaults retain both models, show only the speaker, and keep mobile s
       }
       return opaque;
     });
+  // Both portraits are drawn; the listener's slot is visible, not speaking.
   await expect.poll(async () => (await pixels())[0]).toBeGreaterThan(1000);
-  expect((await pixels())[1]).toBe(0);
-  await expect(page.locator(".stage-slot.right")).toBeHidden();
+  await expect.poll(async () => (await pixels())[1]).toBeGreaterThan(1000);
+  await expect(page.locator(".stage-slot.right")).toBeVisible();
+  await expect(page.locator(".stage-slot.right")).not.toHaveClass(/speaking/);
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await portrait.hover();
   await expect(page.locator(".avatar-rings")).toBeVisible();
@@ -341,11 +346,10 @@ test("site defaults retain both models, show only the speaker, and keep mobile s
   });
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await expect.poll(async () => (await pixels())[1]).toBeGreaterThan(1000);
-  expect((await pixels())[0]).toBe(0);
-  await expect(page.locator(".stage-slot.left")).toBeHidden();
-  await page.getByRole("button", { name: "上一句", exact: true }).click();
   await expect.poll(async () => (await pixels())[0]).toBeGreaterThan(1000);
-  expect((await pixels())[1]).toBe(0);
+  await expect(page.locator(".stage-slot.left")).not.toHaveClass(/speaking/);
+  await page.getByRole("button", { name: "上一句", exact: true }).click();
+  await expect(page.locator(".stage-slot.left")).toHaveClass(/speaking/);
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await page.locator(".stage-slot.speaking .stage-portrait").click();
   await page.locator(".avatar-ring-item.model").first().hover();

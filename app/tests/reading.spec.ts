@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   collectionUnits,
-  dialogueSteps,
+  stageSequence,
   foldContext,
   memberIds,
   resolveReading,
@@ -47,11 +47,14 @@ test("reading items resolve complete UUID membership and combine Japanese once",
   expect(units[1].line.ja).toBe("j1\nj2");
   expect(units[1].line.zh).toBe("共享中文");
   expect(memberIds(units[1].line)).toEqual(["j1", "j2"]);
-  const sequence = dialogueSteps(units);
-  expect(sequence.steps).toHaveLength(2);
-  expect(sequence.steps[0].annotations.map((l) => l.id)).toEqual(["a"]);
-  expect(sequence.steps[1].annotations).toEqual([]);
-  expect(sequence.trailing.map((l) => l.id)).toEqual(["end"]);
+  // Stage steps: dialogue, plus annotations kept out of folds; the
+  // annotations after the last dialogue go to the end screen.
+  const ids = (lines: { id: string }[]) => lines.map((l) => l.id);
+  const all = stageSequence(units, () => true);
+  expect(all.trailing.map((l) => l.id)).toEqual(["end"]);
+  const none = stageSequence(units, () => false);
+  expect(ids(none.steps)).not.toContain("a");
+  expect(none.trailing.map((l) => l.id)).toEqual(["end"]);
 });
 
 test("incomplete, duplicate, dangling and wrong-kind reading references fail", () => {
@@ -130,4 +133,38 @@ test("situation lines show only between selected canonical dialogue, including c
       (item) => item.id === "after",
     ).map((block) => block.kind),
   ).toEqual(["dialogue", "context", "dialogue"]);
+});
+
+test("stage steps: every dialogue line, and annotations only where text mode keeps them out of folds", () => {
+  const source = [
+    line("d1"),
+    line("between", "annotation"),
+    line("d2"),
+    line("folded", "annotation"),
+    line("unselected"),
+    line("d3"),
+    line("tail", "annotation"),
+  ];
+  const units = resolveReading(
+    {
+      ...view,
+      items: source.map((item) => ({ kind: item.kind!, members: [item.id] })),
+    },
+    source,
+  );
+  const sequence = stageSequence(units, (item) => item.id !== "unselected");
+  expect(sequence.steps.map((l) => l.id)).toEqual([
+    "d1",
+    "between",
+    "d2",
+    "unselected",
+    "d3",
+  ]);
+  expect(sequence.trailing.map((l) => l.id)).toEqual(["tail"]);
+  // No dialogue at all: nothing to play, the annotations go to the end.
+  const notes = units.filter((unit) => unit.kind === "annotation");
+  expect(stageSequence(notes, () => true)).toEqual({
+    steps: [],
+    trailing: notes.flatMap((unit) => unit.members),
+  });
 });

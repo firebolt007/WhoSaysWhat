@@ -192,7 +192,7 @@ test("hover preview can be entered, closes on leave and can pin a block open", a
   await expect(page.locator(".reading-line[data-id='context-1']")).toBeHidden();
 });
 
-test("stage visits all dialogue groups and attaches annotations without attributing an unknown speaker", async ({
+test("stage visits all dialogue groups; foldable annotations take no step; an unknown speaker gets no portrait", async ({
   page,
 }) => {
   await fixture(page);
@@ -201,8 +201,11 @@ test("stage visits all dialogue groups and attaches annotations without attribut
   await expect(page.locator(".dialogue-box .ja")).toHaveText(
     "一つ目の日本語\n二つ目の日本語",
   );
-  await expect(page.locator(".stage-annotations")).toHaveText("（鍵の音）");
+  // No annotation here sits between two lines with a selected speaker:
+  // none is a step, and none shows on stage.
+  await expect(page.locator(".stage-annotations")).toHaveCount(0);
   await expect(page.locator(".line-tick")).toHaveCount(5);
+  await expect(page.locator(".annotation-tick")).toHaveCount(0);
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("他の人の返事");
   await expect(page.locator(".stage-slot.speaking")).toHaveClass(
@@ -215,18 +218,16 @@ test("stage visits all dialogue groups and attaches annotations without attribut
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("まだ続く対話");
-  await expect(page.locator(".stage-annotations")).toHaveText("（足音）");
+  await expect(page.locator(".stage-annotations")).toHaveCount(0);
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(
     page.locator(".reading-line[data-id='context-3']"),
   ).toBeVisible();
-  await expect(page.locator(".reading-line.search-hit")).toHaveAttribute(
-    "data-id",
-    "context-3",
-  );
+  // Leaving stage mode centres the line without highlighting it.
+  await expect(page.locator(".reading-line.search-hit")).toHaveCount(0);
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await page
-    .getByRole("button", { name: "第 5 条对话：高杉", exact: true })
+    .getByRole("button", { name: "第 5 条：高杉", exact: true })
     .click();
   await expect(page.locator(".trailing-annotations")).toContainText(
     "（扉が閉まる音）",
@@ -273,28 +274,26 @@ for (const viewport of [
     const initial = await geometry();
     expect(initial[2].height).toBeGreaterThan(200);
     expect(initial[0].height).toBeLessThanOrEqual(210);
-    const header = (await page.locator(".reader-header").boundingBox())!;
+    // The compact row replaces the reader header in stage mode.
+    const header = (await page.locator(".stage-top").boundingBox())!;
     const portrait = (await page
       .locator(".stage-portrait")
       .first()
       .boundingBox())!;
     expect(portrait.y).toBeLessThan(header.y + header.height);
-    const title = (await page.locator(".reader-title-row").boundingBox())!;
-    expect(initial[0].width).toBeCloseTo(title.width, 0);
+    expect(initial[0].width).toBeCloseTo(header.width, 0);
     await expect(page.locator(".stage-speaking-status")).toHaveText("发言中");
     const initialBadge = (await page
       .locator('.stage-portrait[data-model-kind="initial"] .avatar-thumbnail')
       .first()
       .boundingBox())!;
     expect(initialBadge.width).toBeLessThanOrEqual(52);
-    const context = page.locator(".stage-context");
-    expect(await context.evaluate((node) => node.scrollHeight)).toBeGreaterThan(
-      await context.evaluate((node) => node.clientHeight),
-    );
     const next = page.getByRole("button", { name: "下一句", exact: true });
     await next.click();
     expect(await geometry()).toEqual(initial);
-    await expect(page.locator(".stage-slot.left")).toBeHidden();
+    // On unassigned dialogue main stays on stage, listening.
+    await expect(page.locator(".stage-slot.left")).toBeVisible();
+    await expect(page.locator(".stage-slot.left")).not.toHaveClass(/speaking/);
     await expect(page.locator(".neutral-speaker")).toBeVisible();
     await expect(page.locator(".neutral-speaker")).toHaveText("未标注对白");
     await expect(page.locator(".neutral-speaker-icon")).toHaveCount(0);
@@ -315,20 +314,21 @@ for (const viewport of [
       .poll(() => text.evaluate((node) => node.scrollTop))
       .toBeGreaterThan(0);
     expect(await geometry()).toEqual(initial);
-    const step = await page.locator(".stage-top").textContent();
+    const step = await page.locator(".stage-counter").textContent();
     // A scroll gesture's trailing click must not advance the dialogue.
     await text.dispatchEvent("click");
-    expect(await page.locator(".stage-top").textContent()).toBe(step);
+    expect(await page.locator(".stage-counter").textContent()).toBe(step);
     await text.focus();
     await page.keyboard.press("Space");
-    expect(await page.locator(".stage-top").textContent()).toBe(step);
+    expect(await page.locator(".stage-counter").textContent()).toBe(step);
     await next.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".dialogue-box .ja")).toHaveText("次の返事");
     expect(await text.evaluate((node) => node.scrollTop)).toBe(0);
     expect(await geometry()).toEqual(initial);
     await next.click();
-    await expect(page.locator(".stage-annotations")).toHaveText("（足音）");
+    // (足音) is foldable here: it takes no step.
+    await expect(page.locator(".stage-annotations")).toHaveCount(0);
     expect(await geometry()).toEqual(initial);
     await next.click();
     await expect(page.locator(".trailing-annotations")).toContainText(
@@ -520,7 +520,7 @@ test("an unlabeled line inside a fold edits its note in place and stays open acr
   await page.locator('.reading-line[data-id="jp-1"] > .avatar').click();
   await page
     .locator(".avatar-picker")
-    .getByRole("button", { name: "沿用", exact: true })
+    .getByRole("button", { name: /^沿用/ })
     .click();
   await page.keyboard.press("Escape");
   await expect(unresolved).toHaveClass(/editing/);
@@ -570,11 +570,11 @@ test("unlabeled stage dialogue offers a one-off skip beside the advance hint", a
   await expect(page.locator(".reading-line")).toHaveCount(2);
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   const skip = page.getByRole("button", {
-    name: "跳过未标注对白",
+    name: "跳过",
     exact: true,
   });
   await expect(
-    page.getByRole("checkbox", { name: "跳过未标注对白" }),
+    page.getByRole("checkbox", { name: "跳过" }),
   ).toHaveCount(0);
   await expect(skip).toHaveCount(0);
   await page.getByRole("button", { name: "下一句", exact: true }).click();
@@ -582,7 +582,7 @@ test("unlabeled stage dialogue offers a one-off skip beside the advance hint", a
   await expect(page.locator(".advance-hint")).toContainText(
     "点击对话框，继续下一句",
   );
-  await expect(page.locator(".advance-hint")).toContainText("跳过未标注对白");
+  await expect(page.locator(".advance-hint")).toContainText("跳过");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(skip).toBeVisible();
   expect(
@@ -601,7 +601,7 @@ test("unlabeled stage dialogue offers a one-off skip beside the advance hint", a
   );
   await page.getByRole("button", { name: "上一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("まだ続く対話");
-  await expect(page.locator(".stage-annotations")).toHaveText("（足音）");
+  await expect(page.locator(".stage-annotations")).toHaveCount(0);
   await expect(skip).toBeVisible();
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(
@@ -633,7 +633,7 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
   await page.reload();
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   const skip = page.getByRole("button", {
-    name: "跳过未标注对白",
+    name: "跳过",
     exact: true,
   });
   await expect(skip).toBeEnabled();
@@ -647,8 +647,8 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
   await expect(
     page.locator(".stage-ending").getByRole("button", { name: "下一集" }),
   ).toHaveCount(0);
-  await expect(page.locator(".line-progress-label")).toContainText(
-    "已结束 · 共 2 条对话",
+  await expect(page.locator(".stage-counter")).toContainText(
+    "已结束 · 共 2 条",
   );
   await expect(page.locator(".line-tick.current")).toHaveCount(0);
   await page.getByRole("button", { name: "上一句", exact: true }).click();
@@ -658,11 +658,10 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
   await page.locator(".line-tick").first().click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("他の人の返事");
   await skip.click();
+  // From the end screen, 记录 returns to the final step, centred, unhighlighted.
   await page.getByRole("button", { name: "记录", exact: true }).click();
-  await expect(page.locator(".reading-line.search-hit")).toHaveAttribute(
-    "data-id",
-    "context-2",
-  );
+  await expect(page.locator('.reading-line[data-id="context-2"]')).toBeInViewport();
+  await expect(page.locator(".reading-line.search-hit")).toHaveCount(0);
 });
 
 test("finishing the last episode retains trailing annotations and permits returning to its lines", async ({
@@ -677,13 +676,15 @@ test("finishing the last episode retains trailing annotations and permits return
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await page
-    .getByRole("button", { name: "跳过未标注对白", exact: true })
+    .getByRole("button", { name: "跳过", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "第 1 集结束", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".stage-ending")).toContainText("已到最后一集");
-  await expect(page.locator(".trailing-annotations")).toHaveText(
+  // Under 「片尾注记」 on the end screen.
+  await expect(page.locator(".trailing-annotations")).toContainText("片尾注记");
+  await expect(page.locator(".trailing-annotations")).toContainText(
     "（扉が閉まる音）",
   );
   await page.getByRole("button", { name: "上一句", exact: true }).click();

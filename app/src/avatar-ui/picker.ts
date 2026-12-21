@@ -35,6 +35,15 @@ const sources = {
   character: '角色默认',
   initial: '姓名首字',
 }
+/**
+ * 「沿用」 names the model a line carries on when it has none of its own, for
+ * example 「沿用 · 立绘0」 (FRONTEND_DESIGN_V2 §3.5).
+ */
+export function inheritLabel(appearance: ResolvedAppearance): string {
+  return appearance.source === 'line'
+    ? '沿用'
+    : `沿用 · ${appearance.model?.name ?? '姓名首字'}`
+}
 export function appearanceLabel(appearance: ResolvedAppearance): string {
   return `${appearance.model?.name ?? '姓名首字'} · ${sources[appearance.source]}${appearance.missingModel ? '（部分模型不可用）' : ''}`
 }
@@ -89,7 +98,7 @@ export function openAvatarPicker(
     const modelItems: HTMLElement[] = []
     modelItems.push(
       item(
-        context.defaultModel ? '网站默认' : '沿用',
+        context.defaultModel ? '网站默认' : inheritLabel(appearance),
         element('span', 'avatar-thumbnail', '↶'),
         // For a character's default, 'line' marks the user's own choice.
         appearance.source !== 'line',
@@ -101,7 +110,9 @@ export function openAvatarPicker(
         item(
           entry.name,
           thumbnail(entry, context.name[0]!),
-          model?.id === entry.id,
+          // An inherited model is shown by 「沿用」, not by its tile.
+          model?.id === entry.id &&
+            (context.defaultModel || appearance.source === 'line'),
           () => {
             change(() => context.select(entry.id))
           },

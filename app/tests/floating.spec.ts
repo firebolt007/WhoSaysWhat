@@ -115,9 +115,10 @@ test("drag floats one character independently; native close restores current rea
   await drag(page);
   await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
   await expect(page.locator(".stage-slot.left")).toHaveClass(/avatar-detached/);
-  await expect(page.locator(".stage-slot.right .stage-portrait")).toBeHidden();
+  // The floating character's slot draws nothing; the listener stays (dimmed).
+  await expect(page.locator(".stage-slot.right .stage-portrait")).toBeVisible();
   await expect(
-    page.locator('.stage-portrait[data-render-state="ready"]:visible'),
+    page.locator('.stage-slot.left .stage-portrait[data-render-state="ready"]:visible'),
   ).toHaveCount(0);
   expect(await page.locator("canvas").count()).toBe(1);
   expect((await pipState(page))?.model).toBe("site:k-image");

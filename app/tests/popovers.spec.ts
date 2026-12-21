@@ -75,7 +75,7 @@ test("model picker follows its replacement trigger and closes with one click", a
   await trigger.click();
   await page
     .locator(".avatar-picker")
-    .getByRole("button", { name: "沿用", exact: true })
+    .getByRole("button", { name: /^沿用/ })
     .click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");

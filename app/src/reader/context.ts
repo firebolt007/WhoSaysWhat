@@ -8,7 +8,6 @@ import type {
   Character,
   CharacterId,
   Collection,
-  DialogueStep,
   Line,
   ReaderData,
   ReadingUnit,
@@ -77,7 +76,8 @@ export interface ReaderContext {
   confirmDelete(collection: Collection): void;
   // Stage mode (reader/stage.ts).
   stageEnded: boolean;
-  steps: DialogueStep[];
+  /** Stage mode's playback steps: dialogue and the annotations kept out of folds. */
+  stageSteps: Line[];
   trailingAnnotations: Line[];
   avatarStage?: AvatarStage;
   openingStage?: Promise<AvatarStage>;
@@ -88,6 +88,9 @@ export interface ReaderContext {
   hasCanonicalSpeaker(line: Line): boolean;
   jump(id: string): void;
   setMode(mode: "text" | "stage"): void;
+  /** The progress bar's container, filled by renderProgress. */
+  progress: HTMLElement | null;
+  renderProgress(): void;
   updateProgress(): void;
   refreshAvatarThumbnails(): void;
   disposeModels(): void;

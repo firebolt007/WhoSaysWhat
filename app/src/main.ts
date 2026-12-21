@@ -30,12 +30,16 @@ import { openAvatarPicker } from "./avatar-ui/picker";
 import { thumbnail } from "./avatar-ui/thumbnails";
 import {
   collectionUnits,
-  dialogueSteps,
+  stageSequence,
   memberIds,
 } from "./reading";
 import { stopEditing } from "./reader/edit";
-import { collectionSubtitle, collectionTitle } from "./reader/header";
-import { renderStage } from "./reader/stage";
+import {
+  collectionSubtitle,
+  collectionTitle,
+  modeSwitch,
+} from "./reader/header";
+import { refreshStageAvatars, renderStage } from "./reader/stage";
 import type { Page } from "./reader/context";
 import { clearOnEmptyClick, renderSelection } from "./reader/selection";
 import { renderText } from "./reader/text";
@@ -78,7 +82,6 @@ import type {
   Line,
   ReaderData,
   ReadingUnit,
-  DialogueStep,
 } from "./types";
 
 const root = document.querySelector<HTMLElement>("#app")!;
@@ -117,9 +120,9 @@ class ReaderApp {
   floating?: FloatingAvatarController;
   cancelAvatarDrag?: () => void;
   openingStage?: Promise<AvatarStage>;
-  private progress: HTMLElement | null = null;
+  progress: HTMLElement | null = null;
   units: ReadingUnit[] = [];
-  steps: DialogueStep[] = [];
+  stageSteps: Line[] = [];
   trailingAnnotations: Line[] = [];
   contextOpen = new Set<string>();
   contextReveals = new Map<string, () => void>();
@@ -145,8 +148,11 @@ class ReaderApp {
       );
       this.avatarLibrary.subscribe((change) => {
         this.avatarResolutions.clear();
-        if (change === "states") this.render();
-        else this.refreshAvatarThumbnails();
+        // New expressions or motions only matter to the stage's canvas; a
+        // full redraw here replaced the stage just after it appeared.
+        if (change !== "states") this.refreshAvatarThumbnails();
+        else if (this.page === "read" && this.mode === "stage")
+          refreshStageAvatars(this);
       });
     } catch (error) {
       notify(`头像库未能打开：${String(error)}。台词仍可阅读。`);
@@ -338,6 +344,8 @@ class ReaderApp {
   }
   renderNav() {
     nav.replaceChildren();
+    // Stage mode's compact row replaces the nav (reader/stage.ts).
+    nav.hidden = this.page === "read" && this.mode === "stage";
     const brand = element("a", "brand", "銀魂台詞");
     brand.href = location.pathname + location.search;
     brand.onclick = (event) => {
@@ -420,10 +428,16 @@ class ReaderApp {
         ))
     )
       this.editingLine = null;
-    const sequence = dialogueSteps(this.units);
-    this.steps = sequence.steps;
+    // Text mode reads dialogue; stage mode plays steps, which include the
+    // annotations kept out of folds (reading.ts, stageSequence).
+    this.shown = this.units.flatMap((unit) =>
+      unit.kind === "dialogue" ? [unit.line] : [],
+    );
+    const sequence = stageSequence(this.units, (line) =>
+      this.hasSelectedSpeaker(line),
+    );
+    this.stageSteps = sequence.steps;
     this.trailingAnnotations = sequence.trailing;
-    this.shown = this.steps.map((step) => step.line);
     this.renderReader();
     renderSelection(this);
     refreshPopoverAnchor();
@@ -675,6 +689,8 @@ class ReaderApp {
       : (c.lines?.length ?? 0);
   }
   renderReader() {
+    // Stage mode draws its own compact row and progress (reader/stage.ts).
+    if (this.mode === "stage") return renderStage(this);
     const header = element("header", "reader-header");
     const row = element("div", "reader-title-row");
     const titleGroup = element("div", "title-group");
@@ -716,21 +732,14 @@ class ReaderApp {
       "显示设置",
     );
     display.dataset.uiKey = "display";
-    const switcher = element("div", "mode-switch");
-    const text = button("☰", () => this.setMode("text"), "tool", "文字模式");
-    const stage = button("▣", () => this.setMode("stage"), "tool", "逐句模式");
-    text.setAttribute("aria-pressed", String(this.mode === "text"));
-    stage.setAttribute("aria-pressed", String(this.mode === "stage"));
-    switcher.append(text, stage);
-    tools.append(people, search, display, switcher);
+    tools.append(people, search, display, modeSwitch(this));
     row.append(titleGroup, tools);
     header.append(row, collectionSubtitle(this));
     this.progress = element("div", "progress");
     header.append(this.progress);
     root.append(header);
     this.renderProgress();
-    if (this.mode === "stage") renderStage(this);
-    else root.append(renderText(this));
+    root.append(renderText(this));
   }
   peoplePanel(anchor: HTMLElement) {
     const update = (group: "main" | "others", characterId: string) => {
@@ -837,7 +846,9 @@ class ReaderApp {
     if (!this.progress) return;
     this.progress.replaceChildren();
     const collection = this.collection();
-    if (collection.type === "orig") {
+    // The episode distribution only in text mode; stage mode keeps the
+    // episode selector in its compact row (§3.4).
+    if (collection.type === "orig" && this.mode === "text") {
       const episodeBar = element("div", "episode-bar");
       episodeBar.setAttribute("aria-label", "按集数浏览");
       const activeCharacters = this.characters().filter((c) =>
@@ -932,23 +943,28 @@ class ReaderApp {
       this.progress.append(legend);
     }
     if (collection.type !== "orig" || this.mode === "stage") {
+      // Stage mode: one cell per playback step, a neutral one per annotation.
+      const stage = this.mode === "stage";
+      const lines = stage ? this.stageSteps : this.shown;
       const lineBar = element("div", "line-bar");
-      lineBar.classList.toggle("dense", this.shown.length > 100);
-      for (const [index, line] of this.shown.entries()) {
+      lineBar.classList.toggle("dense", lines.length > 100);
+      for (const [index, line] of lines.entries()) {
+        const note = line.kind === "annotation";
         const cell = button(
           "",
           () => this.jump(line.id),
-          "line-tick",
-          `第 ${index + 1} 条对话：${this.name(line)}`,
+          `line-tick${note ? " annotation-tick" : ""}`,
+          `第 ${index + 1} 条${stage ? "" : "对话"}：${note ? "注记" : this.name(line)}`,
         );
-        cell.style.background = this.color(line);
+        if (!note) cell.style.background = this.color(line);
         cell.dataset.index = String(index);
+        cell.dataset.id = line.id;
         lineBar.append(cell);
       }
-      this.progress.append(
-        lineBar,
-        element("div", "line-progress-label muted"),
-      );
+      this.progress.append(lineBar);
+      // Stage mode counts steps in its compact row instead.
+      if (!stage)
+        this.progress.append(element("div", "line-progress-label muted"));
     }
     this.updateProgress();
   }
@@ -982,7 +998,7 @@ class ReaderApp {
     if (label)
       label.textContent =
         this.mode === "stage"
-          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}${this.stageEnded ? `已结束 · 共 ${this.shown.length} 条对话` : `第 ${this.shown.length ? this.current + 1 : 0} / ${this.shown.length} 条对话`}`
+          ? `${this.collection().type === "orig" ? `第 ${this.episode} 集 · ` : ""}${this.stageEnded ? `已结束 · 共 ${this.stageSteps.length} 条` : `第 ${this.stageSteps.length ? this.current + 1 : 0} / ${this.stageSteps.length} 条`}`
           : `正在看第 ${this.visible.length ? this.visible[0] + 1 : 0}–${this.visible.length ? this.visible[this.visible.length - 1] + 1 : 0} 条对话 / 共 ${this.shown.length} 条对话`;
   }
   updateVisible() {
@@ -1029,32 +1045,60 @@ class ReaderApp {
     this.persist();
     void this.refresh();
   }
+  /**
+   * Switch between text and stage mode (FRONTEND_DESIGN_V2 §3.6, "Entering
+   * and leaving"). Entering starts at the first selected line, else the line
+   * being edited, else the first visible line; a line that is not a step
+   * starts at the next step (or the end screen). Leaving returns to the
+   * current step (from the end screen, the final one), kept out of folds
+   * and centred, without a highlight.
+   */
   setMode(mode: "text" | "stage") {
     if (mode === this.mode) return;
-    stopEditing(this, false);
     this.updateVisible();
-    const id =
-      this.mode === "stage"
-        ? this.shown[this.stageEnded ? this.shown.length - 1 : this.current]?.id
-        : this.shown[this.visible[0] ?? 0]?.id;
-    if (mode === "stage")
-      this.current = Math.max(
-        0,
-        this.shown.findIndex((l) => l.id === id),
-      );
-    this.mode = mode;
-    this.stageEnded = false;
+    const steps = this.stageSteps;
+    const target =
+      mode === "stage"
+        ? (this.shown.find((line) =>
+            memberIds(line).some((id) => this.selected.has(id)),
+          )?.id ??
+          this.editingLine ??
+          this.shown[this.visible[0] ?? 0]?.id)
+        : steps[this.stageEnded ? steps.length - 1 : this.current]?.id;
+    stopEditing(this, false);
     this.selected.clear();
+    this.stageEnded = false;
+    if (mode === "stage") {
+      const order = this.units.flatMap((unit) =>
+        unit.members.map((line) => line.id),
+      );
+      const at = target ? order.indexOf(target) : -1;
+      const index = steps.findIndex((step) => order.indexOf(step.id) >= at);
+      this.current = index < 0 ? Math.max(0, steps.length - 1) : index;
+      this.stageEnded = index < 0 && steps.length > 0;
+    } else if (target) this.revealed.add(target);
+    this.mode = mode;
     this.render();
-    if (mode === "text" && id) requestAnimationFrame(() => this.jump(id));
+    if (mode === "text" && target)
+      requestAnimationFrame(() => this.showLine(target));
     else window.scrollTo(0, 0);
   }
+  /** Centre a line or annotation in text mode, without a highlight. */
+  showLine(id: string) {
+    const quoted = JSON.stringify(id);
+    document
+      .querySelector(
+        `.reading-line[data-members*='${quoted}'], .annotation-line[data-id=${quoted}], .annotation-box[data-members*='${quoted}']`,
+      )
+      ?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
   jump(id: string) {
-    const index = this.shown.findIndex((line) => memberIds(line).includes(id));
+    const steps = this.mode === "stage" ? this.stageSteps : this.shown;
+    const index = steps.findIndex((line) => memberIds(line).includes(id));
     if (index < 0) return;
     this.stageEnded = false;
-    this.current = index;
     if (this.mode === "stage") {
+      this.current = index;
       document.querySelector(".stage")?.remove();
       renderStage(this);
       this.updateProgress();

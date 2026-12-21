@@ -1,4 +1,4 @@
-import type { DialogueStep, Line, ReadingUnit, ReadingView } from "./types";
+import type { Line, ReadingUnit, ReadingView } from "./types";
 
 export function memberIds(line: Line): string[] {
   return line.memberIds ?? [line.id];
@@ -82,17 +82,28 @@ export function collectionUnits(
   return result;
 }
 
-export function dialogueSteps(units: ReadingUnit[]) {
-  const steps: DialogueStep[] = [];
-  let annotations: Line[] = [];
-  for (const item of units) {
-    if (item.kind === "annotation") annotations.push(...item.members);
-    else {
-      steps.push({ line: item.line, annotations });
-      annotations = [];
-    }
-  }
-  return { steps, trailing: annotations };
+/**
+ * Stage mode's playback steps (FRONTEND_DESIGN_V2 §3.6): every dialogue line,
+ * and each annotation that text mode keeps out of folds by the default rule
+ * (between dialogue with a selected speaker, in one section). Annotations
+ * after the last dialogue go to the end screen instead.
+ */
+export function stageSequence(
+  units: ReadingUnit[],
+  selected: (line: Line) => boolean,
+): { steps: Line[]; trailing: Line[] } {
+  const kept = new Set(
+    foldContext(units, () => true, selected).flatMap((block) =>
+      block.kind === "annotation" ? block.members.map((line) => line.id) : [],
+    ),
+  );
+  const last = units.map((unit) => unit.kind).lastIndexOf("dialogue");
+  const steps = units.slice(0, last + 1).flatMap((unit) =>
+    unit.kind === "dialogue"
+      ? [unit.line]
+      : unit.members.filter((line) => kept.has(line.id)),
+  );
+  return { steps, trailing: units.slice(last + 1).flatMap((u) => u.members) };
 }
 
 export type ReaderBlock =

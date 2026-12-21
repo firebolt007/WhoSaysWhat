@@ -7,6 +7,7 @@ import {
 } from '../overlay'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
 import type { AvatarPickerContext, AvatarChoice } from './picker'
+import { inheritLabel } from './picker'
 import { thumbnail } from './thumbnails'
 
 /** A transient radial view; hovering never writes collection data. */
@@ -91,6 +92,14 @@ export function openAvatarRing(
   }
   const markSelections = () => {
     const saved = context.read()
+    // 「沿用」 is marked, and names the model, when the line has none of its own.
+    const inherit = content.querySelector<HTMLButtonElement>('button[data-inherit]')
+    if (inherit) {
+      const label = inheritLabel(saved)
+      inherit.setAttribute('aria-label', label)
+      inherit.querySelector('small')!.textContent = label
+      inherit.setAttribute('aria-pressed', String(saved.source !== 'line'))
+    }
     for (const pick of content.querySelectorAll<HTMLButtonElement>(
       'button[data-model-id]',
     )) {
@@ -98,6 +107,7 @@ export function openAvatarRing(
       const kind = pick.dataset.channel
       const selected =
         model &&
+        (kind ? true : saved.source === 'line') &&
         (!kind ||
           (kind === 'state' ? saved.stateId : saved.motionId) ===
             (pick.dataset.choiceId || null))
@@ -185,13 +195,17 @@ export function openAvatarRing(
     const entries = library.list(context.characterId)
     const total = Math.max(1, Math.ceil(entries.length / 3))
     page %= total
-    const picks = [
-      bubble('沿用', element('span', 'avatar-state-icon', '↶'), () => {
+    const inherit = bubble(
+      inheritLabel(context.read()),
+      element('span', 'avatar-state-icon', '↶'),
+      () => {
         save(null)
         explored = undefined
         drawOptions()
-      }),
-    ]
+      },
+    )
+    inherit.dataset.inherit = 'true'
+    const picks = [inherit]
     for (const model of entries.slice(page * 3, page * 3 + 3)) {
       const pick = bubble(
         model.name,
