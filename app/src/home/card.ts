@@ -13,29 +13,15 @@ import { button, element } from "../dom";
 import { closeOverlay, openModal } from "../overlay";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
+import { confirmDeleteCharacter, swatches } from "./manage";
 
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
 // lines (台下台词) and 「出现在」. A model tile clicked once becomes the
 // character's default (the stage's too). Playing a line in the scene comes
-// with the backstage scene (step 8).
+// with the backstage scene (step 8). A built-in can be hidden; a user
+// character can be deleted (manage.ts).
 
-const PALETTE = [
-  "#2f556b",
-  "#775584",
-  "#b55335",
-  "#467264",
-  "#c08a2b",
-  "#3f7a8c",
-  "#e06a8c",
-  "#5d9b4a",
-  "#7a5cc8",
-  "#d94932",
-  "#2f8f83",
-  "#9a6b4f",
-  "#4a5bc8",
-  "#202322",
-];
 const KINDS: Record<string, string> = {
   image: "图片",
   pngtuber: "PNGTuber",
@@ -104,31 +90,27 @@ export function renderCard(app: HomeContext): HTMLElement | null {
         `隐藏${character.name}`,
       ),
     );
+  else
+    card.append(
+      button(
+        "删除角色",
+        () => confirmDeleteCharacter(app, character),
+        "outlined danger card-hide",
+        `删除${character.name}`,
+      ),
+    );
   return card;
 }
 
 function colours(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section");
-  section.append(element("h3", "", "颜色"));
-  const row = element("div", "card-swatches");
-  const list = PALETTE.includes(character.color)
-    ? PALETTE
-    : [character.color, ...PALETTE];
-  for (const hex of list) {
-    const swatch = button(
-      "",
-      () => {
-        setColor(app.data, character.id, hex);
-        app.changed();
-      },
-      "card-swatch",
-      `颜色 ${hex}`,
-    );
-    swatch.style.background = hex;
-    swatch.setAttribute("aria-pressed", String(hex === character.color));
-    row.append(swatch);
-  }
-  section.append(row);
+  section.append(
+    element("h3", "", "颜色"),
+    swatches(character.color, (hex) => {
+      setColor(app.data, character.id, hex);
+      app.changed();
+    }),
+  );
   return section;
 }
 

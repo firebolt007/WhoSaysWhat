@@ -1,11 +1,16 @@
 import { collectionSpeakers } from "./cast";
+import { removeLines } from "./lines";
+import { newId, newPool } from "./store";
 import type {
+  CastSettings,
   Character,
   CharacterId,
   Collection,
+  Group,
   GroupId,
   Line,
   ReaderData,
+  UserCharacter,
 } from "./types";
 
 type Saved = Pick<
@@ -115,7 +120,10 @@ export function hideBuiltin(
   id: CharacterId,
 ): void {
   if (!data.hiddenBuiltins.includes(id)) data.hiddenBuiltins.push(id);
-  const settings = data.settings;
+  leaveCast(data.settings, id);
+}
+/** Off the cast for good: main passes to the first other, or nobody. */
+function leaveCast(settings: CastSettings, id: string): void {
   settings.others = settings.others.filter((other) => other !== id);
   if (settings.main === id) settings.main = settings.others.shift() ?? null;
   settings.castDismissed = settings.castDismissed.filter((other) => other !== id);
@@ -150,4 +158,113 @@ export function visibleCharacters(
 ): Character[] {
   const hidden = new Set(data.hiddenBuiltins);
   return allCharacters(builtins, data).filter((c) => !hidden.has(c.id));
+}
+/**
+ * 「放进后台」: a user character drawn as the stick chibi, with an empty
+ * off-stage list, outside the cast. A blank name is refused.
+ */
+export function createCharacter(
+  data: ReaderData,
+  name: string,
+  color: string,
+): UserCharacter | null {
+  if (!name.trim()) return null;
+  const now = new Date().toISOString();
+  const character: UserCharacter = {
+    id: newId("ch") as CharacterId, // the code that creates characters brands
+    origin: "user",
+    name: name.trim(),
+    aliases: [],
+    color,
+    defaultModelId: "chibi",
+    chibi: { base: "stick" },
+    createdAt: now,
+    updatedAt: now,
+  };
+  data.userCharacters.push(character);
+  data.collections.push(newPool({ ...character, lineCount: 0, episodes: [] }));
+  return character;
+}
+/** What deleting a user character touches, for its confirmation. */
+export interface DeletionImpact {
+  /** Lines it speaks, by collection; lists deleted with it left out. */
+  collections: { collection: Collection; lines: string[] }[];
+  /** Groups it belongs to: deleted with it. */
+  groups: Group[];
+  /** Lines in its own off-stage list. */
+  poolLines: number;
+}
+export function deletionImpact(
+  data: Pick<ReaderData, "collections" | "groups" | "userLines">,
+  id: string,
+): DeletionImpact {
+  const groups = data.groups.filter((g) => g.memberIds.some((m) => m === id));
+  const owners = new Set<string>([id, ...groups.map((g) => g.id)]);
+  const speaking = new Set(
+    data.userLines
+      .filter((line) => line.speakerIds.some((s) => s === id))
+      .map((line) => line.id),
+  );
+  const collections = data.collections
+    .filter((c) => !(c.type === "pool" && c.owner && owners.has(c.owner)))
+    .map((collection) => ({
+      collection,
+      lines: (collection.lines ?? []).filter((l) => speaking.has(l)),
+    }))
+    .filter((entry) => entry.lines.length);
+  const pool = data.collections.find(
+    (c) => c.type === "pool" && c.owner === id,
+  );
+  return { collections, groups, poolLines: pool?.lines?.length ?? 0 };
+}
+/** What happens to the lines a deleted character speaks elsewhere. */
+export type LineChoice =
+  | { kind: "unassign" }
+  | { kind: "reassign"; to: CharacterId }
+  | { kind: "delete" };
+/**
+ * Delete a user character (READER_DATA_V2.md, "Creating and deleting"): its
+ * lines elsewhere are left unassigned, given to another character, or deleted
+ * (a line shared with others keeps them); its off-stage list, its groups with
+ * their lists, its line appearances and its cast places go. Returns the owners
+ * whose models the caller deletes: the character and its groups.
+ */
+export function deleteCharacter(
+  data: ReaderData,
+  id: CharacterId,
+  choice: LineChoice,
+): (CharacterId | GroupId)[] {
+  if (!data.userCharacters.some((c) => c.id === id)) return [];
+  const impact = deletionImpact(data, id);
+  for (const { collection, lines } of impact.collections) {
+    const gone: string[] = [];
+    for (const lineId of lines) {
+      const line = data.userLines.find((l) => l.id === lineId);
+      if (!line) continue;
+      const others = line.speakerIds.filter((s) => s !== id);
+      if (choice.kind === "delete" && !others.length) gone.push(lineId);
+      else if (choice.kind === "reassign")
+        line.speakerIds = [
+          ...new Set(line.speakerIds.map((s) => (s === id ? choice.to : s))),
+        ];
+      else line.speakerIds = others;
+    }
+    removeLines(data, collection, gone);
+  }
+  const owners = [id, ...impact.groups.map((g) => g.id)];
+  for (const pool of data.collections.filter(
+    (c) => c.type === "pool" && c.owner && owners.includes(c.owner),
+  )) {
+    data.collections = data.collections.filter((c) => c !== pool);
+    removeLines(data, pool, [...(pool.lines ?? [])]);
+  }
+  for (const collection of data.collections)
+    for (const [lineId, looks] of Object.entries(collection.avatars?.lines ?? {})) {
+      delete looks[id];
+      if (!Object.keys(looks).length) delete collection.avatars!.lines[lineId];
+    }
+  data.groups = data.groups.filter((g) => !impact.groups.includes(g));
+  leaveCast(data.settings, id);
+  data.userCharacters = data.userCharacters.filter((c) => c.id !== id);
+  return owners;
 }

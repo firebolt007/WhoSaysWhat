@@ -367,3 +367,143 @@ test("the card's 台下台词 edit inline; 出现在 lists where the character s
   await expect(lines).toHaveCount(1);
   expect((await pool()).map((l: { ja: string }) => l.ja)).toEqual(["逃げの小太郎"]);
 });
+
+test("「＋ 新角色」 needs a name, preselects a colour and opens the new card", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "＋ 新角色" }).click();
+  const dialog = page.getByRole("dialog", { name: "创造角色" });
+  const name = dialog.getByRole("textbox");
+  await expect(name).toBeFocused();
+  const create = dialog.getByRole("button", { name: "放进后台" });
+  await expect(create).toBeDisabled();
+  await expect(dialog.locator(".card-swatch[aria-pressed='true']")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "颜色 #d94932" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "颜色 #d94932" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await name.fill("  ");
+  await expect(create).toBeDisabled();
+  await name.fill("小樱");
+  await name.press("Enter");
+  const card = page.getByRole("dialog", { name: "小樱 的角色卡" });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("textbox", { name: "名字" })).toHaveValue("小樱");
+  await expect(
+    card.getByRole("button", { name: "颜色 #d94932" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card.locator(".card-lines-empty")).toBeVisible();
+  // Outside the cast.
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/]);
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+  );
+  expect(saved.userCharacters).toMatchObject([
+    { name: "小樱", color: "#d94932", defaultModelId: "chibi", chibi: { base: "stick" } },
+  ]);
+});
+
+test("deleting a user character shows what it affects; its lines can go to another character", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.userCharacters.push({
+      id: "ch_a",
+      origin: "user",
+      name: "阿星",
+      aliases: [],
+      color: "#5d9b4a",
+      defaultModelId: "chibi",
+      createdAt: "2026-12-21T00:00:00Z",
+      updatedAt: "2026-12-21T00:00:00Z",
+    });
+    data.userLines.push(
+      { id: "U_1", kind: "dialogue", speakerIds: ["ch_a"], ja: "一", zh: "", source: "custom" },
+      { id: "U_2", kind: "dialogue", speakerIds: ["ch_a"], ja: "二", zh: "", source: "custom" },
+    );
+    data.collections.push({
+      id: "c_a",
+      type: "user",
+      name: "阿星语录",
+      lines: ["U_1", "U_2"],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    data.groups.push({ id: "group_1", memberIds: ["ch_a", "gintama:katsura"], defaultModelId: "chibi" });
+    data.settings.others.push("ch_a");
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开阿星的角色卡" }).click();
+  await page.getByRole("button", { name: "删除阿星" }).click();
+  const confirm = page.getByRole("dialog", { name: "删除角色" });
+  await expect(confirm).toContainText("0 个模型 · 0 句台下台词");
+  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星・桂", "阿星语录 · 2 句"]);
+  await expect(confirm.getByRole("radio", { name: "不指定说话人" })).toBeChecked();
+  // Choosing someone selects 「改给」.
+  await confirm.getByRole("combobox", { name: "改给谁" }).selectOption({ label: "高杉" });
+  await expect(confirm.getByRole("radio", { name: /^改给/ })).toBeChecked();
+  await confirm.getByRole("button", { name: "删除角色" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("#toast")).toContainText("已删除阿星");
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/]);
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+  );
+  expect(saved.userCharacters).toEqual([]);
+  expect(saved.groups).toEqual([]);
+  expect(
+    saved.collections.some((c: { owner?: string }) => c.owner === "ch_a"),
+  ).toBe(false);
+  expect(
+    saved.userLines.map((l: { speakerIds: string[] }) => l.speakerIds),
+  ).toEqual([["gintama:takasugi"], ["gintama:takasugi"]]);
+});
+
+test("deleting a user character deletes the models it owns", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "＋ 新角色" }).click();
+  await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
+  await page.getByRole("button", { name: "放进后台" }).click();
+  const card = page.getByRole("dialog", { name: "小樱 的角色卡" });
+  await card.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^layered-package（/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const stored = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const open = indexedDB.open("whosayswhat.avatar", 1);
+          open.onsuccess = () => {
+            const count = open.result
+              .transaction("models")
+              .objectStore("models")
+              .count();
+            count.onsuccess = () => {
+              resolve(count.result);
+              open.result.close();
+            };
+          };
+        }),
+    );
+  expect(await stored()).toBe(1);
+  await page.getByRole("button", { name: "删除小樱" }).click();
+  const confirm = page.getByRole("dialog", { name: "删除角色" });
+  await expect(confirm).toContainText("1 个模型 · 0 句台下台词");
+  // Nothing else to decide when it speaks nowhere.
+  await expect(confirm.getByRole("radio")).toHaveCount(0);
+  await confirm.getByRole("button", { name: "删除角色" }).click();
+  await expect(page.locator("#toast")).toContainText("已删除小樱");
+  expect(await stored()).toBe(0);
+});

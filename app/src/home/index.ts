@@ -9,6 +9,7 @@ import { closeOverlay, openPopover } from "../overlay";
 import { newCollection } from "../store";
 import { renderCard } from "./card";
 import type { HomeContext } from "./context";
+import { openCreate } from "./manage";
 import { renderRoster } from "./roster";
 
 // The character page (角色后台), the home page: doc/CHARACTER_PAGE_V2.md.
@@ -23,7 +24,10 @@ export function renderHome(app: HomeContext): HTMLElement {
   // The backstage scene (step 8) will fill this area; the roster or an open
   // character card sits at its right edge.
   const scene = element("div", "home-scene");
-  scene.append(renderCard(app) ?? renderRoster(app));
+  scene.append(
+    renderCard(app) ?? renderRoster(app),
+    button("＋ 新角色", () => openCreate(app), "new-character"),
+  );
   page.append(castStrip(app), scene);
   return page;
 }

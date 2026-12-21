@@ -1,4 +1,5 @@
 import type { AvatarLibrary } from "../avatar/library";
+import type { LineChoice } from "../characters";
 import type { Character, CharacterId, Collection, ReaderData } from "../types";
 
 /** What the home page uses of the app (main.ts provides it). */
@@ -18,6 +19,8 @@ export interface HomeContext {
   avatarLibrary?: AvatarLibrary;
   /** Delete a model file and every reference to it. */
   deleteModel(modelId: string): Promise<void>;
+  /** Delete a user character, its models and its groups' models. */
+  removeCharacter(id: CharacterId, choice: LineChoice): Promise<void>;
   /** An original or self-written line's speakers. */
   speakersOf(lineId: string): readonly CharacterId[];
   /** Save without a redraw (typing in the card). */

@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import {
   allCharacters,
   appearsIn,
+  createCharacter,
+  deleteCharacter,
+  deletionImpact,
   hideBuiltin,
   isGroupId,
   renameCharacter,
@@ -13,8 +16,8 @@ import {
   speaks,
   visibleCharacters,
 } from "../src/characters";
-import { initialData } from "../src/store";
-import type { Character } from "../src/types";
+import { initialData, newCollection } from "../src/store";
+import type { Character, CharacterId, CustomLine, GroupId } from "../src/types";
 
 const builtin = (id: string, name: string): Character => ({
   id,
@@ -173,4 +176,120 @@ test("「出现在」: the original when a character has lines there, then colle
   expect(names(builtins[0])).toEqual(["原作台词", "withK"]);
   // No lines in the original, and the pools are left out.
   expect(names({ ...builtins[1], lineCount: 0 })).toEqual(["withK", "onlyT"]);
+});
+
+test("a new character is a stick chibi with an empty off-stage list, outside the cast", () => {
+  const data = initialData(builtins);
+  expect(createCharacter(data, "  ", "#d94932")).toBeNull();
+  const made = createCharacter(data, " 小樱 ", "#d94932")!;
+  expect(made).toMatchObject({
+    origin: "user",
+    name: "小樱",
+    color: "#d94932",
+    defaultModelId: "chibi",
+    chibi: { base: "stick" },
+  });
+  expect(made.id).toMatch(/^ch_/);
+  const pools = data.collections.filter(
+    (c) => c.type === "pool" && c.owner === made.id,
+  );
+  expect(pools).toHaveLength(1);
+  expect(pools[0].lines).toEqual([]);
+  expect(data.settings.main).not.toBe(made.id);
+  expect(data.settings.others).not.toContain(made.id);
+});
+
+test("deleting a user character: its lines elsewhere, its list, groups, looks and cast places", () => {
+  const setup = () => {
+    const data = initialData(builtins);
+    const me = createCharacter(data, "小樱", "#d94932")!.id;
+    const katsura = "gintama:katsura" as CharacterId;
+    const line = (id: string, speakerIds: CharacterId[]): CustomLine => ({
+      id,
+      kind: "dialogue",
+      speakerIds,
+      ja: id,
+      zh: "",
+      source: "custom",
+    });
+    const scene = newCollection("场景");
+    scene.lines = ["U_alone", "U_shared", "U_other"];
+    scene.notes = { U_alone: "备注" };
+    scene.avatars = {
+      lines: {
+        U_alone: { [me]: { stateByModel: {} } },
+        U_shared: {
+          [me]: { stateByModel: {} },
+          [katsura]: { stateByModel: {} },
+        },
+      },
+    } as never;
+    data.collections.push(scene);
+    const pool = data.collections.find((c) => c.owner === me)!;
+    pool.lines = ["U_pool"];
+    const group = "group_1" as GroupId;
+    data.groups.push({ id: group, memberIds: [me, katsura], defaultModelId: "chibi" });
+    data.collections.push({
+      id: "c_group",
+      type: "pool",
+      owner: group,
+      name: "小组",
+      lines: ["U_group"],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    data.userLines.push(
+      line("U_alone", [me]),
+      line("U_shared", [me, katsura]),
+      line("U_other", [katsura]),
+      line("U_pool", [me]),
+      line("U_group", [me, katsura]),
+    );
+    data.settings.main = me;
+    data.settings.others = [katsura];
+    return { data, me, katsura, scene, group };
+  };
+
+  const { data, me, katsura, scene, group } = setup();
+  const impact = deletionImpact(data, me);
+  expect(impact.collections).toEqual([
+    { collection: scene, lines: ["U_alone", "U_shared"] },
+  ]);
+  expect(impact.groups.map((g) => g.id)).toEqual([group]);
+  expect(impact.poolLines).toBe(1);
+
+  // Left unassigned (the default).
+  expect(deleteCharacter(data, me, { kind: "unassign" })).toEqual([me, group]);
+  const speakers = (id: string) =>
+    data.userLines.find((l) => l.id === id)?.speakerIds;
+  expect(speakers("U_alone")).toEqual([]);
+  expect(speakers("U_shared")).toEqual([katsura]);
+  expect(speakers("U_pool")).toBeUndefined();
+  expect(speakers("U_group")).toBeUndefined();
+  expect(data.collections.some((c) => c.owner === me || c.owner === group)).toBe(false);
+  expect(data.groups).toEqual([]);
+  expect(scene.avatars?.lines).toEqual({
+    U_shared: { [katsura]: { stateByModel: {} } },
+  });
+  expect(data.settings.main).toBe(katsura);
+  expect(data.settings.others).toEqual([]);
+  expect(data.userCharacters).toEqual([]);
+
+  // Given to another character.
+  const second = setup();
+  deleteCharacter(second.data, second.me, { kind: "reassign", to: second.katsura });
+  const after = (id: string) =>
+    second.data.userLines.find((l) => l.id === id)?.speakerIds;
+  expect(after("U_alone")).toEqual([second.katsura]);
+  expect(after("U_shared")).toEqual([second.katsura]);
+
+  // Deleted: a shared line keeps its other speaker.
+  const third = setup();
+  deleteCharacter(third.data, third.me, { kind: "delete" });
+  expect(third.scene.lines).toEqual(["U_shared", "U_other"]);
+  expect(third.scene.notes).toEqual({});
+  expect(third.data.userLines.map((l) => l.id)).toEqual(["U_shared", "U_other"]);
+
+  // Built-ins are never deleted.
+  expect(deleteCharacter(third.data, katsura, { kind: "delete" })).toEqual([]);
 });

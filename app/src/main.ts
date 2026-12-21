@@ -56,6 +56,8 @@ import {
 import { renderHome } from "./home/index";
 import {
   allCharacters,
+  deleteCharacter,
+  type LineChoice,
   setDefaultModel,
   speakerColor,
   speakerNames,
@@ -385,6 +387,26 @@ class ReaderApp {
     this.persist();
     this.render();
     notify("已删除模型及其引用");
+  }
+  /**
+   * Delete a user character with its groups (characters.ts), then the
+   * model files they owned and any reference left to them.
+   */
+  async removeCharacter(id: CharacterId, choice: LineChoice) {
+    const name = this.character(id)?.name ?? "";
+    const library = this.avatarLibrary;
+    const owners = deleteCharacter(this.data, id, choice);
+    const models = owners.flatMap((owner) =>
+      (library?.list(owner) ?? []).filter((m) => m.source === "local"),
+    );
+    this.persist();
+    for (const model of models) {
+      await library!.delete(model.id);
+      removeModelReferences(this.data, model.id);
+    }
+    this.persist();
+    this.render();
+    notify(`已删除${name}`);
   }
   /** Hidden built-ins, for the home roster's 「已隐藏 N」. */
   hiddenCharacters(): Character[] {

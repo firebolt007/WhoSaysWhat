@@ -633,6 +633,85 @@ input.card-name {
   border-radius: 999px;
   padding: 0 0.6rem;
 }
+/* 「＋ 新角色」: a signpost at the bottom right of the scene. */
+.new-character {
+  position: absolute;
+  right: 3.5rem;
+  bottom: 2rem;
+  z-index: 5;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #ffd35c;
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 900;
+  transform: rotate(-4deg);
+}
+.modal:has(.create-character, .delete-character) {
+  max-width: 480px;
+}
+.create-character,
+.delete-character {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.create-character p,
+.delete-character p {
+  margin: 0;
+}
+.delete-character .primary.danger {
+  background: #b32a20;
+  color: #fff !important;
+}
+.create-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.create-name input {
+  min-height: 44px;
+  font-size: 1.05rem;
+}
+.create-colours {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.create-colours .card-swatches {
+  flex-wrap: wrap;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+.confirm-panel .confirm-actions .primary,
+.delete-character .primary {
+  margin-top: 0;
+  align-self: flex-start;
+}
+.delete-list {
+  margin: -0.4rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+.delete-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+}
+.delete-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
 .card-hide {
   align-self: flex-start;
   margin-top: auto;
