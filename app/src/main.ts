@@ -471,8 +471,11 @@ class ReaderApp {
       picked.flatMap((c) => {
         const model =
           library.get(visit.looks.get(c.id), c.id) ?? library.get("chibi", c.id);
-        return model ? [{ id: c.id, name: c.name, model }] : [];
+        return model
+          ? [{ id: c.id, name: c.name, model, models: backstageModels(c) }]
+          : [];
       }),
+      homeView.card,
     );
   }
   /** 「开始！」: the selected collection in text mode. */

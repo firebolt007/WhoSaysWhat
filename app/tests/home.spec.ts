@@ -635,6 +635,7 @@ test("the veranda shows checked characters off the cast; 下场 brings one back;
 test("a checked heavy model is drawn backstage within the budget", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   await page.goto("/");
   await page.locator(".cast-chip").filter({ hasText: "桂" }).getByRole("button", { name: "让桂下场" }).click();
   await page.getByRole("button", { name: "选择角色" }).click();
@@ -645,7 +646,8 @@ test("a checked heavy model is drawn backstage within the budget", async ({
   await card.getByRole("button", { name: "Q版在后台出现" }).click();
   const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
   await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
-  await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 15000 });
+  // Loading the site's PNGTuber package takes ~10 s alone, more in a full run.
+  await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 40000 });
 });
 
 test("a model is drawn at import: its thumbnail and framing are there before it is shown", async ({
@@ -717,4 +719,110 @@ test("a model is drawn at import: its thumbnail and framing are there before it 
     page.getByRole("button", { name: /^layered-package（/ }).locator("img"),
   ).toHaveCount(1, { timeout: 15000 });
   await expect.poll(async () => (await records())[0].framing).toBeTruthy();
+});
+
+const positions = (page: import("@playwright/test").Page) =>
+  page
+    .locator(".backstage-figure")
+    .evaluateAll((items) =>
+      items.map((item) => `${item.dataset.x},${item.dataset.y}`),
+    );
+
+test("figures move about the veranda; reduced motion keeps them still", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
+    "data-x",
+    /\d/,
+  );
+  const before = await positions(page);
+  await expect
+    .poll(async () => (await positions(page)).join(" "), { timeout: 20000 })
+    .not.toBe(before.join(" "));
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
+    "data-x",
+    /\d/,
+  );
+  const still = await positions(page);
+  await page.waitForTimeout(3000);
+  expect(await positions(page)).toEqual(still);
+});
+
+test("a half-body model keeps to the line behind the obstacle", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // A picture with its own background: cut off at the bottom, so half body.
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(120, 140);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#4a6fa5";
+    context.fillRect(0, 0, 120, 140);
+    return Array.from(
+      new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
+    );
+  });
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开坂本的角色卡" }).click();
+  await page.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles({ name: "bust.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await page.getByRole("button", { name: "bust在后台出现" }).click();
+  await page.getByRole("button", { name: "Q版在后台出现" }).click();
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(sakamoto).toHaveAttribute("data-framing", "half");
+  await expect(okita).toHaveAttribute("data-framing", "full");
+  // The line is above the floor, and the bust stays on it.
+  const y = async (item: typeof okita) =>
+    Number(await item.getAttribute("data-y"));
+  const line = await y(sakamoto);
+  expect(line).toBeLessThan(await y(okita));
+  await page.waitForTimeout(2000);
+  expect(await y(sakamoto)).toBe(line);
+});
+
+test("over the visit a figure switches among its checked models, but not while its card is open", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(80, 120);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#b55335";
+    context.fillRect(20, 10, 40, 80);
+    return Array.from(
+      new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
+    );
+  });
+  // 冲田 has two checked models: the chibi and a picture. 坂本 has one.
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await page.getByRole("button", { name: "pose在后台出现" }).click();
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  const model = () => okita.getAttribute("data-model-id");
+  const shown = await model();
+
+  // The card is open: 冲田 is pinned, nobody else can switch.
+  await page.clock.fastForward(100_000);
+  await page.clock.runFor(500);
+  expect(await model()).toBe(shown);
+
+  await page.getByRole("button", { name: "收起角色卡" }).click();
+  await page.clock.fastForward(100_000);
+  await page.clock.runFor(500);
+  await expect.poll(model).not.toBe(shown);
 });

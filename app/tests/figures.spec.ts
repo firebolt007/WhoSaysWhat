@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test";
+import {
+  areas,
+  FIGURE,
+  figureScale,
+  keepInside,
+  lean,
+  lift,
+  placeFigure,
+  stepFigure,
+  type FigureState,
+} from "../src/figures";
+
+const stage = { width: 1000, height: 600 };
+// A fixed sequence instead of Math.random.
+const sequence = (...values: number[]) => {
+  let i = 0;
+  return () => values[i++ % values.length]!;
+};
+
+test("sizing: a shared width, kept inside the height band", () => {
+  const target = stage.width * FIGURE.width.share; // 85
+  const maxHeight = stage.height * FIGURE.height.maxShare; // 252
+  // A chibi-like drawing gets the shared width.
+  expect(200 * figureScale({ width: 200, height: 240 }, stage)).toBeCloseTo(target);
+  // A tall, slim figure would tower: it is shrunk to the band's top.
+  const tall = figureScale({ width: 100, height: 400 }, stage);
+  expect(400 * tall).toBeCloseTo(maxHeight);
+  expect(100 * tall).toBeLessThan(target);
+  // A wide, low drawing grows, but no wider than the margin allows.
+  const wide = figureScale({ width: 300, height: 60 }, stage);
+  expect(300 * wide).toBeCloseTo(target * (1 + FIGURE.width.margin));
+});
+
+test("whole bodies roam the floor; half bodies keep to the line behind the obstacle", () => {
+  const { floor, band, obstacle } = areas(stage);
+  expect(band.top).toBe(band.bottom);
+  expect(obstacle.top).toBeLessThan(band.top);
+  expect(obstacle.bottom).toBeGreaterThan(band.top);
+  expect(floor.top).toBeGreaterThan(obstacle.bottom);
+  const placed = placeFigure(floor, sequence(0.5));
+  expect(placed.x).toBeCloseTo((floor.left + floor.right) / 2);
+  expect(placed.activity).toBe("idle");
+  const kept = keepInside({ ...placed, x: -50, y: 9999 }, band);
+  expect([kept.x, kept.y]).toEqual([band.left, band.top]);
+});
+
+test("a figure walks to its target facing it, then picks what comes next", () => {
+  const { floor } = areas(stage);
+  const start: FigureState = {
+    x: 300,
+    y: 500,
+    facing: 1,
+    activity: "idle",
+    elapsed: 0,
+    length: 1000,
+  };
+  // The idle ends; 0.1 picks a walk, to the left (0.0 → floor.left).
+  const walking = stepFigure(start, 1000, floor, sequence(0.1, 0, 0));
+  expect(walking.activity).toBe("walk");
+  expect(walking.facing).toBe(-1);
+  const step = stepFigure(walking, 1000, floor, Math.random);
+  expect(walking.x - step.x).toBeGreaterThan(0);
+  expect(Math.hypot(walking.x - step.x, walking.y - step.y)).toBeCloseTo(FIGURE.speed);
+  // Far enough, it arrives and moves on (0.6 → an idle).
+  const arrived = stepFigure(step, 60_000, floor, sequence(0.6, 0.5));
+  expect([arrived.x, arrived.y]).toEqual([walking.to!.x, walking.to!.y]);
+  expect(arrived.activity).toBe("idle");
+});
+
+test("a hop lifts and lands; a sleeper leans", () => {
+  const hop: FigureState = {
+    x: 0,
+    y: 0,
+    facing: 1,
+    activity: "hop",
+    elapsed: FIGURE.hop.length / 2,
+    length: FIGURE.hop.length,
+  };
+  expect(lift(hop)).toBeCloseTo(FIGURE.hop.height);
+  expect(lift({ ...hop, elapsed: 0 })).toBeCloseTo(0);
+  const sleep = { ...hop, activity: "sleep" as const, elapsed: 3000, length: 8000 };
+  expect(lean(sleep)).toBeCloseTo(FIGURE.lean);
+  expect(lean({ ...sleep, facing: -1 })).toBeCloseTo(-FIGURE.lean);
+  expect(lift(sleep)).toBe(0);
+});

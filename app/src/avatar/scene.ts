@@ -1,6 +1,6 @@
 // Register mesh rendering before Application.init; model adapters are loaded lazily.
 import 'pixi.js/mesh'
-import { Application, Container, extensions } from 'pixi.js'
+import { Application, Container, extensions, type Ticker } from 'pixi.js'
 import type {
   AvatarChoices,
   AvatarInstance,
@@ -11,6 +11,8 @@ import { avatarFormats } from './formats'
 interface Instance {
   avatar: AvatarInstance
   root: Container
+  /** The visible drawing at scale 1, measured when the model was created. */
+  drawing: Drawing
   stateId: string | null
   motionId: string | null
   choices: AvatarChoices
@@ -53,6 +55,20 @@ export interface SceneOptions {
   capacity: number
   /** Darken a slot that is not speaking (the reader's listener). */
   dimListeners: boolean
+  /**
+   * 'slots': the scene fits each model into its slot (the reader's stage).
+   * 'free': the owner places each figure (backstage): a figure layer that
+   * survives model switches holds the model layer, which `fit` and `pose`
+   * size and move.
+   */
+  placement: 'slots' | 'free'
+}
+/** A model's visible drawing, in its own coordinates at scale 1. */
+export interface Drawing {
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /** Pixi scene only. Collection/line identities belong to its owner (AvatarStage, FloatingAvatarController or the preview's AvatarController). */
@@ -169,6 +185,7 @@ export class AvatarScene {
     const scene = new AvatarScene(host, {
       capacity: 2,
       dimListeners: true,
+      placement: 'slots',
       ...options,
     })
     await scene.app.init({
@@ -206,6 +223,7 @@ export class AvatarScene {
   }
   layout(ids: readonly string[]): void {
     this.order = [...ids]
+    if (this.options.placement === 'free') return
     const count = Math.max(1, this.order.length || this.instances.size)
     for (const [id, instance] of this.instances) {
       const { view: model, width, height } = instance.avatar
@@ -256,13 +274,31 @@ export class AvatarScene {
       release()
       return
     }
+    const bounds = model.getLocalBounds()
+    const drawing = {
+      x: bounds.x,
+      y: bounds.y,
+      width: Math.max(1, bounds.width),
+      height: Math.max(1, bounds.height),
+    }
     const root = new Container()
     root.addChild(model)
     this.instances.get(id)?.dispose()
-    this.app.stage.addChild(root)
+    if (this.options.placement === 'free') {
+      // Hidden until the owner fits it, so it never flashes at full size.
+      root.visible = false
+      let figure = this.figures.get(id)
+      if (!figure) {
+        figure = new Container()
+        this.figures.set(id, figure)
+        this.app.stage.addChild(figure)
+      }
+      figure.addChild(root)
+    } else this.app.stage.addChild(root)
     this.instances.set(id, {
       avatar,
       root,
+      drawing,
       stateId: null,
       motionId: null,
       choices,
@@ -329,6 +365,49 @@ export class AvatarScene {
     this.instances.get(id)?.dispose()
     this.instances.delete(id)
     this.slots.delete(id)
+    this.figures.get(id)?.destroy({ children: true })
+    this.figures.delete(id)
+  }
+
+  // Free placement (backstage): the owner sizes and moves each figure.
+  private figures = new Map<string, Container>()
+  /** The scene's root, for things drawn around the figures. */
+  get stage(): Container {
+    return this.app.stage
+  }
+  get ticker(): Ticker {
+    return this.app.ticker
+  }
+  get size(): { width: number; height: number } {
+    return { width: this.app.screen.width, height: this.app.screen.height }
+  }
+  /** A figure's outer layer: position and depth, shadow; kept across switches. */
+  figure(id: string): Container | undefined {
+    return this.figures.get(id)
+  }
+  drawing(id: string): Drawing | undefined {
+    return this.instances.get(id)?.drawing
+  }
+  /** Scale the model so its drawing's bottom centre stands on the figure's origin. */
+  fit(id: string, scale: number): void {
+    const instance = this.instances.get(id)
+    if (!instance) return
+    const { drawing } = instance
+    const view = instance.avatar.view
+    view.scale.set(scale)
+    view.position.set(
+      -(drawing.x + drawing.width / 2) * scale,
+      -(drawing.y + drawing.height) * scale,
+    )
+    instance.root.visible = true
+  }
+  /** The model layer's pose inside its figure: hop, facing, lean. */
+  pose(id: string, pose: { lift: number; facing: 1 | -1; lean: number }): void {
+    const root = this.instances.get(id)?.root
+    if (!root) return
+    root.y = -pose.lift
+    root.scale.x = pose.facing
+    root.rotation = pose.lean
   }
   has(id: string): boolean {
     return this.instances.has(id)

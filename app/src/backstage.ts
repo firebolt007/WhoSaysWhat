@@ -12,6 +12,9 @@ export const BACKSTAGE = {
   heavyBudget: 3,
   /** Characters on the veranda at most (step 8c). */
   capacity: 12,
+  /** How often the heavy slots rotate, and a figure switches its look. */
+  rotation: [40_000, 90_000],
+  switching: [20_000, 45_000],
 } as const;
 
 export const HEAVY_KINDS: ReadonlySet<string> = new Set(["live2d", "pngtuber"]);
@@ -136,4 +139,108 @@ function shuffle<T>(items: T[], random: () => number): void {
     const j = Math.floor(random() * (i + 1));
     [items[i], items[j]] = [items[j]!, items[i]!];
   }
+}
+
+interface PoolOptions {
+  /** The figure whose card is open: never switched or released. */
+  pinned?: string | null;
+  random: () => number;
+  budget?: number;
+}
+const pickFrom = <T>(items: readonly T[], random: () => number): T | undefined =>
+  items[Math.floor(random() * items.length)];
+const lightOf = (
+  figure: { id: CharacterId; models: readonly string[] },
+  isHeavy: IsHeavy,
+  random: () => number,
+) =>
+  pickFrom(
+    figure.models.filter((m) => !isHeavy(figure.id, m)),
+    random,
+  ) ?? CHIBI;
+
+/**
+ * A figure switches its look: one figure (not the pinned one) with several
+ * checked models takes another of them. A light model always can; a heavy
+ * one only in place of a heavy one or into a free slot. Returns the change,
+ * or nothing.
+ */
+export function switchLook(
+  figures: readonly { id: CharacterId; models: readonly string[] }[],
+  looks: ReadonlyMap<string, string>,
+  isHeavy: IsHeavy,
+  options: PoolOptions,
+): Map<CharacterId, string> {
+  const budget = options.budget ?? BACKSTAGE.heavyBudget;
+  const heavyNow = figures.filter((f) => {
+    const look = looks.get(f.id);
+    return look !== undefined && isHeavy(f.id, look);
+  }).length;
+  const choices = figures.flatMap((figure) => {
+    if (figure.id === options.pinned) return [];
+    const current = looks.get(figure.id);
+    const holdsHeavy = current !== undefined && isHeavy(figure.id, current);
+    const others = figure.models.filter(
+      (m) =>
+        m !== current &&
+        (!isHeavy(figure.id, m) || holdsHeavy || heavyNow < budget),
+    );
+    return others.length ? [{ figure, others }] : [];
+  });
+  const choice = pickFrom(choices, options.random);
+  if (!choice) return new Map();
+  return new Map([
+    [choice.figure.id, pickFrom(choice.others, options.random)!],
+  ]);
+}
+
+/**
+ * One turn of the heavy pool (a, b, c → b, c, d): the figure that has
+ * waited longest for a heavy model gets one; if the slots are full, the
+ * figure that has held its slot longest (not the pinned one) goes back to a
+ * light model or its chibi. `turns` holds when each figure last got a slot.
+ * Returns the changes, or nothing when no one is waiting.
+ */
+export function rotatePool(
+  figures: readonly { id: CharacterId; models: readonly string[] }[],
+  looks: ReadonlyMap<string, string>,
+  turns: ReadonlyMap<string, number>,
+  isHeavy: IsHeavy,
+  options: PoolOptions,
+): Map<CharacterId, string> {
+  const budget = options.budget ?? BACKSTAGE.heavyBudget;
+  const heavy = (f: { id: CharacterId }) => {
+    const look = looks.get(f.id);
+    return look !== undefined && isHeavy(f.id, look);
+  };
+  const turn = (f: { id: CharacterId }) => turns.get(f.id) ?? -Infinity;
+  const byTurn = <T extends { id: CharacterId }>(items: T[]) => {
+    shuffle(items, options.random);
+    return items.sort((a, b) => turn(a) - turn(b));
+  };
+  const waiting = byTurn(
+    figures.filter(
+      (f) =>
+        f.id !== options.pinned &&
+        !heavy(f) &&
+        f.models.some((m) => isHeavy(f.id, m)),
+    ),
+  );
+  const next = waiting[0];
+  if (!next) return new Map();
+  const changes = new Map<CharacterId, string>();
+  const active = figures.filter(heavy);
+  if (active.length >= budget) {
+    const released = byTurn(active.filter((f) => f.id !== options.pinned))[0];
+    if (!released) return changes;
+    changes.set(released.id, lightOf(released, isHeavy, options.random));
+  }
+  changes.set(
+    next.id,
+    pickFrom(
+      next.models.filter((m) => isHeavy(next.id, m)),
+      options.random,
+    )!,
+  );
+  return changes;
 }

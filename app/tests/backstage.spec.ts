@@ -4,6 +4,8 @@ import {
   backstageModels,
   BACKSTAGE,
   heavyChecked,
+  rotatePool,
+  switchLook,
   whoAppears,
   withinCapacity,
 } from "../src/backstage";
@@ -183,4 +185,98 @@ test("looks: the heavy budget, the card's priority, kept looks and the chibi sta
   expect(
     assignLooks(unchecked, first, isHeavy, { random: sequence(0) }).get(id("b")),
   ).toBe("image-b2");
+});
+
+test("switching: another checked model; heavy only in place of heavy or into a free slot; never the pinned figure", () => {
+  const id = (s: string) => s as CharacterId;
+  const figures = [
+    { id: id("a"), models: ["chibi", "image-a"] },
+    { id: id("b"), models: ["heavy-b", "heavy-b2", "image-b"] },
+    { id: id("c"), models: ["chibi"] },
+  ];
+  const looks = new Map([
+    ["a", "chibi"],
+    ["b", "image-b"],
+    ["c", "chibi"],
+  ]);
+  // 0 picks the first figure with a choice (a), then its first other model.
+  expect([...switchLook(figures, looks, isHeavy, { random: sequence(0) })]).toEqual([["a", "image-a"]]);
+  // No free slot (budget 0): b's heavy models are out of reach and its light
+  // one is already shown, so only a can switch.
+  expect(
+    [...switchLook(figures, looks, isHeavy, { random: sequence(0.99), budget: 0 })],
+  ).toEqual([["a", "image-a"]]);
+  // Holding a heavy model, b may swap it for another heavy one.
+  const holding = new Map(looks).set("b", "heavy-b");
+  expect(
+    [...switchLook(figures, holding, isHeavy, { random: sequence(0.99, 0.4), budget: 1 })],
+  ).toEqual([["b", "heavy-b2"]]);
+  // c has nothing else; a pinned a leaves no one.
+  expect(
+    [...switchLook([figures[0]!, figures[2]!], looks, isHeavy, { pinned: "a", random: Math.random })],
+  ).toEqual([]);
+});
+
+test("rotation: the longest waiter gets a heavy slot; the longest holder goes back to light", () => {
+  const id = (s: string) => s as CharacterId;
+  const figures = ["a", "b", "c", "d"].map((x) => ({
+    id: id(x),
+    models: [`heavy-${x}`, `image-${x}`],
+  }));
+  let looks = new Map([
+    ["a", "heavy-a"],
+    ["b", "heavy-b"],
+    ["c", "heavy-c"],
+    ["d", "image-d"],
+  ]);
+  const turns = new Map([
+    ["a", 1],
+    ["b", 2],
+    ["c", 3],
+  ]);
+  // a, b, c → b, c, d.
+  const first = rotatePool(figures, looks, turns, isHeavy, { random: sequence(0), budget: 3 });
+  expect([...first]).toEqual([
+    ["a", "image-a"],
+    ["d", "heavy-d"],
+  ]);
+  looks = new Map([...looks, ...first]);
+  turns.set("d", 4);
+  // Next a has waited longest; b has held its slot longest.
+  expect([...rotatePool(figures, looks, turns, isHeavy, { random: sequence(0), budget: 3 })]).toEqual([
+    ["b", "image-b"],
+    ["a", "heavy-a"],
+  ]);
+  // The pinned figure keeps its slot: the next holder gives way instead.
+  expect(
+    [...rotatePool(figures, looks, turns, isHeavy, { pinned: "b", random: sequence(0), budget: 3 })],
+  ).toEqual([
+    ["c", "image-c"],
+    ["a", "heavy-a"],
+  ]);
+  // A free slot is filled without releasing anyone; nobody waiting, nothing.
+  const free = new Map(looks).set("b", "image-b");
+  expect(
+    [...rotatePool(figures.slice(0, 2), free, turns, isHeavy, { random: sequence(0), budget: 3 })],
+  ).toEqual([["a", "heavy-a"]]);
+  expect(
+    [...rotatePool(figures, new Map(figures.map((f) => [f.id, `heavy-${f.id}`])), turns, isHeavy, {
+      random: Math.random,
+      budget: 4,
+    })],
+  ).toEqual([]);
+  // With only heavy models, the released figure shows its chibi.
+  const heavyOnly = [
+    { id: id("x"), models: ["heavy-x"] },
+    { id: id("y"), models: ["heavy-y"] },
+  ];
+  expect(
+    [...rotatePool(heavyOnly, new Map([["x", "heavy-x"], ["y", "chibi"]]), new Map(), isHeavy, {
+      random: sequence(0),
+      budget: 1,
+    })],
+  ).toEqual([
+    ["x", "chibi"],
+    ["y", "heavy-y"],
+  ]);
 });
