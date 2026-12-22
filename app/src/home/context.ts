@@ -30,6 +30,8 @@ export interface HomeContext {
   /** Redraw only: the roster or card opened or closed. */
   redraw(): void;
   start(): void;
+  /** Put the backstage scene into this redraw's page (main.ts decides who). */
+  showBackstage(host: HTMLElement): void;
 }
 
 /**

@@ -536,3 +536,114 @@ test("the card's Q版 tile shows the chibi in the character's colour", async ({
   await expect(face).not.toHaveAttribute("data-model-id", before!);
   await expect(face.locator("img")).toHaveCount(1);
 });
+
+test("the card's check marks put models on the backstage; 上场 / 下场 changes the cast", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
+  const check = card.getByRole("button", { name: "Q版在后台出现" });
+  await expect(check).toHaveAttribute("aria-pressed", "true");
+  await check.click();
+  await expect(check).toHaveAttribute("aria-pressed", "false");
+  const saved = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+    );
+  expect((await saved()).builtinOverrides).toEqual([
+    { id: "gintama:okita", backstageModelIds: [] },
+  ]);
+  // The default is a separate setting.
+  await expect(
+    card.getByRole("button", { name: "Q版（Q版）" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await card.getByRole("button", { name: "请冲田上场" }).click();
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /冲田/]);
+  await card.getByRole("button", { name: "让冲田下场" }).click();
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/]);
+});
+
+test("「太多人啦」 refuses a ninth heavy model on the backstage", async ({
+  page,
+}) => {
+  // Nine PNGTuber models for 桂 from the site catalog (not loaded here).
+  await page.route("**/avatars/catalog.json", (route) =>
+    route.fulfill({
+      json: {
+        models: Array.from({ length: 9 }, (_, i) => ({
+          id: `site:k-heavy-${i}`,
+          characterId: "gintama:katsura",
+          name: `重${i}`,
+          kind: "pngtuber",
+          file: "none.zip",
+        })),
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  for (let i = 0; i < 8; i++)
+    await card.getByRole("button", { name: `重${i}在后台出现` }).click();
+  const ninth = card.getByRole("button", { name: "重8在后台出现" });
+  await ninth.click();
+  await expect(page.locator("#toast")).toContainText("太多人啦");
+  await expect(ninth).toHaveAttribute("aria-pressed", "false");
+  // Unchecking one makes room.
+  await card.getByRole("button", { name: "重0在后台出现" }).click();
+  await ninth.click();
+  await expect(ninth).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the veranda shows checked characters off the cast; 下场 brings one back; 「显示银魂人物」", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  // 桂 and 高杉 are on stage (the cast): the others stand backstage.
+  await expect(figures).toHaveText(["冲田", "坂本"]);
+  await expect(figures.first()).toHaveAttribute("data-render-state", "ready");
+  await expect(figures.first()).toHaveAttribute("data-model-kind", "chibi");
+  await page.locator(".cast-chip").filter({ hasText: "高杉" }).getByRole("button", { name: "让高杉下场" }).click();
+  await expect(figures).toHaveText(["冲田", "坂本", "高杉"]);
+
+  // Nothing checked: not on the veranda.
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "Q版在后台出现" }).click();
+  await expect(figures).toHaveText(["坂本", "高杉"]);
+  await page.getByRole("button", { name: "收起角色卡" }).click();
+
+  // A user character stays when Gintama characters are hidden.
+  await page.getByRole("button", { name: "＋ 新角色" }).click();
+  await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
+  await page.getByRole("button", { name: "放进后台" }).click();
+  await expect(figures).toHaveText(["坂本", "高杉", "小樱"]);
+  await page.getByRole("button", { name: "收起角色卡" }).click();
+  await page.getByRole("button", { name: "选择角色" }).click();
+  const gintama = page.getByRole("button", { name: "显示银魂人物" });
+  await expect(gintama).toHaveAttribute("aria-pressed", "true");
+  await gintama.click();
+  await expect(figures).toHaveText(["小樱"]);
+  await expect(gintama).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a checked heavy model is drawn backstage within the budget", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".cast-chip").filter({ hasText: "桂" }).getByRole("button", { name: "让桂下场" }).click();
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  // Only the PNGTuber checked for 桂.
+  await card.getByRole("button", { name: "pngtuber0在后台出现" }).click();
+  await card.getByRole("button", { name: "Q版在后台出现" }).click();
+  const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
+  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
+  await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 15000 });
+});

@@ -28,6 +28,7 @@ export function renderHome(app: HomeContext): HTMLElement {
     renderCard(app) ?? renderRoster(app),
     button("＋ 新角色", () => openCreate(app), "new-character"),
   );
+  app.showBackstage(scene);
   page.append(castStrip(app), scene);
   return page;
 }

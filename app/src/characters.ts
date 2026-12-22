@@ -1,3 +1,4 @@
+import { BACKSTAGE, backstageModels, heavyChecked, type IsHeavy } from "./backstage";
 import { collectionSpeakers } from "./cast";
 import { CHIBI, storedModelId } from "./chibi/id";
 import { removeLines } from "./lines";
@@ -5,6 +6,7 @@ import { newId, newPool } from "./store";
 import type {
   CastSettings,
   Character,
+  CharacterOverride,
   CharacterId,
   Collection,
   Group,
@@ -33,11 +35,17 @@ export function allCharacters(builtins: Character[], data: Saved): Character[] {
             ...c,
             color: override.color ?? c.color,
             defaultModelId: override.defaultModelId ?? c.defaultModelId,
+            backstageModelIds: backstageModels(override),
           }
         : c;
     }),
     ...data.userCharacters.map(
-      (c): Character => ({ ...c, lineCount: 0, episodes: [] }),
+      (c): Character => ({
+        ...c,
+        backstageModelIds: backstageModels(c),
+        lineCount: 0,
+        episodes: [],
+      }),
     ),
   ];
 }
@@ -83,8 +91,62 @@ export function setDefaultModel(
   if (!override) data.builtinOverrides.push((override = { id }));
   if (modelId === null) delete override.defaultModelId;
   else override.defaultModelId = modelId;
-  if (override.color === undefined && override.defaultModelId === undefined)
+  pruneOverride(data, override);
+}
+/** An override that changes nothing is dropped. */
+function pruneOverride(
+  data: Pick<ReaderData, "builtinOverrides">,
+  override: CharacterOverride,
+): void {
+  if (
+    override.color === undefined &&
+    override.defaultModelId === undefined &&
+    override.backstageModelIds === undefined
+  )
     data.builtinOverrides = data.builtinOverrides.filter((o) => o !== override);
+}
+/**
+ * The card's backstage check mark: check or uncheck a model (as saved, the
+ * chibi is "chibi"). Checking a heavy model beyond the cap is refused with
+ * "full" (「太多人啦」); unchecking is always allowed.
+ */
+export function toggleBackstage(
+  data: Pick<
+    ReaderData,
+    "userCharacters" | "builtinOverrides" | "hiddenBuiltins"
+  >,
+  id: CharacterId,
+  chosen: string,
+  isHeavy: IsHeavy,
+): "checked" | "unchecked" | "full" {
+  const modelId = storedModelId(chosen);
+  const user = data.userCharacters.find((c) => c.id === id);
+  const override = user
+    ? undefined
+    : data.builtinOverrides.find((o) => o.id === id);
+  const current = backstageModels(user ?? override ?? {});
+  const checking = !current.includes(modelId);
+  if (
+    checking &&
+    isHeavy(id, modelId) &&
+    heavyChecked(data, isHeavy) >= BACKSTAGE.heavyCap
+  )
+    return "full";
+  const next = checking
+    ? [...current, modelId]
+    : current.filter((m) => m !== modelId);
+  if (user) {
+    user.backstageModelIds = next;
+    user.updatedAt = new Date().toISOString();
+  } else {
+    const target = override ?? { id };
+    if (!override) data.builtinOverrides.push(target);
+    // Only the chibi checked is the default: nothing to keep.
+    if (next.length === 1 && next[0] === CHIBI) delete target.backstageModelIds;
+    else target.backstageModelIds = next;
+    pruneOverride(data, target);
+  }
+  return checking ? "checked" : "unchecked";
 }
 /** The card's colour: a built-in's override, or a user character's own. */
 export function setColor(
@@ -180,12 +242,20 @@ export function createCharacter(
     aliases: [],
     color,
     defaultModelId: "chibi",
+    backstageModelIds: [CHIBI],
     chibi: { base: "stick" },
     createdAt: now,
     updatedAt: now,
   };
   data.userCharacters.push(character);
-  data.collections.push(newPool({ ...character, lineCount: 0, episodes: [] }));
+  data.collections.push(
+    newPool({
+      ...character,
+      backstageModelIds: [CHIBI],
+      lineCount: 0,
+      episodes: [],
+    }),
+  );
   return character;
 }
 /** What deleting a user character touches, for its confirmation. */

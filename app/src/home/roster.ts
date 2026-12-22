@@ -105,6 +105,19 @@ export function renderRoster(app: HomeContext): HTMLElement {
           ),
         );
   }
+  // 「显示银魂人物」: Gintama characters on the veranda (backstage only).
+  const gintama = settings.showGintamaGuests !== false;
+  const toggle = button(
+    "显示银魂人物",
+    () => {
+      settings.showGintamaGuests = !gintama;
+      view.pinned = true;
+      app.changed();
+    },
+    "text-button roster-gintama",
+  );
+  toggle.setAttribute("aria-pressed", String(gintama));
+  panel.append(toggle);
   roster.append(handle, panel);
   return roster;
 }

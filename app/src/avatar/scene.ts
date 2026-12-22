@@ -48,6 +48,13 @@ async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
   }))
 }
 
+export interface SceneOptions {
+  /** Models shown at once: two on the reader's stage, more backstage. */
+  capacity: number
+  /** Darken a slot that is not speaking (the reader's listener). */
+  dimListeners: boolean
+}
+
 /** Pixi scene only. Collection/line identities belong to its owner (AvatarStage, FloatingAvatarController or the preview's AvatarController). */
 export class AvatarScene {
   private app = new Application()
@@ -147,7 +154,7 @@ export class AvatarScene {
   private ease = (): void => {
     for (const [id, instance] of this.instances) {
       const slot = this.slots.get(id)
-      const target = slot && !slot.speaking ? 0.45 : 1
+      const target = this.options.dimListeners && slot && !slot.speaking ? 0.45 : 1
       const now = this.brightness.get(id) ?? target
       const next =
         this.reducedMotion.matches || Math.abs(target - now) < 0.01
@@ -163,15 +170,25 @@ export class AvatarScene {
     for (const { avatar } of this.instances.values())
       avatar.setReducedMotion?.(this.reducedMotion.matches)
   }
-  private constructor(private host: HTMLElement) {
+  private constructor(
+    private host: HTMLElement,
+    private options: SceneOptions,
+  ) {
     this.reducedMotion = host.ownerDocument.defaultView!.matchMedia(
       '(prefers-reduced-motion: reduce)',
     )
     this.reducedMotion.addEventListener('change', this.onReducedMotion)
     this.observer = new ResizeObserver(() => this.resize())
   }
-  static async create(host: HTMLElement): Promise<AvatarScene> {
-    const scene = new AvatarScene(host)
+  static async create(
+    host: HTMLElement,
+    options: Partial<SceneOptions> = {},
+  ): Promise<AvatarScene> {
+    const scene = new AvatarScene(host, {
+      capacity: 2,
+      dimListeners: true,
+      ...options,
+    })
     await scene.app.init({
       autoStart: false,
       width: Math.max(1, host.clientWidth),
@@ -238,8 +255,8 @@ export class AvatarScene {
 
   async setModel(id: string, modelPackage: ModelPackage): Promise<void> {
     if (this.disposed) throw new Error('Scene has been disposed')
-    if (!this.instances.has(id) && this.instances.size >= 2)
-      throw new Error('At most two avatars can be displayed')
+    if (!this.instances.has(id) && this.instances.size >= this.options.capacity)
+      throw new Error(`At most ${this.options.capacity} avatars can be displayed`)
     const revision = (this.revisions.get(id) ?? 0) + 1
     this.revisions.set(id, revision)
     const choices = await avatarFormats.choices(modelPackage)

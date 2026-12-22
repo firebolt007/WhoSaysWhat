@@ -1,16 +1,20 @@
 import { openAvatarImport } from "../avatar-ui/import";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import type { AvatarModel } from "../avatar/library";
+import { backstageModels, HEAVY_KINDS } from "../backstage";
+import { addToCast, inCast, removeFromCast } from "../cast";
 import {
   appearsIn,
   hideBuiltin,
   renameCharacter,
   setColor,
   setDefaultModel,
+  toggleBackstage,
 } from "../characters";
+import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
 import { button, element } from "../dom";
-import { closeOverlay, openModal } from "../overlay";
+import { closeOverlay, notify, openModal } from "../overlay";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
@@ -18,8 +22,9 @@ import { confirmDeleteCharacter, swatches } from "./manage";
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
 // lines (台下台词) and 「出现在」. A model tile clicked once becomes the
-// character's default (the stage's too). A built-in can be hidden; a user
-// character can be deleted (manage.ts).
+// character's default for the reader's stage; its check mark puts it on the
+// backstage (CHARACTER_PAGE_V2 §4). 上场 / 下场 changes the cast. A built-in
+// can be hidden; a user character can be deleted (manage.ts).
 
 const KINDS: Record<string, string> = {
   chibi: "Q版",
@@ -59,6 +64,21 @@ export function renderCard(app: HomeContext): HTMLElement | null {
     };
     title.append(name);
   }
+  // The cast toggle: a cast member is on stage, off the veranda.
+  const settings = app.data.settings;
+  const on = inCast(settings, character.id, app.added());
+  const cast = button(
+    on ? "下场" : "上场",
+    () => {
+      if (on) removeFromCast(settings, character.id);
+      else addToCast(settings, character.id);
+      app.changed();
+    },
+    "outlined card-cast",
+    `${on ? "让" : "请"}${character.name}${on ? "下场" : "上场"}`,
+  );
+  cast.setAttribute("aria-pressed", String(on));
+  title.append(cast);
   head.append(
     button("▶", close, "card-close", "收起角色卡"),
     title,
@@ -119,7 +139,7 @@ function models(app: HomeContext, character: Character): HTMLElement {
   const heading = element("div", "card-heading");
   heading.append(
     element("h3", "", "模型"),
-    element("small", "muted", "点一下设为默认：后台和舞台都用它"),
+    element("small", "muted", "点一下设为默认（舞台用它）· ✓ 的在后台出现"),
   );
   section.append(heading);
   const library = app.avatarLibrary;
@@ -130,6 +150,9 @@ function models(app: HomeContext, character: Character): HTMLElement {
     setDefaultModel(app.data, character.id, modelId);
     app.changed();
   };
+  // Heavy models share the backstage pool (backstage.ts).
+  const isHeavy = (owner: string, modelId: string) =>
+    HEAVY_KINDS.has(library?.get(modelId, owner)?.kind ?? "");
   const tiles = element("div", "card-models");
   const tile = (model: AvatarModel | undefined) => {
     const id = model?.id ?? "chibi";
@@ -146,6 +169,22 @@ function models(app: HomeContext, character: Character): HTMLElement {
     pick.append(thumbnail(model, character.name[0]), element("small", "", label));
     wrap.append(pick);
     if (isDefault) wrap.append(element("span", "card-default", "默认"));
+    // The backstage check mark, independent of the default.
+    const saved = storedModelId(id);
+    const checked = backstageModels(character).includes(saved);
+    const check = button(
+      "✓",
+      () => {
+        const result = toggleBackstage(app.data, character.id, id, isHeavy);
+        if (result === "full")
+          notify("太多人啦：后台最多选 8 个 Live2D 或 PNGTuber 模型，先取消几个吧");
+        else app.changed();
+      },
+      "card-model-check",
+      `${label}在后台出现`,
+    );
+    check.setAttribute("aria-pressed", String(checked));
+    wrap.append(check);
     // Models the user added can be deleted; site models and the chibi stay.
     if (model?.source === "local")
       wrap.append(

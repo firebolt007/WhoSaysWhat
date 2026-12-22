@@ -108,6 +108,7 @@ export function validateData(value: unknown): ReaderData {
     !safeRecord(value.settings) ||
     (value.settings.main !== null && typeof value.settings.main !== "string") ||
     typeof value.settings.collectionId !== "string" ||
+    !["undefined", "boolean"].includes(typeof value.settings.showGintamaGuests) ||
     ![value.settings.others, value.settings.castDismissed].every(
       (ids) => Array.isArray(ids) && ids.every((v) => typeof v === "string"),
     )
@@ -220,6 +221,7 @@ function validateCharacters(value: Record<string, unknown>) {
         strings(c.aliases) &&
         typeof c.color === "string" &&
         typeof c.defaultModelId === "string" &&
+        (c.backstageModelIds === undefined || strings(c.backstageModelIds)) &&
         (c.chibi === undefined || safeRecord(c.chibi)) &&
         typeof c.createdAt === "string" &&
         typeof c.updatedAt === "string",
@@ -230,7 +232,8 @@ function validateCharacters(value: Record<string, unknown>) {
         safeRecord(o) &&
         fresh(o.id, "") &&
         optionalString(o.color) &&
-        optionalString(o.defaultModelId),
+        optionalString(o.defaultModelId) &&
+        (o.backstageModelIds === undefined || strings(o.backstageModelIds)),
     ) ||
     !strings(value.hiddenBuiltins) ||
     !Array.isArray(value.groups) ||

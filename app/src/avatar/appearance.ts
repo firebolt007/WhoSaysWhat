@@ -149,12 +149,34 @@ export function selectLineMotion(
   line.motionByModel ??= {}
   line.motionByModel[storedModelId(modelId)] = motionId
 }
-/** A deleted model: drop line choices; a default on it falls back to the chibi. */
+/**
+ * A deleted model: drop line choices and its backstage check; a default on it
+ * falls back to the chibi.
+ */
 export function removeModelReferences(data: ReaderData, modelId: string): void {
-  for (const override of data.builtinOverrides)
+  for (const override of data.builtinOverrides) {
     if (override.defaultModelId === modelId) delete override.defaultModelId
-  for (const character of data.userCharacters)
+    override.backstageModelIds = override.backstageModelIds?.filter(
+      (id) => id !== modelId,
+    )
+    // Only the chibi checked is a built-in's default: nothing to keep.
+    const left = override.backstageModelIds
+    if (!left || (left.length === 1 && left[0] === 'chibi'))
+      delete override.backstageModelIds
+  }
+  data.builtinOverrides = data.builtinOverrides.filter(
+    (o) =>
+      o.color !== undefined ||
+      o.defaultModelId !== undefined ||
+      o.backstageModelIds !== undefined,
+  )
+  for (const character of data.userCharacters) {
     if (character.defaultModelId === modelId) character.defaultModelId = 'chibi'
+    character.backstageModelIds = character.backstageModelIds?.filter(
+      (id) => id !== modelId,
+    )
+    if (!character.backstageModelIds) delete character.backstageModelIds
+  }
   for (const collection of data.collections) {
     if (!collection.avatars) continue
     for (const characters of Object.values(collection.avatars.lines))

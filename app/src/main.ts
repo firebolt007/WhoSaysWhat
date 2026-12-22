@@ -54,6 +54,15 @@ import {
   toggleOther,
 } from "./cast";
 import { renderHome } from "./home/index";
+import { view as homeView } from "./home/context";
+import { BackstageScene } from "./home/scene";
+import {
+  assignLooks,
+  backstageModels,
+  HEAVY_KINDS,
+  whoAppears,
+  withinCapacity,
+} from "./backstage";
 import {
   allCharacters,
   deleteCharacter,
@@ -118,6 +127,7 @@ class ReaderApp {
   >();
   avatarLibrary?: AvatarLibrary;
   avatarStage?: AvatarStage;
+  backstage?: BackstageScene;
   floating?: FloatingAvatarController;
   cancelAvatarDrag?: () => void;
   openingStage?: Promise<AvatarStage>;
@@ -162,6 +172,7 @@ class ReaderApp {
       if (!event.persisted) {
         this.floating?.dispose();
         this.avatarStage?.dispose();
+        this.backstage?.dispose();
         this.avatarLibrary?.dispose();
       } else this.avatarStage?.hide();
     });
@@ -419,6 +430,49 @@ class ReaderApp {
     this.persist();
     this.render();
   }
+  /**
+   * The backstage scene for this redraw (CHARACTER_PAGE_V2 §3): who is on the
+   * veranda and which model each shows, decided by backstage.ts; the visit
+   * keeps its random choices across redraws.
+   */
+  showBackstage(host: HTMLElement) {
+    const library = this.avatarLibrary;
+    if (!library) return;
+    const backstage = (this.backstage ??= new BackstageScene(library));
+    backstage.mount(host);
+    const settings = this.data.settings;
+    const appearing = whoAppears(this.characters(), {
+      cast: new Set(castIds(settings, this.added())),
+      floating: new Set(
+        this.characters()
+          .filter((c) => this.floating?.isFloating(c.id))
+          .map((c) => c.id),
+      ),
+      showGintama: settings.showGintamaGuests !== false,
+    });
+    const visit = backstage.visit;
+    visit.pick = withinCapacity(
+      appearing.map((c) => c.id),
+      visit.pick,
+      Math.random,
+    );
+    const picked = appearing.filter((c) => visit.pick!.includes(c.id));
+    const isHeavy = (owner: string, modelId: string) =>
+      HEAVY_KINDS.has(library.get(modelId, owner)?.kind ?? "");
+    visit.looks = assignLooks(
+      picked.map((c) => ({ id: c.id, models: backstageModels(c) })),
+      visit.looks,
+      isHeavy,
+      { priority: homeView.card, random: Math.random },
+    );
+    backstage.update(
+      picked.flatMap((c) => {
+        const model =
+          library.get(visit.looks.get(c.id), c.id) ?? library.get("chibi", c.id);
+        return model ? [{ id: c.id, name: c.name, model }] : [];
+      }),
+    );
+  }
   /** 「开始！」: the selected collection in text mode. */
   start() {
     this.mode = "text";
@@ -443,6 +497,8 @@ class ReaderApp {
       history.pushState(null, "", route);
     this.renderNav();
     root.replaceChildren();
+    // The backstage visit ends when the home page is left.
+    if (this.page !== "home") this.backstage?.leave();
     if (this.page === "home") {
       root.classList.remove("stage-mode");
       this.shown = [];
