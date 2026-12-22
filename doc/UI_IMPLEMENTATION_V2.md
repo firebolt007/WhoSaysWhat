@@ -5,7 +5,7 @@ the cast, choose or create a collection and press 「开始！」. The reader al
 opens in 「文字」. Switch to 「逐句」 for playback. Return via 「角色后台」
 with the same cast, viewpoint and collection.
 
-[Shared styles](#shared-styles) · [Character page](#character-page) ·
+[Shared styles](#shared-styles) · [Scrolling](#scrolling-within-controls) · [Character page](#character-page) ·
 [Text reader](#text-reader) · [Stage reader](#stage-reader) ·
 [Implementation checks](#implementation-checks)
 
@@ -17,13 +17,11 @@ with the same cast, viewpoint and collection.
 [Art direction v2](ART_DIRECTION_V2.md) for illustration and materials.
 For production behaviour and wording, follow the [character page](CHARACTER_PAGE_V2.md),
 [reader](FRONTEND_DESIGN_V2.md) and [data](READER_DATA_V2.md) specifications.
-The differences that affect layout are called out below. Keep existing app
-behaviour where the specs leave it unchanged.
+Keep existing app behaviour where the specs leave it unchanged.
 
-Measurements are in CSS pixels unless marked otherwise. The home captures
-show the artwork alone, cropped to its container. Reader captures use the
-full viewport. The phone examples use a 390 × 844 viewport. Dimensions are
-checkpoints for responsive layouts, never a reason to clip translated text.
+Measurements are in CSS pixels. Home is shown at 1440 × 840, the reader
+at 1280 × 832 and the phone views at 390 × 844. Detail images show the
+control at its rendered size. Use these as responsive checkpoints.
 
 ## Shared styles
 
@@ -86,8 +84,8 @@ initial or accessible label wherever colour identifies someone.
 | Role | Face and weight | Desktop | Phone |
 | --- | --- | --- | --- |
 | 「銀魂台詞」 with 「万」 | Japanese Mincho 600, title tracking .145em | 3.36cqw at home, 21px in reader | 7cqw at home, 16px in reader |
-| Cast, collection, Start | UI 500, tracking .045em | About 21, 21, 23 at 1440 board width | About 16, 16, 17 at 367 board width |
-| Roster and card name | UI 400 and 500 | 1.35cqw list, name 1.52 times list | 4cqw list, same name ratio |
+| Cast, collection, Start | UI 500, tracking .045em | About 21, 21, 23 at 1440 board width | About 17, 17, 18 at 390 board width |
+| Roster and card name | UI 400 and 500 | 1.35cqw list, 21px name | 4cqw list, 21px name, 18px at ≤700px height |
 | Reader controls and title | UI 400–500 | 14 controls, 24 title | 13–14 controls, 18 title, 17 at ≤430 |
 | Japanese dialogue | Mincho 500, line height 1.72 | 19 text, 23 stage | 17 text, 18 stage |
 | Chinese translation | UI 400, line height 1.7 | 14 text, 16 stage | 13 text, 14 stage |
@@ -117,37 +115,78 @@ trigger focus. An outside click dismisses it without activating the control
 below. Reveal hover tools on a 450ms long press and hide them after 3.5s.
 Place undo toasts bottom centre, clear of the selection bar.
 
+### Scrolling within controls
+
+Give each growing list its own scroll area. Its surrounding labels and
+actions stay in place. Keep the page and the card still while the list moves.
+
+| Axis | Home | Reader |
+| --- | --- | --- |
+| Horizontal | Names in 「今天上场」, model tiles, collection labels in 「出现在」 | Initials beside ▾ and speaker chips under the edited line |
+| Vertical | Cast management menu, collection dropdown, right-hand roster, 「台下台词」 | Rows in 「选择人物」 |
+
+- **Layout.** Use a single non-wrapping row with a shrinkable viewport
+  (`min-width: 0`) and non-shrinking items. Give vertical lists
+  `min-height: 0` and `overflow-y: auto` inside a bounded column. Keep
+  focus indicators visible. Preserve full names, gaps and tap targets.
+- **Mouse.** Attach `v-drag-scroll` to horizontal rows and
+  `v-drag-scroll:y` to vertical lists. When content overflows, capture
+  the primary mouse pointer inside the scroll area. A movement of at least
+  5px along its axis starts scrolling. Apply the inverse pointer displacement
+  to the starting scroll offset. Show the grabbing cursor and suppress the
+  click on release. A click below that distance still activates the control.
+- **Wheel, trackpad and touch.** Preserve native swipes and horizontal
+  wheel movement. Over a horizontal strip, convert a plain vertical wheel
+  delta to horizontal travel while the strip can move. Leave modifier
+  gestures and native scrollbars available.
+- **Editing.** Preserve horizontal text selection inside line inputs and
+  any existing selection. Vertical dragging can scroll the line list.
+  Keep keyboard focus and the newly inserted line visible. A drag must
+  never choose a speaker, open a menu, change a model or delete a line.
+
+The shared directive lives in `prototype/controls/controls.js`. It applies
+only to the ten list controls above. Scene movement, line reordering,
+stage detaching and text selection retain their own gestures.
+
 ## Character page
 
 ![Desktop home with the title and choices on the curtain and a sliding screen on the right](ui-v2/home.jpg)
 
 ### Place the controls
 
-Set the scene container to `container-type: inline-size`. One `cqw` is 1%
-of its width. Measure vertical percentages from the top of the artwork.
-Layer the landscape, veranda and figures, curtain, live controls, then door.
-Exclude the board title, comparison switches and review toggles from the app.
+Size the scene to `100dvh` so the sign stays in view on short screens.
+Set the scene container to `container-type: size`. One `cqw` is 1% of its
+width and one `cqh` is 1% of its height. Measure top offsets from the scene.
+Layer the landscape and veranda, half bodies, indoor furniture, floor figures,
+curtain controls and sliding door in that order.
+The sizes below are SVG coordinate systems. Use the portrait composition
+on portrait screens up to 660 px wide or at a width-to-height ratio of
+9:10 or narrower. Keep the wide composition on landscape phones.
 
-| Element | Wide board · 1440 × 840 | Phone board · 650 × 1040 at ≤660px |
+| Element | Wide board · 1440 × 840 | Portrait board · 650 × 1040 |
 | --- | --- | --- |
 | Curtain | Left 22.5%, top 2.1%, width 55%, height 26.3% | Left 13%, same top, width 74%, height 33.7% |
-| Utilities | 「导入」 and 「导出全部」 together at left 10.9% | Centre at top 5.6% |
+| Utilities | 「导入」 and 「导出全部」 together at left 10.9% | Centre at top 5% |
 | Title | Centred at top 7.1% | Centred at top 10.5% |
 | Choices | Centred strip at top 18%, width 50%. Cast left, collection and Start right, equal halves. | Top 19.2%, width 70%. Cast above the collection and Start row. |
 | Right door | Top 2.143%, height 62.143%, width 27.7cqw, expose 5.7cqw | Same rails, width 66cqw, expose 9.5cqw |
+| 「＋ 新角色」 | Lower right on the floor, clear of the low table | Same corner, with room for the sign below the figures |
 | Activity area | Reserve the lower 37% for figures | Keep the same depth and stagger the feet |
 
-At 661–940px, stack the utilities beside the left post and widen the choices
-to 53%. Keep the curtain split clear. Let long names truncate before the
-add button or Start arrow. Keep the complete names available in the roster.
+Up to 940px in the wide composition, stack utilities beside the left post
+and widen the choices to 53%. On tall tablets, centre the stacked choices
+at top 17%. Leave space around the curtain split and Start arrow. Truncate
+a long collection title before its chevron.
 
 ### Choose a cast and collection
 
-1. **Cast.** Show 「今天上场」, main character first with ★ and 「主视角」,
-   other names in order and a trailing ＋ opening the roster. A star changes
-   viewpoint. × removes a member. Promote the first remaining member when
-   the main leaves. With no cast, show 「还没有人上场」 and disable Start
-   at 45% opacity.
+1. **Cast.** Keep 「今天上场」 and ＋ fixed. Between them, scroll every name
+   horizontally in cast order, with ★ on the first. Use a maximum width
+   of 12cqw on wide screens or 38cqw in portrait, with .85em gaps. Clicking
+   a name opens a vertical menu. Mark the main with 「主视角」. A star
+   changes viewpoint and × removes a member. Promote the first remaining
+   member when the main leaves. ＋ opens the roster. With no cast, show
+   「还没有人上场」 and disable 「开始！」 at 45% opacity.
 2. **Collection.** Use a borderless name and down chevron. Group
    「原作台词」 and 「我的台词集」, mark the selection and end with
    「＋ 新建台词集」. Match any manual member and retain empty collections
@@ -158,41 +197,58 @@ add button or Start arrow. Keep the complete names available in the roster.
    collection in text mode. Keep import, backup and the browser storage
    reminder available before any choice.
 
-**Prototype difference.** The board uses a sample selector, compact cast,
-「开始」 and five spacing figures. Use 「开始！」 in the product. Show only
-eligible backstage figures with checked models. Exclude cast members,
-hidden characters and anyone currently floating. 「显示银魂人物」 affects
-the scene alone.
+Show only eligible backstage figures with checked models. Exclude cast
+members, hidden characters and anyone currently floating. 「显示银魂人物」
+affects the scene alone.
 
 ### Sliding roster and character card
 
-| Roster | Compact card |
+| Roster within the door rails | Full-height character card |
 | --- | --- |
-| ![Portrait, name and separate membership action](ui-v2/roster.jpg) | ![Back and close above the portrait, cast action below](ui-v2/card.jpg) |
+| ![Roster with separate membership actions and a fixed footer](ui-v2/roster.jpg) | ![Character editor with model row, line list, collection labels and footer](ui-v2/card.jpg) |
 
-- Keep the vertical 「人物」 handle visible. Hover for 160ms to preview.
-  Allow travel into the list. Leaving dismisses the preview. Click or tap
-  to pin. Reverse the triangle and switch to light ink on dark teal when
-  open. Slide horizontally over 350ms with `cubic-bezier(.22,.75,.22,1)`.
-  Skip the transition for reduced motion.
-- Keep the exposed strip translucent and the content nearly opaque. The
-  header takes 15% of the door. At 1440 board width, rows are about 89px
-  high. Separate the portrait/name target from the right-aligned ＋ or −.
-  Warm the hovered row to `#f8f2e5`. Scroll the list inside the rails.
-- Replace the list in place with the card. Back returns to the list and ×
-  closes the door. Keep 「上场 / 下场」 in a stable footer, 19% of the
-  compact example. Changing membership keeps the card open.
-- **Full editor.** The capture shows the compact preview. In the product,
-  use a scrolling middle for identity, local storage notice, palette, model
-  tiles, 「台下台词」 and read-only 「出现在」 labels. Tile click sets the
-  stage default. A lower-right check independently toggles backstage use.
-  Keep character creation and 「已隐藏 N」 in the roster when applicable.
+- **Door.** Keep the vertical 「人物」 handle visible. Hover for 160ms to
+  preview. Allow travel into the list. Leaving dismisses the preview. Click
+  or tap to pin. Reverse the triangle and switch to light ink on dark teal
+  when open. Slide horizontally over 350ms with
+  `cubic-bezier(.22,.75,.22,1)`. Skip the transition for reduced motion.
+- **Roster.** Keep the exposed strip translucent and the content nearly
+  opaque. The header occupies 15% of the door. Scroll the roster vertically
+  between it and the fixed 「新角色」 and 「显示银魂人物」 controls. Separate
+  the portrait and name from the right-aligned ＋ or −. Tint hovered rows
+  `#f8f2e5`. Put 「已隐藏 N」 at the end when applicable.
+- **Card.** Opening a character replaces the list with one right-aligned
+  editor from the top to the bottom of the viewport. The handle stays on
+  the original rails. Use `100dvh` with safe-area padding. Panel width is
+  `min(87cqw, clamp(340px, 27cqw, 430px))` plus the exposed door strip.
+  Back returns to the list and × closes the door.
+- **Fixed controls.** Use a `clamp(44px, 7dvh, 66px)` header. Keep the
+  portrait, name, origin, storage notice and colour controls together. Pin
+  hide or delete and 「上场 / 下场」 in the footer. Changing membership
+  keeps the card open.
+- **Variable content.** Keep all sections visible together. Scroll the
+  model tiles horizontally. A tile sets the stage default and a separate
+  lower-right check controls backstage use. Give remaining height to
+  「台下台词」, with its heading and ＋ above the vertical list. Keep
+  「出现在」 fixed beside a horizontal strip of read-only collection labels.
+- **Short screens.** At ≤700px high, place the portrait beside the name.
+  At ≤490px high and ≥530px wide, use the [landscape card](ui-v2/card-landscape.jpg).
+  Put identity, palette and models on the left, lines on the right and
+  collection labels below both. Keep the header and footer visible.
 
 ### Scene targets
 
+Use one button for the 「＋ 新角色」 sign and its short wooden stand.
+Keep at least 44 px of target height. Match the handle’s paper, wood
+edge and dark teal hover state. Use an accent plus and visible keyboard
+focus. Keep the sign in place with or without the table. Hide it while
+the door is open. Use the same [creation dialog](CHARACTER_PAGE_V2.md#5-creating-a-character)
+as the roster footer.
+
 Hover or focus reveals a nameplate and a separate cast button. The name
 opens the roster at that row. The body triggers a temporary interaction.
-Keep resting figures inside the floor area with heads below the lower rail.
+Scale backstage figures to 112% of their base drawing size. Anchor full-body
+figures at the feet and keep their heads below the lower rail at rest.
 During a drag, suppress the body click and mark the lantern with a dashed
 ring. Show amber and 「松开以悬浮」 on entry. Clear feedback on release
 or cancellation. The lantern accepts individuals and groups.
@@ -202,6 +258,52 @@ existing group's edit entry, including natural meetings. Keep this gesture
 undocumented in the UI. Use the blended member colour and stacked lying
 poses. Reuse the card's model and line controls.
 
+### Half-body models
+
+| Desktop | Phone |
+| --- | --- |
+| ![A two-panel screen, a table by the right door and a new character sign](ui-v2/byobu.jpg) | ![Phone layout with a clear path between the screen and table](ui-v2/byobu-phone.jpg) |
+
+Open the [mixed cast preview](http://127.0.0.1:8765/?half=k,t). In the
+prototype, choose 模型 → ＋ → 图片 on a character card to try a local still.
+Check the lower-right box to show it backstage. A tile marked 「半身」 uses
+the screen or table. Files stay in memory until reload.
+
+Use the [screen](../prototype/palette/byobu.svg) for the first half body.
+Add the [table](../prototype/palette/zataku.svg) for the second. Alternate
+between them for additional half bodies. Hide both when all models are
+full-body. All dimensions below are percentages of the room.
+
+| Piece | Left × top, wide | Width × height, wide | Left × top, portrait | Width × height, portrait |
+| --- | --- | --- | --- | --- |
+| Folding screen | −4.6 × 79.5 | 35 × 16.4 | −4.6 × 79.5 | 43.5 × 11.8 |
+| Low table | 74.6 × 74.8 | 21.6 × 8 | 64 × 74.8 | 33.7 × 7.2 |
+
+- Use the active model's [framing](READER_DATA_V2.md#model) to choose the
+  movement area. Draw the furniture over the cropped portraits and below
+  the full bodies. Let pointer events pass through it.
+- **Screen.** Use two panels joined at a single hinge. Keep the
+  whole portrait within 26–96% of the screen width.
+  Include idle movement when finding its leftmost edge. Follow the slope
+  of the long leaf and bury the cut 9 SVG units below that edge.
+- **Table.** Keep the portrait within 10.5–87% of the table width.
+  Align the cut 18% down the table artwork, inside the solid top. Leave
+  the space between the legs clear. Keep the table in the rear on every
+  screen size, with a strip of empty floor before the sign.
+- **Portrait size.** Use the same size behind both pieces. After scaling,
+  fit each portrait within 12.54% of the room width and 17.47% of its height
+  on desktop, or 23.07% and 15.68% in portrait. Use the shorter height
+  limit on screens up to 370 px tall. For shared positions, cap each
+  portrait at 90% of its share of the available width. Preserve aspect
+  ratio and keep the size constant while dragging.
+- In portrait, move the default full-body positions clear of the hinge,
+  the screen tip and the table legs. Preserve manually placed figures.
+- Keep horizontal drags within the assigned area. The pointer can still
+  target the lantern or another figure.
+- Switch the model and its placement in the same frame. Preserve the floor
+  position and furniture offset separately. Pause idle movement on hover,
+  focus, speech, card editing and reduced motion.
+
 ## Text reader
 
 ![Original collection with fixed header, histogram, central rule and open paper](ui-v2/text.jpg)
@@ -210,31 +312,35 @@ poses. Reuse the card's model and line controls.
 
 Use a `100dvh` shell. Keep navigation, collection tools and progress fixed
 above one scrolling paper area. A 5px timber strip caps the pale sky wash.
-A hairline closes it. At 1280 × 832, navigation occupies 56px and the
-original collection header 103px. At 390 × 844 these measure 45px and
-95px beneath a 4px strip. Allow more height when metadata wraps.
+A hairline closes it. At 1280 × 832 the navigation and original collection
+header measure 56px and 118px. At 390 × 844 they measure 45px and 104px
+beneath a 4px strip. Allow height for wrapping metadata.
 
-| Row | Left | Right |
+| Area | Left | Right |
 | --- | --- | --- |
-| Navigation | Small curtain brand and 「← 角色后台」, both return home | Collection actions in the sample |
-| Collection | Title and line count. Rename personal collections inline. | Coloured initials ▾, search, Aa, divider, 「文字 / 逐句」 |
-| Progress | Episode controls in the sample | Histogram and caption, or personal line cells |
+| Navigation | Small curtain brand and 「← 角色后台」, both return home | `WHO SAYS WHAT / 銀魂` on wide screens |
+| Collection | Title, editable inline for personal collections | Coloured initials ▾, search, Aa, divider, 「文字 / 逐句」 |
+| Metadata | Count and description | 「按原作排序」 for personal collections, 「分享」 and ⋯ beside the description |
+| Progress | Episode histogram and caption, or personal line range and cells | Previous episode, selector and next episode for the original |
 
-**Reconciling the two references.** The screenshot compresses the subtitle
-and moves actions up. For the product, retain the brand caption
-`WHO SAYS WHAT / 銀魂` and the count and description from
-[reader §§3.2–3.4](FRONTEND_DESIGN_V2.md#3-reader-page). Place 「按原作排序」
-(personal only), 「分享」 and ⋯ once alongside that description. The spec
-puts episode controls after the histogram. Preserve that order in the app.
-The collection title has no collection switcher.
+On phones, move the collection actions to navigation and keep the mode
+labels visible. The collection title has no collection switcher.
 
 ### Toolbar and progress
 
-- **[People picker](ui-v2/people.jpg).** Use 25px initials and a 244px
-  popover. In each 40px row, put the checkbox and name left, star right.
-  The main stays checked with ★ and 「主视角」. Change selection in place.
-  Reorder only on reopening. On phones use 21px initials and 46px rows.
-  At ≤430px show two initials and the remaining count.
+- **People.** Scroll all cast initials in a single row beside a fixed ▾.
+  Use 25px circles in up to 115px, 21px on phones and up to 49px of strip
+  width at ≤430px. Click to open 「选择人物」. Use a 244px desktop popover
+  with a fixed heading and vertically scrolling rows, 40px high on desktop
+  and 46px on phones. Put checkbox and name left, star right.
+  - [Original collection](ui-v2/people.jpg) lists the main character, then
+    the rest of the cast, then other available individuals.
+  - [Personal collection](ui-v2/people-personal.jpg) lists only the current
+    cast, including speakers added automatically by that collection.
+  - Keep the main checked with ★ and 「主视角」. Freeze row membership and
+    order while open so a checkbox can be toggled back. Update the cast
+    immediately. Rebuild the list on reopening. Add anyone outside a
+    personal collection's current cast from home.
 - **Search and Aa.** Open 「搜索台词」 as a modal. Group results by episode.
   Aa toggles 「原文」「翻译」「备注」 per collection. Keep at least one
   language visible. Only visible language fields can be edited.
@@ -266,10 +372,11 @@ At ≤900px use one column and keep the opposing alignment.
 
 For personal dialogue, order the toolbar as shown. Use a 36px type switch,
 23px single-character discs with a separate selection ring, a fine-bordered
-source dropdown and the accent text action 「移除」. List cast first, then
-other available individuals and a dashed 「?」. When crowded keep cast and
-current speakers visible and offer 「…」. An annotation retains only type
-and removal. Original dialogue allows notes and model changes. Keep its
+source dropdown and the accent text action 「移除」. Offer only the current
+cast in 「今天上场」 order, followed by dashed 「?」 for unassigned dialogue.
+Keep the chips in one horizontal scroll area. The adjacent toolbar controls
+can wrap. Changing cast membership leaves existing line assignments intact.
+An annotation retains only the type switch and 「移除」. Original dialogue allows notes and model changes. Keep its
 words read-only and omit insertion, removal and reorder controls.
 
 Click an avatar to open 「模型」「状态 / 表情」「动作」. Preview on hover
@@ -283,9 +390,9 @@ lines and preserves the current reading position.
 `max(4vw, (100vw - 1260px) / 2)`. Use 3vw at ≤1050px, 14px at ≤700px
 and 10px at ≤360px. Step avatars from 54px to 46px and then 41px at the
 first two breakpoints. On phones keep the mode labels visible and omit
-their icons. The [wrapped phone toolbar](ui-v2/edit-phone.jpg) and a
-bottom sheet for model selection are provisional. Keep the source menu
-anchored to its trigger. Test with the on-screen keyboard open.
+their icons. Use the [phone toolbar](ui-v2/edit-phone.jpg) as the current
+reference. Keep the source menu anchored to its trigger. The bottom-sheet
+model picker still needs review with the on-screen keyboard open.
 
 ## Stage reader
 
@@ -301,30 +408,25 @@ below. On phones use two rows, keeping Home and the mode switch on top.
 | Region | Desktop | Phone |
 | --- | --- | --- |
 | Portraits and timeline | 31% left, 38% history, 31% right | 47% / 6% / 47% with history above the faces |
-| Current prototype portraits | Height 74% of player area, bottom 13% | Height 39%, bottom 11% |
+| Portraits | 74% of player height, feet at panel rim | 39% of player height, same baseline |
 | Dialogue panel | `clamp(170px, 23dvh, 204px)`, about 191px at the captured size | `min(210px, 32dvh)` |
 | Nameplate | 17px, inset 4% from the active side | 15px, same proportional inset |
 
 At heights ≤500px use a 36dvh dialogue panel and restore the three desktop
 columns. Keep the mode switch and advance action reachable.
 
-### Proposed refinement · anchor portraits to the dialogue box
+### Anchor portraits to the dialogue box
 
-The captures show a strip of floor and labels between the feet and the
-dialogue panel. For a closer connection, try using the panel's top edge as
-the baseline for both portraits. This is a layout proposal for review.
-
-- Put the actor area and dialogue panel in consecutive grid rows with zero
-  gap. Align the **visible feet** to the row boundary, compensating for
-  transparent model padding. Let the panel rim cover the lowest 2–4px.
-- Layer scenery, actors, panel, then nameplate. Keep a little visible floor
-  beside each actor. Move the small actor labels to the outside of each
-  silhouette so they no longer occupy a row below the feet.
-- Keep both actors at the same scale and position through speaker changes
-  and annotations. Anchor the model picker to the portrait. Scope advance
-  clicks to the panel so choosing or dragging a portrait never advances.
-- Check wide costumes, cropped portraits and phone landscape. Keep the
-  nameplate clear of faces and readable when it changes sides.
+- Use the top of the panel as both actors' baseline. Place the visible
+  feet 3px behind the rim. Correct transparent padding per model. The sample
+  SVG ends at y=114 in a 120-unit view box, so shift it down by 5% of its
+  fitted drawing height before applying the overlap.
+- Layer scenery, actors, panel and nameplate in that order. Leave floor
+  visible beside the figures. Put the small vertical actor labels at the
+  outer edges of their slots. Keep the active nameplate on the rim.
+- Hold positions and scale through speaker changes and annotations. Anchor
+  the picker to the portrait. Clicking or dragging an actor never advances
+  the script. Check clearance with wide costumes and cropped portraits.
 
 ### Playback controls and states
 
@@ -373,20 +475,33 @@ python3 -m http.server 8765 --bind 127.0.0.1 -d prototype
 
 | Reference | Visual source under `prototype/` | App integration under `app/src/` |
 | --- | --- | --- |
-| [Curtain and door](http://127.0.0.1:8765/palette/daylight.html?shoji#curtain) | `palette/daylight.html`, `shoji.css`, `shoji.js`, `shoji.svg`, `noren.svg`, `quiet.svg`, `tone.svg` | [Home](../app/src/home/index.ts), [roster](../app/src/home/roster.ts), [card](../app/src/home/card.ts), [scene](../app/src/home/scene.ts) |
-| [Episode 17](http://127.0.0.1:8765/controls/?shoji#reader) | `controls/reader/page.html`, `reader.css`, `daylight.css`, `lake.svg` | [Header](../app/src/reader/header.ts), [text](../app/src/reader/text.ts), [shared styles](../app/src/style.css) |
-| [Personal collection](http://127.0.0.1:8765/controls/?shoji&book=1#reader) | `controls/reader/reader.js`, `boards.svg` and the same reader styles | [Editing](../app/src/reader/edit.ts), [selection](../app/src/reader/selection.ts), [stage](../app/src/reader/stage.ts), [arcs](../app/src/avatar-ui/radial.ts) |
+| [Curtain and door](http://127.0.0.1:8765/) | `index.html`, `palette/{veranda,byobu,zataku,figures,noren}.svg`, `palette/shoji.css`, `controls/controls.{js,css}` | [Home](../app/src/home/index.ts), [roster](../app/src/home/roster.ts), [card](../app/src/home/card.ts), [scene](../app/src/home/scene.ts) |
+| [Episode 17](http://127.0.0.1:8765/#reader) | `controls/reader/page.html`, `reader.css`, `daylight.css`, `lake.svg` | [Header](../app/src/reader/header.ts), [text](../app/src/reader/text.ts), [shared styles](../app/src/style.css) |
+| [Personal collection](http://127.0.0.1:8765/?book=1#reader) | `controls/reader/reader.js`, `boards.svg` and the same reader styles | [Editing](../app/src/reader/edit.ts), [selection](../app/src/reader/selection.ts), [stage](../app/src/reader/stage.ts), [arcs](../app/src/avatar-ui/radial.ts) |
 
-The sample resets edits on navigation. Use real browser state in the app.
+The prototype shares one in-memory session across both pages. Reloading
+resets sample edits. The app persists browser data as specified in
+[Reader data v2](READER_DATA_V2.md).
 
 - [ ] At 1280, 768, 390 and 320px, inspect the curtain slit, Start arrow,
       lantern, door rails and full figure silhouettes. Check fallback fonts.
 - [ ] Preview, pin and dismiss the roster. Open a card, change cast, go back
       and verify keyboard focus. Repeat on touch and with reduced motion.
+- [ ] Drag the [five-name cast](http://127.0.0.1:8765/?cast=k,t,s,o,a)
+      from first to last. Check the label and ＋ stay fixed. Test each axis
+      with long lists and verify release never activates the underlying item.
+- [ ] Create a character from the floor sign and check its card opens.
+      Check the roster action opens the same dialog. Verify the sign
+      stays clear of the table and remains reachable on a phone.
+- [ ] Drag each half body to both ends of its cover and into the aisle.
+      Check the cut stays hidden. Switch to a full body, return to the
+      half body and resize. Check the floor shadow appears only on the floor.
+- [ ] Compare both people pickers. In 「祭りの夜」, deselect 高杉 and reopen.
+      Only 桂 remains in the picker. The editor offers 桂 and 「?」.
 - [ ] Try empty and long casts, a long collection name, ruby, Chinese alone,
       the wrapped editor and bottom selection bar. Check the last line.
-- [ ] Switch speakers and step through the second step of the personal
-      sample in both directions. Check the nameplate, portrait contrast,
+- [ ] Switch speakers and step through the second step of the
+      [stage sample](http://127.0.0.1:8765/?book=1#stage) in both directions. Check the nameplate, portrait contrast,
       history, step count and both arcs in portrait and landscape.
 - [ ] Verify that returning home preserves the cast and collection and that
       Start opens text mode again.
