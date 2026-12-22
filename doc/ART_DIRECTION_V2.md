@@ -13,6 +13,9 @@ The [character page](CHARACTER_PAGE_V2.md), [reader](FRONTEND_DESIGN_V2.md)
 and [data](READER_DATA_V2.md) specifications govern behaviour. This guide
 covers drawing, typography, colour and placement.
 
+For control placement, responsive dimensions and interaction states, see the
+[UI implementation guide](UI_IMPLEMENTATION_V2.md).
+
 ## Visual language
 
 Look across a sunlit wooden floor, through paper screens, towards a lake.
