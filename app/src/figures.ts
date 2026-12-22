@@ -28,8 +28,11 @@ export type Activity =
 export const FIGURE = {
   /** Target width: a share of the scene's width, within these bounds. */
   width: { share: 0.085, min: 64, max: 140, margin: 0.2 },
-  /** Height band: at most this share of the scene's height. */
-  height: { maxShare: 0.42, minOfWidth: 0.7 },
+  /**
+   * Height band: at most this share of the scene's height (before the
+   * room's 112%), so a resting figure's head stays below the door's rail.
+   */
+  height: { maxShare: 0.2, minOfWidth: 0.7 },
   /** Walking speed; leaving and coming to the card are faster. */
   speed: 42,
   leaveSpeed: 160,
@@ -42,8 +45,12 @@ export const FIGURE = {
   chances: { walk: 0.55, idle: 0.27, hop: 0.12, sleep: 0.06 },
   /** A sleeper leans this far (radians). */
   lean: 0.14,
-  /** The open card's width (style.css .character-card) and the gap to it. */
-  card: { width: 420, gap: 36 },
+  /**
+   * The open card (style.css .sliding-door.carded): the door's exposed strip
+   * (cqw, wide and portrait) plus min(87cqw, clamp(340px, 27cqw, 430px)),
+   * and the gap kept to it.
+   */
+  card: { lip: { wide: 5.7, portrait: 9.5 }, gap: 36 },
   /** Others keep this many shared widths away from a pinned figure. */
   clearance: 1.4,
   /** A new character's fall. */
@@ -51,9 +58,51 @@ export const FIGURE = {
 } as const;
 
 /**
- * Where figures stand: whole bodies roam the floor; half bodies keep to the
- * line behind the obstacle, which hides where they are cut off.
+ * The room (doc/UI_IMPLEMENTATION_V2.md "Character page" and "Half-body
+ * models"), in shares of the scene. Whole bodies stand on the floor in the
+ * lower part of the scene, their heads below the sliding door's lower rail.
+ * Half bodies stand behind the folding screen (the first, third…) and the
+ * low table (the second, fourth…), which hide where they are cut off.
  */
+export const ROOM = {
+  /** Backstage figures are drawn at 112% of their base size. */
+  scale: 1.12,
+  /** A resting head stays below this (the door's lower rail). */
+  rail: 0.65,
+  /** The nearest feet. */
+  front: 0.98,
+  /** Each side of the floor kept free. */
+  side: { share: 0.08, max: 120 },
+  /** A half body fits within these shares of the room (112% included). */
+  half: {
+    wide: { width: 0.1254, height: 0.1747 },
+    portrait: { width: 0.2307, height: 0.1568 },
+    /** At most this share of its own slot's width. */
+    slot: 0.9,
+  },
+  /** Scenes up to this height use the portrait's lower height limit. */
+  short: 370,
+  /**
+   * Left, top, width, height; the stretch a portrait walks along (shares
+   * of the piece's width). The screen's long leaf slopes (svg units of
+   * scenery/byobu.svg, 400 × 170): its edge runs from y 52 at the hinge
+   * (x 94) to y 0 at x 394, and the cut is buried 9 units below it. The
+   * table's cut sits 18% down, inside its solid top.
+   */
+  screen: {
+    wide: [-0.046, 0.795, 0.35, 0.164],
+    portrait: [-0.046, 0.795, 0.435, 0.118],
+    walk: [0.26, 0.96],
+  },
+  table: {
+    wide: [0.746, 0.748, 0.216, 0.08],
+    portrait: [0.64, 0.748, 0.337, 0.072],
+    walk: [0.105, 0.87],
+    cut: 0.18,
+  },
+} as const;
+
+/** The scene's size, in pixels. */
 export interface Stage {
   width: number;
   height: number;
@@ -61,29 +110,132 @@ export interface Stage {
 export interface Area {
   left: number;
   right: number;
-  /** Feet between these heights (equal for the obstacle line). */
+  /** Feet between these heights (equal for a half body's line). */
   top: number;
   bottom: number;
 }
-export function areas(stage: Stage): { floor: Area; band: Area; obstacle: { top: number; bottom: number } } {
-  const side = Math.min(stage.width * 0.08, 120);
-  const line = stage.height * 0.56;
+
+/** The portrait composition: ≤660px portrait, or 9:10 and narrower. */
+export function isPortrait(stage: Stage): boolean {
+  return (
+    (stage.width <= 660 && stage.height >= stage.width) ||
+    stage.width / stage.height <= 0.9
+  );
+}
+
+/**
+ * Where whole bodies stand. A figure of this height keeps its head below
+ * the rail, so a tall one stands nearer the front.
+ */
+export function areas(stage: Stage, height = 0): { floor: Area } {
+  const side = Math.min(stage.width * ROOM.side.share, ROOM.side.max);
+  const bottom = stage.height * ROOM.front;
   return {
     floor: {
       left: side,
       right: stage.width - side,
-      top: stage.height * 0.7,
-      bottom: stage.height * 0.94,
+      top: Math.min(bottom, stage.height * ROOM.rail + height),
+      bottom,
     },
-    band: { left: side, right: stage.width - side, top: line, bottom: line },
-    // The obstacle covers the line, so a half body's cut is behind it.
-    obstacle: { top: line - stage.height * 0.04, bottom: line + stage.height * 0.03 },
   };
 }
 
+/** A piece of indoor furniture, in scene pixels. */
+export interface Piece {
+  kind: "screen" | "table";
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Where portraits walk: from and to, in pixels. */
+  from: number;
+  to: number;
+}
+
+/** The furniture for this many half bodies: the screen, then the table. */
+export function furniture(stage: Stage, halves: number): Piece[] {
+  const shape = isPortrait(stage) ? "portrait" : "wide";
+  return (["screen", "table"] as const)
+    .slice(0, Math.min(2, halves))
+    .map((kind) => {
+      const [l, t, w, h] = ROOM[kind][shape];
+      const [from, to] = ROOM[kind].walk;
+      const left = l * stage.width;
+      const width = w * stage.width;
+      return {
+        kind,
+        left,
+        top: t * stage.height,
+        width,
+        height: h * stage.height,
+        from: left + width * from,
+        to: left + width * to,
+      };
+    });
+}
+
+/** How big a half body may be: a share of the room's width and height. */
+export function halfLimit(stage: Stage): { width: number; height: number } {
+  const limit = isPortrait(stage) ? ROOM.half.portrait : ROOM.half.wide;
+  const height =
+    stage.height <= ROOM.short ? ROOM.half.portrait.height : limit.height;
+  return { width: limit.width * stage.width, height: height * stage.height };
+}
+
 /**
- * A figure's scale: its drawing is fitted to a shared width, then kept
- * inside the height band. Too tall shrinks (narrower than the width is
+ * Where the n-th half body stands: its piece (alternating), its share of
+ * that piece's walk, the widest it may be there, and its line.
+ */
+export interface HalfSlot {
+  piece: Piece;
+  area: Area;
+  width: number;
+}
+export function halfSlots(stage: Stage, count: number): HalfSlot[] {
+  const pieces = furniture(stage, count);
+  const limit = halfLimit(stage);
+  return Array.from({ length: count }, (_, i) => {
+    const piece = pieces[i % 2]!;
+    const sharing = Math.ceil((count - (i % 2)) / 2);
+    const k = Math.floor(i / 2);
+    const share = (piece.to - piece.from) / sharing;
+    const width = Math.min(limit.width, share * ROOM.half.slot);
+    const start = piece.from + k * share;
+    let left = start + width / 2;
+    let right = start + share - width / 2;
+    if (left > right) left = right = start + share / 2;
+    const y = cutAt(piece, (left + right) / 2, width);
+    return { piece, area: { left, right, top: y, bottom: y }, width };
+  });
+}
+
+/**
+ * Where a portrait of this width, centred at x, is cut off: behind the
+ * screen, just below the sloping edge of the long leaf at its left side;
+ * behind the table, inside the top.
+ */
+export function cutAt(piece: Piece, x: number, width: number): number {
+  if (piece.kind === "table") return piece.top + piece.height * ROOM.table.cut;
+  const edge = (x - width / 2 - piece.left) / piece.width;
+  const units = Math.min(52, Math.max(0, 52 - ((400 * edge - 94) * 52) / 300)) + 9;
+  return piece.top + (piece.height * units) / 170;
+}
+
+/** A half body's scale: within its slot's width and the height limit. */
+export function halfScale(
+  drawing: { width: number; height: number },
+  stage: Stage,
+  width: number,
+): number {
+  return Math.min(
+    width / drawing.width,
+    halfLimit(stage).height / drawing.height,
+  );
+}
+
+/**
+ * A whole body's scale: its drawing is fitted to the shared width (× 112%),
+ * then kept inside the height band. Too tall shrinks (narrower than the width is
  * fine); too short grows, but never wider than the width's margin allows.
  */
 export function figureScale(
@@ -91,8 +243,8 @@ export function figureScale(
   stage: Stage,
 ): number {
   const w = FIGURE.width;
-  const target = sharedWidth(stage);
-  const maxHeight = stage.height * FIGURE.height.maxShare;
+  const target = sharedWidth(stage) * ROOM.scale;
+  const maxHeight = stage.height * FIGURE.height.maxShare * ROOM.scale;
   const minHeight = Math.min(maxHeight, target * FIGURE.height.minOfWidth);
   let scale = target / drawing.width;
   if (drawing.height * scale > maxHeight) scale = maxHeight / drawing.height;
@@ -130,15 +282,25 @@ export function sharedWidth(stage: Stage): number {
 
 /**
  * Where the open card's character stands: beside the card, at the front of
- * its area (the line for a half body).
+ * its area (on its line, for a half body).
  */
 export function spotFor(stage: Stage, area: Area): { x: number; y: number } {
   const x =
-    stage.width - FIGURE.card.width - FIGURE.card.gap - sharedWidth(stage) / 2;
+    stage.width - cardWidth(stage) - FIGURE.card.gap - sharedWidth(stage) / 2;
   return {
     x: Math.min(area.right, Math.max(area.left, x)),
     y: area.bottom,
   };
+}
+/**
+ * The open card's width with the door strip, as style.css draws it: the
+ * portrait composition (≤660px portrait, or 9:10 and narrower) has the
+ * wider strip.
+ */
+export function cardWidth(stage: Stage): number {
+  const cqw = stage.width / 100;
+  const lip = isPortrait(stage) ? FIGURE.card.lip.portrait : FIGURE.card.lip.wide;
+  return lip * cqw + Math.min(87 * cqw, Math.max(340, Math.min(27 * cqw, 430)));
 }
 /** A place kept clear around a pinned figure. */
 export interface Avoid {
@@ -424,8 +586,13 @@ export const RULES = {
   deaf: ["leave", "gone"] as readonly Activity[],
   /** A click wakes a sleeping figure. Off: it reacts while asleep. */
   clickWakes: false,
-  /** A figure stands still while it speaks. Off: it keeps walking. */
-  stillWhileSpeaking: false,
+  /**
+   * A figure going about its own life pauses while it speaks and while the
+   * pointer or keyboard focus is on it (UI_IMPLEMENTATION_V2 "Half-body
+   * models"). Walks to the card, departures and drops carry on.
+   */
+  stillWhileSpeaking: true,
+  free: ["idle", "walk", "hop", "sleep"] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -484,6 +651,8 @@ export interface Context {
   still: boolean;
   /** A place kept clear while another figure is pinned there. */
   avoid?: Avoid;
+  /** The pointer or keyboard focus is on the figure. */
+  held?: boolean;
 }
 
 /** How long a line stays on screen. */
@@ -513,8 +682,12 @@ export function update(
         speaking: Math.max(0, voice.speaking - event.dt),
         face: Math.max(0, voice.face - event.dt),
       };
+      const free = RULES.free.includes(body.activity) && !body.pinned;
       const hold =
-        context.still || (RULES.stillWhileSpeaking && voice.speaking > 0);
+        context.still ||
+        (free &&
+          (context.held ||
+            (RULES.stillWhileSpeaking && voice.speaking > 0)));
       if (!hold)
         body = stepFigure(body, event.dt, context.area, context.random, context.avoid);
       if (body.activity === "gone") effects.push("gone");

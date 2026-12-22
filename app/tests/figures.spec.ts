@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import {
   RULES,
   silent,
@@ -15,7 +15,13 @@ import {
   sharedWidth,
   spotFor,
   unpinFigure,
+  cardWidth,
+  cutAt,
   FIGURE,
+  furniture,
+  halfScale,
+  halfSlots,
+  ROOM,
   figureScale,
   keepInside,
   lean,
@@ -32,11 +38,11 @@ const sequence = (...values: number[]) => {
   return () => values[i++ % values.length]!;
 };
 
-test("sizing: a shared width, kept inside the height band", () => {
-  const target = stage.width * FIGURE.width.share; // 85
-  const maxHeight = stage.height * FIGURE.height.maxShare; // 252
+test("sizing: a shared width at 112%, kept inside the height band", () => {
+  const target = stage.width * FIGURE.width.share * ROOM.scale; // 95.2
+  const maxHeight = stage.height * FIGURE.height.maxShare * ROOM.scale; // 134.4
   // A chibi-like drawing gets the shared width.
-  expect(200 * figureScale({ width: 200, height: 240 }, stage)).toBeCloseTo(target);
+  expect(200 * figureScale({ width: 200, height: 160 }, stage)).toBeCloseTo(target);
   // A tall, slim figure would tower: it is shrunk to the band's top.
   const tall = figureScale({ width: 100, height: 400 }, stage);
   expect(400 * tall).toBeCloseTo(maxHeight);
@@ -46,17 +52,63 @@ test("sizing: a shared width, kept inside the height band", () => {
   expect(300 * wide).toBeCloseTo(target * (1 + FIGURE.width.margin));
 });
 
-test("whole bodies roam the floor; half bodies keep to the line behind the obstacle", () => {
-  const { floor, band, obstacle } = areas(stage);
-  expect(band.top).toBe(band.bottom);
-  expect(obstacle.top).toBeLessThan(band.top);
-  expect(obstacle.bottom).toBeGreaterThan(band.top);
-  expect(floor.top).toBeGreaterThan(obstacle.bottom);
+test("whole bodies stand on the floor, their heads below the door's rail", () => {
+  const { floor } = areas(stage);
+  expect(floor.top).toBeCloseTo(stage.height * ROOM.rail);
+  expect(floor.bottom).toBeCloseTo(stage.height * ROOM.front);
+  // A taller figure stands nearer the front.
+  expect(areas(stage, 100).floor.top).toBeCloseTo(stage.height * ROOM.rail + 100);
+  expect(areas(stage, 9999).floor.top).toBe(floor.bottom);
   const placed = placeFigure(floor, sequence(0.5));
   expect(placed.x).toBeCloseTo((floor.left + floor.right) / 2);
   expect(placed.activity).toBe("idle");
-  const kept = keepInside({ ...placed, x: -50, y: 9999 }, band);
-  expect([kept.x, kept.y]).toEqual([band.left, band.top]);
+});
+
+test("half bodies: the screen first, then the table, alternating; each its share", () => {
+  const room = { width: 1440, height: 840 };
+  expect(furniture(room, 0)).toEqual([]);
+  expect(furniture(room, 1).map((p) => p.kind)).toEqual(["screen"]);
+  expect(furniture(room, 5).map((p) => p.kind)).toEqual(["screen", "table"]);
+  const [screen, table] = furniture(room, 2);
+  expect(screen).toMatchObject({ left: -0.046 * 1440, top: 0.795 * 840 });
+  expect(table!.left).toBeCloseTo(0.746 * 1440);
+  // Portrait: the table moves in and grows.
+  const phone = { width: 390, height: 844 };
+  expect(furniture(phone, 2)[1]!.left).toBeCloseTo(0.64 * 390);
+
+  const one = halfSlots(room, 1);
+  expect(one[0]!.piece.kind).toBe("screen");
+  // At most 12.54% of the room's width.
+  expect(one[0]!.width).toBeCloseTo(0.1254 * 1440);
+  const three = halfSlots(room, 3);
+  expect(three.map((s) => s.piece.kind)).toEqual(["screen", "table", "screen"]);
+  // Two share the screen's walk: side by side, each within 90% of its half.
+  const [a, , c] = three;
+  expect(a!.area.right).toBeLessThanOrEqual(c!.area.left);
+  const walk = screen!.to - screen!.from;
+  expect(a!.width).toBeLessThanOrEqual((walk / 2) * 0.9 + 1e-9);
+  // Each fits its slot; the cut is behind the solid parts.
+  for (const slot of three) {
+    expect(slot.area.left - slot.width / 2).toBeGreaterThanOrEqual(slot.piece.from - 1e-9);
+    expect(slot.area.right + slot.width / 2).toBeLessThanOrEqual(slot.piece.to + 1e-9);
+    expect(slot.area.top).toBeGreaterThan(slot.piece.top);
+  }
+  expect(three[1]!.area.top).toBeCloseTo(table!.top + table!.height * 0.18);
+});
+
+test("behind the screen, the cut follows the sloping leaf: lower further left", () => {
+  const [screen] = furniture({ width: 1440, height: 840 }, 1);
+  const left = cutAt(screen!, screen!.from + 100, 100);
+  const right = cutAt(screen!, screen!.to - 100, 100);
+  expect(left).toBeGreaterThan(right);
+  // 9 units under the leaf's edge, which runs from y 52 at x 94 to 0 at 394.
+  const atHinge = screen!.left + (94 / 400) * screen!.width + 50;
+  expect(cutAt(screen!, atHinge, 100)).toBeCloseTo(screen!.top + (61 / 170) * screen!.height);
+  // A half body's scale: within the slot's width and the height limit.
+  expect(halfScale({ width: 100, height: 100 }, { width: 1440, height: 840 }, 50)).toBe(0.5);
+  expect(
+    100 * halfScale({ width: 100, height: 400 }, { width: 1440, height: 840 }, 500),
+  ).toBeCloseTo((0.1747 * 840) / 4);
 });
 
 test("a figure walks to its target facing it, then picks what comes next", () => {
@@ -120,11 +172,19 @@ test("arriving figures walk in from a side; leaving ones walk off by the nearer 
   expect(stepFigure(gone, 1000, floor, Math.random)).toEqual(gone);
 });
 
+test("the card is as wide as style.css draws it, door strip included", () => {
+  // Wide: 5.7cqw + clamp(340px, 27cqw, 430px).
+  expect(cardWidth({ width: 1440, height: 840 })).toBeCloseTo(82.08 + 388.8);
+  expect(cardWidth({ width: 1920, height: 1000 })).toBeCloseTo(109.44 + 430);
+  // Portrait: 9.5cqw + 87cqw when that is narrower.
+  expect(cardWidth({ width: 390, height: 844 })).toBeCloseTo(37.05 + 339.3);
+});
+
 test("the open card's figure walks beside the card briskly and stays; unpinned, it carries on", () => {
   const { floor } = areas(stage);
   const spot = spotFor(stage, floor);
-  // Beside the card (420 px at the right) with a gap, at the front.
-  expect(spot.x).toBeLessThan(stage.width - FIGURE.card.width);
+  // Beside the card at the right with a gap, at the front.
+  expect(spot.x).toBeLessThan(stage.width - cardWidth(stage));
   expect(spot.y).toBe(floor.bottom);
   const start = placeFigure(floor, sequence(0.1));
   const coming = pinFigure(start, spot);
@@ -231,11 +291,17 @@ test("the voice and face count down with time, even when nothing may move", () =
   expect(update(done, { type: "tick", dt: 100 }, still).effects).toEqual([]);
 });
 
-test("a figure keeps walking while it speaks (RULES.stillWhileSpeaking is off)", () => {
+test("a figure pauses while it speaks, hovered or focused; walks to the card carry on", () => {
   const walking = standing({ activity: "walk", to: { x: 600, y: 500 }, length: 0 });
+  const tick = { type: "tick", dt: 1000 } as const;
+  expect(update({ body: walking, voice: silent() }, tick, context()).body.x).toBeGreaterThan(walking.x);
   const speaking = update({ body: walking, voice: silent() }, { type: "say", text: "あ" }, context());
-  const moved = update(speaking, { type: "tick", dt: 1000 }, context());
-  expect(moved.body.x).toBeGreaterThan(walking.x);
+  expect(update(speaking, tick, context()).body.x).toBe(walking.x);
+  // Its voice still counts down.
+  expect(update(speaking, tick, context()).voice.speaking).toBeLessThan(speaking.voice.speaking);
+  expect(update({ body: walking, voice: silent() }, tick, context({ held: true })).body.x).toBe(walking.x);
+  const toCard = { ...walking, pinned: true };
+  expect(update({ body: toCard, voice: silent() }, tick, context({ held: true })).body.x).toBeGreaterThan(walking.x);
 });
 
 test("the card: pin brings the figure over (or puts it there without motion); unpin frees it", () => {
@@ -269,6 +335,7 @@ test("a resize keeps standing figures inside; a new framing moves the figure to 
   // Walking in from beyond the edge is left alone.
   const entering = standing({ x: -80, activity: "walk", to: { x: 300, y: 500 } });
   expect(update({ body: entering, voice: silent() }, { type: "resize" }, context()).body.x).toBe(-80);
-  const moved = update({ body: standing(), voice: silent() }, { type: "reframe" }, context({ area: zones.band }));
-  expect(moved.body).toMatchObject({ y: zones.band.top, activity: "idle" });
+  const line = { left: 100, right: 300, top: 650, bottom: 650 };
+  const moved = update({ body: standing(), voice: silent() }, { type: "reframe" }, context({ area: line }));
+  expect(moved.body).toMatchObject({ y: 650, activity: "idle" });
 });

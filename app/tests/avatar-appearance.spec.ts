@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { newCollection, initialData, validateData } from "../src/store";
 import {
   avatarPreferences,

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { castKatsuraTakasugi } from "./cast";
 
 // These tests read with 桂 and 高杉 in the cast.

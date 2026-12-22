@@ -1,4 +1,4 @@
-import { button, element } from "../dom";
+import { button, element, icon } from "../dom";
 import { closeOverlay, openPopover } from "../overlay";
 import type { ReaderContext } from "./context";
 
@@ -9,8 +9,10 @@ import type { ReaderContext } from "./context";
 /** 「文字 | 逐句」: in the text header and in stage mode's compact row. */
 export function modeSwitch(app: ReaderContext): HTMLElement {
   const switcher = element("div", "mode-switch");
-  const text = button("☰", () => app.setMode("text"), "tool", "文字模式");
-  const stage = button("▣", () => app.setMode("stage"), "tool", "逐句模式");
+  const text = button("文字", () => app.setMode("text"), "tool", "文字模式");
+  const stage = button("逐句", () => app.setMode("stage"), "tool", "逐句模式");
+  text.prepend(icon("lines"));
+  stage.prepend(icon("bubble"));
   text.setAttribute("aria-pressed", String(app.mode === "text"));
   stage.setAttribute("aria-pressed", String(app.mode === "stage"));
   switcher.append(text, stage);
@@ -42,7 +44,7 @@ export function collectionSubtitle(app: ReaderContext): HTMLElement {
   row.append(
     element(
       "span",
-      "muted",
+      "subtitle-text",
       `${app.shown.length} 句 · ${
         collection.type === "orig"
           ? `原作台词：可修改备注、模型与状态 · 当前第 ${app.episode} 集`
@@ -50,9 +52,13 @@ export function collectionSubtitle(app: ReaderContext): HTMLElement {
       }`,
     ),
   );
+  // The collection's actions; on phones they move up into the nav row.
+  const actions = element("span", "subtitle-actions");
   if (collection.type !== "orig")
-    row.append(button("按原作排序", () => app.sortCollection(), "text-button"));
-  row.append(button("分享", () => app.shareCollection(), "text-button"));
+    actions.append(button("按原作排序", () => app.sortCollection(), "text-button"));
+  const share = button("分享", () => app.shareCollection(), "text-button");
+  share.prepend(icon("share"));
+  actions.append(share);
   const more = button(
     "⋯",
     () => {
@@ -86,6 +92,7 @@ export function collectionSubtitle(app: ReaderContext): HTMLElement {
     "text-button",
     "更多",
   );
-  row.append(more);
+  actions.append(more);
+  row.append(actions);
   return row;
 }

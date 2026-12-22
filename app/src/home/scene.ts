@@ -1,4 +1,4 @@
-import { Graphics, type Container, type Ticker } from "pixi.js";
+import { Graphics, Sprite, Texture, type Container, type Ticker } from "pixi.js";
 import type { Framing } from "../avatar/framing";
 import type { AvatarLibrary, AvatarModel } from "../avatar/library";
 import { AvatarScene } from "../avatar/scene";
@@ -13,9 +13,14 @@ import { button, element } from "../dom";
 import {
   areas,
   avoidAround,
+  cutAt,
   dropFigure,
   enterFigure,
   figureScale,
+  furniture,
+  halfLimit,
+  halfScale,
+  halfSlots,
   lean,
   lift,
   pickReaction,
@@ -29,9 +34,13 @@ import {
   type FigureEvent,
   type Voice,
   type FigureState,
+  type HalfSlot,
+  type Piece,
 } from "../figures";
 import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
+import screenSvg from "./scenery/byobu.svg?raw";
+import tableSvg from "./scenery/zataku.svg?raw";
 
 // The backstage scene (CHARACTER_PAGE_V2.md §3). The home page is redrawn
 // whole on every change; this keeps one Pixi scene across redraws and is
@@ -40,8 +49,10 @@ import type { CharacterId } from "../types";
 // Each figure has two layers on the canvas (avatar/scene.ts, free
 // placement): the figure (position, depth, shadow), moved here every frame
 // by figures.ts, and the model inside it, sized to the figure and replaced
-// on a switch. Whole bodies roam the floor; half bodies keep behind the
-// obstacle that hides their cut (a plain strip until the veranda, step 8a).
+// on a switch. Whole bodies roam the floor; half bodies stand behind the
+// folding screen and the low table (figures.ts `halfSlots`), drawn on the
+// canvas between them and the whole bodies so they hide the cut. Figures
+// going about their own life pause while hovered, focused or speaking.
 // Over the visit, figures switch among their checked models and the heavy
 // slots rotate (backstage.ts; the card's figure is left alone).
 // Each figure is a state machine (figures.ts `update`): this file turns what
@@ -97,6 +108,10 @@ interface Placed {
   shadow: Graphics;
 }
 
+/** Canvas depths: half bodies, then the furniture, then whole bodies (by feet). */
+const DEPTH = { half: -20000, furniture: -10000 } as const;
+const DRAWINGS = { screen: screenSvg, table: tableSvg } as const;
+
 /** A figure's page elements, over the canvas. */
 interface Actor {
   root: HTMLElement;
@@ -124,7 +139,12 @@ export class BackstageScene {
   private arriving = new Set<string>();
   private begun = false;
   private queue: Promise<void> = Promise.resolve();
-  private obstacle?: Graphics;
+  /** The furniture drawn for the half bodies, with the size it was drawn at. */
+  private pieces = new Map<Piece["kind"], { sprite: Sprite; drawn: string }>();
+  /** What the last layout was for: the scene's size and the half bodies. */
+  private laidOut = "";
+  /** Figures under the pointer or holding keyboard focus: they pause. */
+  private held = new Set<string>();
   private size = { width: 0, height: 0 };
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private disposed = false;
@@ -224,7 +244,7 @@ export class BackstageScene {
     const placed = this.placed.get(id);
     if (!placed) return;
     const stage = this.stage();
-    const spot = spotFor(stage, this.areaOf(placed));
+    const spot = spotFor(stage, this.areaOf(id, placed));
     this.dispatch(id, { type: "pin", spot });
     if (!this.placed.get(id)?.state.pinned) return;
     const avoid = avoidAround(spot, stage);
@@ -240,10 +260,11 @@ export class BackstageScene {
     const placed = this.placed.get(id);
     if (!placed) return;
     const next = update({ body: placed.state, voice: placed.voice }, event, {
-      area: this.areaOf(placed),
+      area: this.areaOf(id, placed),
       random: Math.random,
       still: this.reducedMotion.matches,
       avoid,
+      held: this.held.has(id),
     });
     placed.state = next.body;
     placed.voice = next.voice;
@@ -260,9 +281,34 @@ export class BackstageScene {
   private stage(): { width: number; height: number } {
     return this.scene?.size ?? this.size;
   }
-  private areaOf(placed: Placed): Area {
-    const zones = areas(this.stage());
-    return placed.framing === "half" ? zones.band : zones.floor;
+  /** Half bodies in the visit's order: the first behind the screen, and so on. */
+  private halves(): string[] {
+    const order = this.figures.map((f) => f.id as string);
+    return [...this.placed]
+      .filter(([, placed]) => placed.framing === "half")
+      .map(([id]) => id)
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  }
+  private slotOf(id: string): HalfSlot | undefined {
+    const halves = this.halves();
+    const i = halves.indexOf(id);
+    return i < 0 ? undefined : halfSlots(this.stage(), halves.length)[i];
+  }
+  /** A whole body's floor (deeper for a short one), or a half body's line. */
+  private areaOf(id: string, placed: Placed): Area {
+    const stage = this.stage();
+    if (placed.framing === "half")
+      return this.slotOf(id)?.area ?? areas(stage).floor;
+    const drawing = this.scene?.drawing(id);
+    return areas(stage, drawing ? drawing.height * placed.scale : 0).floor;
+  }
+  private scaleOf(id: string, placed: Placed): number {
+    const drawing = this.scene?.drawing(id);
+    if (!drawing) return placed.scale;
+    const stage = this.stage();
+    return placed.framing === "half"
+      ? halfScale(drawing, stage, this.slotOf(id)?.width ?? halfLimit(stage).width)
+      : figureScale(drawing, stage);
   }
 
   /** A figure no longer listed: walk off, or go at once if not standing. */
@@ -283,6 +329,7 @@ export class BackstageScene {
     this.loaded.delete(id);
     this.placed.delete(id);
     this.arriving.delete(id);
+    this.held.delete(id);
     this.actors.get(id)?.root.remove();
     this.actors.delete(id);
     this.scene?.removeAvatar(id);
@@ -332,41 +379,63 @@ export class BackstageScene {
     const figure = scene.figure(id);
     if (!drawing || !figure) return;
     const stage = scene.size;
-    const scale = figureScale(drawing, stage);
-    scene.fit(id, scale);
-    const area = framing === "half" ? areas(stage).band : areas(stage).floor;
     const previous = this.placed.get(id);
     let shadow = previous?.shadow;
     if (!shadow || shadow.destroyed) {
       shadow = new Graphics();
       figure.addChildAt(shadow, 0);
     }
-    shadow.clear().ellipse(0, 0, (drawing.width * scale) / 2.6, 5).fill({
-      color: 0x3a2f4a,
-      alpha: framing === "half" ? 0 : 0.16,
-    });
     const still = this.reducedMotion.matches;
+    const placed: Placed = previous
+      ? { ...previous, framing, shadow }
+      : {
+          state: placeFigure(areas(stage).floor, Math.random),
+          voice: silent(),
+          framing,
+          scale: 1,
+          shadow,
+        };
+    this.placed.set(id, placed);
+    placed.scale = this.scaleOf(id, placed);
+    scene.fit(id, placed.scale);
+    this.drawShadow(id, placed);
+    const area = this.areaOf(id, placed);
     if (previous) {
       // A model switch keeps the figure; a new framing moves it.
-      const reframed = previous.framing !== framing;
-      this.placed.set(id, { ...previous, framing, scale, shadow });
-      this.dispatch(id, { type: reframed ? "reframe" : "resize" });
-    } else {
+      this.dispatch(id, {
+        type: previous.framing !== framing ? "reframe" : "resize",
+      });
+    } else
       // A new figure: it drops in (just created), walks in (arrived during
       // the visit) or is simply there (on entering the page).
-      const state =
+      placed.state =
         this.dropping === id && !still
           ? dropFigure(spotFor(stage, area), stage)
           : this.arriving.has(id) && !still
             ? enterFigure(area, stage, Math.random)
             : placeFigure(area, Math.random);
-      this.placed.set(id, { state, voice: silent(), framing, scale, shadow });
-    }
     if (this.dropping === id) this.dropping = null;
     this.arriving.delete(id);
     // The open card's character comes into view.
     if (id === this.pinned) this.bringIntoView(id);
     this.apply(id);
+  }
+
+  /**
+   * A whole body's shadows: a short contact shadow and a softer one set off
+   * to the side. A half body has none (its cut is behind the furniture).
+   */
+  private drawShadow(id: string, placed: Placed): void {
+    const drawing = this.scene?.drawing(id);
+    if (!drawing) return;
+    const width = drawing.width * placed.scale;
+    placed.shadow.clear();
+    if (placed.framing === "half") return;
+    placed.shadow
+      .ellipse(width * 0.08, 2, width / 2.1, 6)
+      .fill({ color: 0x385570, alpha: 0.08 })
+      .ellipse(0, 0, width / 2.8, 4)
+      .fill({ color: 0x3a2f4a, alpha: 0.16 });
   }
 
   private async getScene(): Promise<AvatarScene> {
@@ -394,12 +463,11 @@ export class BackstageScene {
     const scene = this.scene;
     if (!scene || !this.host.isConnected) return;
     const stage = scene.size;
-    if (stage.width !== this.size.width || stage.height !== this.size.height)
-      this.resize(scene);
+    this.layout(scene);
     // While a card is open, the others keep clear of its figure's spot.
     const pinned = this.pinned ? this.placed.get(this.pinned) : undefined;
     const avoid = pinned?.state.pinned
-      ? avoidAround(spotFor(stage, this.areaOf(pinned)), stage)
+      ? avoidAround(spotFor(stage, this.areaOf(this.pinned!, pinned)), stage)
       : undefined;
     const dt = Math.min(ticker.deltaMS, 100);
     for (const id of [...this.placed.keys()]) {
@@ -411,32 +479,65 @@ export class BackstageScene {
     this.schedule(ticker.lastTime);
   };
 
-  /** The scene changed size: redraw the obstacle, refit and re-place. */
-  private resize(scene: AvatarScene): void {
-    this.size = scene.size;
-    const zones = areas(this.size);
-    this.obstacle ??= scene.stage.addChild(new Graphics());
-    this.obstacle
-      .clear()
-      .rect(
-        0,
-        zones.obstacle.top,
-        this.size.width,
-        zones.obstacle.bottom - zones.obstacle.top,
-      )
-      .fill(0xd9d2e3);
-    // Above the half bodies on its line, below everyone on the floor.
-    this.obstacle.zIndex = zones.band.top + 1;
+  /**
+   * The scene changed size, or half bodies came or went: draw the furniture
+   * they need, then refit and re-place every figure in its area.
+   */
+  private layout(scene: AvatarScene): void {
+    const stage = scene.size;
+    const halves = this.halves();
+    const key = `${stage.width}x${stage.height}:${halves.join(",")}`;
+    if (key === this.laidOut) return;
+    this.laidOut = key;
+    this.size = stage;
+    this.furnish(scene, furniture(stage, halves.length));
     for (const [id, placed] of this.placed) {
-      const drawing = scene.drawing(id);
-      if (!drawing) continue;
-      placed.scale = figureScale(drawing, this.size);
+      if (!scene.drawing(id)) continue;
+      placed.scale = this.scaleOf(id, placed);
       scene.fit(id, placed.scale);
+      this.drawShadow(id, placed);
       this.dispatch(id, { type: "resize" });
     }
     // The spot beside the card moved with the scene.
     if (this.pinned && this.placed.get(this.pinned)?.state.pinned)
       this.bringIntoView(this.pinned);
+  }
+
+  /** The screen and the table, drawn from their SVGs at their size on screen. */
+  private furnish(scene: AvatarScene, pieces: Piece[]): void {
+    for (const [kind, drawn] of this.pieces)
+      drawn.sprite.visible = pieces.some((piece) => piece.kind === kind);
+    for (const piece of pieces) {
+      let drawn = this.pieces.get(piece.kind);
+      if (!drawn) {
+        const sprite = new Sprite();
+        sprite.zIndex = DEPTH.furniture;
+        sprite.eventMode = "none";
+        scene.stage.addChild(sprite);
+        drawn = { sprite, drawn: "" };
+        this.pieces.set(piece.kind, drawn);
+      }
+      const { sprite } = drawn;
+      sprite.position.set(piece.left, piece.top);
+      const size = `${Math.round(piece.width)}x${Math.round(piece.height)}`;
+      if (drawn.drawn === size) {
+        sprite.width = piece.width;
+        sprite.height = piece.height;
+        continue;
+      }
+      drawn.drawn = size;
+      const target = drawn;
+      void rasterize(DRAWINGS[piece.kind], piece.width, piece.height).then(
+        (canvas) => {
+          if (target.drawn !== size || sprite.destroyed) return;
+          const old = sprite.texture;
+          sprite.texture = Texture.from(canvas);
+          if (old !== Texture.EMPTY) old.destroy(true);
+          sprite.width = piece.width;
+          sprite.height = piece.height;
+        },
+      );
+    }
   }
 
   /** Draw a figure where its state says: canvas layers, then its actor. */
@@ -445,14 +546,20 @@ export class BackstageScene {
     const figure: Container | undefined = this.scene?.figure(id);
     if (!placed || !figure) return;
     const { state } = placed;
-    figure.position.set(state.x, state.y);
-    figure.zIndex = state.y;
+    const drawing = this.scene!.drawing(id);
+    // A half body stands on the cut its piece hides at this x.
+    const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
+    const y =
+      slot && drawing
+        ? cutAt(slot.piece, state.x, drawing.width * placed.scale)
+        : state.y;
+    figure.position.set(state.x, y);
+    figure.zIndex = slot ? DEPTH.half + y : y;
     const up = lift(state);
     this.scene!.pose(id, { lift: up, facing: state.facing, lean: lean(state) });
     placed.shadow.scale.set(1 - up / 60);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
-    const drawing = this.scene!.drawing(id);
     if (!actor || !drawing) return;
     const width = drawing.width * placed.scale;
     const height = drawing.height * placed.scale;
@@ -460,8 +567,8 @@ export class BackstageScene {
     root.hidden = false;
     root.style.width = `${width}px`;
     root.style.height = `${height}px`;
-    root.style.transform = `translate(${state.x - width / 2}px, ${state.y - height - up}px)`;
-    root.style.zIndex = String(Math.round(state.y));
+    root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
+    root.style.zIndex = String(Math.round(slot ? y / 10 : y));
   }
 
   /** A figure's page elements: the body button and the tag above its head. */
@@ -482,6 +589,15 @@ export class BackstageScene {
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
       tag.append(plate, cast);
       root.append(body, tag);
+      // Under the pointer or holding focus, the figure pauses.
+      const hold = (on: boolean) =>
+        on ? this.held.add(figure.id) : this.held.delete(figure.id);
+      root.addEventListener("pointerenter", () => hold(true));
+      root.addEventListener("pointerleave", () => hold(false));
+      root.addEventListener("focusin", () => hold(true));
+      root.addEventListener("focusout", (event) => {
+        if (!root.contains(event.relatedTarget as Node)) hold(false);
+      });
       actor = { root, body, plate, cast };
       this.actors.set(figure.id, actor);
       this.actorsLayer.append(root);
@@ -580,6 +696,9 @@ export class BackstageScene {
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
       actor.root.dataset.framing = placed.framing;
+      const piece = placed.framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
+      if (piece) actor.root.dataset.piece = piece;
+      else delete actor.root.dataset.piece;
     }
   }
 
@@ -625,5 +744,30 @@ export class BackstageScene {
       this.load(figure);
       this.actorFor(figure);
     }
+  }
+}
+
+/** An SVG drawn at this size (its own aspect stretched), for a texture. */
+async function rasterize(
+  svg: string,
+  width: number,
+  height: number,
+): Promise<HTMLCanvasElement> {
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(width * ratio));
+  const h = Math.max(1, Math.round(height * ratio));
+  const sized = svg.replace("<svg ", `<svg width="${w}" height="${h}" `);
+  const url = URL.createObjectURL(new Blob([sized], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d")!.drawImage(image, 0, 0, w, h);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }

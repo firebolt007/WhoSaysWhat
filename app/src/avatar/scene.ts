@@ -2,13 +2,22 @@
 // backstage canvas place avatar in 'free' placement
 // stage mode place avatar in 'slots' placement
 import 'pixi.js/mesh'
-import { Application, Container, extensions, type Ticker } from 'pixi.js'
+import {
+  Application,
+  ColorMatrixFilter,
+  Container,
+  extensions,
+  type Ticker,
+} from 'pixi.js'
 import type {
   AvatarChoices,
   AvatarInstance,
 } from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
 import { avatarFormats } from './formats'
+
+/** How far a listener is dimmed: to brightness .63 and saturation .7. */
+const DIM = { brightness: 0.37, saturation: 0.3 } as const
 
 interface Instance {
   avatar: AvatarInstance
@@ -148,21 +157,35 @@ export class AvatarScene {
       this.frame = this.viewWindow.requestAnimationFrame(this.tick)
     }
   }
-  // Listener dimming (FRONTEND_DESIGN_V2 §3.6): both portraits stay on stage;
-  // one that does not speak is darkened, easing over a few frames.
-  private brightness = new Map<string, number>()
+  // Listener dimming (FRONTEND_DESIGN_V2 §3.6, UI_IMPLEMENTATION_V2 "Playback
+  // controls"): both portraits stay on stage at full opacity; one that does
+  // not speak is set to brightness(.63) saturate(.7), easing over a few frames.
+  private dimming = new Map<string, number>()
+  private dimFilters = new Map<string, ColorMatrixFilter>()
   private ease = (): void => {
     for (const [id, instance] of this.instances) {
       const slot = this.slots.get(id)
-      const target = this.options.dimListeners && slot && !slot.speaking ? 0.45 : 1
-      const now = this.brightness.get(id) ?? target
+      const target = this.options.dimListeners && slot && !slot.speaking ? 1 : 0
+      const now = this.dimming.get(id) ?? target
       const next =
         this.reducedMotion.matches || Math.abs(target - now) < 0.01
           ? target
           : now + (target - now) * 0.18
-      this.brightness.set(id, next)
-      const channel = Math.round(next * 255)
-      instance.root.tint = (channel << 16) | (channel << 8) | channel
+      if (next === now && this.dimming.has(id)) continue
+      this.dimming.set(id, next)
+      if (next === 0) {
+        instance.root.filters = null
+        continue
+      }
+      let filter = this.dimFilters.get(id)
+      if (!filter) {
+        filter = new ColorMatrixFilter()
+        this.dimFilters.set(id, filter)
+      }
+      filter.reset()
+      filter.brightness(1 - DIM.brightness * next, false)
+      filter.saturate(-DIM.saturation * next, true)
+      instance.root.filters = [filter]
     }
   }
   private reducedMotion: MediaQueryList
@@ -297,6 +320,8 @@ export class AvatarScene {
       }
       figure.addChild(root)
     } else this.app.stage.addChild(root)
+    // A new root starts undimmed; the next frame dims it if it listens.
+    this.dimming.delete(id)
     this.instances.set(id, {
       avatar,
       root,
@@ -367,6 +392,9 @@ export class AvatarScene {
     this.instances.get(id)?.dispose()
     this.instances.delete(id)
     this.slots.delete(id)
+    this.dimming.delete(id)
+    this.dimFilters.get(id)?.destroy()
+    this.dimFilters.delete(id)
     this.figures.get(id)?.destroy({ children: true })
     this.figures.delete(id)
   }

@@ -1,42 +1,33 @@
+import { thumbnail } from "../avatar-ui/thumbnails";
 import { addToCast, inCast, removeFromCast } from "../cast";
 import { showBuiltin } from "../characters";
-import { button, element } from "../dom";
+import { button, element, icon } from "../dom";
+import { dragScroll } from "../drag-scroll";
 import type { CharacterId } from "../types";
 import { type HomeContext, view } from "./context";
+import { openCreate } from "./manage";
 
-// The right-hand roster (CHARACTER_PAGE_V2.md §3): closed by default behind a
-// triangle at the right edge. Hovering it, or focusing it, previews the list;
-// a click keeps it open until dismissed. A row opens the character's card.
-// Hidden built-ins collect in 「已隐藏 N」 at the bottom.
+// The roster inside the sliding door (CHARACTER_PAGE_V2.md §3–§4, door.ts):
+// a heading with ×, the rows scrolling between it and the fixed footer
+// (「新角色」 and 「显示银魂人物」). A row's portrait and name open the
+// character's card; its separate ＋ or − changes the cast. Hidden built-ins
+// collect in 「已隐藏 N」 at the end of the list.
 
-export function renderRoster(app: HomeContext): HTMLElement {
-  const roster = element("div", `roster${view.pinned ? " open" : ""}`);
-  const handle = button(
-    view.pinned ? "▶" : "◀",
-    () => {
-      view.pinned = !view.pinned;
-      view.highlight = null;
-      app.redraw();
-    },
-    "roster-handle",
-    "选择角色",
+export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
+  const content = element("aside", "roster");
+  content.setAttribute("aria-label", "人物栏");
+  const top = element("header", "door-top");
+  top.append(
+    element("h2", "", "人物"),
+    tool("x", close, "door-close", "关上拉门"),
   );
-  handle.setAttribute("aria-expanded", String(view.pinned));
-  // Previewing on hover or focus; any click inside keeps it open.
-  const preview = (open: boolean) =>
-    roster.classList.toggle("open", open || view.pinned);
-  roster.addEventListener("mouseenter", () => preview(true));
-  roster.addEventListener("mouseleave", () => preview(false));
-  roster.addEventListener("focusin", () => preview(true));
-  roster.addEventListener("focusout", (event) => {
-    if (!roster.contains(event.relatedTarget as Node)) preview(false);
-  });
-  const panel = element("div", "roster-panel");
-  panel.setAttribute("role", "region");
-  panel.setAttribute("aria-label", "角色");
-  panel.append(element("span", "roster-hint", "打开角色卡"));
+  const names = element("div", "roster-names");
+  dragScroll(names, "y");
+  names.setAttribute("role", "region");
+  names.setAttribute("aria-label", "角色");
   const settings = app.data.settings;
   const added = app.added();
+  const library = app.avatarLibrary;
   for (const character of app.characters()) {
     const id: CharacterId = character.id;
     const on = inCast(settings, id, added);
@@ -58,28 +49,29 @@ export function renderRoster(app: HomeContext): HTMLElement {
     );
     open.setAttribute("aria-current", String(view.card === id));
     open.append(
-      element("span", "roster-dot"),
+      thumbnail(library?.get("chibi", id), character.name[0] ?? ""),
       element("span", "roster-name", character.name),
-      element(
-        "small",
-        "roster-mark",
-        settings.main === id ? "★ 主视角" : on ? "上场" : "",
-      ),
     );
-    // Each row has its own cast toggle (ART_DIRECTION_V2 "Roster").
-    const cast = button(
-      on ? "下场" : "上场",
+    if (settings.main === id) {
+      const mark = element("small", "roster-mark", "主视角");
+      mark.prepend(icon("star"));
+      open.append(mark);
+    }
+    // Each row has its own cast action (ART_DIRECTION_V2 "Roster").
+    const cast = tool(
+      on ? "minus" : "plus",
       () => {
         view.pinned = true;
         if (on) removeFromCast(settings, id);
         else addToCast(settings, id);
         app.changed();
       },
-      "outlined roster-cast",
+      "roster-cast",
       `${on ? "让" : "请"}${character.name}${on ? "下场" : "上场"}`,
     );
+    cast.setAttribute("aria-pressed", String(on));
     row.append(open, cast);
-    panel.append(row);
+    names.append(row);
     if (view.highlight === id)
       requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
   }
@@ -95,10 +87,10 @@ export function renderRoster(app: HomeContext): HTMLElement {
       "text-button roster-hidden",
     );
     entry.setAttribute("aria-expanded", String(view.hiddenOpen));
-    panel.append(entry);
+    names.append(entry);
     if (view.hiddenOpen)
       for (const character of hidden)
-        panel.append(
+        names.append(
           button(
             character.name,
             () => {
@@ -112,6 +104,10 @@ export function renderRoster(app: HomeContext): HTMLElement {
           ),
         );
   }
+  const footer = element("footer", "roster-actions");
+  const create = button("新角色", () => openCreate(app), "text-button");
+  create.prepend(icon("plus"));
+  create.setAttribute("aria-haspopup", "dialog");
   // 「显示银魂人物」: Gintama characters on the veranda (backstage only).
   const gintama = settings.showGintamaGuests !== false;
   const toggle = button(
@@ -123,8 +119,22 @@ export function renderRoster(app: HomeContext): HTMLElement {
     },
     "text-button roster-gintama",
   );
-  toggle.setAttribute("aria-pressed", String(gintama));
-  panel.append(toggle);
-  roster.append(handle, panel);
-  return roster;
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-checked", String(gintama));
+  toggle.append(element("i"));
+  footer.append(create, toggle);
+  content.append(top, names, footer);
+  return content;
+}
+
+/** An icon button with an accessible name. */
+export function tool(
+  name: Parameters<typeof icon>[0],
+  action: () => void,
+  className: string,
+  label: string,
+): HTMLButtonElement {
+  const node = button("", action, `tool ${className}`, label);
+  node.append(icon(name));
+  return node;
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { searchEpisodes, searchHits } from "../src/search";
 import { plainJapanese } from "../src/text";
 import type { Character, Episode, Line } from "../src/types";

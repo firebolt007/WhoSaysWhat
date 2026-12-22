@@ -30,6 +30,10 @@ export interface HomeContext {
   /** Redraw only: the roster or card opened or closed. */
   redraw(): void;
   start(): void;
+  /** 「导入」: choose a backup or collection file. */
+  importAll(): void;
+  /** 「导出全部」: download everything as a backup. */
+  exportAll(): void;
   /** Put the backstage scene into this redraw's page (main.ts decides who). */
   showBackstage(host: HTMLElement): void;
 }

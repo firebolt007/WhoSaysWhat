@@ -55,7 +55,7 @@ export function body(app: ReaderContext, line: Line, translation = true) {
       "p",
       `${part.key} ${part.key === "zh" && !visible.some((p) => p.key === "ja") ? "primary-text" : ""}`,
     );
-    paragraph.lang = part.key === "ja" ? "ja" : "zh-CN";
+    paragraph.lang = part.key === "ja" ? "ja" : "zh-Hans";
     // Caption lines that fit together are shown on one line (text.ts).
     if (part.key === "ja") paragraph.append(ruby(joinBreaks(part.text, "ja")));
     else if (part.key === "zh") paragraph.textContent = joinBreaks(part.text, "zh");
@@ -88,13 +88,10 @@ export function renderText(app: ReaderContext): HTMLElement {
   );
   if (app.collection().type === "orig") {
     const info = app.archive.episodes.find((e) => e.episode === app.episode)!;
-    section.append(
-      element(
-        "div",
-        "episode-divider",
-        `第 ${app.episode} 集　${info.netflix_episode}`,
-      ),
-    );
+    // The chapter heading: centred between two short rules.
+    const chapter = element("div", "episode-divider", `第 ${app.episode} 集`);
+    chapter.append(element("small", "", info.netflix_episode));
+    section.append(chapter);
   }
   if (!app.units.length) {
     const empty = element("div", "empty");

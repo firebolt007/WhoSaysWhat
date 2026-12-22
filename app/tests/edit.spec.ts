@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { castKatsuraTakasugi } from "./cast";
 
 // These tests read with 桂 and 高杉 in the cast.
@@ -306,13 +306,13 @@ test("the header renames, sorts and shares; ⋯ exports and deletes; ⋮⋮ drag
   await page.locator(".modal").getByRole("button", { name: "删除台词集" }).click();
   // Back on the home page, with 原作台词 selected.
   await expect(page.locator(".home")).toBeVisible();
-  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词 ▾");
+  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   expect((await saved(page)).collections.some((c: { id: string }) => c.id === "mine")).toBe(
     false,
   );
   // 撤销 restores the collection and its selection.
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("未命名台词集 ▾");
+  await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("未命名台词集");
 });
 
 async function stepsCollection(page: Page) {

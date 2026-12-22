@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { createHash } from "node:crypto";
 import { castKatsuraTakasugi } from "./cast";
 
@@ -275,16 +275,23 @@ for (const viewport of [
         );
       });
     const initial = await geometry();
-    expect(initial[2].height).toBeGreaterThan(200);
-    expect(initial[0].height).toBeLessThanOrEqual(210);
-    // The compact row replaces the reader header in stage mode.
+    // The portrait stands on the panel: its feet 3px behind the rim.
+    const [panel, , figure] = initial;
+    expect(figure.height).toBeGreaterThan(100);
+    expect(figure.y + figure.height - panel.y).toBeCloseTo(3, 0);
+    expect(panel.height).toBeLessThanOrEqual(210);
+    // The compact row replaces the reader header in stage mode; the panel
+    // lines up with its contents, from 「角色后台」 to the mode switch.
     const header = (await page.locator(".stage-top").boundingBox())!;
     const portrait = (await page
       .locator(".stage-portrait")
       .first()
       .boundingBox())!;
-    expect(portrait.y).toBeLessThan(header.y + header.height);
-    expect(initial[0].width).toBeCloseTo(header.width, 0);
+    expect(portrait.y).toBeGreaterThanOrEqual(header.y + header.height);
+    const back = (await page.locator(".stage-back").boundingBox())!;
+    const modes = (await page.locator(".stage-top .mode-switch").boundingBox())!;
+    expect(panel.x + (await page.locator(".stage").boundingBox())!.x).toBeCloseTo(back.x, 0);
+    expect(panel.x + panel.width).toBeCloseTo(modes.x + modes.width, 0);
     await expect(page.locator(".stage-speaking-status")).toHaveText("发言中");
     // A character with no model of its own is drawn as its chibi.
     await expect(

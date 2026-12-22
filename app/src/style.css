@@ -1,18 +1,42 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600;800&family=Syne:wght@600;800&display=swap");
-
+/* Shared tokens (doc/UI_IMPLEMENTATION_V2.md, "Colour tokens"). System
+   fonts only: no web fonts are loaded (user decision); the guide's faces
+   come first in case they are installed. */
 :root {
-  font-family: "Noto Sans JP", system-ui, sans-serif;
-  color: #202322;
-  background: #f2f1ec;
-  font-synthesis: none;
+  --ink: #264b5b;
+  --muted: #546c72;
+  --primary: #39646a;
+  --seal: #bd5940;
+  --accent: #9e3f29;
+  --focus: #a95037;
+  --wood: #ceb89d;
+  --curtain: rgb(198 226 222 / 80%);
+  --screen: rgb(255 253 242 / 72%);
+  --roster: rgb(255 253 244 / 98%);
+  --paper: #fffdf5;
+  --float: #fffdf7;
+  --veil: #e6f1ed;
+  --edge: #d9dacf;
+  --sky: linear-gradient(#cee5eb, #faf6e9 62%, #fffdf5);
+  --ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui,
+    sans-serif;
+  --jp: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Songti SC",
+    serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Older names, kept as aliases until each page is restyled. */
+  --line: var(--edge);
+  --red: var(--accent);
+  --blue: var(--veil);
   --reader-gutter: 3vw;
-  --paper: #f2f1ec;
-  --ink: #202322;
-  --red: #d94932;
-  --line: #d6d7d0;
-  --muted: #6b6f69;
-  --blue: #d6e5e7;
   --character: #2f556b;
+  font-family: var(--ui);
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+}
+/* Japanese text in the Mincho face; ruby keeps its own clearance. */
+[lang="ja"],
+.ja {
+  font-family: var(--jp);
 }
 * {
   box-sizing: border-box;
@@ -32,8 +56,8 @@ button {
   cursor: pointer;
 }
 button:disabled {
-  opacity: 0.35;
-  cursor: default;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 a {
   color: inherit;
@@ -47,16 +71,48 @@ select {
 button {
   touch-action: manipulation;
 }
+/* One focus ring for every control ("Control states"). */
 button:focus-visible,
-a:focus-visible {
-  outline: 3px solid #d94932;
-  outline-offset: 3px;
-}
+a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
-  outline: 2px solid #2f556b;
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+/* Text and icon actions: a transparent surface; hover warms the ink at
+   home and lays a faint teal wash in the reader; press adds a thin edge. */
+.text-button,
+.tool {
+  background: transparent;
+}
+.text-button:hover:not(:disabled),
+.tool:hover:not(:disabled) {
+  background: rgb(57 100 106 / 8%);
+}
+.home .text-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+.text-button:active:not(:disabled),
+.tool:active:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+/* Lists that scroll inside a control (drag-scroll.ts). */
+[data-drag-scroll="x"] {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+[data-drag-scroll="y"] {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+.drag-scrolling {
+  cursor: grabbing;
+  user-select: none;
 }
 p {
   margin: 0.4rem 0;
@@ -184,130 +240,492 @@ select {
 #nav[hidden] {
   display: none;
 }
-#nav {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 1.25rem 3vw;
-  border-bottom: 1px solid var(--line);
-  min-height: 78px;
-}
-.brand {
-  font-weight: 800;
-  text-decoration: none;
-  letter-spacing: 0.08em;
-}
-.brand:before {
-  content: "万";
-  background: var(--red);
-  color: white;
-  margin-right: 0.65rem;
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-.nav-link {
-  padding: 0.5rem 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  font-size: 0.95rem;
-  white-space: nowrap;
-}
-.nav-link.active {
-  border-bottom-color: var(--ink);
-  font-weight: 800;
-}
-.nav-caption {
-  margin-left: auto;
-  font:
-    0.7rem "DM Mono",
-    monospace;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-/* Home page (角色后台): doc/CHARACTER_PAGE_V2.md. Layout only; the visual
-   pass (step 10) follows ART_DIRECTION_V2.md. */
+/* Home page (角色后台): doc/CHARACTER_PAGE_V2.md, drawn as
+   doc/UI_IMPLEMENTATION_V2.md "Character page" and ART_DIRECTION_V2.md.
+   One 100dvh scene measured in cqw / cqh: the veranda drawing, the
+   backstage figures, the curtain with its board, the roster and the sign.
+   The portrait composition (≤660px portrait, or 9:10 and narrower) is at
+   the end of this block. */
 .home {
-  padding: 1.2rem var(--reader-gutter);
+  padding: 0;
 }
-.cast-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.8rem 1.2rem;
-  padding-bottom: 1.2rem;
-  border-bottom: 1px solid var(--line);
+.home-scene {
+  --rule: clamp(1px, 0.12cqw, 1.75px);
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
 }
-.cast-label {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
+/* The drawing sits behind everything (home/scenery.ts). */
+.home-scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
-.cast-members {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  flex: 1;
-  min-width: 0;
+.home-scenery svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.cast-chip {
+.home-scenery .lattice {
+  stroke-width: var(--rule);
+}
+.home-scenery .washi-pine {
+  transform: translate(-12px, 48px) scale(0.98, 0.89);
+}
+.home-scenery .seam {
+  fill: none;
+  stroke: #dac6af;
+  stroke-width: 1.25;
+}
+.home-scenery .pendant {
+  transform: translateY(-28px);
+}
+.home-scenery .pen,
+.home-scenery .joinery {
+  fill: none;
+  stroke: #416171;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-scenery .joinery {
+  stroke: #ad7656;
+  stroke-width: 1.2;
+  opacity: 0.65;
+}
+/* The curtain hangs from the beam (scenery/noren.svg, two sagging panels). */
+.home-curtain {
+  position: absolute;
+  z-index: 2;
+  top: 2.1%;
+  left: 22.5%;
+  width: 55%;
+  height: 26.3%;
+  background: url("./home/scenery/noren.svg") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* Utilities, title and choices; only their controls take the pointer. */
+.home-board {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  letter-spacing: 0.045em;
+}
+.home-board :is(button, .cast-members) {
+  pointer-events: auto;
+}
+.home-board button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--character);
-  border-radius: 999px;
+  justify-content: center;
+  gap: 0.4em;
+  min-width: 0;
+  padding: 0 0.2em;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
 }
-.cast-chip.main {
-  background: var(--character);
-  color: white;
+.home-board button:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
 }
-.cast-role {
-  font-size: 0.7rem;
-  opacity: 0.85;
+.home-board button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 1px rgb(66 111 113 / 22%);
 }
-.cast-chip.added {
-  border-style: dashed;
+.glyph {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-title,
+.home-choices,
+.home-utility {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.home-title {
+  top: 7.1%;
+  display: flex;
+  align-items: center;
+  gap: 1.15cqw;
+  margin: 0;
+  font: 600 3.36cqw/1.3 var(--jp);
+  letter-spacing: 0.145em;
+  color: var(--ink);
+}
+/* The seal is the only tilted type. */
+.home-title .seal {
+  display: grid;
+  place-items: center;
+  width: 2.55cqw;
+  height: 2.55cqw;
+  border-radius: 20% 14% 16% 12%;
+  background: var(--seal);
+  color: var(--paper);
+  font: 600 1.8cqw/1 var(--jp);
+  letter-spacing: 0;
+  transform: rotate(-5deg);
+}
+.home-utility {
+  top: 5%;
+  left: 10.9%;
+  transform: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45em 1.2cqw;
+  max-width: 19cqw;
+  font-size: max(11px, 1cqw);
+  color: var(--muted);
+}
+.home-utility button {
+  min-height: 24px;
+}
+.home-storage {
+  width: 11cqw;
+  font-size: max(10px, 0.8cqw);
+  letter-spacing: 0;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* Cast on the left, collection and Start on the right, equal halves. */
+.home-choices {
+  top: 18%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50%;
+  font-size: 1.45cqw;
+  font-weight: 500;
+}
+.cast-strip,
+.home-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  width: 50%;
+  min-width: 0;
+}
+.cast-label,
+.cast-empty {
+  flex: none;
+  margin: 0;
+  font-size: 1.05cqw;
+  font-weight: 400;
+  color: #405f68;
+}
+.cast-strip button,
+.collection-picker,
+.start {
+  min-height: 2em;
+}
+/* Names scroll between the fixed label and ＋ (drag-scroll.ts). */
+.cast-members {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 0.85em;
+  max-width: 12cqw;
+  min-width: 0;
+  scrollbar-width: none;
+}
+.cast-members::-webkit-scrollbar {
+  display: none;
+}
+.cast-chip {
+  flex: 0 0 max-content;
+  gap: 0.35em;
+}
+.cast-chip .cast-star {
+  fill: #3f7592;
+  stroke: #3f7592;
+}
+.cast-chip.added .cast-name {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 0.3em;
+}
+.cast-add {
+  flex: none;
+  min-width: 1.25em;
+}
+.cast-add .glyph {
+  width: 0.85em;
+  height: 0.85em;
 }
 .collection-picker {
-  border: 1px solid var(--line);
-  background: transparent;
-  padding: 0.6rem 0.8rem;
-  max-width: 16rem;
+  max-width: 100%;
+  color: var(--ink);
+}
+/* A long title truncates before its chevron. */
+.collection-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.collection-picker .glyph {
+  width: 0.75em;
+}
+.home-board .start {
+  flex: none;
+  gap: 0.2em;
+  font-size: 1.6cqw;
+  color: var(--accent);
+}
+.start-arrow {
+  width: 1.85em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.start:hover:not(:disabled) .start-arrow {
+  transform: translateX(2px);
+}
+/* The cast menu: ☆ and name make the main, × removes (home/index.ts). */
+.cast-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(265px, 80vw);
+  max-height: min(350px, 53dvh);
+  margin: -0.4rem;
+}
+.cast-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cast-promote {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.cast-promote .glyph {
+  color: #3f7592;
+}
+.cast-promote[aria-pressed="true"] .glyph {
+  fill: currentColor;
+}
+.cast-promote:hover {
+  background: rgb(57 100 106 / 8%);
+}
+.cast-role {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.cast-remove {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  color: var(--muted);
+}
+.cast-remove:hover:not(:disabled) {
+  color: var(--accent);
+}
+/* Narrow wide boards and landscape phones: utilities stack by the post. */
+@media (min-width: 661px) and (max-width: 940px),
+  (max-width: 660px) and (orientation: landscape) {
+  .home-utility {
+    top: 4%;
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+    font-size: 1.55cqw;
+  }
+  .home-choices {
+    width: 53%;
+    font-size: 1.85cqw;
+  }
+  .cast-label,
+  .cast-empty {
+    font-size: 1.35cqw;
+  }
+  .home-board .start {
+    font-size: 2cqw;
+  }
+}
+/* The portrait composition: the 650 × 1040 board (home/scenery.ts swaps
+   the view box; these move the drawing's layers into it). */
+@media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
+  .home-scenery #fine {
+    transform: translate(-252px, 230px) scale(0.8);
+  }
+  .home-scenery .t-sky {
+    transform: translate(315px, -288px) scale(0.565, 1.515);
+  }
+  .home-scenery .room-paper {
+    transform: translate(315px, -288px) scale(0.565, 1.548);
+  }
+  .home-scenery :is(.still-land, .behind-paper) {
+    transform: translate(287px, -26px) scale(0.603, 1.055);
+  }
+  .home-scenery .washi-pine {
+    transform: translate(274px, 0) scale(0.65, 1);
+  }
+  .home-scenery .pendant {
+    transform: translate(7px, 3px) scale(0.8, 0.85);
+  }
+  .home-scenery .pendant .cord {
+    display: none;
+  }
+  .home-scenery .pendant > path.pen:nth-child(2) {
+    clip-path: inset(75% -2px -2px) fill-box;
+  }
+  .home-curtain {
+    left: 13%;
+    width: 74%;
+    height: 33.7%;
+  }
+  .home-title {
+    top: 10.5%;
+    gap: 2.4cqw;
+    font-size: 7cqw;
+  }
+  .home-title .seal {
+    width: 5.4cqw;
+    height: 5.4cqw;
+    font-size: 4cqw;
+  }
+  .home-utility {
+    top: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+    flex-wrap: nowrap;
+    gap: 5cqw;
+    max-width: none;
+    font-size: max(11px, 2.9cqw);
+  }
+  .home-storage {
+    position: absolute;
+    top: 25.5cqh;
+    left: 50%;
+    width: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .home-choices {
+    top: 19.2%;
+    flex-direction: column;
+    gap: 2.8cqw;
+    width: 70%;
+    font-size: 4.3cqw;
+  }
+  .cast-strip,
+  .home-action {
+    width: 100%;
+    gap: 4cqw;
+  }
+  .cast-label,
+  .cast-empty {
+    font-size: 3.1cqw;
+  }
+  .cast-members {
+    max-width: 38cqw;
+  }
+  .home-board .start {
+    font-size: 4.6cqw;
+  }
+}
+/* Tall tablets: the portrait board with compact controls. */
+@media (min-width: 661px) and (max-aspect-ratio: 9/10) {
+  .home-utility {
+    flex-direction: row;
+    align-items: center;
+    gap: 4cqw;
+    font-size: 2cqw;
+  }
+  .home-storage {
+    top: 24.5cqh;
+    font-size: 1.65cqw;
+  }
+  .home-title {
+    top: 10%;
+    font-size: 5.8cqw;
+  }
+  .home-choices {
+    top: 17%;
+    gap: 1cqw;
+    font-size: 3.3cqw;
+  }
+  .cast-label,
+  .cast-empty {
+    font-size: 2.4cqw;
+  }
+  .home-board .start {
+    font-size: 3.6cqw;
+  }
+}
+/* Very tall phones: the lantern drops below the curtain's right edge. */
+@media (max-width: 660px) and (max-aspect-ratio: 3/5) {
+  .home-scenery .pendant path:not(.cord):not(:nth-child(2)) {
+    transform: translateY(60px) scaleY(0.75);
+  }
+}
+@media (max-width: 660px) and (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  .home-choices {
+    top: 17.5%;
+    gap: 1cqw;
+    font-size: 3.85cqw;
+  }
+  .home-board .start {
+    font-size: 4cqw;
+  }
+  .home-title {
+    top: 9.4%;
+    font-size: 6.25cqw;
+  }
+}
+@media (max-width: 660px) and (orientation: portrait) and (min-aspect-ratio: 4/5) {
+  .home-choices {
+    font-size: 3.3cqw;
+  }
+  .home-board .start {
+    font-size: 3.6cqw;
+  }
+  .home-storage {
+    top: 26cqh;
+  }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .home-utility {
+    top: 2.5%;
+  }
+  .home-utility button {
+    min-height: 20px;
+  }
+  .home-storage {
+    width: 11.5cqw;
+    line-height: 1.2;
+  }
 }
 h1.collection-title {
   margin: 0;
-}
-.cast-star,
-.cast-remove {
-  border: 0;
-  background: none;
-  padding: 0 0.1rem;
-  color: inherit;
-  cursor: pointer;
-}
-.cast-remove {
-  opacity: 0.6;
-}
-.cast-remove:hover,
-.cast-star:hover {
-  opacity: 1;
-  color: var(--red);
-}
-/* The scene area (step 8 fills it), with the roster or a card at its right. */
-.home-scene {
-  position: relative;
-  min-height: max(420px, calc(100svh - 240px));
-  margin: 0 calc(-1 * var(--reader-gutter));
-  /* A plain background until the veranda (step 8a). */
-  background: #ebe7f0;
 }
 /* The backstage canvas fills the scene, under the roster, card and sign. */
 .backstage-layer {
@@ -315,6 +733,7 @@ h1.collection-title {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  overflow: hidden;
 }
 .backstage-layer canvas {
   display: block;
@@ -422,384 +841,908 @@ h1.collection-title {
   white-space: nowrap;
   border: 0;
 }
-/* The right-hand roster: a triangle handle; hover or a click opens it. */
-.roster {
+/* The sliding door (home/door.ts): a paper screen on the veranda's rails,
+   the same top rail and sill as the 18–540 span of scenery/veranda.svg.
+   Closed, only the strip with the 「人物」 handle shows. */
+.sliding-door {
+  --lip: 5.7cqw;
+  --pad: 1.3cqw;
+  --border: var(--rule) solid #dcd0bc;
   position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
   z-index: 10;
-}
-.roster-handle,
-.card-close {
-  width: 28px;
-  height: 56px;
-  padding: 0;
-  border: 2px solid var(--ink);
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
-  background: #fff;
-  cursor: pointer;
-}
-.roster-panel {
-  display: none;
-  flex-direction: column;
-  gap: 0.2rem;
-  width: 240px;
-  max-height: 70vh;
-  overflow-y: auto;
-  padding: 0.6rem;
-  background: #fff;
-  border: 2px solid var(--ink);
-  border-right: 0;
-  border-radius: 16px 0 0 16px;
-}
-.roster.open .roster-panel {
+  top: 2.143%;
+  right: 0;
   display: flex;
+  width: calc(var(--lip) + 22cqw);
+  height: 62.143%;
+  isolation: isolate;
+  border-left: 0.83cqw solid var(--wood);
+  color: var(--ink);
+  transform: translateX(calc(100% - var(--lip)));
+  transition: transform 0.35s cubic-bezier(0.22, 0.75, 0.22, 1);
 }
-.roster-hint {
-  font-size: 0.75rem;
-  color: var(--muted);
-  padding: 0 0.4rem 0.2rem;
+.sliding-door.open {
+  transform: none;
+}
+.door-paper {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--lip) - 0.83cqw);
+  height: 100%;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+.door-pull {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--lip) - 0.83cqw);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.door-pull:hover:not(:disabled),
+.door-pull:active:not(:disabled) {
+  background: none;
+  box-shadow: none;
+}
+.door-pull span {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 0.66em;
+  padding: 1.05em 0.37em 0.85em;
+  writing-mode: vertical-rl;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 var(--rule) #c1ae95;
+  color: var(--ink);
+  font-size: 1.2cqw;
+  font-weight: 500;
+  line-height: 1.16;
+  letter-spacing: 0.25em;
+}
+.door-triangle {
+  width: 0.68em;
+  height: 0.8em;
+  fill: #9d533a;
+}
+.door-pull:hover span,
+.open .door-pull span {
+  background: #426771;
+  box-shadow: none;
+  color: #fffdf3;
+}
+.door-pull:hover .door-triangle,
+.open .door-triangle {
+  fill: currentColor;
+}
+.open .door-triangle {
+  transform: rotate(180deg);
+}
+/* The list or card on the door: hidden once the door has slid shut. */
+.door-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border-inline: 0.4cqw solid var(--wood);
+  background: var(--roster);
+  font-size: 1.35cqw;
+  visibility: hidden;
+  transition: visibility 0s 0.35s;
+}
+.open .door-content {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.door-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 15%;
+  min-height: 38px;
+  padding-inline: var(--pad);
+  border-bottom: var(--border);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+.door-top h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 500;
+}
+.door-top .tool {
+  width: 2.2em;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.door-content .glyph {
+  width: 1em;
+  height: 1em;
+}
+/* Rows scroll between the heading and the fixed footer. */
+.roster-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 .roster-row {
   display: flex;
+  flex: 1 0 auto;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: space-between;
+  gap: 0.5em;
+  min-height: max(49px, 4.75cqw);
+  padding-inline: var(--pad);
+  border-bottom: var(--border);
 }
-/* The row reached from a backstage nameplate. */
+.roster-row:hover,
 .roster-row.highlight {
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--character) 12%, transparent);
-  box-shadow: inset 3px 0 0 var(--character);
+  background: #f8f2e5;
 }
 .roster-open {
-  flex: 1;
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 0.5rem;
+  align-self: stretch;
+  justify-content: start;
+  gap: 0.85em;
   min-width: 0;
-  padding: 0.35rem 0.4rem;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.roster-open:hover,
-.roster-open[aria-current="true"] {
-  background: #eceee8;
-}
-.roster-dot,
-.card-dot {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--character);
-  border: 2px solid var(--ink);
-}
-.roster-name {
-  font-weight: 800;
-}
-.roster-mark {
-  margin-left: auto;
-  color: var(--muted);
-}
-.roster-cast {
-  padding: 0.2rem 0.5rem;
-  font-size: 0.75rem;
-}
-.roster-hidden {
-  align-self: flex-start;
-  margin-top: 0.4rem;
-}
-.roster-gintama {
-  align-self: flex-start;
-}
-.roster-gintama::before {
-  content: "☐ ";
-}
-.roster-gintama[aria-pressed="true"]::before {
-  content: "☑ ";
-}
-.roster-unhide {
+  overflow: hidden;
+  padding: 0;
   border: 0;
   background: none;
   text-align: left;
-  padding: 0.25rem 1.2rem;
-  color: var(--muted);
-  cursor: pointer;
 }
-.roster-unhide:hover {
-  color: var(--ink);
+.roster-open:hover:not(:disabled) {
+  background: none;
 }
-/* The character card: a panel at the right edge. */
-.character-card {
-  position: absolute;
-  top: 0.8rem;
-  right: 0;
-  bottom: 0.8rem;
-  width: min(420px, calc(100vw - 40px));
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  overflow-y: auto;
-  padding: 0 1.1rem 1rem;
-  background: #fff;
-  border: 2px solid var(--ink);
-  border-right: 0;
-  border-radius: 20px 0 0 20px;
-  z-index: 10;
+.roster-open .avatar-thumbnail {
+  width: 4.2cqw;
+  height: 4.2cqw;
+  font-size: 0.9em;
 }
-.card-head {
-  position: relative;
-  margin: 0 -1.1rem;
-  padding: 1rem 1.1rem 0.8rem 3rem;
-  background: color-mix(in srgb, var(--character) 15%, #fff);
-  border-bottom: 2px solid var(--ink);
+:is(.roster-open, .card-identity, .card-model-tile) .avatar-thumbnail:has(img) {
+  border-radius: 0;
+  background: none;
 }
-.card-close {
-  position: absolute;
-  left: 0;
-  top: 0.9rem;
-  border: 0;
-  border-right: 2px solid var(--ink);
-  border-radius: 0 10px 10px 0;
-  height: 40px;
-}
-.card-title {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.card-name {
-  margin: 0;
-  font-size: 1.4rem;
-  font-weight: 800;
-  min-width: 0;
-}
-input.card-name {
-  flex: 1;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  padding: 0.2rem 0.6rem;
-  background: #fff;
-}
-.card-origin {
-  display: block;
-  margin-top: 0.3rem;
-  font-size: 0.75rem;
-}
-.card-section h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1rem;
-}
-.card-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-.card-swatches,
-.card-models {
-  display: flex;
-  gap: 0.6rem;
-  overflow-x: auto;
-  padding: 0.5rem 0.4rem 0.6rem;
-}
-.card-swatch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-  cursor: pointer;
-}
-.card-swatch[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink);
-}
-.card-model {
-  position: relative;
-  flex: none;
-  width: 92px;
-}
-.card-model-tile,
-.card-model-add {
-  width: 92px;
-  height: 92px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  padding: 0.4rem;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: #fff;
-  font-size: 0.7rem;
-  cursor: pointer;
-}
-.card-model-tile .avatar-thumbnail {
-  width: 52px;
-  height: 52px;
-  flex: none;
-}
-.card-model-tile small {
-  max-width: 100%;
+.roster-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The default tile has a border; there is no separate star. */
+.roster-mark {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--muted);
+  font-size: 0.75em;
+}
+.roster-mark .glyph {
+  fill: #3f7592;
+  stroke: #3f7592;
+}
+.roster-cast {
+  flex: none;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.roster-cast[aria-pressed="true"] {
+  color: var(--accent);
+}
+.roster-hidden {
+  align-self: flex-start;
+  margin: var(--pad);
+  font-size: 0.85em;
+}
+.roster-unhide {
+  align-self: flex-start;
+  padding: 0.5em var(--pad);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+}
+.roster-unhide:hover {
+  color: var(--ink);
+}
+.roster-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px var(--pad);
+  border-top: var(--border);
+}
+.roster-actions button,
+.card-footer button {
+  display: inline-flex;
+  align-items: center;
+}
+.roster-actions button {
+  gap: 0.45em;
+  padding: 6px 1px;
+  border: 0;
+  color: var(--muted);
+  font-size: clamp(12px, 1cqw, 15px);
+}
+/* 「显示银魂人物」: a switch. */
+.roster-gintama i {
+  display: flex;
+  align-items: center;
+  width: 2em;
+  height: 1.2em;
+  padding: 2px;
+  border-radius: 1em;
+  background: #a19bab;
+}
+.roster-gintama i::before {
+  content: "";
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: #fff;
+}
+.roster-gintama[aria-checked="true"] i {
+  justify-content: flex-end;
+  background: var(--primary);
+}
+/* The card: the door's paper reaches from the top of the window to the
+   bottom; the handle stays on its rails. */
+.sliding-door.carded {
+  width: calc(var(--lip) + min(87cqw, clamp(340px, 27cqw, 430px)));
+}
+.carded .door-content {
+  --pad: clamp(14px, 1.5cqw, 24px);
+  position: absolute;
+  inset: -2.143cqh 0 auto calc(var(--lip) - 0.83cqw);
+  height: 100dvh;
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  font-size: 14px;
+}
+.carded .door-top {
+  height: clamp(44px, 7dvh, 66px);
+  font-size: 16px;
+}
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.card-body > * {
+  min-width: 0;
+}
+.card-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 5px;
+  padding: 10px var(--pad);
+  text-align: center;
+}
+.card-identity .avatar-thumbnail {
+  width: clamp(68px, 12dvh, 125px);
+  height: clamp(68px, 12dvh, 125px);
+  font-size: 2rem;
+}
+.card-name {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 500;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+input.card-name {
+  width: 100%;
+  padding: 0 0.2em;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+  background: transparent;
+}
+input.card-name:is(:hover, :focus) {
+  border-bottom-color: var(--edge);
+}
+.card-origin {
+  color: var(--muted);
+  font-size: 12px;
+}
+.card-section {
+  position: relative;
+  flex: none;
+  padding: clamp(6px, 1.25dvh, 14px) var(--pad);
+  border-top: 1px solid var(--edge);
+}
+.card-section h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+.card-colours {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Swatches: small diamonds (manage.ts sets --swatch). */
+.card-swatches {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 368px;
+}
+.card-swatch {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.card-swatch::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border-radius: 1px;
+  background: var(--swatch);
+  transform: rotate(45deg);
+}
+.card-swatch:hover:not(:disabled) {
+  background: none;
+}
+.card-swatch:hover::before {
+  transform: rotate(45deg) scale(1.09);
+}
+.card-swatch[aria-pressed="true"]::before {
+  box-shadow:
+    0 0 0 3px #fffaf4,
+    0 0 0 4.5px var(--ink);
+}
+/* Model tiles travel in one row; a tile is the stage default, its own
+   check at the lower right puts it backstage. */
+.card-models {
+  display: flex;
+  gap: 10px;
+  padding: 12px 5px 3px 1px;
+}
+.card-model {
+  position: relative;
+  flex: 0 0 max(70px, calc((100% - 80px) / 3));
+}
+.card-model-tile,
+.card-model-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  height: 83px;
+  padding: 4px;
+  border: 1px solid #426f7129;
+  border-radius: 3px;
+  background: #ffffff56;
+  color: var(--primary);
+}
 .card-model-tile[aria-pressed="true"] {
-  outline: 3px solid var(--character);
-  outline-offset: 2px;
+  border-color: var(--character);
+  box-shadow: inset 0 -2px var(--character);
+  background: color-mix(in srgb, var(--character) 13%, #fffcfa);
+}
+.card-model-tile .avatar-thumbnail {
+  width: 39px;
+  height: 39px;
+  font-size: 0.9rem;
+}
+.card-model-tile small {
+  align-self: flex-start;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  padding-left: 4px;
+  color: var(--ink);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .card-default {
   position: absolute;
   top: -8px;
-  left: -4px;
-  padding: 0 0.35rem;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: #ffd35c;
-  font-size: 0.7rem;
-  font-weight: 700;
+  left: 0;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--character);
+  color: #fff;
+  font-size: 10px;
 }
-/* The backstage check mark at a tile's bottom right. */
 .card-model-check {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 24px;
-  height: 24px;
+  right: 4px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   padding: 0;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: #fff;
-  color: #c9cbc4;
-  font-size: 0.75rem;
-  font-weight: 900;
-  cursor: pointer;
-}
-.card-model-check[aria-pressed="true"] {
-  background: var(--ink);
+  border: 1px solid var(--primary);
+  border-radius: 2px;
+  background: var(--float);
   color: #fff;
 }
-.card-cast {
-  flex: none;
-  margin-left: auto;
+.card-model-check[aria-pressed="true"] {
+  background: var(--primary);
+}
+.card-model-check .glyph {
+  width: 12px;
+  height: 12px;
 }
 .card-model-delete {
   position: absolute;
-  top: -8px;
-  right: -6px;
-  width: 22px;
-  height: 22px;
+  top: -7px;
+  right: -5px;
+  width: 21px;
+  height: 21px;
   padding: 0;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: 50%;
-  background: #fff;
-  font-size: 0.65rem;
-  cursor: pointer;
+  background: #fcf9f8;
+}
+.card-model-delete:hover:not(:disabled) {
+  background: #f6ddd9;
+}
+.card-model-delete .glyph {
+  width: 12px;
+  height: 12px;
 }
 .card-model-add {
-  flex: none;
+  flex: 0 0 48px;
+  width: 48px;
   border-style: dashed;
-  font-size: 1.5rem;
+  border-color: #426f715c;
+  background: none;
+}
+/* 台下台词 takes the remaining height; its list scrolls. */
+.card-lines {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.card-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.card-line-add {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--edge);
   color: var(--muted);
 }
-/* 台下台词: the character's own lines, edited inline. */
 .card-line-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-height: 16rem;
-  overflow-y: auto;
-  padding-right: 0.2rem;
+  flex: 1;
+  min-height: 0;
 }
 .card-line {
   display: flex;
-  align-items: flex-start;
-  gap: 0.3rem;
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  padding: 0.35rem 0.5rem;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--edge);
 }
-.card-line:focus-within {
-  border-color: var(--character);
+.card-line:last-child {
+  border-bottom: 0;
 }
 .card-line-texts {
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 .card-line input {
+  display: block;
+  width: 100%;
+  padding: 0 3px;
   border: 0;
+  border-radius: 2px;
   background: transparent;
-  padding: 0.1rem 0;
-  outline: none;
+  text-overflow: ellipsis;
+}
+.card-line input:focus {
+  background: #fff9;
+  outline: 1px solid #426f7159;
+  outline-offset: 0;
 }
 .card-line-ja {
-  font-size: 0.95rem;
+  font: 500 16px/1.5 var(--jp);
 }
 .card-line-zh {
-  font-size: 0.75rem;
   color: var(--muted);
+  font-size: 12px;
 }
 .card-line-remove {
   flex: none;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  padding: 0.3rem;
-  cursor: pointer;
-}
-.card-line-add {
-  display: block;
-  margin: 0.5rem auto 0;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 2px dashed var(--muted);
-  border-radius: 50%;
-  background: #fff;
+  border: 0;
   color: var(--muted);
-  cursor: pointer;
+}
+.card-line-remove:hover:not(:disabled) {
+  color: #93453e;
 }
 .card-lines-empty {
-  margin: 0.2rem 0;
-  font-size: 0.8rem;
+  margin: 0;
+  padding: 18px 0;
+  font-size: 12px;
+  text-align: center;
 }
-/* 「出现在」: read-only labels. */
+/* 「出现在」: the heading stays, the read-only labels travel. */
+.card-appears {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.card-appears h3 {
+  flex: none;
+  margin-right: 2px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
 .card-appears-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  font-size: 0.75rem;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  padding-block: 4px;
+}
+.card-appears-list > * {
+  flex: none;
 }
 .card-appears-label {
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 0 0.6rem;
+  padding: 3px 7px;
+  border-radius: 2px;
+  background: #426f710d;
+  color: var(--muted);
+  font-size: 12px;
 }
-/* 「＋ 新角色」: a signpost at the bottom right of the scene. */
+.card-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(5px, 1.1dvh, 14px) var(--pad);
+  border-top: var(--border);
+}
+.card-footer button {
+  gap: 0.45em;
+  min-height: 34px;
+  padding: 6px 1px;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.card-footer .danger {
+  color: #93453e;
+}
+.card-footer .card-cast {
+  padding-inline: 10px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 500;
+}
+.card-footer .card-cast[aria-pressed="true"] {
+  color: var(--accent);
+}
+/* The sign stands down while the door is open. */
+.home-scene:has(.sliding-door.open) .new-character {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sliding-door,
+  .door-content {
+    transition: none;
+  }
+}
+@media (min-width: 661px) and (max-width: 940px),
+  (max-width: 660px) and (orientation: landscape) {
+  .door-pull span {
+    font-size: 1.65cqw;
+  }
+  .door-content {
+    font-size: 1.8cqw;
+  }
+}
+@media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
+  .sliding-door {
+    --lip: 9.5cqw;
+    --pad: 3cqw;
+    width: 66cqw;
+  }
+  .door-pull span {
+    font-size: 3.6cqw;
+  }
+  .door-content {
+    border-width: 0.7cqw;
+    font-size: 4cqw;
+  }
+  .roster-row {
+    min-height: 14cqw;
+    max-height: 23cqw;
+  }
+  .roster-open .avatar-thumbnail {
+    width: 13cqw;
+    height: 13cqw;
+  }
+  .roster-actions {
+    padding-block: 3px;
+  }
+  .roster-actions button {
+    font-size: 11px;
+  }
+}
+@media (min-width: 661px) and (max-aspect-ratio: 9/10) {
+  .roster-row {
+    min-height: 10cqw;
+  }
+  .roster-open .avatar-thumbnail {
+    width: 8cqw;
+    height: 8cqw;
+  }
+  .door-content {
+    font-size: 2.6cqw;
+  }
+  .roster-actions button {
+    font-size: 15px;
+  }
+}
+/* Short landscape screens: the door is low, so the roster keeps its
+   footer on one line and its rows compact. */
+@media (max-height: 500px) {
+  .door-top {
+    min-height: 30px;
+  }
+  .roster-row {
+    min-height: 40px;
+  }
+  .roster-actions {
+    flex-wrap: nowrap;
+    padding-block: 2px;
+  }
+  .roster-actions button {
+    font-size: 11px;
+  }
+}
+/* Short screens: the portrait beside the name, tighter sections. */
+@media (max-height: 700px) {
+  .card-identity {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    gap: 2px 12px;
+    padding-block: 6px;
+  }
+  .card-identity .avatar-thumbnail {
+    grid-row: 1 / 3;
+    width: 56px;
+    height: 56px;
+  }
+  .card-name {
+    align-self: end;
+    font-size: 18px;
+    text-align: left;
+  }
+  .card-origin {
+    align-self: start;
+  }
+  .card-section {
+    padding-block: 5px;
+  }
+  .card-swatch {
+    height: 34px;
+  }
+  .card-model-tile,
+  .card-model-add {
+    height: 67px;
+  }
+  .card-model-tile .avatar-thumbnail {
+    width: 30px;
+    height: 30px;
+  }
+  .card-line {
+    padding-block: 6px;
+  }
+}
+/* Short and wide: identity, palette and models beside the lines, the
+   collection labels below both (doc/ui-v2/card-landscape.jpg). */
+@media (max-height: 490px) and (min-width: 530px) {
+  .sliding-door.carded {
+    width: calc(var(--lip) + min(85cqw, 700px));
+  }
+  .card-body {
+    display: grid;
+    grid-template-columns: 45% minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  .card-body > :not(.card-lines, .card-appears) {
+    grid-column: 1;
+  }
+  .card-lines {
+    grid-column: 2;
+    grid-row: 1 / 5;
+    border-top: 0;
+    border-left: 1px solid var(--edge);
+  }
+  .card-appears {
+    grid-column: 1 / -1;
+  }
+  .card-identity {
+    padding-block: 3px;
+  }
+  .card-identity .avatar-thumbnail {
+    width: 40px;
+    height: 40px;
+  }
+  .card-section {
+    padding-block: 3px;
+  }
+  .card-swatch {
+    height: 28px;
+  }
+  .card-swatch::before {
+    width: 10px;
+    height: 10px;
+  }
+  .card-colours {
+    gap: 6px;
+  }
+  .card-models {
+    padding-top: 8px;
+  }
+  .card-model-tile,
+  .card-model-add {
+    height: 60px;
+  }
+  .card-model-tile .avatar-thumbnail {
+    width: 25px;
+    height: 25px;
+  }
+}
+@media (max-height: 490px) and (max-width: 529px) {
+  .card-identity {
+    gap: 0 6px;
+    padding-block: 2px;
+  }
+  .card-identity .avatar-thumbnail {
+    width: 35px;
+    height: 35px;
+  }
+  .card-origin {
+    font-size: 10px;
+  }
+  .card-section {
+    padding-block: 2px;
+  }
+  .card-swatch {
+    height: 28px;
+  }
+  .card-model-tile,
+  .card-model-add {
+    height: 54px;
+  }
+  .card-model-tile .avatar-thumbnail {
+    width: 22px;
+    height: 22px;
+  }
+  .card-footer {
+    padding-block: 0;
+  }
+}
+/* 「＋ 新角色」: a paper sign on a short wooden post and foot, lower right,
+   in the door handle's paper, wood edge and ink (prototype shoji.css). */
 .new-character {
   position: absolute;
-  right: 3.5rem;
-  bottom: 2rem;
   z-index: 5;
-  padding: 0.5rem 0.8rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: #ffd35c;
-  box-shadow: 4px 4px 0 var(--ink);
-  font-weight: 900;
-  transform: rotate(-4deg);
+  right: max(2.4cqw, env(safe-area-inset-right));
+  bottom: max(1.7cqh, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0 clamp(11px, 2.2cqh, 22px);
+  border: 0;
+  background: none;
+  font-size: clamp(13px, min(1.18cqw, 2.1cqh), 18px);
+  font-weight: 500;
+  isolation: isolate;
+}
+.new-character::before,
+.new-character::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.new-character::before {
+  top: 50%;
+  bottom: 3px;
+  width: 0.38em;
+  background: linear-gradient(90deg, #d9bc97 62%, #a68b70 62%);
+}
+.new-character::after {
+  bottom: 0;
+  width: 52%;
+  height: 0.3em;
+  background: #d6b894;
+  border-bottom: 2px solid #a68b70;
+  clip-path: polygon(9% 0, 91% 0, 100% 70%, 100% 100%, 0 100%, 0 70%);
+}
+.sign-face {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.4em 0.72em 0.4em 0.62em;
+  border: var(--rule, 1px) solid #c1ae95;
+  background: #fffaf0;
+  box-shadow: 0 2px #c5aa8b;
+  color: var(--ink);
+  line-height: 1.35;
+  letter-spacing: 0.1em;
+}
+.sign-plus {
+  color: var(--accent);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.new-character:hover:not(:disabled),
+.new-character:active:not(:disabled) {
+  background: none;
+  box-shadow: none;
+}
+.new-character:is(:hover, :focus-visible) .sign-face {
+  border-color: #426771;
+  background: #426771;
+  color: #fffdf3;
+}
+.new-character:is(:hover, :focus-visible) .sign-plus {
+  color: inherit;
+}
+.new-character:active .sign-face {
+  translate: 0 1px;
+}
+@media (max-height: 500px) {
+  .new-character {
+    bottom: 0;
+    align-items: center;
+    padding-bottom: 10px;
+  }
+  .sign-face {
+    padding-block: 0.23em;
+  }
 }
 .modal:has(.create-character, .delete-character) {
   max-width: 480px;
@@ -866,184 +1809,340 @@ input.card-name {
   gap: 0.4rem;
   font-size: 0.9rem;
 }
-.card-hide {
-  align-self: flex-start;
-  margin-top: auto;
+/* The text reader's fixed header (UI_IMPLEMENTATION_V2 "Fixed header"):
+   a timber strip, then one pale sky wash behind the nav, the collection
+   tools and the progress, closed by a hairline. The nav and the header stay
+   at the top while the paper scrolls. */
+:root {
+  --nav-h: 61px;
+  --reader-side: max(4vw, calc((100vw - 1260px) / 2));
+  --wash: linear-gradient(#d5e9ec, #f4f5ea 123px, #fffdf5 174px) fixed;
 }
-.start:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+body[data-view="text"] #nav {
+  position: sticky;
+  top: 0;
+  z-index: 9;
 }
-.nav-backup {
-  margin-left: auto;
+#nav {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.6rem;
-  font-size: 0.85rem;
+  gap: 21px;
+  box-sizing: content-box;
+  height: 56px;
+  padding: 0 var(--reader-side);
+  border-top: 5px solid var(--wood);
+  background: var(--wash);
 }
-.nav-backup + .nav-caption {
-  margin-left: 0;
+/* The brand: a small version of the home curtain with the title and seal. */
+.brand {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 0.55em;
+  padding: 0 24px 4px;
+  background: url("./home/scenery/noren.svg") 0 0 / 100% 100% no-repeat;
+  color: var(--ink);
+  font: 600 21px var(--jp);
+  letter-spacing: 0.145em;
+  text-decoration: none;
+}
+.brand .seal {
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 20% 14% 16% 12%;
+  background: var(--seal);
+  color: var(--paper);
+  font: 600 0.78em/1 var(--jp);
+  letter-spacing: 0;
+  transform: rotate(-5deg);
+}
+.nav-link {
+  padding: 7px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.nav-caption {
+  margin-left: auto;
+  color: var(--muted);
+  font: 11px var(--ui);
+  letter-spacing: 0.14em;
 }
 .reader-header {
   position: sticky;
-  top: 0;
+  top: var(--nav-h);
   z-index: 10;
-  background: #f2f1eced;
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--line);
-  padding: 1.2rem var(--reader-gutter) 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px var(--reader-side) 6px;
+  border-bottom: 1px solid #d6c6b1;
+  background: var(--wash);
 }
 .reader-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.3rem;
-}
-/* 「N 句 · description」 and 按原作排序 / 分享 / ⋯ (§3.2). */
-.reader-subtitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.6rem;
-  margin-bottom: 1.2rem;
-  font-size: 0.85rem;
-}
-.reader-subtitle .text-button {
-  padding: 0.15rem 0.3rem;
-}
-.reader-header .editable-title {
-  font-size: clamp(1.3rem, 2.4vw, 2rem);
-  max-width: min(38vw, 32rem);
+  gap: 18px;
+  min-width: 0;
 }
 .title-group {
   display: flex;
-  gap: 0.7rem;
   align-items: baseline;
   min-width: 0;
 }
-.collection-title {
-  font-size: clamp(1.3rem, 2.4vw, 2rem);
-  font-weight: 600;
-  background: none;
-  border: 0;
-  padding: 0;
-  max-width: 38vw;
+.collection-title,
+.reader-header .editable-title {
+  max-width: 100%;
+  margin: 0;
   overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 24px/1.45 var(--ui);
+  letter-spacing: 0.07em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.reader-header .editable-title {
+  border-bottom: 1px dashed transparent;
+  field-sizing: content;
+}
+.reader-header .editable-title:is(:hover, :focus) {
+  border-bottom-color: #b5c3c0;
+  background: transparent;
+}
 .reader-tools {
   display: flex;
-  gap: 0.2rem;
+  flex: none;
   align-items: center;
+  gap: 9px;
+}
+.reader-tools .tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: var(--ink);
+}
+.reader-tools .glyph {
+  width: 18px;
+  height: 18px;
+}
+/* Initials scroll beside the fixed ▾ (drag-scroll.ts). */
+.people-strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 0 5px;
+  border-radius: 3px;
+}
+.people-strip:has([aria-expanded="true"]) {
+  background: var(--veil);
+}
+.people-faces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  max-width: 115px;
+  min-width: 0;
+  cursor: pointer;
+  scrollbar-width: none;
+}
+.people-faces::-webkit-scrollbar {
+  display: none;
 }
 .mini-avatar {
-  border-radius: 50%;
-  border: 2px solid var(--paper);
-  width: 29px;
-  height: 29px;
-  color: white;
   display: inline-grid;
+  flex: none;
   place-items: center;
-  font-size: 0.8rem;
-  margin-left: -7px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  color: #fff;
+  font: 500 12px var(--ui);
 }
-.mini-avatar:first-child {
-  margin-left: 0;
+.reader-tools .people-trigger {
+  min-width: 22px;
+  padding: 0 4px;
 }
+.reader-tools .people-trigger .glyph {
+  width: 13px;
+}
+.reader-tools .people-trigger[aria-expanded="true"] {
+  background: none;
+}
+.display-trigger {
+  font: 600 19px var(--jp);
+}
+.tool-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 4px;
+  background: #98aeab;
+}
+/* 「文字 / 逐句」: icon and label, the active one a pale teal tab. */
 .mode-switch {
   display: flex;
-  margin-left: 0.4rem;
-  padding: 0.2rem;
-  border-left: 1px solid var(--line);
-  background: #e5e6df;
-  border-radius: 7px;
+  gap: 3px;
 }
 .mode-switch .tool {
-  min-height: 29px;
-  padding: 0.2rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 2px;
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.mode-switch .glyph {
+  width: 16px;
+  height: 16px;
 }
 .mode-switch .tool[aria-pressed="true"] {
-  background: #fff;
-  box-shadow: 0 1px 3px #0002;
+  background: #c7e2dd;
+  box-shadow: inset 0 -2px 0 #66918f;
+  color: #234d55;
+  font-weight: 500;
 }
-.search-trigger {
-  font-size: 1.6rem;
-  line-height: 1;
+/* 「N 句 · description」, then 分享 and ⋯ after a divider. */
+.reader-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.subtitle-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid #d6c6b1;
+}
+.subtitle-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 7px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.subtitle-actions .glyph {
+  width: 15px;
+  height: 15px;
+}
+/* The original: the episode histogram, its caption and the episode picker
+   on one row; a personal collection: its line cells. */
+.reader-header .progress {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 34px;
 }
 .episode-bar {
-  display: flex;
-  height: 52px;
-  align-items: end;
-  gap: 1px;
-  width: 100%;
   position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 1px;
+  min-width: 0;
+  height: 37px;
+  background: linear-gradient(to top, #a8bab9 1px, transparent 1px);
   touch-action: pan-y;
 }
 .episode-tick {
+  position: relative;
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: start;
-  padding: 0;
   flex: 1;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
   min-width: 0;
+  height: 100%;
+  padding: 0;
   border: 0;
   border-radius: 0;
-  background: #cfd2c8;
-  min-height: 7px;
-  position: relative;
-  max-height: 52px;
+  background: none;
 }
 .episode-tick span {
   display: block;
+  flex-shrink: 1;
   width: 100%;
   min-height: 0;
-  flex-shrink: 1;
 }
 .episode-tick:hover {
-  outline: 2px solid var(--ink);
-  z-index: 1;
+  background: rgb(57 100 106 / 10%);
 }
-.episode-tick[aria-current="true"]:after {
+/* The current episode: a thin seal line, a diamond below the bars. */
+.episode-tick[aria-current="true"]::before {
   content: "";
   position: absolute;
-  left: 50%;
+  bottom: 0;
+  left: calc(50% - 1px);
   width: 2px;
-  height: 65px;
-  bottom: -2px;
-  background: var(--red);
+  height: 100%;
+  background: var(--seal);
 }
-.episode-tick[aria-current="true"]:before {
-  content: attr(aria-label);
+.episode-tick[aria-current="true"]::after {
+  content: "";
   position: absolute;
-  bottom: 64px;
-  left: 0;
-  white-space: nowrap;
-  font-size: 0.75rem;
-  color: #ae3020;
-  font-weight: 800;
-  transform: translateX(var(--label-shift, 0%));
+  bottom: -4px;
+  left: calc(50% - 4px);
+  width: 7px;
+  height: 7px;
+  background: var(--seal);
+  transform: rotate(45deg);
 }
 .progress-legend {
   display: flex;
-  gap: 0.5rem;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
+  gap: 18px;
 }
 .progress-caption {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 11px;
+}
+.episode-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.episode-nav .tool {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--ink);
+}
+.episode-nav .glyph {
+  width: 16px;
+  height: 16px;
 }
 .episode-select {
+  padding: 3px 22px 3px 6px;
   border: 0;
   background-color: transparent;
-  font-size: 0.8rem;
-  padding: 0.2rem 1.4rem 0.2rem 0.4rem;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
 }
+/* One cell per line (stage mode: per step); the visible ones lit. */
 .line-bar {
   display: flex;
   gap: 3px;
@@ -1052,10 +2151,10 @@ input.card-name {
 }
 .line-tick {
   flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
   border: 0;
   border-radius: 2px;
-  padding: 0;
-  min-width: 0;
   opacity: 0.17;
 }
 .line-tick.current {
@@ -1077,52 +2176,305 @@ input.card-name {
 .line-progress-label {
   font-size: 0.75rem;
 }
-.reading-content {
-  padding: 1rem 3vw 7rem;
-  max-width: 1500px;
-  margin: auto;
-  position: relative;
-  min-height: 70vh;
+.reader-header .line-bar {
+  flex: 1;
+  height: 12px;
+  margin: 6px 0;
 }
-.reading-content:before {
+.reader-header .line-tick {
+  border-radius: 0;
+  opacity: 0.22;
+}
+.reader-header .line-tick.current {
+  opacity: 1;
+  transform: none;
+  outline: 0;
+}
+.reader-header .line-progress-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+@media (max-width: 1050px) {
+  :root {
+    --reader-side: 3vw;
+  }
+  .progress-caption {
+    display: none;
+  }
+  .reader-tools {
+    gap: 5px;
+  }
+  .mode-switch .tool {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 900px) {
+  .nav-caption {
+    display: none;
+  }
+  .collection-title,
+  .reader-header .editable-title {
+    font-size: 21px;
+  }
+}
+/* Stage mode's compact row keeps the switch small (its own pass is 10f). */
+.stage-top .mode-switch .tool {
+  gap: 4px;
+  padding: 4px 7px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .stage-top .mode-switch .glyph {
+    display: none;
+  }
+  .stage-top .mode-switch .tool {
+    padding: 4px 5px;
+    font-size: 12px;
+  }
+}
+/* Phones: a 45px nav under a 4px strip; the collection's actions move up
+   into the nav row; mode labels without icons. */
+@media (max-width: 700px) {
+  :root {
+    --nav-h: 49px;
+    --reader-side: 14px;
+  }
+  #nav {
+    gap: 10px;
+    height: 45px;
+    border-top-width: 4px;
+  }
+  .brand {
+    gap: 7px;
+    padding-inline: 14px;
+    font-size: 16px;
+    letter-spacing: 0.09em;
+  }
+  .nav-link {
+    font-size: 12px;
+  }
+  .reader-header {
+    padding: 8px var(--reader-side) 6px;
+  }
+  .reader-title-row {
+    gap: 6px;
+  }
+  .collection-title,
+  .reader-header .editable-title {
+    font-size: 18px;
+    line-height: 30px;
+  }
+  .reader-tools {
+    gap: 1px;
+  }
+  .reader-tools .tool {
+    min-width: 31px;
+    padding: 0 4px;
+  }
+  .reader-tools .glyph {
+    width: 17px;
+  }
+  .display-trigger {
+    font-size: 17px;
+  }
+  .mini-avatar {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  .people-faces {
+    gap: 3px;
+  }
+  .tool-divider {
+    display: none;
+  }
+  .mode-switch {
+    gap: 1px;
+  }
+  .mode-switch .tool {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .mode-switch .glyph {
+    display: none;
+  }
+  .subtitle-actions {
+    position: absolute;
+    top: -39px;
+    right: var(--reader-side);
+    padding-left: 0;
+    border-left: 0;
+  }
+  .subtitle-actions .text-button {
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+  .subtitle-actions .glyph {
+    display: none;
+  }
+  .reader-subtitle {
+    font-size: clamp(10px, 2.95vw, 12px);
+  }
+  .reader-header .progress {
+    gap: 10px;
+  }
+  .episode-bar {
+    flex-basis: 50%;
+    gap: 0;
+    height: 31px;
+  }
+  .progress-legend {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .episode-select {
+    min-width: 0;
+    max-width: 34vw;
+    font-size: 12px;
+  }
+}
+@media (max-width: 430px) {
+  .people-faces {
+    max-width: 49px;
+  }
+  .collection-title,
+  .reader-header .editable-title {
+    font-size: 17px;
+    letter-spacing: 0.04em;
+  }
+  #nav:has(~ #app .subtitle-actions .text-button:nth-child(3)) .brand {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  :root {
+    --reader-side: 10px;
+  }
+  #nav {
+    gap: 6px;
+  }
+  .brand {
+    padding-inline: 10px;
+  }
+  .mode-switch .tool {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 500px) {
+  :root {
+    --nav-h: 46px;
+  }
+  #nav {
+    height: 41px;
+  }
+  .reader-header {
+    padding-block: 1px;
+  }
+  .episode-bar {
+    height: 25px;
+  }
+}
+/* The paper (UI_IMPLEMENTATION_V2 "Paper and editing"): one open sheet up
+   to min(1020px, 94vw) with a fine centre rule; the main character on the
+   left, the others on the right, each with a round avatar, the name above
+   the words and a 2px speaker-coloured edge beside them. */
+.reading-content {
+  position: relative;
+  width: min(1020px, 94vw);
+  min-height: 70vh;
+  margin: auto;
+  padding: 24px 0 7rem;
+}
+.reading-content::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--line);
   z-index: -1;
+  top: 88px;
+  bottom: 82px;
+  left: 50%;
+  width: 1px;
+  background: #dcdcd1;
 }
-.single-speaker:before {
+.single-speaker::before {
   display: none;
 }
+/* The pine and the peak, faint at the outer edges, fading before the text. */
+body[data-view="text"]::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 0;
+  height: clamp(215px, 27vw, 400px);
+  background: url("./reader/lake.svg") center bottom / 100% 100% no-repeat;
+  opacity: 0.34;
+  mask-image: linear-gradient(90deg, #000, transparent 20% 80%, #000);
+  pointer-events: none;
+}
 .episode-divider {
-  font-size: 1.25rem;
-  border-bottom: 2px solid var(--ink);
-  padding: 1.5rem 0.3rem 0.6rem;
-  margin-bottom: 2rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 0 2px;
+  font: 500 19px/1.55 var(--ui);
+  letter-spacing: 0.11em;
+}
+.episode-divider small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.episode-divider::before,
+.episode-divider::after {
+  content: "";
+  align-self: center;
+  width: 42px;
+  height: 1px;
+  background: #d3bfa8;
 }
 .scene-divider {
-  background: var(--blue);
-  padding: 0.7rem 1rem;
-  margin: 1.5rem 0;
-  color: #355862;
-  font-size: 0.875rem;
+  width: fit-content;
+  margin: 5px auto 20px;
+  padding: 0 0.6em;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-align: center;
 }
 .reading-line {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 12px;
-  width: calc(50% - 1.3rem);
-  margin: 0.8rem 0;
-  scroll-margin-top: 200px;
+  grid-template-columns: 54px minmax(0, 1fr);
   align-items: start;
+  gap: 15px;
+  width: calc(50% - 24px);
+  margin: 0;
+  padding: 9px 0 14px;
+  scroll-margin-top: 200px;
+}
+/* A small diamond on the centre rule beside each line. */
+.reading-line::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  left: calc(100% + 21px);
+  width: 5px;
+  height: 5px;
+  background: color-mix(in srgb, var(--character) 70%, var(--paper));
+  outline: 3px solid var(--paper);
+  transform: rotate(45deg);
 }
 .reading-line.other-side {
   margin-left: auto;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) 54px;
+}
+.reading-line.other-side::before {
+  left: auto;
+  right: calc(100% + 21px);
+}
+.single-speaker .reading-line::before {
+  display: none;
 }
 .other-side > .avatar {
   grid-column: 2;
@@ -1138,49 +2490,76 @@ input.card-name {
   width: min(720px, 100%);
 }
 .avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  background: var(--character);
-  color: white;
-  font-weight: 800;
-  font-size: 1rem;
   position: relative;
-  flex-shrink: 0;
   display: grid;
+  flex-shrink: 0;
   place-items: center;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--character) 17%, var(--paper));
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px color-mix(in srgb, var(--character) 52%, var(--paper));
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 1rem;
 }
 .avatar.dashed {
   background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed var(--character);
   color: var(--character);
-  border: 2px dashed var(--character);
 }
 .avatar:hover {
-  box-shadow: 0 0 0 3px #cdd8d2;
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px color-mix(in srgb, var(--character) 70%, var(--paper));
 }
 .line-area {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: max-content;
   max-width: 100%;
   min-width: 0;
-  width: max-content;
+}
+.other-side > .line-area {
+  align-items: flex-end;
 }
 .line-name {
   display: flex;
-  gap: 0.45rem;
-  align-items: center;
-  min-height: 28px;
   flex-wrap: wrap;
-  font-size: 0.875rem;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 24px;
+  color: color-mix(in srgb, var(--character) 73%, #142f39);
+  font-size: 12px;
+  letter-spacing: 0.055em;
+}
+.line-name strong {
+  font: 500 15px var(--ui);
+  letter-spacing: 0.09em;
+}
+.line-name .tag {
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .other-side .line-name {
   justify-content: end;
 }
 .hover-meta {
+  color: var(--muted);
+  font-size: 12px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
-  font-size: 0.75rem;
-  color: var(--muted);
 }
 .line-area:hover .hover-meta,
 .line-area:focus-within .hover-meta,
@@ -1188,14 +2567,14 @@ input.card-name {
   opacity: 1;
   pointer-events: auto;
 }
-/* ⋮⋮ (and from 4c2 ＋) in the line's outer margin (§3.5). */
+/* ⋮⋮ (and ＋) in the line's outer margin (§3.5). */
 .line-margin {
   position: absolute;
-  top: 0.4rem;
+  top: 0.6rem;
   right: 100%;
-  margin-right: 0.3rem;
   display: flex;
   gap: 0.1rem;
+  margin-right: 0.3rem;
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -1211,13 +2590,13 @@ input.card-name {
   opacity: 1;
 }
 .grip {
+  min-height: 28px;
+  padding: 0.2rem 0.15rem;
   border: 0;
   background: none;
   color: var(--muted);
-  padding: 0.2rem 0.15rem;
-  min-height: 28px;
-  cursor: pointer;
   letter-spacing: -0.2em;
+  cursor: pointer;
 }
 .grip[draggable="true"] {
   cursor: grab;
@@ -1235,40 +2614,54 @@ input.card-name {
 }
 .grip:hover {
   color: var(--ink);
-  background: #dce1d7;
+  background: rgb(57 100 106 / 8%);
 }
+/* The words: open paper with the speaker's edge nearest them. */
 .bubble {
   display: block;
   width: fit-content;
   max-width: 100%;
-  padding: 1rem 1.15rem;
-  border: 1px solid #d2d7cd;
-  border-radius: 3px 14px 14px 14px;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
-  user-select: text;
+  padding: 5px 15px 6px;
+  border: 0;
+  border-inline-start: 2px solid color-mix(in srgb, var(--character) 76%, var(--paper));
+  border-radius: 0;
+  background: transparent;
+  color: #203f4b;
+  text-align: inherit;
+  line-height: 1.72;
   overflow-wrap: anywhere;
-  line-height: 1.75;
-}
-.main-side .bubble {
-  background: var(--character);
-  color: white;
-  border-color: var(--character);
+  user-select: text;
+  cursor: pointer;
 }
 .other-side .bubble {
-  border-radius: 14px 3px 14px 14px;
+  border-inline-start: 0;
+  border-inline-end: 2px solid color-mix(in srgb, var(--character) 76%, var(--paper));
 }
+.bubble:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--character) 5%, var(--paper));
+}
+/* Selected: the whole text outlined; the action bar sits at the bottom. */
 .selected .bubble {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  border: 1px solid #36586a;
+  border-radius: 2px;
+  background: #fffefa;
+  padding: 10px 15px;
 }
-/* Editing in place (§3.5): the reading look, framed in the speaker's colour. */
+/* Editing in place (§3.5): the whole text area outlined. */
 .editing-bubble {
   width: min(32rem, 100%);
+  padding: 10px 15px;
+  border: 1px solid #36586a;
+  border-radius: 2px;
+  background: #fffefa;
   cursor: text;
-  outline: 2px solid var(--character);
-  outline-offset: 3px;
+}
+.other-side .editing-bubble {
+  border-inline-end-width: 1px;
+}
+.editing-bubble:is(:hover, :focus-within),
+.selected .bubble:is(:hover, :focus-visible) {
+  background: #fffefa;
 }
 .editing-bubble .line-body .note {
   display: none;
@@ -1278,43 +2671,37 @@ input.card-name {
   width: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   resize: none;
-  overflow: hidden;
   outline: none;
 }
-/* The frame around the line marks editing; fields keep the reading look. */
 .edit-field:focus-visible {
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 1px var(--character);
 }
 .edit-field::placeholder {
   color: currentColor;
   opacity: 0.55;
 }
 .edit-field.ja {
-  font-size: 1.1rem;
-  line-height: 1.9;
-  letter-spacing: 0.025em;
+  font: 500 19px/1.72 var(--jp);
+  letter-spacing: 0.04em;
 }
 .edit-field.zh {
-  font-size: 0.9rem;
-  line-height: 1.75;
-  margin-top: 0.35rem;
-  opacity: 0.88;
+  margin-top: 5px;
+  color: #566a70;
+  font: 400 14px/1.7 var(--ui);
 }
 .edit-field.note {
-  border-top: 1px dashed #839285;
-  padding-top: 0.45rem;
   margin-top: 0.55rem;
-  color: #9c6520;
-  font-size: 0.9rem;
-}
-.main-side .edit-field.note {
-  color: #ffe7bd;
+  padding-top: 0.45rem;
+  border-top: 1px dashed #c9cdc2;
+  color: #875636;
+  font: 400 13px/1.6 var(--ui);
 }
 .read-only-hint {
   display: block;
@@ -1326,13 +2713,13 @@ input.card-name {
 .margin-insert {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
+  border: 1px dashed #9dafad;
   border-radius: 50%;
-  border: 1px dashed var(--muted);
-  background: transparent;
-  color: var(--muted);
+  background: var(--paper);
+  color: var(--ink);
   cursor: pointer;
 }
 .insert-below {
@@ -1342,12 +2729,15 @@ input.card-name {
   margin-left: auto;
 }
 .empty .insert-below {
-  margin: 1rem auto 0;
   width: 40px;
   height: 40px;
+  margin: 1rem auto 0;
 }
 .margin-insert {
+  width: 28px;
+  height: 28px;
   border: 0;
+  background: none;
 }
 .selecting .margin-insert {
   display: none;
@@ -1357,70 +2747,91 @@ input.card-name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.7rem;
-  margin-top: 0.7rem;
-  font-size: 0.8rem;
+  gap: 0.5rem 0.8rem;
+  margin-top: 0.6rem;
+  font-size: 13px;
 }
 .other-side .line-toolbar {
   justify-content: end;
 }
+/* The type switch (台词 | 注记): square segments on pale grey-green. */
 .kind-switch {
   display: inline-flex;
-  border: 1px solid var(--ink);
+  height: 36px;
+  padding: 2px;
+  border: 1px solid #c9d6d1;
+  border-radius: 2px;
+  background: #e8efeb;
 }
 .kind-switch button {
+  padding: 0 12px;
   border: 0;
-  border-radius: 0;
+  border-radius: 1px;
   background: transparent;
-  padding: 0.2rem 0.55rem;
   cursor: pointer;
 }
 .kind-switch button[aria-pressed="true"] {
-  background: var(--ink);
-  color: white;
+  background: var(--primary);
+  color: var(--paper);
 }
 .speaker-chips {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px;
 }
+.speaker-chips > * {
+  flex: none;
+}
+.speaker-chips.all-speakers {
+  flex-wrap: wrap;
+}
+/* Single-character discs; the chosen one gets a separate ring. */
 .speaker-chip {
-  width: 26px;
-  height: 26px;
+  width: 23px;
+  height: 23px;
   padding: 0;
+  border: 0;
   border-radius: 50%;
-  border: 2px solid transparent;
   background: var(--character, var(--muted));
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 800;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
-  opacity: 0.55;
 }
 .speaker-chip[aria-pressed="true"] {
-  opacity: 1;
-  border-color: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3.5px var(--ink);
 }
 .speaker-chip.unknown,
 .speaker-chip.more {
+  border: 1px dashed var(--muted);
   background: transparent;
   color: var(--muted);
-  border: 1px dashed var(--muted);
 }
 .speaker-chip.unknown[aria-pressed="true"] {
-  color: var(--ink);
   border-color: var(--ink);
+  color: var(--ink);
 }
 .all-speakers {
   max-width: 16rem;
   padding: 0.4rem;
 }
-.source-button,
-.remove-line {
-  padding: 0.2rem 0.3rem;
+.source-button {
+  padding: 5px 10px;
+  border: 1px solid #c5d2cd;
+  border-radius: 2px;
+  background: #fffef9;
+}
+.source-button[aria-expanded="true"] {
+  background: var(--veil);
 }
 .remove-line {
-  color: #b34837;
+  padding: 0.2rem 0.3rem;
+  color: var(--accent);
 }
 /* The user's own annotations: centred, editable boxes. */
 .annotation-line {
@@ -1434,10 +2845,8 @@ input.card-name {
   cursor: text;
 }
 .annotation-line > .editing-bubble {
-  background: #ebece6;
-  color: var(--ink);
-  border-color: #d6d7d0;
-  outline-color: var(--muted);
+  background: #edf0e9;
+  color: #40585b;
 }
 .annotation-line > .line-margin {
   opacity: 0;
@@ -1451,11 +2860,11 @@ input.card-name {
 }
 .insert-below:hover,
 .margin-insert:hover {
+  background: rgb(57 100 106 / 8%);
   color: var(--ink);
-  background: #dce1d7;
 }
 .search-hit .bubble {
-  box-shadow: 0 0 0 5px #e8ad5e;
+  box-shadow: 0 0 0 4px #e8ad5e;
 }
 .line-body p {
   margin: 0;
@@ -1469,26 +2878,36 @@ input.card-name {
 }
 .line-body .zh,
 .zh {
+  margin-top: 0.35rem;
+  color: #626960;
   font-size: 0.9rem;
   line-height: 1.75;
-  color: #626960;
-  margin-top: 0.35rem;
 }
-.main-side .zh {
-  color: #ffffffe0;
+.reading-content .line-body .ja {
+  font: 500 19px/1.72 var(--jp);
+  letter-spacing: 0.04em;
+}
+.reading-content .line-body .zh {
+  margin-top: 3px;
+  color: #566a70;
+  font-size: 14px;
+  line-height: 1.7;
+  letter-spacing: 0.035em;
 }
 .line-body .primary-text {
   font-size: 1.05rem;
 }
-.line-body .note {
-  border-top: 1px dashed #839285;
-  padding-top: 0.45rem;
-  margin-top: 0.55rem;
-  color: #9c6520;
-  font-size: 0.9rem;
+/* Chinese alone is promoted to body size. */
+.reading-content .line-body .zh.primary-text {
+  color: #203f4b;
+  font-size: 17px;
 }
-.main-side .note {
-  color: #ffe7bd;
+.line-body .note {
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed #c9cdc2;
+  color: #875636;
+  font-size: 13px;
 }
 .inherited {
   font-style: italic !important;
@@ -1503,9 +2922,6 @@ input.card-name {
   text-decoration: none;
   color: #b34837;
   font-size: 0.75rem;
-}
-.main-side .alignment-warning {
-  color: #ffe7bd;
 }
 .shared-label {
   display: block;
@@ -1550,14 +2966,15 @@ input.card-name {
 .selection-count {
   font-size: 0.875rem;
 }
+/* Menus and dialogs: warm raised paper, fine dividers, 2–3px corners. */
 .popover {
   position: fixed;
   z-index: 70;
-  border: 1px solid #cdd1c6;
-  background: #fff;
+  border: 1px solid var(--edge);
+  background: var(--float);
   padding: 0.8rem;
-  border-radius: 9px;
-  box-shadow: 0 12px 40px #18201a29;
+  border-radius: 3px;
+  box-shadow: 0 10px 32px rgb(38 75 91 / 16%);
   max-width: calc(100vw - 16px);
   max-height: 75vh;
   overflow: auto;
@@ -1585,13 +3002,30 @@ input.card-name {
 .menu-item[aria-current="true"] {
   font-weight: 800;
 }
+.collection-menu .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.menu-check {
+  margin-left: auto;
+  color: var(--primary);
+}
+.menu-create {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  color: var(--primary);
+}
 .collection-menu {
   min-width: 260px;
   max-width: 370px;
+  max-height: min(60vh, 420px);
 }
 .people-panel {
   width: 300px;
   max-width: 80vw;
+  max-height: min(65vh, 460px);
 }
 .people-options {
   display: flex;
@@ -1688,9 +3122,10 @@ input.card-name {
   width: 100%;
   max-height: 85vh;
   overflow: auto;
-  background: var(--paper);
-  border-radius: 12px;
-  box-shadow: 0 25px 80px #0004;
+  background: var(--float);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  box-shadow: 0 18px 48px rgb(38 75 91 / 18%);
 }
 .modal-heading {
   display: flex;
@@ -1808,245 +3243,361 @@ input.card-name {
   padding: 0.5rem 0.7rem;
   white-space: nowrap;
 }
-/* Stage mode shares the reading page with its transparent character layer. */
+/* Stage mode (逐句, UI_IMPLEMENTATION_V2 "Stage reader"): a compact header
+   row and a 7px progress strip, then the lake opened behind the two actors
+   (31% / 38% history / 31%), whose feet rest on the top of the dialogue
+   panel. The shared avatar canvas (z 20) sits over the scenery and under
+   the panel, so the panel hides the feet. */
 .stage-mode {
   position: relative;
   isolation: isolate;
-  --stage-avatar-rise: clamp(150px, 20svh, 220px);
-}
-.stage-mode .reader-header {
-  background: linear-gradient(#f2f1ecf5, #f2f1ec99 65%, #f2f1ec00);
-  backdrop-filter: none;
-  border-bottom-color: transparent;
 }
 .stage-mode > .avatar-canvas-layer {
   z-index: 20;
-  filter: drop-shadow(0 10px 12px #202b2914);
+  filter: drop-shadow(0 4px 3px #264b5b28);
 }
 .stage {
-  --stage-dialogue-height: 190px;
-  --stage-toolbar-height: 2.5rem;
-  margin: 0 auto 2rem;
-  padding: 0.75rem var(--reader-gutter) 1.5rem;
-  /* The compact row replaces the nav and the text header. */
-  height: clamp(520px, calc(100svh - 1rem), 960px);
-  display: grid;
-  grid-template-rows:
-    var(--stage-toolbar-height) auto minmax(0, 1fr) 3rem
-    var(--stage-dialogue-height);
-  gap: 0.75rem;
+  --box: clamp(170px, 23dvh, 204px);
+  --rim: 1.5dvh;
   position: relative;
-  overflow: visible;
+  display: grid;
+  grid-template-rows: auto 7px minmax(0, 1fr) var(--box);
+  height: 100dvh;
+  padding-bottom: 3dvh;
+  border-top: 5px solid var(--wood);
+  background: #355864;
+  overflow: hidden;
 }
 .stage.stage-empty {
   display: block;
   height: auto;
   min-height: 16rem;
+  background: var(--paper);
 }
-/* The compact header (§3.6): above the portraits and the canvas, so its
-   controls, above all the mode switch, stay reachable. */
 .stage-top {
+  grid-row: 1;
   position: relative;
   z-index: 40;
-  width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.8rem;
-  font-size: 0.875rem;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 var(--reader-side);
+  background: #e2eeea;
+  color: var(--ink);
+  font-size: 13px;
+}
+.stage-top .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 10px;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.stage-top .stage-back {
+  padding-left: 0;
+  font-size: 13px;
+}
+.stage-top .glyph {
+  width: 16px;
+  height: 16px;
+}
+.stage-top .episode-select {
+  font-size: 13px;
 }
 .stage-title {
-  font-weight: 600;
   min-width: 0;
   max-width: 16rem;
   overflow: hidden;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .stage-counter {
   margin-left: auto;
   color: var(--muted);
+  font-size: 14px;
   white-space: nowrap;
 }
-.stage-top .mode-switch {
-  margin-left: 0;
+.stage-top .tool-divider {
+  margin: 12px 4px;
 }
 .stage-progress {
+  grid-row: 2;
   position: relative;
   z-index: 40;
+  background: #d7e3df;
 }
 .stage-progress .line-bar {
+  height: 7px;
   margin: 0;
+  gap: 0;
 }
+.stage-progress .line-tick {
+  border-radius: 0;
+  opacity: 0.25;
+}
+.stage-progress .line-tick.past {
+  opacity: 0.5;
+}
+.stage-progress .line-tick.current {
+  opacity: 1;
+  outline: 0;
+  transform: none;
+}
+/* The player: sky, the lake and the floorboards (reader/lake.svg,
+   boards.svg); its floor reaches under the panel's top. */
 .stage-middle {
+  grid-row: 3;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: 31% 38% 31%;
   min-height: 0;
-  overflow: visible;
+  margin-bottom: calc(-1 * var(--rim));
+  background: linear-gradient(180deg, #9dbecb, #d8e7df 40%, #fff2d8 77%, #d1e0d4);
+}
+.stage-middle::before,
+.stage-middle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage-middle::before {
+  bottom: 22%;
+  background: url("./reader/lake.svg") center bottom / 100% 88% no-repeat;
+}
+.stage-middle::after {
+  top: 78%;
+  background: url("./reader/boards.svg") center / 100% 100% no-repeat;
+}
+/* History softens the lake behind it. */
+.stage-middle:has(.history-line)::before {
+  mask-image: linear-gradient(90deg, #000 22%, #0002 39% 61%, #000 78%);
 }
 .stage-slot {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) 1.5rem 1rem;
-  justify-items: center;
-  gap: 0.25rem;
+  position: relative;
+  grid-row: 1;
   min-width: 0;
   min-height: 0;
-  position: relative;
+}
+.stage-slot.left {
+  grid-column: 1;
+}
+.stage-slot.right {
+  grid-column: 3;
+}
+/* The portrait: 74% of the player, its feet 3px behind the panel's rim. */
+.stage-portrait {
+  position: absolute;
   z-index: 21;
+  right: 6%;
+  bottom: calc(var(--rim) - 3px);
+  left: 6%;
+  display: grid;
+  place-items: end center;
+  height: 74%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
-/* The listener (§3.6): visible, darkened, its name kept; no glow and no
-   「发言中」. The canvas dims a drawn model the same way (avatar/scene.ts). */
-.stage-slot .stage-portrait {
-  transition: filter 0.3s ease;
+.stage-portrait:hover:not(:disabled) {
+  background: none;
 }
+.stage-portrait:focus-visible {
+  outline: none;
+}
+.stage-portrait[aria-disabled="true"] {
+  cursor: default;
+}
+/* The listener: full opacity, darker and greyer (the canvas does the same,
+   avatar/scene.ts); the speaker: a warm light behind. */
 .stage-slot:not(.speaking) .stage-portrait {
-  filter: brightness(0.45);
+  filter: brightness(0.63) saturate(0.7);
   pointer-events: none;
 }
 .stage-slot.speaking::before {
   content: "";
   position: absolute;
-  bottom: 2.5rem;
-  width: 70%;
-  max-width: 220px;
-  height: 24px;
-  background: radial-gradient(
-    ellipse,
-    color-mix(in srgb, var(--character) 35%, transparent),
-    transparent 70%
-  );
+  z-index: 10;
+  right: 0;
+  bottom: var(--rim);
+  left: 0;
+  height: 74%;
+  background: radial-gradient(closest-side, #fff5d690, transparent);
   pointer-events: none;
-  z-index: -1;
 }
-.stage-slot > strong {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.stage-name {
-  display: inline-flex;
+/* Small vertical labels at the outer edges of the slots. */
+.stage-name,
+.neutral-speaker > strong {
+  position: absolute;
+  z-index: 22;
+  bottom: 12%;
+  left: 0;
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 2px;
+  background: #294b55e8;
+  color: var(--paper);
+  font: 500 14px var(--ui);
+  letter-spacing: 0.16em;
+  writing-mode: vertical-rl;
+  pointer-events: none;
 }
-.stage-character-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.right > .stage-name,
+.neutral-speaker > strong {
+  right: 0;
+  left: auto;
 }
 .speaking > .stage-name {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--character);
-  color: #fff;
+  background: var(--paper);
+  color: var(--ink);
 }
-.stage-speaking-status {
-  flex-shrink: 0;
-  font-size: 0.65rem;
-  font-weight: 400;
-}
-.stage-portrait {
-  align-self: end;
-  margin-top: calc(-1 * var(--stage-avatar-rise));
-  background: none;
-  border: 0;
-  padding: 0;
-  position: relative;
-  width: 100%;
-  height: calc(100% + var(--stage-avatar-rise));
-  min-width: 0;
-  min-height: 0;
-  border-radius: 0;
-  display: grid;
-  place-items: center;
-}
-.stage-portrait:focus-visible {
-  outline: none;
-}
-.stage-slot:has(.stage-portrait:focus-visible) > .stage-name {
-  outline: 2px solid var(--character);
-  outline-offset: 3px;
-}
-.stage-portrait[aria-disabled="true"] {
-  cursor: default;
-}
-.stage-history {
-  position: relative;
-  z-index: 2;
-  max-width: 470px;
-  width: 100%;
-  justify-self: center;
-  height: 100%;
+.stage-character-name {
   min-height: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-speaking-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.stage-speaking-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--character);
+  transform: rotate(45deg);
+}
+.stage-slot:has(.stage-portrait:focus-visible) > .stage-name {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* History: up to five steps between the actors, older ones higher,
+   smaller and fainter (stage.ts sets each one's fade). */
+.stage-history {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  bottom: 19%;
+  left: 31%;
+  width: 38%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  gap: 14px;
+  overflow: hidden;
+  color: #1d3d49;
+  line-height: 1.55;
+  mask-image: linear-gradient(transparent, #000 13%);
   pointer-events: none;
-  mask-image: linear-gradient(to bottom, transparent, black 35%);
 }
 .history-line {
-  margin: 0.7rem 0;
-  max-width: 90%;
-  overflow: hidden;
-  max-height: 75px;
   flex-shrink: 0;
+  max-width: 90%;
+  max-height: 7.5em;
+  overflow: hidden;
+}
+.history-line small {
+  display: block;
+  margin-bottom: 2px;
+  color: inherit;
+  font: 500 0.9em var(--ui);
+  letter-spacing: 0.1em;
 }
 .history-left {
+  align-self: flex-start;
   text-align: left;
 }
 .history-right {
+  align-self: flex-end;
   text-align: right;
-  margin-left: auto;
 }
-/* An annotation in the stage history: centred, no name or colour. */
+/* An annotation in the history: centred, no name or colour. */
 .history-annotation {
   align-self: center;
-  margin-left: auto;
-  margin-right: auto;
 }
 .history-annotation .annotation-box {
   margin: 0;
+  background: #f9f8efdc;
 }
 .history-line .ja,
 .history-line .primary-text {
   font-size: inherit;
 }
 .history-line .zh {
-  font-size: 0.8em;
+  margin-top: 0;
+  color: #3f5a60;
+  font-size: 0.9em;
 }
-.history-line small {
-  font-size: 0.75rem;
-}
-.dialogue-box {
+/* A playable annotation: a neutral patch in the middle of the player. */
+.stage-context {
+  grid-row: 3;
   position: relative;
   z-index: 30;
-  width: 100%;
+  align-self: center;
   justify-self: center;
-  border: 2px solid var(--character);
-  background: #202b29;
-  color: #fff;
-  padding: 2.25rem 1.25rem 0.5rem;
-  border-radius: 12px;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(36rem, 38%);
+  max-height: 60%;
   min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) 2.5rem;
-  gap: 0.5rem;
-  cursor: pointer;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-/* An annotation step: the box is cleared and neutral; a click continues. */
-.dialogue-box.annotation-step {
-  --character: #6b6f69;
-  background: #e5e6df;
-  color: var(--ink);
+.stage-context:empty {
+  display: none;
+}
+.stage-context > .annotation-box {
+  flex-shrink: 0;
+  margin: 0;
 }
 .stage-context > .current-annotation {
+  padding: 10px 18px;
+  background: var(--paper);
+  box-shadow: 0 3px 12px #264b5b12;
+  color: var(--ink);
   cursor: pointer;
+}
+.trailing-annotations {
+  margin: 1.2rem auto 0;
+}
+/* The dialogue panel: warm paper with the speaker's colour on top. */
+.dialogue-box {
+  grid-row: 4;
+  position: relative;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 24px;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 var(--reader-side);
+  padding: 34px 4% 10px;
+  border: 0;
+  border-top: 3px solid var(--character);
+  border-radius: 2px;
+  background: #fffdf4;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* An annotation step: the panel is cleared and quiet; a click continues. */
+.dialogue-box.annotation-step {
+  --character: #789396;
+  background: #385c65;
+  color: var(--paper);
 }
 .dialogue-text {
   min-height: 0;
@@ -2057,40 +3608,56 @@ input.card-name {
   touch-action: pan-y;
 }
 .dialogue-text:focus-visible {
-  outline: 2px solid #d5e0d4;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .dialogue-box .ja {
-  font-size: clamp(1.2rem, 2.3vw, 1.65rem);
+  font: 500 23px/1.6 var(--jp);
+  letter-spacing: 0.04em;
 }
 .dialogue-box .zh {
-  color: #d5e0d4;
-  font-size: 1.05rem;
+  color: #566a70;
+  font-size: 16px;
+}
+.dialogue-box .zh.primary-text {
+  color: var(--ink);
+  font-size: 20px;
 }
 .dialogue-box .note {
-  color: #e6c496;
+  color: #875636;
 }
+/* The nameplate hangs over the speaker's end, 4% in. */
 .name-plate {
   position: absolute;
-  top: -18px;
-  left: 20px;
-  padding: 0.4rem 1.2rem;
+  top: 0;
+  left: 4%;
+  padding: 6px 25px;
+  border-radius: 2px;
   background: var(--character);
-  border-radius: 5px;
-  font-size: 1rem;
-  font-weight: 800;
+  color: #fff;
+  font: 500 17px var(--ui);
+  letter-spacing: 0.12em;
+  transform: translateY(-50%);
 }
 .speaking-right .name-plate {
+  right: 4%;
   left: auto;
-  right: 20px;
 }
 .stage-organise {
-  display: flex;
   position: absolute;
-  left: 12px;
-  top: 10px;
+  top: 8px;
+  right: 3%;
+  display: flex;
+  gap: 4px;
   opacity: 0;
   pointer-events: none;
+}
+.stage-organise .bar-button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
 }
 .dialogue-box:hover .stage-organise,
 .dialogue-box:focus-within .stage-organise,
@@ -2100,26 +3667,173 @@ input.card-name {
 }
 .advance-hint {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  row-gap: 0.25rem;
-  text-align: right;
-  font-size: 0.75rem;
-  color: #9aa99b;
   align-content: center;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.6rem;
+  color: var(--accent);
+  font-size: 13px;
+  text-align: right;
+}
+.annotation-step .advance-hint {
+  color: var(--paper);
+}
+.advance-hint .stage-skip {
+  min-height: 0;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 13px;
 }
 .stage-advance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
   border: 0;
   background: none;
-  padding: 0;
   color: inherit;
   font: inherit;
   text-align: inherit;
 }
+.stage-advance .glyph {
+  width: 14px;
+  height: 14px;
+}
 .stage-advance:hover {
   text-decoration: underline;
+}
+.stage-ending h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+/* Phones: two header rows (home and the mode switch on top), history above
+   the faces, smaller portraits on the same baseline. */
+@media (max-width: 700px) {
+  .stage {
+    --box: min(210px, 32dvh);
+    padding-bottom: 2dvh;
+    border-top-width: 4px;
+  }
+  .stage-top {
+    display: grid;
+    grid-template-areas:
+      "back back back back mode"
+      "title . counter previous log";
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 2px 7px;
+    min-height: 0;
+    padding: 4px var(--reader-side);
+  }
+  .stage-top .stage-back {
+    grid-area: back;
+    justify-self: start;
+  }
+  .stage-top .mode-switch {
+    grid-area: mode;
+  }
+  .stage-top .episode-select,
+  .stage-title {
+    grid-area: title;
+    max-width: 100%;
+  }
+  .stage-counter {
+    grid-area: counter;
+    margin: 0;
+    font-size: 11px;
+  }
+  .stage-previous {
+    grid-area: previous;
+  }
+  .stage-log {
+    grid-area: log;
+  }
+  .stage-top .tool-divider {
+    display: none;
+  }
+  .stage-top .text-button {
+    gap: 4px;
+    min-height: 30px;
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  .stage-middle {
+    grid-template-columns: 47% 6% 47%;
+  }
+  .stage-middle::before {
+    bottom: 18%;
+    background-size: 113% 66%;
+  }
+  .stage-middle::after {
+    top: 82%;
+  }
+  .stage-portrait,
+  .stage-slot.speaking::before {
+    height: 39%;
+  }
+  .stage-history {
+    top: 0;
+    bottom: 46%;
+    left: 8%;
+    width: 84%;
+    gap: 7px;
+  }
+  .stage-name,
+  .neutral-speaker > strong {
+    bottom: 14%;
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+  .stage-speaking-status {
+    font-size: 10px;
+  }
+  .stage-context {
+    width: 84%;
+  }
+  .dialogue-box {
+    padding: 30px 5% 8px;
+  }
+  .dialogue-box .ja {
+    font-size: 18px;
+  }
+  .dialogue-box .zh {
+    font-size: 14px;
+  }
+  .name-plate {
+    padding: 5px 17px;
+    font-size: 15px;
+  }
+}
+/* Short screens: a 36dvh panel and the three desktop columns. */
+@media (max-height: 500px) {
+  .stage {
+    --box: 36dvh;
+  }
+  .stage-top {
+    min-height: 42px;
+  }
+  .stage-middle {
+    grid-template-columns: 31% 38% 31%;
+  }
+  .stage-portrait,
+  .stage-slot.speaking::before {
+    height: 70%;
+  }
+  .stage-history {
+    top: 3%;
+    bottom: 20%;
+    left: 32%;
+    width: 36%;
+    gap: 4px;
+  }
+  .dialogue-box {
+    padding-block: 21px 6px;
+  }
+  .name-plate {
+    padding: 3px 14px;
+    font-size: 14px;
+  }
 }
 .editable-title {
   font-size: 2rem;
@@ -2149,33 +3863,6 @@ input.card-name {
   }
 }
 @media (max-width: 900px) {
-  .nav-caption {
-    display: none;
-  }
-  .reader-title-row {
-    gap: 0.4rem;
-  }
-  .stage-middle {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 1fr);
-  }
-  .progress-caption {
-    display: none;
-  }
-  .reading-line {
-    width: calc(50% - 0.8rem);
-    gap: 8px;
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  .reading-line.other-side {
-    grid-template-columns: minmax(0, 1fr) 36px;
-  }
-  .reading-line .avatar {
-    width: 36px;
-    height: 36px;
-  }
-  .bubble {
-    padding: 0.7rem 0.8rem;
-  }
   .line-name .hover-meta:not(button) {
     font-size: 0.7rem;
   }
@@ -2194,87 +3881,6 @@ input.card-name {
     left: auto;
     right: 0;
   }
-  #nav {
-    gap: 1rem;
-    padding: 1rem;
-    min-height: 66px;
-  }
-  .brand {
-    font-size: 0.9rem;
-  }
-  .brand:before {
-    display: none;
-  }
-  .nav-link {
-    font-size: 0.85rem;
-  }
-  .reader-header {
-    padding: 1rem 1rem 0.5rem;
-  }
-  .reader-title-row {
-    flex-wrap: wrap;
-    margin-bottom: 1.5rem;
-    gap: 0.6rem;
-  }
-  .title-group {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .collection-title {
-    max-width: 75vw;
-    font-size: 1.5rem;
-  }
-  .reader-tools {
-    margin-left: auto;
-  }
-  .mini-avatar {
-    width: 25px;
-    height: 25px;
-    font-size: 0.75rem;
-  }
-  .episode-bar {
-    height: 38px;
-    gap: 0;
-  }
-  .episode-tick[aria-current="true"]:before {
-    bottom: 42px;
-    font-size: 0.7rem;
-  }
-  .episode-tick[aria-current="true"]:after {
-    height: 43px;
-  }
-  .episode-tick {
-    max-height: 38px;
-  }
-  .progress-legend .text-button {
-    font-size: 0.75rem;
-    padding: 0.3rem;
-  }
-  .episode-select {
-    max-width: 52vw;
-  }
-  .reading-content {
-    padding: 1rem 1rem 7rem;
-  }
-  .reading-content:before {
-    display: none;
-  }
-  .reading-line,
-  .single-speaker .reading-line {
-    width: 95%;
-    grid-template-columns: 36px minmax(0, 1fr);
-    margin: 1rem 0;
-  }
-  .reading-line.other-side {
-    margin-left: auto;
-    grid-template-columns: minmax(0, 1fr) 36px;
-  }
-  .bubble {
-    padding: 0.8rem 1rem;
-  }
-  .line-body .ja {
-    font-size: 1.05rem;
-  }
   .line-name {
     min-height: 26px;
   }
@@ -2283,13 +3889,6 @@ input.card-name {
   }
   .line-area.peek .hover-meta:not(button) {
     display: inline;
-  }
-  .episode-divider {
-    font-size: 1.1rem;
-  }
-  .scene-divider {
-    font-size: 0.8rem;
-    margin-top: 1rem;
   }
   .selection-actions {
     width: calc(100vw - 20px);
@@ -2313,52 +3912,9 @@ input.card-name {
   .editable-title {
     font-size: 1.5rem;
   }
-  .stage-mode {
-    --stage-avatar-rise: clamp(120px, 18svh, 160px);
-  }
-  .stage {
-    --stage-dialogue-height: 210px;
-    --stage-toolbar-height: auto;
-    padding: 0.75rem 1rem 1rem;
-    height: max(520px, calc(100svh - 1rem));
-  }
-  .stage-top {
-    font-size: 0.75rem;
-    gap: 0.25rem 0.5rem;
-  }
-  .stage-title {
-    max-width: 40%;
-  }
-  .stage-top .outlined {
-    font-size: 0.75rem;
-    padding: 0.25rem;
-  }
-  .stage-middle {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.4fr) minmax(0, 1fr);
-    gap: 0.25rem;
-  }
-  .history-line .zh {
-    display: none;
-  }
-  .stage-slot strong {
-    font-size: 0.875rem;
-  }
   .summon-button {
     font-size: 0.7rem;
     padding: 0.4rem;
-  }
-  .dialogue-box {
-    padding: 2.5rem 1rem 1rem;
-  }
-  .dialogue-box .ja {
-    font-size: 1.2rem;
-  }
-  .dialogue-box .zh {
-    font-size: 0.9rem;
-  }
-  .name-plate {
-    font-size: 0.85rem;
-    padding: 0.35rem 0.7rem;
   }
   .modal-backdrop {
     padding: 4vh 0.5rem 1rem;
@@ -2406,6 +3962,87 @@ input.card-name {
   }
 }
 
+/* The paper on narrower screens: smaller avatars, then one column that
+   keeps the opposing alignment, then phone sizes. */
+@media (max-width: 1050px) {
+  .reading-line {
+    gap: 10px;
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .reading-line.other-side {
+    grid-template-columns: minmax(0, 1fr) 46px;
+  }
+  .reading-line > .avatar {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (max-width: 900px) {
+  .reading-content::before,
+  .reading-line::before {
+    display: none;
+  }
+  .reading-line,
+  .single-speaker .reading-line {
+    width: 100%;
+  }
+  .reading-line > .line-area {
+    max-width: calc(100% - 90px);
+  }
+  body[data-view="text"]::before {
+    opacity: 0.13;
+  }
+}
+@media (max-width: 700px) {
+  .reading-content {
+    width: calc(100vw - 28px);
+    padding-top: 17px;
+  }
+  .episode-divider {
+    font-size: 17px;
+  }
+  .scene-divider {
+    margin: 3px auto 12px;
+    font-size: 11px;
+  }
+  .reading-line {
+    gap: 10px;
+    padding: 8px 2px 12px;
+    grid-template-columns: 41px minmax(0, 1fr);
+  }
+  .reading-line.other-side {
+    grid-template-columns: minmax(0, 1fr) 41px;
+  }
+  .reading-line > .avatar {
+    width: 41px;
+    height: 41px;
+  }
+  .reading-line > .line-area {
+    max-width: calc(100% - 14px);
+  }
+  .line-name strong {
+    font-size: 14px;
+  }
+  .bubble {
+    padding: 4px 11px;
+  }
+  .reading-content .line-body .ja,
+  .edit-field.ja {
+    font-size: 17px;
+  }
+  .reading-content .line-body .zh {
+    font-size: 13px;
+  }
+  body[data-view="text"]::before {
+    height: 185px;
+    opacity: 0.11;
+  }
+}
+@media (max-width: 360px) {
+  .reading-content {
+    width: calc(100vw - 20px);
+  }
+}
 /* Reading view: context is folded, never discarded; annotations are read-only. */
 .annotation-box {
   position: relative;
@@ -2414,10 +4051,11 @@ input.card-name {
   width: fit-content;
   max-width: min(700px, 100%);
   text-align: center;
-  color: var(--muted);
-  background: #e8ebe4;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  color: #40585b;
+  background: #edf0e9;
+  border: 0;
+  border-radius: 2px;
+  padding: 8px 18px;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -2434,14 +4072,14 @@ input.card-name {
   margin: auto;
   padding: 0.65rem 1rem;
   color: #53625a;
-  background: #e6ebe3;
-  border: 1px dashed #a3b0a1;
-  border-radius: 6px;
-  font-size: 0.875rem;
+  background: var(--paper);
+  border: 1px dashed #9dafad;
+  border-radius: 2px;
+  font-size: 13px;
   cursor: pointer;
 }
 .context-summary:hover {
-  background: #dce5d8;
+  background: #f1f5f0;
 }
 .context-hint {
   display: block;
@@ -2468,29 +4106,6 @@ input.card-name {
 .context-preview-line {
   padding: 0.8rem 0.25rem;
   border-bottom: 1px solid var(--line);
-}
-.stage-context {
-  position: relative;
-  z-index: 30;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-}
-.stage-context > .annotation-box {
-  margin: 0;
-  flex-shrink: 0;
-}
-.trailing-annotations {
-  margin: 1.2rem auto 0;
-}
-.neutral-speaker > strong {
-  grid-row: 2;
-  color: var(--muted);
-  font-size: 0.875rem;
 }
 @media (max-width: 640px) {
   .context-summary {
@@ -2607,6 +4222,9 @@ input.card-name {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Pixi sizes its canvas in pixels until it sees a resize: never let a
+     stale size widen the page. */
+  overflow: hidden;
 }
 .avatar-canvas-layer canvas {
   display: block;
@@ -2671,13 +4289,13 @@ input.card-name {
   );
   top: calc(var(--ring-y) + sin(var(--angle)) * var(--radius));
   transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 2px solid #fff;
+  border: 1px solid #d9e3de;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 3px 12px #18201a20;
+  background: #fffdf4;
+  box-shadow: 0 2px 6px #19394326;
   pointer-events: auto;
   transition:
     transform 160ms ease,
@@ -2686,17 +4304,26 @@ input.card-name {
 }
 .avatar-ring-item.outer {
   --radius: var(--outer-radius);
+  background: var(--veil);
 }
+/* Expressions solid, motions dashed; the choice outlined in the
+   character's colour. */
 .avatar-ring-item.motion {
-  border-style: dashed;
+  border: 1.5px dashed var(--primary);
 }
 .avatar-ring-item .avatar-thumbnail,
 .avatar-ring-item .avatar-state-icon {
-  width: 40px;
-  height: 40px;
+  width: 100%;
+  height: 100%;
 }
 .avatar-ring-item[aria-pressed="true"] {
-  border-color: var(--character);
+  border: 2px solid var(--character);
+}
+@media (max-width: 700px) {
+  .avatar-ring-item {
+    width: 37px;
+    height: 37px;
+  }
 }
 .avatar-ring-item:hover,
 .avatar-ring-item:focus-visible {
@@ -2712,9 +4339,9 @@ input.card-name {
   max-width: 150px;
   width: max-content;
   padding: 0.2rem 0.4rem;
-  border-radius: 5px;
-  background: var(--paper);
-  color: var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

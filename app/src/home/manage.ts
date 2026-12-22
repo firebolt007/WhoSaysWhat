@@ -38,7 +38,7 @@ export function swatches(
   const list = PALETTE.includes(selected) ? PALETTE : [selected, ...PALETTE];
   for (const hex of list) {
     const swatch = button("", () => pick(hex), "card-swatch", `颜色 ${hex}`);
-    swatch.style.background = hex;
+    swatch.style.setProperty("--swatch", hex);
     swatch.setAttribute("aria-pressed", String(hex === selected));
     row.append(swatch);
   }

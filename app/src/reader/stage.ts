@@ -1,7 +1,7 @@
 import type { StageAvatar } from "../avatar-ui/stage";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import { speaks } from "../characters";
-import { button, element } from "../dom";
+import { button, element, icon } from "../dom";
 import {
   closeOverlay,
   hasOverlay,
@@ -65,14 +65,14 @@ function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
       app.jump(
         steps[ended ? steps.length - 1 : Math.max(0, app.current - 1)].id,
       ),
-    "outlined",
+    "text-button stage-previous",
   );
+  previous.prepend(icon("left"));
   previous.disabled = !steps.length || (!ended && app.current === 0);
-  top.append(
-    previous,
-    button("记录", () => app.setMode("text"), "outlined"),
-    modeSwitch(app),
-  );
+  // 记录: back to the text, centred on this step.
+  const log = button("记录", () => app.setMode("text"), "text-button stage-log");
+  log.prepend(icon("history"));
+  top.append(previous, log, element("span", "tool-divider"), modeSwitch(app));
   app.progress = element("div", "progress stage-progress");
   app.renderProgress();
   return [top, app.progress];
@@ -308,6 +308,7 @@ export function renderStage(app: ReaderContext) {
     "stage-advance",
     last ? ending : "下一句",
   );
+  advanceButton.append(icon("down"));
   hint.append(advanceButton);
   // 跳过 (§3.6, "Manual skip"): on dialogue that no one in the cast speaks,
   // jump once to the next line a cast member speaks (one is enough for a

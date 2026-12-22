@@ -1,7 +1,8 @@
 import "./style.css";
 import { Archive } from "./data";
 import { joinBreaks, plainJapanese, time } from "./text";
-import { button, element, highlighted } from "./dom";
+import { button, element, highlighted, icon } from "./dom";
+import { dragScroll } from "./drag-scroll";
 import {
   closeOverlay,
   notify,
@@ -190,6 +191,9 @@ class ReaderApp {
       void this.refresh();
     });
     await this.refresh();
+    // Started: data loaded and saved once. Tests wait for this before
+    // editing saved data, so the startup save cannot overwrite their edits.
+    document.documentElement.dataset.ready = "true";
     window.addEventListener("scroll", () => this.updateVisible(), {
       passive: true,
     });
@@ -356,37 +360,32 @@ class ReaderApp {
   }
   renderNav() {
     nav.replaceChildren();
-    // Stage mode's compact row replaces the nav (reader/stage.ts).
-    nav.hidden = this.page === "read" && this.mode === "stage";
-    const brand = element("a", "brand", "銀魂台詞");
+    // Home draws its own title on the curtain; stage mode's compact row
+    // replaces the nav (reader/stage.ts).
+    nav.hidden = this.page === "home" || this.mode === "stage";
+    // A small curtain with the title and seal (ART_DIRECTION_V2 "Text mode").
+    const brand = element("a", "brand");
+    const seal = element("b", "seal", "万");
+    seal.setAttribute("aria-hidden", "true");
+    brand.append(seal, "銀魂台詞");
     brand.href = location.pathname + location.search;
     brand.onclick = (event) => {
       event.preventDefault();
       this.navigate("home");
     };
-    nav.append(brand);
-    if (this.page === "home") {
-      // Backup lives on the home page (doc/CHARACTER_PAGE_V2.md).
-      const backup = element("div", "nav-backup");
-      backup.append(
-        element("span", "muted", "我的台词集 · 保存在这个浏览器里"),
-        button(
-          "导入",
-          () => document.querySelector<HTMLInputElement>("#import-file")!.click(),
-          "text-button",
-        ),
-        button(
-          "导出全部",
-          () => this.download(this.data, "whosayswhat-backup.json"),
-          "text-button",
-        ),
-      );
-      nav.append(element("span", "nav-link active", "角色后台"), backup);
-    } else
-      nav.append(
-        button("← 角色后台", () => this.navigate("home"), "nav-link"),
-      );
-    nav.append(element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"));
+    nav.append(
+      brand,
+      button("← 角色后台", () => this.navigate("home"), "nav-link"),
+      element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
+    );
+  }
+  /** Home's 「导入」 (doc/CHARACTER_PAGE_V2.md): a backup or a collection. */
+  importAll() {
+    document.querySelector<HTMLInputElement>("#import-file")!.click();
+  }
+  /** Home's 「导出全部」. */
+  exportAll() {
+    this.download(this.data, "whosayswhat-backup.json");
   }
   /** Delete a model file and every reference to it (picker and card). */
   async deleteModel(modelId: string) {
@@ -534,6 +533,8 @@ class ReaderApp {
     if (location.pathname + location.search + location.hash !== route)
       history.pushState(null, "", route);
     this.renderNav();
+    // Which view is showing, for page-wide styles (the reader's sky wash).
+    document.body.dataset.view = this.page === "home" ? "home" : this.mode;
     root.replaceChildren();
     // The backstage visit ends when the home page is left.
     if (this.page !== "home") this.backstage?.leave();
@@ -800,6 +801,8 @@ class ReaderApp {
     // the title of the user's own collection edits in place (reader/header.ts).
     titleGroup.append(collectionTitle(this));
     const tools = element("div", "reader-tools");
+    // Every cast initial in one scrolling row beside a fixed ▾; either
+    // opens 「选择人物」 (UI_IMPLEMENTATION_V2 "Toolbar and progress").
     const people = button(
       "",
       () => this.peoplePanel(people),
@@ -807,6 +810,7 @@ class ReaderApp {
       "角色选择",
     );
     people.dataset.uiKey = "people";
+    people.append(icon("down"));
     const active = this.characters().filter((c) =>
       this.isCast(c.id),
     );
@@ -815,26 +819,27 @@ class ReaderApp {
         Number(b.id === this.data.settings.main) -
         Number(a.id === this.data.settings.main),
     );
-    for (const c of active.slice(0, 5)) {
-      const icon = element("span", "mini-avatar", c.name[0]);
-      icon.style.background = c.color;
-      people.append(icon);
+    const faces = element("div", "people-faces");
+    dragScroll(faces, "x");
+    faces.addEventListener("click", () => this.peoplePanel(people));
+    for (const c of active) {
+      const face = element("span", "mini-avatar", c.name[0]);
+      face.title = c.name;
+      face.style.background = c.color;
+      faces.append(face);
     }
-    people.append(`${active.length > 5 ? ` +${active.length - 5}` : ""} ▾`);
-    const search = button(
-      "⌕",
-      () => this.openSearch(),
-      "tool search-trigger",
-      "搜索台词",
-    );
+    const strip = element("div", "people-strip");
+    strip.append(faces, people);
+    const search = button("", () => this.openSearch(), "tool search-trigger", "搜索台词");
+    search.append(icon("search"));
     const display = button(
       "Aa",
       () => this.displayPanel(display),
-      "tool",
+      "tool display-trigger",
       "显示设置",
     );
     display.dataset.uiKey = "display";
-    tools.append(people, search, display, modeSwitch(this));
+    tools.append(strip, search, display, element("span", "tool-divider"), modeSwitch(this));
     row.append(titleGroup, tools);
     header.append(row, collectionSubtitle(this));
     this.progress = element("div", "progress");
@@ -860,6 +865,7 @@ class ReaderApp {
         ?.focus({ preventScroll: true });
     };
     const content = element("div", "people-panel");
+    dragScroll(content, "y");
     content.append(
       element("h3", "", "主视角"),
       element("p", "muted", "显示在左边"),
@@ -988,7 +994,7 @@ class ReaderApp {
         pick.setAttribute("aria-current", String(ep.episode === this.episode));
         for (const c of activeCharacters) {
           const part = element("span");
-          part.style.height = `${((counts[c.id] ?? 0) / maximum) * 46}px`;
+          part.style.height = `${((counts[c.id] ?? 0) / maximum) * 100}%`;
           part.style.background = c.color;
           pick.append(part);
         }
@@ -1016,11 +1022,10 @@ class ReaderApp {
       });
       this.progress.append(episodeBar);
       const legend = element("div", "progress-legend");
-      const previous = button(
-        "上一集",
-        () => this.adjacentEpisode(-1),
-        "text-button",
-      );
+      const previous = button("", () => this.adjacentEpisode(-1), "tool", "上一集");
+      previous.append(icon("left"));
+      const next = button("", () => this.adjacentEpisode(1), "tool", "下一集");
+      next.append(icon("right"));
       const select = element("select", "episode-select");
       select.setAttribute("aria-label", "跳到集数");
       for (const ep of this.archive.episodes) {
@@ -1036,11 +1041,11 @@ class ReaderApp {
       select.onchange = () => {
         void this.setEpisode(Number(select.value));
       };
+      const episodes = element("div", "episode-nav");
+      episodes.append(previous, select, next);
       legend.append(
-        previous,
-        select,
         element("span", "progress-caption", "柱高 = 所选角色的已标注台词量"),
-        button("下一集", () => this.adjacentEpisode(1), "text-button"),
+        episodes,
       );
       this.progress.append(legend);
     }

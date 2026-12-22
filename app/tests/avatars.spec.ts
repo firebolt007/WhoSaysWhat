@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "./fixtures";
 import { readFile } from "node:fs/promises";
 
 const saved = (page: Page) =>
@@ -7,6 +7,8 @@ const saved = (page: Page) =>
   );
 async function open(page: Page) {
   await page.goto("/#/read");
+  // Pages from a new context are not covered by fixtures.ts: wait here.
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
   // These tests are about models, written against a cast of everyone.
   await page.evaluate(() => {
     const key = "whosayswhat.reader.v2";

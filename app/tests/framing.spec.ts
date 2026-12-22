@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { classifyFraming } from "../src/avatar/framing";
 
 // A 20 × 20 frame; `paint(x0, y0, x1, y1)` fills a block, both ends included.

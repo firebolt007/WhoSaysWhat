@@ -41,7 +41,9 @@ export function openAvatarRing(
     if (!trigger || !content.parentElement) return
     const rect = trigger.getBoundingClientRect()
     const width = Math.min(420, innerWidth - 16)
-    radius = Math.min(150, (width - 72) / 2, (innerHeight - 88) / 2)
+    // Outer arc 149px, inner 96px (UI_IMPLEMENTATION_V2 "Model and
+    // expression arcs"), smaller when the window is.
+    radius = Math.min(149, (width - 72) / 2, (innerHeight - 88) / 2)
     const height = radius * 2 + 72
     const left = Math.max(
       8,
@@ -70,7 +72,7 @@ export function openAvatarRing(
     })
     content.style.setProperty('--ring-x', `${centerX}px`)
     content.style.setProperty('--ring-y', `${centerY}px`)
-    content.style.setProperty('--inner-radius', `${radius * 0.55}px`)
+    content.style.setProperty('--inner-radius', `${(radius * 96) / 149}px`)
     content.style.setProperty('--outer-radius', `${radius}px`)
   }
   const place = (pick: HTMLElement, angle: number, outer: boolean) => {

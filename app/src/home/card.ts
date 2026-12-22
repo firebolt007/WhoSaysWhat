@@ -13,11 +13,13 @@ import {
 } from "../characters";
 import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
-import { button, element } from "../dom";
+import { button, element, icon } from "../dom";
+import { dragScroll } from "../drag-scroll";
 import { closeOverlay, notify, openModal } from "../overlay";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
+import { tool } from "./roster";
 
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
@@ -33,26 +35,56 @@ const KINDS: Record<string, string> = {
   live2d: "Live2D",
 };
 
-export function renderCard(app: HomeContext): HTMLElement | null {
+export function renderCard(
+  app: HomeContext,
+  close: () => void,
+): HTMLElement | null {
   const character = view.card ? app.character(view.card) : undefined;
   if (!character) return null;
-  const builtin = character.origin === "builtin";
-  const close = () => {
-    view.card = null;
-    app.redraw();
-  };
   const card = element("aside", "character-card");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", `${character.name} 的角色卡`);
   card.style.setProperty("--character", character.color);
-  card.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.defaultPrevented) close();
-  });
-  const head = element("header", "card-head");
-  const title = element("div", "card-title");
-  title.append(element("span", "card-dot"));
+  const top = element("header", "door-top");
+  top.append(
+    tool(
+      "back",
+      () => {
+        view.card = null;
+        view.pinned = true;
+        view.highlight = character.id;
+        app.redraw();
+      },
+      "door-back",
+      "返回人物栏",
+    ),
+    element("h2", "", "人物卡"),
+    tool("x", close, "door-close", "关上拉门"),
+  );
+  const body = element("div", "card-body");
+  body.append(
+    identity(app, character),
+    colours(app, character),
+    models(app, character),
+    offStage(app, character),
+    appearances(app, character),
+  );
+  card.append(top, body, footer(app, character));
+  return card;
+}
+
+/** Portrait, name, origin and the local storage notice. */
+function identity(app: HomeContext, character: Character): HTMLElement {
+  const builtin = character.origin === "builtin";
+  const section = element("div", "card-identity");
+  section.append(
+    thumbnail(
+      app.avatarLibrary?.defaultFor(character.id),
+      character.name[0] ?? "",
+    ),
+  );
   // A built-in's name is read-only; a user character's is edited in place.
-  if (builtin) title.append(element("h2", "card-name", character.name));
+  if (builtin) section.append(element("h3", "card-name", character.name));
   else {
     const name = element("input", "card-name");
     name.value = character.name;
@@ -62,9 +94,50 @@ export function renderCard(app: HomeContext): HTMLElement | null {
       if (renameCharacter(app.data, character.id, name.value)) app.changed();
       else name.value = character.name;
     };
-    title.append(name);
+    name.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) name.blur();
+    });
+    section.append(name);
   }
-  // The cast toggle: a cast member is on stage, off the veranda.
+  section.append(
+    element(
+      "small",
+      "card-origin",
+      builtin
+        ? "内置角色 · 改动只保存在这个浏览器"
+        : "你创造的角色 · 保存在这个浏览器",
+    ),
+  );
+  return section;
+}
+
+/** Hide or delete on the left, 上场 / 下场 on the right; the card stays open. */
+function footer(app: HomeContext, character: Character): HTMLElement {
+  const foot = element("footer", "card-footer");
+  if (character.origin === "builtin") {
+    const hide = button(
+      "隐藏角色",
+      () => {
+        hideBuiltin(app.data, character.id);
+        view.card = null;
+        app.changed();
+      },
+      "text-button card-hide",
+      `隐藏${character.name}`,
+    );
+    hide.prepend(icon("hide"));
+    foot.append(hide);
+  } else {
+    const remove = button(
+      "删除角色",
+      () => confirmDeleteCharacter(app, character),
+      "text-button danger card-hide",
+      `删除${character.name}`,
+    );
+    remove.prepend(icon("trash"));
+    foot.append(remove);
+  }
+  // The cast action: a cast member is on stage, off the veranda.
   const settings = app.data.settings;
   const on = inCast(settings, character.id, app.added());
   const cast = button(
@@ -74,56 +147,17 @@ export function renderCard(app: HomeContext): HTMLElement | null {
       else addToCast(settings, character.id);
       app.changed();
     },
-    "outlined card-cast",
+    "text-button card-cast",
     `${on ? "让" : "请"}${character.name}${on ? "下场" : "上场"}`,
   );
+  cast.prepend(icon(on ? "minus" : "plus"));
   cast.setAttribute("aria-pressed", String(on));
-  title.append(cast);
-  head.append(
-    button("▶", close, "card-close", "收起角色卡"),
-    title,
-    element(
-      "span",
-      "card-origin muted",
-      builtin
-        ? "内置角色 · 改动只保存在这个浏览器"
-        : "你创造的角色 · 保存在这个浏览器",
-    ),
-  );
-  card.append(
-    head,
-    colours(app, character),
-    models(app, character),
-    offStage(app, character),
-    appearances(app, character),
-  );
-  if (builtin)
-    card.append(
-      button(
-        "隐藏角色",
-        () => {
-          hideBuiltin(app.data, character.id);
-          view.card = null;
-          app.changed();
-        },
-        "outlined card-hide",
-        `隐藏${character.name}`,
-      ),
-    );
-  else
-    card.append(
-      button(
-        "删除角色",
-        () => confirmDeleteCharacter(app, character),
-        "outlined danger card-hide",
-        `删除${character.name}`,
-      ),
-    );
-  return card;
+  foot.append(cast);
+  return foot;
 }
 
 function colours(app: HomeContext, character: Character): HTMLElement {
-  const section = element("section", "card-section");
+  const section = element("section", "card-section card-colours");
   section.append(
     element("h3", "", "颜色"),
     swatches(character.color, (hex) => {
@@ -136,11 +170,9 @@ function colours(app: HomeContext, character: Character): HTMLElement {
 
 function models(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section");
-  const heading = element("div", "card-heading");
-  heading.append(
-    element("h3", "", "模型"),
-    element("small", "muted", "点一下设为默认（舞台用它）· ✓ 的在后台出现"),
-  );
+  // A tile sets the stage default; its own check puts it backstage.
+  const heading = element("h3", "", "模型");
+  heading.title = "点一下设为默认（舞台用它）· 勾选的在后台出现";
   section.append(heading);
   const library = app.avatarLibrary;
   // The chibi's tile comes first; it is the default when the saved one is
@@ -154,6 +186,7 @@ function models(app: HomeContext, character: Character): HTMLElement {
   const isHeavy = (owner: string, modelId: string) =>
     HEAVY_KINDS.has(library?.get(modelId, owner)?.kind ?? "");
   const tiles = element("div", "card-models");
+  dragScroll(tiles, "x");
   const tile = (model: AvatarModel | undefined) => {
     const id = model?.id ?? "chibi";
     const label = model?.name ?? "Q版";
@@ -173,7 +206,7 @@ function models(app: HomeContext, character: Character): HTMLElement {
     const saved = storedModelId(id);
     const checked = backstageModels(character).includes(saved);
     const check = button(
-      "✓",
+      "",
       () => {
         const result = toggleBackstage(app.data, character.id, id, isHeavy);
         if (result === "full")
@@ -184,16 +217,12 @@ function models(app: HomeContext, character: Character): HTMLElement {
       `${label}在后台出现`,
     );
     check.setAttribute("aria-pressed", String(checked));
+    if (checked) check.append(icon("check"));
     wrap.append(check);
     // Models the user added can be deleted; site models and the chibi stay.
     if (model?.source === "local")
       wrap.append(
-        button(
-          "✕",
-          () => confirmDelete(app, model),
-          "card-model-delete",
-          `删除模型 ${label}`,
-        ),
+        tool("x", () => confirmDelete(app, model), "card-model-delete", `删除模型 ${label}`),
       );
     tiles.append(wrap);
   };
@@ -206,8 +235,8 @@ function models(app: HomeContext, character: Character): HTMLElement {
   else tile(undefined);
   if (library)
     tiles.append(
-      button(
-        "＋",
+      tool(
+        "plus",
         () =>
           // An added model becomes the default (READER_DATA_V2.md).
           openAvatarImport(library, character.id, character.name, (model) =>
@@ -245,10 +274,7 @@ function confirmDelete(app: HomeContext, model: AvatarModel) {
 function offStage(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section card-lines");
   const heading = element("div", "card-heading");
-  heading.append(
-    element("h3", "", "台下台词"),
-    element("small", "muted", "回车接着写下一句"),
-  );
+  heading.append(element("h3", "", "台下台词"));
   section.append(heading);
   const pool = app.data.collections.find(
     (c) => c.type === "pool" && c.owner === character.id,
@@ -266,6 +292,7 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
     focusLine(line.id);
   };
   const list = element("div", "card-line-list");
+  dragScroll(list, "y");
   for (const id of pool.lines ?? []) {
     const line = app.data.userLines.find((l) => l.id === id);
     if (!line) continue;
@@ -275,7 +302,7 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
       const input = element("input", `card-line-${name}`);
       input.value = line[name];
       input.placeholder = placeholder;
-      input.lang = name === "ja" ? "ja" : "zh-CN";
+      input.lang = name === "ja" ? "ja" : "zh-Hans";
       input.setAttribute("aria-label", label);
       input.addEventListener("input", () => {
         setField(app.data, pool, id, name, input.value);
@@ -297,8 +324,8 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
     );
     row.append(
       texts,
-      button(
-        "✕",
+      tool(
+        "x",
         () => {
           removeLines(app.data, pool, [id]);
           app.changed();
@@ -318,15 +345,12 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
   }
   if (!list.childElementCount)
     list.append(element("p", "muted card-lines-empty", "还没有台下台词"));
-  section.append(
-    list,
-    button(
-      "＋",
-      () => add(pool.lines?.at(-1)),
-      "card-line-add",
-      "加一句台下台词",
-    ),
+  // Enter inserts the next line; ＋ stays beside the heading.
+  list.title = "回车接着写下一句";
+  heading.append(
+    tool("plus", () => add(pool.lines?.at(-1)), "card-line-add", "加一句台下台词"),
   );
+  section.append(list);
   return section;
 }
 
@@ -340,6 +364,7 @@ function appearances(app: HomeContext, character: Character): HTMLElement {
     app.speakersOf,
   );
   const labels = element("div", "card-appears-list");
+  dragScroll(labels, "x");
   for (const collection of collections)
     labels.append(element("span", "card-appears-label", collection.name));
   if (!collections.length)

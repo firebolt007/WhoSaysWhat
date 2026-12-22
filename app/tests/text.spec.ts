@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { joinBreaks, LINE_LENGTH, searchable } from "../src/text";
 
 test("caption lines join while they fit; Japanese adds a space only after a sentence end", () => {

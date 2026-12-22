@@ -1,4 +1,5 @@
 import { button, element } from "../dom";
+import { dragScroll } from "../drag-scroll";
 import { closeOverlay, hasOverlay, notify, openPopover } from "../overlay";
 import {
   defaultSpeakers,
@@ -136,7 +137,7 @@ export function editingBubble(app: ReaderContext, line: Line): HTMLElement {
     input.value = value;
     input.placeholder = placeholders[field];
     input.dataset.field = field;
-    input.lang = field === "ja" ? "ja" : "zh-CN";
+    input.lang = field === "ja" ? "ja" : "zh-Hans";
     input.setAttribute("aria-label", labels[field]);
     const fit = () => {
       input.style.height = "auto";
@@ -206,6 +207,7 @@ export function lineToolbar(app: ReaderContext, line: Line): HTMLElement[] {
 const CHIPS = 8;
 function speakerChips(app: ReaderContext, own: CustomLine): HTMLElement {
   const chips = element("div", "speaker-chips");
+  dragScroll(chips, "x");
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "说话角色");
   const cast = app.castIds();

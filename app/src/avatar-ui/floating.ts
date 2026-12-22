@@ -135,7 +135,7 @@ export class FloatingAvatarController {
       const host = await opening
       if (generation !== this.generation) return
       host.document.title = character.name
-      host.document.documentElement.lang = 'zh-CN'
+      host.document.documentElement.lang = 'zh-Hans'
       const pointer = (event: PointerEvent) =>
         this.session?.scene?.trackPointer(event)
       const leave = () => this.session?.scene?.resetPointer()

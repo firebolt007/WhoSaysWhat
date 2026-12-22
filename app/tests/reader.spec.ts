@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { castKatsuraTakasugi } from "./cast";
@@ -153,17 +153,19 @@ test("only catalog characters, sticky header, display fallback and per-collectio
   expect(await page.locator(".reading-line .ja").count()).toBeLessThan(
     await page.locator(".reading-line").count(),
   );
+  // The nav and the collection header stay above the scrolling paper.
   await page.evaluate(() => window.scrollTo(0, 500));
+  const navBottom = await page
+    .locator("#nav")
+    .evaluate((n) => Math.round(n.getBoundingClientRect().bottom));
+  expect(
+    await page.locator("#nav").evaluate((n) => Math.round(n.getBoundingClientRect().top)),
+  ).toBe(0);
   expect(
     await page
       .locator(".reader-header")
       .evaluate((n) => Math.round(n.getBoundingClientRect().top)),
-  ).toBe(0);
-  expect(
-    await page
-      .locator("#nav")
-      .evaluate((n) => n.getBoundingClientRect().bottom),
-  ).toBeLessThan(0);
+  ).toBe(navBottom);
   await page.reload();
   await expect(page.locator(".reading-line").first()).toBeVisible();
   expect((await state(page)).collections[0].display.ja).toBe(false);
@@ -389,7 +391,7 @@ test("export, validated import and share round trip keep copies' origins", async
   // A shared collection lands on the home page, selected.
   await expect(
     receiver.getByRole("button", { name: "选择台词集" }),
-  ).toHaveText("分享验证 ▾");
+  ).toHaveText("分享验证");
   const received = await state(receiver);
   expect(
     received.collections.find((c: { name: string }) => c.name === "分享验证")
@@ -420,7 +422,7 @@ test("export, validated import and share round trip keep copies' origins", async
   });
   await page.getByRole("button", { name: "确认导入", exact: true }).click();
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText(
-    "分享验证（导入） ▾",
+    "分享验证（导入）",
   );
 });
 
