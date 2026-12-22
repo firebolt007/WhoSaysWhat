@@ -2,7 +2,7 @@ import type { ResolvedAppearance } from "../avatar/appearance";
 import type { AvatarLibrary } from "../avatar/library";
 import type { AvatarStage } from "../avatar-ui/stage";
 import type { Archive } from "../data";
-import type { FloatingAvatarController } from "../floating/controller";
+import type { FloatingAvatarController } from "../avatar-ui/floating";
 import type { Field } from "../lines";
 import type {
   Character,

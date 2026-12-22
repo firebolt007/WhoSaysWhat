@@ -13,23 +13,24 @@ import { button, element } from "../dom";
 import {
   areas,
   avoidAround,
-  clearOf,
   dropFigure,
   enterFigure,
   figureScale,
-  keepInside,
   lean,
-  leaveFigure,
   lift,
   pickReaction,
-  pinFigure,
   placeFigure,
+  silent,
   spotFor,
-  stepFigure,
-  unpinFigure,
+  update,
   type Area,
+  type Avoid,
+  type FigureEffect,
+  type FigureEvent,
+  type Voice,
   type FigureState,
 } from "../figures";
+import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
 
 // The backstage scene (CHARACTER_PAGE_V2.md §3). The home page is redrawn
@@ -43,6 +44,9 @@ import type { CharacterId } from "../types";
 // obstacle that hides their cut (a plain strip until the veranda, step 8a).
 // Over the visit, figures switch among their checked models and the heavy
 // slots rotate (backstage.ts; the card's figure is left alone).
+// Each figure is a state machine (figures.ts `update`): this file turns what
+// happens (time, clicks, the card, the cast) into events, and carries out the
+// effects `update` returns. It never changes a figure's state itself.
 // Over the canvas, each figure has an actor of page elements that follows
 // it: an invisible body button (focusable) and a tag above the head with
 // the nameplate and 上场, shown on hover or keyboard focus. Figures that
@@ -84,7 +88,10 @@ export interface Actions {
 
 /** A figure on the canvas: where it is and how it stands. */
 interface Placed {
+  /** The body layer of the figure's state machine. */
   state: FigureState;
+  /** The voice and face layer. */
+  voice: Voice;
   framing: Framing;
   scale: number;
   shadow: Graphics;
@@ -96,8 +103,8 @@ interface Actor {
   body: HTMLButtonElement;
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
-  /** The speech bubble while it says a line. */
-  bubble?: { element: HTMLElement; timer: number };
+  /** The speech bubble while it says a line (until the voice layer hushes it). */
+  bubble?: HTMLElement;
 }
 
 export class BackstageScene {
@@ -162,15 +169,7 @@ export class BackstageScene {
       if (!ids.has(id)) this.leaveScene(id);
     for (const figure of figures) {
       // A figure called back while it was leaving turns round.
-      const placed = this.placed.get(figure.id);
-      if (placed?.state.activity === "leave")
-        placed.state = {
-          ...placed.state,
-          activity: "idle",
-          elapsed: 0,
-          length: 0,
-          to: undefined,
-        };
+      if (this.placed.has(figure.id)) this.dispatch(figure.id, { type: "recall" });
       if (this.begun && !this.loaded.has(figure.id))
         this.arriving.add(figure.id);
       if (this.loaded.get(figure.id) !== figure.model.id) this.load(figure);
@@ -215,33 +214,47 @@ export class BackstageScene {
 
   /** The open card changed: release the old figure, bring the new one over. */
   private repin(pinned: string | null): void {
-    const old = this.pinned && this.placed.get(this.pinned);
-    if (old && old.state.pinned) old.state = unpinFigure(old.state);
+    if (this.pinned && this.placed.has(this.pinned))
+      this.dispatch(this.pinned, { type: "unpin" });
     this.pinned = pinned;
     if (pinned) this.bringIntoView(pinned);
   }
-  /** The pinned figure walks to the spot beside the card; others clear it. */
+  /** The pinned figure comes to the spot beside the card; others clear it. */
   private bringIntoView(id: string): void {
     const placed = this.placed.get(id);
-    if (!placed || ["leave", "gone"].includes(placed.state.activity)) return;
+    if (!placed) return;
     const stage = this.stage();
-    const area = this.areaOf(placed);
-    const spot = spotFor(stage, area);
-    if (this.reducedMotion.matches)
-      // No walking: it is simply there.
-      placed.state = {
-        ...placed.state,
-        ...spot,
-        pinned: true,
-        activity: "stay",
-        to: undefined,
-      };
-    else if (placed.state.activity !== "drop")
-      placed.state = pinFigure(placed.state, spot);
+    const spot = spotFor(stage, this.areaOf(placed));
+    this.dispatch(id, { type: "pin", spot });
+    if (!this.placed.get(id)?.state.pinned) return;
     const avoid = avoidAround(spot, stage);
-    for (const [other, figure] of this.placed)
-      if (other !== id)
-        figure.state = clearOf(figure.state, avoid, this.areaOf(figure), Math.random);
+    for (const other of [...this.placed.keys()])
+      if (other !== id) this.dispatch(other, { type: "clear", avoid });
+  }
+
+  /**
+   * Pass an event to a figure's state machine, keep the new state and carry
+   * out its effects. The only place a figure's state changes.
+   */
+  private dispatch(id: string, event: FigureEvent, avoid?: Avoid): void {
+    const placed = this.placed.get(id);
+    if (!placed) return;
+    const next = update({ body: placed.state, voice: placed.voice }, event, {
+      area: this.areaOf(placed),
+      random: Math.random,
+      still: this.reducedMotion.matches,
+      avoid,
+    });
+    placed.state = next.body;
+    placed.voice = next.voice;
+    for (const effect of next.effects) this.carryOut(id, effect);
+  }
+  private carryOut(id: string, effect: FigureEffect): void {
+    if (effect === "react") this.react(id as CharacterId);
+    else if (effect === "hush") this.hush(id);
+    else if (effect === "resetFace")
+      void this.scene?.setState(id, null).catch(() => {});
+    else if (effect === "gone") this.remove(id);
   }
   /** The scene's current size (before the first frame, too). */
   private stage(): { width: number; height: number } {
@@ -254,15 +267,13 @@ export class BackstageScene {
 
   /** A figure no longer listed: walk off, or go at once if not standing. */
   private leaveScene(id: string): void {
-    const placed = this.placed.get(id);
-    if (!placed || this.reducedMotion.matches) {
+    if (!this.placed.has(id)) {
       this.remove(id);
       return;
     }
     // It can no longer be loaded or switched; it only walks off.
     this.loaded.delete(id);
-    if (placed.state.activity !== "leave" && placed.state.activity !== "gone")
-      placed.state = leaveFigure(placed.state, this.stage());
+    this.dispatch(id, { type: "leave", stage: this.stage() });
     this.actors.get(id)?.root.setAttribute("data-leaving", "");
   }
 
@@ -335,23 +346,24 @@ export class BackstageScene {
       alpha: framing === "half" ? 0 : 0.16,
     });
     const still = this.reducedMotion.matches;
-    let state: FigureState;
-    if (previous && previous.framing === framing)
-      state = keepInside(previous.state, area);
-    else if (previous)
-      // A change of framing moves the figure to the other area.
-      state = keepInside(
-        { ...previous.state, to: undefined, activity: "idle" },
-        area,
-      );
-    else if (this.dropping === id && !still)
-      state = dropFigure(spotFor(stage, area), stage);
-    else if (this.arriving.has(id) && !still)
-      state = enterFigure(area, stage, Math.random);
-    else state = placeFigure(area, Math.random);
+    if (previous) {
+      // A model switch keeps the figure; a new framing moves it.
+      const reframed = previous.framing !== framing;
+      this.placed.set(id, { ...previous, framing, scale, shadow });
+      this.dispatch(id, { type: reframed ? "reframe" : "resize" });
+    } else {
+      // A new figure: it drops in (just created), walks in (arrived during
+      // the visit) or is simply there (on entering the page).
+      const state =
+        this.dropping === id && !still
+          ? dropFigure(spotFor(stage, area), stage)
+          : this.arriving.has(id) && !still
+            ? enterFigure(area, stage, Math.random)
+            : placeFigure(area, Math.random);
+      this.placed.set(id, { state, voice: silent(), framing, scale, shadow });
+    }
     if (this.dropping === id) this.dropping = null;
     this.arriving.delete(id);
-    this.placed.set(id, { state, framing, scale, shadow });
     // The open card's character comes into view.
     if (id === this.pinned) this.bringIntoView(id);
     this.apply(id);
@@ -384,26 +396,16 @@ export class BackstageScene {
     const stage = scene.size;
     if (stage.width !== this.size.width || stage.height !== this.size.height)
       this.resize(scene);
-    const still = this.reducedMotion.matches;
     // While a card is open, the others keep clear of its figure's spot.
     const pinned = this.pinned ? this.placed.get(this.pinned) : undefined;
     const avoid = pinned?.state.pinned
       ? avoidAround(spotFor(stage, this.areaOf(pinned)), stage)
       : undefined;
-    for (const [id, placed] of this.placed) {
-      if (!still)
-        placed.state = stepFigure(
-          placed.state,
-          Math.min(ticker.deltaMS, 100),
-          this.areaOf(placed),
-          Math.random,
-          id === this.pinned ? undefined : avoid,
-        );
-      if (placed.state.activity === "gone") {
-        this.remove(id);
-        continue;
-      }
-      this.apply(id);
+    const dt = Math.min(ticker.deltaMS, 100);
+    for (const id of [...this.placed.keys()]) {
+      this.dispatch(id, { type: "tick", dt }, id === this.pinned ? undefined : avoid);
+      // A figure that walked off is gone (removed by the effect).
+      if (this.placed.has(id)) this.apply(id);
     }
     this.report(ticker.lastTime);
     this.schedule(ticker.lastTime);
@@ -430,12 +432,7 @@ export class BackstageScene {
       if (!drawing) continue;
       placed.scale = figureScale(drawing, this.size);
       scene.fit(id, placed.scale);
-      // Figures walking in or off may be outside the area for now.
-      if (!["walk", "leave", "gone", "drop"].includes(placed.state.activity))
-        placed.state = keepInside(
-          placed.state,
-          placed.framing === "half" ? zones.band : zones.floor,
-        );
+      this.dispatch(id, { type: "resize" });
     }
     // The spot beside the card moved with the scene.
     if (this.pinned && this.placed.get(this.pinned)?.state.pinned)
@@ -475,7 +472,11 @@ export class BackstageScene {
       root.hidden = true; // until the figure stands on the canvas
       root.dataset.id = figure.id;
       // The body: a click (or Enter) gets a reaction.
-      const body = button("", () => this.react(figure.id), "backstage-body");
+      const body = button(
+        "",
+        () => this.dispatch(figure.id, { type: "click" }),
+        "backstage-body",
+      );
       const tag = element("div", "backstage-tag");
       const plate = button("", () => this.actions.plate(figure.id), "backstage-plate");
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
@@ -502,11 +503,15 @@ export class BackstageScene {
    * A click on a figure: an off-stage line, an expression or motion its
    * model offers, or another checked model (within the heavy budget).
    */
+  /**
+   * The "react" effect: what it looks like on the model shown now (a line,
+   * an expression or motion it offers, another checked model). Whether a
+   * click gets a reaction at all is the state machine's rule.
+   */
   private react(id: CharacterId): void {
     const scene = this.scene;
-    const placed = this.placed.get(id);
     const figure = this.figures.find((f) => f.id === id);
-    if (!scene || !placed || !figure || placed.state.activity === "leave") return;
+    if (!scene || !figure) return;
     const choices = scene.choices(id);
     const change = switchLook([figure], this.visit.looks, this.isHeavy, {
       random: Math.random,
@@ -526,43 +531,39 @@ export class BackstageScene {
       const lines = this.actions.lines(id).filter((l) => l.ja || l.zh);
       this.say(figure, lines.length ? pick(lines) : { ja: "……", zh: "" });
     } else if (reaction === "expression") {
-      const revision = this.revisions.get(id);
       void scene.setState(id, pick(choices!.expressions).id).catch(() => {});
-      // A passing expression: back to the default after a moment.
-      setTimeout(() => {
-        if (this.revisions.get(id) === revision)
-          void scene.setState(id, null).catch(() => {});
-      }, 3000);
+      // A passing expression: the face layer resets it after a while.
+      this.dispatch(id, { type: "express" });
     } else if (reaction === "motion")
       void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
     else this.change(change, this.scene!.ticker.lastTime);
   }
 
-  /** A speech bubble above the figure, for a while; read out once. */
+  /** A speech bubble above the figure, until the voice layer hushes it. */
   private say(figure: Figure, line: { ja: string; zh: string }): void {
     const actor = this.actors.get(figure.id);
     if (!actor) return;
-    this.hush(figure.id);
+    actor.bubble?.remove();
     const bubble = element("div", "backstage-bubble");
-    bubble.append(element("span", "backstage-bubble-ja", line.ja || line.zh));
-    if (line.ja && line.zh) bubble.append(element("small", "", line.zh));
+    bubble.append(
+      element(
+        "span",
+        "backstage-bubble-ja",
+        line.ja ? joinBreaks(line.ja, "ja") : joinBreaks(line.zh, "zh"),
+      ),
+    );
+    if (line.ja && line.zh) bubble.append(element("small", "", joinBreaks(line.zh, "zh")));
     actor.root.append(bubble);
     this.scene?.speak(figure.id, true);
     this.spoken.textContent = `${figure.name}：${line.ja || line.zh}`;
-    const length = (line.ja || line.zh).length;
-    actor.bubble = {
-      element: bubble,
-      timer: window.setTimeout(
-        () => this.hush(figure.id),
-        Math.min(8000, 2500 + length * 120),
-      ),
-    };
+    actor.bubble = bubble;
+    this.dispatch(figure.id, { type: "say", text: line.ja || line.zh });
   }
+  /** The "hush" effect (or removal): the bubble goes, the avatar stops speaking. */
   private hush(id: string): void {
     const actor = this.actors.get(id);
     if (!actor?.bubble) return;
-    clearTimeout(actor.bubble.timer);
-    actor.bubble.element.remove();
+    actor.bubble.remove();
     actor.bubble = undefined;
     this.scene?.speak(id, false);
   }

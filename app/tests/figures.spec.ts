@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import {
+  RULES,
+  silent,
+  speechLength,
+  update,
   areas,
   avoidAround,
   clearOf,
@@ -177,4 +181,94 @@ test("a click's reaction: a line always; expressions, motions or a switch when p
     "motion",
     "switch",
   ]);
+});
+
+// ---- The state machine --------------------------------------------------
+
+const zones = areas(stage);
+const context = (over: Partial<Parameters<typeof update>[2]> = {}) => ({
+  area: zones.floor,
+  random: sequence(0.5),
+  still: false,
+  ...over,
+});
+const standing = (over: Partial<FigureState> = {}): FigureState => ({
+  x: 300,
+  y: 500,
+  facing: 1,
+  activity: "idle",
+  elapsed: 0,
+  length: 5000,
+  ...over,
+});
+
+test("a click gets a reaction, except while leaving; a sleeper reacts in its sleep", () => {
+  const click = { type: "click" } as const;
+  for (const activity of ["idle", "walk", "hop", "sleep", "stay", "drop"] as const) {
+    const next = update({ body: standing({ activity }), voice: silent() }, click, context());
+    expect(next.effects).toEqual(["react"]);
+    expect(next.body.activity).toBe(activity);
+  }
+  for (const activity of RULES.deaf)
+    expect(update({ body: standing({ activity }), voice: silent() }, click, context()).effects).toEqual([]);
+});
+
+test("the voice and face count down with time, even when nothing may move", () => {
+  const body = standing();
+  let figure = update({ body, voice: silent() }, { type: "say", text: "こんにちは" }, context());
+  expect(figure.voice.speaking).toBe(speechLength("こんにちは"));
+  figure = update(figure, { type: "express" }, context());
+  expect(figure.voice.face).toBe(RULES.expression);
+  // Reduced motion: the body stays, the voice still runs out.
+  const still = context({ still: true });
+  const later = update(figure, { type: "tick", dt: RULES.expression }, still);
+  expect(later.body).toEqual(body);
+  expect(later.effects).toEqual(["resetFace"]);
+  const done = update(later, { type: "tick", dt: RULES.speech.max }, still);
+  expect(done.effects).toEqual(["hush"]);
+  expect(done.voice).toEqual(silent());
+  // Nothing more to hush.
+  expect(update(done, { type: "tick", dt: 100 }, still).effects).toEqual([]);
+});
+
+test("a figure keeps walking while it speaks (RULES.stillWhileSpeaking is off)", () => {
+  const walking = standing({ activity: "walk", to: { x: 600, y: 500 }, length: 0 });
+  const speaking = update({ body: walking, voice: silent() }, { type: "say", text: "あ" }, context());
+  const moved = update(speaking, { type: "tick", dt: 1000 }, context());
+  expect(moved.body.x).toBeGreaterThan(walking.x);
+});
+
+test("the card: pin brings the figure over (or puts it there without motion); unpin frees it", () => {
+  const spot = spotFor(stage, zones.floor);
+  const pinned = update({ body: standing(), voice: silent() }, { type: "pin", spot }, context());
+  expect(pinned.body).toMatchObject({ pinned: true, activity: "walk", to: spot });
+  const there = update({ body: standing(), voice: silent() }, { type: "pin", spot }, context({ still: true }));
+  expect(there.body).toMatchObject({ ...spot, pinned: true, activity: "stay" });
+  expect(update(there, { type: "unpin" }, context()).body).toMatchObject({
+    pinned: false,
+    activity: "idle",
+  });
+  // A leaving figure cannot be pinned.
+  const leaving = standing({ activity: "leave" });
+  expect(update({ body: leaving, voice: silent() }, { type: "pin", spot }, context()).body).toEqual(leaving);
+});
+
+test("leaving walks off, or goes at once without motion; a recall turns it round", () => {
+  const leave = { type: "leave", stage } as const;
+  const going = update({ body: standing(), voice: silent() }, leave, context());
+  expect(going.body.activity).toBe("leave");
+  expect(going.effects).toEqual([]);
+  expect(update(going, { type: "tick", dt: 60_000 }, context()).effects).toEqual(["gone"]);
+  expect(update({ body: standing(), voice: silent() }, leave, context({ still: true })).effects).toEqual(["gone"]);
+  expect(update(going, { type: "recall" }, context()).body.activity).toBe("idle");
+});
+
+test("a resize keeps standing figures inside; a new framing moves the figure to its area", () => {
+  const outside = standing({ x: -500 });
+  expect(update({ body: outside, voice: silent() }, { type: "resize" }, context()).body.x).toBe(zones.floor.left);
+  // Walking in from beyond the edge is left alone.
+  const entering = standing({ x: -80, activity: "walk", to: { x: 300, y: 500 } });
+  expect(update({ body: entering, voice: silent() }, { type: "resize" }, context()).body.x).toBe(-80);
+  const moved = update({ body: standing(), voice: silent() }, { type: "reframe" }, context({ area: zones.band }));
+  expect(moved.body).toMatchObject({ y: zones.band.top, activity: "idle" });
 });

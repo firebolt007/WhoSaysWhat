@@ -1,4 +1,4 @@
-import { plainJapanese } from "./text";
+import { plainJapanese, searchable } from "./text";
 import type { Character, Episode, Line } from "./types";
 
 // Line search over the original: which episodes to load and which lines match.
@@ -28,7 +28,8 @@ export function searchHits(
     (line) =>
       line.kind !== "annotation" &&
       (!castOnly || line.speakers.some((id) => cast.has(id))) &&
-      (plainJapanese(line.ja).toLocaleLowerCase().includes(needle) ||
-        line.zh.toLocaleLowerCase().includes(needle)),
+      // Caption breaks are ignored: a phrase split across them is found.
+      (searchable(plainJapanese(line.ja)).toLocaleLowerCase().includes(needle) ||
+        searchable(line.zh).toLocaleLowerCase().includes(needle)),
   );
 }

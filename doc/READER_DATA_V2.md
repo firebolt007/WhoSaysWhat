@@ -168,6 +168,7 @@ interface Model {
   states: { id: string; label: string; emoji: string }[]   // expressions
   motions: { id: string; label: string; emoji: string }[]
   source: "site" | "local"
+  framing?: "full" | "half"      // backstage placement of this model
   fileHash?: string               // new: SHA-256 of the imported file
   thumbnail?: Blob
 }
@@ -175,6 +176,14 @@ interface Model {
 
 Site models stay in `app/public/avatars/catalog.json`, without the `default` flag
 (`Character.defaultModelId` replaces it). Local model files stay in IndexedDB.
+
+Use [the framing classifier](../app/src/avatar/framing.ts) on a frame
+of the default pose. A continuous opaque run at least 35% of the drawn
+width in the bottom 3% of the frame indicates a half body. Alpha values
+above 32 count as opaque. Padding below the drawing can affect the result.
+Store the result per local model. Resolve missing framing on demand for
+site and older models. The code-drawn chibi always uses full-body placement.
+See [backstage placement](CHARACTER_PAGE_V2.md#half-body-models).
 
 ### Lines
 

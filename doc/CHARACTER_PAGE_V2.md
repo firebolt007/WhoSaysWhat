@@ -4,30 +4,29 @@
 is the home page. Users choose a cast, choose or create a collection, then press
 「开始！」 to open that collection in the reader's text mode.
 
-This document records the decisions from the character page review. Use the
-interactive prototype for layout and interactions that remain unchanged. Start
-the [local prototype server](../prototype/README.md) and open the Characters
-board (`board.html?board=Characters.dc.html`). The source file
-[Characters.dc.html](../prototype/project/Characters.dc.html) does not render on its own. The Chinese labels below match the interface.
+Start the [local prototype server](../prototype/README.md) to review the
+[empty cast](http://127.0.0.1:8765/) or [five selected characters](http://127.0.0.1:8765/?cast=k,t,s,o,a).
+The prototype shares choices across both pages until refresh. The persistence
+rules below apply to the app.
 
-See [Art direction v2](ART_DIRECTION_V2.md#character-page) for the veranda
-scene, lighting, control trial and [chibi poses](ART_DIRECTION_V2.md#chibi-poses).
+See [Art direction v2](ART_DIRECTION_V2.md#character-page) for the scene
+and [chibi poses](ART_DIRECTION_V2.md#chibi-poses). Follow the [UI guide](UI_IMPLEMENTATION_V2.md#character-page)
+for the curtain, door and card layout. All growing lists support
+[internal scrolling and mouse dragging](UI_IMPLEMENTATION_V2.md#scrolling-within-controls).
 
 ## 1. Home page and reader
 
 ```text
-銀魂台詞    角色后台                       导入   导出全部
-─────────────────────────────────────────────────────────
-今天上场    ★ 桂 主视角 ×    高杉 ☆ ×     [ 原作台词 ▾ ]  开始！
+导入   导出全部                  銀魂台詞
+              今天上场  ★桂  高杉  ＋    原作台词 ▾   开始！ →
 
-                Backstage scene                 ◀ Roster
+                      Backstage scene                       ◀ 人物
 
-                                      ＋ 新角色
+                                                        ＋ 新角色
 ```
 
 - **Home** owns the collection picker and 「＋ 新建台词集」 (New collection).
-  The picker replaces the prototype's collection count. It shows the selected
-  title and sits immediately to the left of 「开始！」 (Start).
+  Place the selected title just left of 「开始！」 on the curtain.
 - **Start** is the only reader entry in the home page header. Remove 「阅读页 →」.
   Start always opens text mode, even after the last visit ended in stage mode.
   Users can switch to stage mode in the reader.
@@ -67,9 +66,14 @@ The reader retains 「分享」 and 「导出这个台词集」 for the current 
 
 ### Choosing characters
 
-「今天上场」 (Today's cast) shows the main character first, marked with a star
-and 「主视角」. The main character speaks on the left in the reader. The other
-characters appear in order and speak on the right.
+Keep 「今天上场」 (Today's cast) and ＋ fixed. Scroll the names between
+them horizontally in one row. Give each name its full width with 0.85 em
+between names. Mark the first name with ★. This character speaks on the
+left in the reader. The others speak on the right.
+
+Click a name to open the vertically scrolling cast menu. Show 「主视角」
+beside the main character there. Click ＋ to open the roster. Dragging
+the names scrolls the strip without opening the menu or changing the order.
 
 - The first character added to an empty cast becomes the main character.
 - Use the star on another cast member to make them the main character.
@@ -82,6 +86,7 @@ characters appear in order and speak on the right.
 The picker groups 「原作台词」 and 「我的台词集」 (My collections), followed by
 「＋ 新建台词集」. Mark the current selection. Keep the new-collection action
 available even when no existing collection matches the chosen characters.
+Scroll long menus vertically within the dropdown. Keep the curtain fixed.
 「台下台词」 (off-stage lines) stay out of this picker.
 
 1. **Filter by the manual cast.** Include every collection featuring **at least
@@ -116,7 +121,16 @@ and 「阿星的江户日记」 qualify. A collection featuring only 冲田 does
   collection no longer matches anyone in the manual cast. The selection stays
   in the picker as described in rule 1.
 
+In a personal collection the reader offers just the current cast in both
+「选择人物」 and the line editor. This includes automatic additions.
+Return home to add someone outside that cast. See the [reader toolbar](FRONTEND_DESIGN_V2.md#33-text-mode-toolbar)
+for the rules while the picker is open.
+
 ## 3. Backstage scene
+
+Draw backstage figures at **112% of their base size**. Apply this scale to
+chibis, full-body and half-body models, and groups. Keep full-body figures
+anchored at the feet with their heads below the lower door rail at rest.
 
 ### Who appears
 
@@ -160,6 +174,35 @@ character’s nameplate and its separate cast control.
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
 the on-screen instructions so it can be discovered through play.
+
+### Half-body models
+
+Use the framing of the **model currently on display**. A character can have
+both full-body and half-body models checked. Apply the same rule to a
+combined group's own model. The chibi and default stack are full-body.
+
+- **Full body.** Walk on the open floor with a contact shadow.
+- **Half body.** Keep the first cropped figure behind the angled folding
+  screen on the left and the second behind the low table on the right.
+  Alternate additional figures between these two positions. Keep both
+  pieces indoors and the centre clear. Omit foot shadows.
+- **Portrait size.** Use the same scale behind the screen and the table,
+  even though the table sits farther back. Keep the portrait size constant
+  while dragging. When several figures share one piece, fit each within
+  its share of the available width.
+- **Interaction.** Keep the nameplate and speech above the visible figure.
+  Drag along the screen or tabletop. Follow the slope of the paper edge
+  and keep the lower cut hidden at both ends. The pointer can still reach
+  another character or the lantern. A drop away from those targets keeps
+  the figure behind its assigned piece. Escape cancels the move.
+- **Changing models.** Switch the model and its placement together.
+  Remember the floor position separately from the offset behind the
+  furniture. Recheck the bounds on resize and when returning from a
+  floating window. Keep idle poses and hops within the available cover.
+
+These rules apply only to the backstage scene. They leave the stage default,
+reader layout and cast membership unchanged. See [model framing](READER_DATA_V2.md#model)
+and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
 ### Random model changes
 
@@ -301,10 +344,21 @@ The saved group, its models and its lines remain intact.
 
 ## 4. Character card
 
-Keep the prototype's right-hand panel. When the character is on the veranda,
-opening its card brings it into view beside the panel and pins it there until
-the card closes; nearby characters move clear. A cast member is not on the
-veranda, so opening its card changes nothing in the scene.
+Keep the roster between the door rails. Scroll its rows vertically between
+the heading and the fixed 「新角色」 and 「显示银魂人物」 controls.
+Click the portrait or name to open a card. The separate ＋ or − changes
+cast membership directly.
+
+Replace the roster with one full-height card on the right. The handle
+stays on its rails. Keep back and close at the top and the hide or delete
+and cast actions at the bottom. Back restores the roster. Close dismisses
+the panel. Keep all sections together and scroll only the lists inside them.
+On short landscape screens, place identity, palette and models beside the
+lines, with appearances below both columns. See the [card layouts](UI_IMPLEMENTATION_V2.md#sliding-roster-and-character-card).
+
+When the character is on the veranda, opening the card pins the character
+beside it and moves nearby characters clear. Release the character when the
+card closes. Opening a cast member's card leaves the scene unchanged.
 
 The card has a 「上场」 / 「下场」 button for its character. 「上场」 adds the
 character to the cast: it leaves the veranda, and the card stays open.
@@ -318,7 +372,8 @@ There is no 「恢复默认」 (reset) or 「复制角色」 (duplicate).
 
 ### Models
 
-Click a model tile to save it as that character's stage default, which the
+Scroll model tiles horizontally in a single row. Dragging the row leaves
+both the default and backstage checks unchanged. Click a model tile to save it as that character's stage default, which the
 reader uses. Highlight the default tile with a border. There is no separate
 model star. The cast star still controls the main character.
 
@@ -342,11 +397,13 @@ until the next explicit choice.
   The list itself never opens as a reader collection. Every line in it
   belongs to the character: 「台下」 in the reader adds a copy, so editing a
   line here leaves its source collection unchanged, and the reverse.
-  Keep the prototype's full scrollable list. Edit Japanese and
-  Chinese inline, press Enter to insert the next line, use ＋ to add a line,
+  Keep the heading and ＋ fixed. Give the list the remaining height and
+  scroll its lines vertically. Preserve text selection in the fields.
+  Edit Japanese and Chinese inline, press Enter to insert the next line, use ＋ to add a line,
   and use × to remove one. Backstage, a body click may make the character say
   one of these lines; with an empty list the character says 「……」.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
+  Keep the heading in place and scroll the labels horizontally on one row.
   Clicking a label does nothing. Only the top picker selects a collection.
 
 ### Character management
@@ -363,7 +420,12 @@ Let the user delete the affected lines, reassign them or leave them unassigned.
 
 ## 5. Creating a character
 
-Keep the existing 「＋ 新角色」 flow. The dialog requires a non-blank name and
+When the door is closed, click the small 「＋ 新角色」 sign on the floor
+at the bottom right. It opens the creation dialog directly. Hide the sign
+while the roster or a card is open. The roster footer opens the same dialog.
+Closing the door restores the sign, including when the cast is empty.
+
+The dialog requires a non-blank name and
 offers a scarf colour with a preselected swatch. On creation, the character
 drops into the scene as a rounded chibi and their card opens. They start outside
 the cast with an empty off-stage collection. Models can be added later.

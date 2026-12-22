@@ -1,4 +1,6 @@
 // Register mesh rendering before Application.init; model adapters are loaded lazily.
+// backstage canvas place avatar in 'free' placement
+// stage mode place avatar in 'slots' placement
 import 'pixi.js/mesh'
 import { Application, Container, extensions, type Ticker } from 'pixi.js'
 import type {

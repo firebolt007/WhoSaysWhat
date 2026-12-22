@@ -126,9 +126,8 @@ test("text mode groups Japanese and shows read-only centered annotations around 
     0,
   );
   const group = page.locator(".reading-line[data-id='jp-1']");
-  await expect(group.locator(".ja")).toHaveText(
-    "一つ目の日本語\n二つ目の日本語",
-  );
+  // The group's members fit in 24 characters: shown on one line (text.ts).
+  await expect(group.locator(".ja")).toHaveText("一つ目の日本語二つ目の日本語");
   await expect(group.locator(".zh")).toHaveText("两句日文的一句中文");
   await expect(
     page.locator(
@@ -203,7 +202,7 @@ test("stage visits all dialogue groups; foldable annotations take no step; an un
   await expect(page.locator(".reading-line")).toHaveCount(2);
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText(
-    "一つ目の日本語\n二つ目の日本語",
+    "一つ目の日本語二つ目の日本語",
   );
   // No annotation here sits between two lines with a selected speaker:
   // none is a step, and none shows on stage.

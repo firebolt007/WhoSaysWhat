@@ -96,7 +96,7 @@ function pipState(page: Page) {
     if (!pip || pip.closed) return null;
     const root = pip.document.querySelector<HTMLElement>(".floating-avatar");
     return {
-      canvas: pip.document.querySelectorAll("canvas").length,
+      canvas: pip.document.querySelectorAll(".floating-viewport canvas").length,
       model: pip.document.querySelector<HTMLSelectElement>("select")?.value,
       state: root?.dataset.stateId,
       motion: root?.dataset.motionId,
@@ -164,7 +164,7 @@ test("drag floats one character independently; native close restores current rea
       const pip = (
         window as Window & { documentPictureInPicture: { window: Window } }
       ).documentPictureInPicture.window;
-      const canvas = pip.document.querySelector("canvas")!;
+      const canvas = pip.document.querySelector(".floating-viewport canvas")!;
       const gl = canvas.getContext("webgl2")!;
       const pixels = new Uint8Array(canvas.width * canvas.height * 4);
       gl.readPixels(
@@ -303,10 +303,10 @@ test("floating window imports a real Live2D model without changing the reader mo
   await expect
     .poll(async () => (await pipState(page))?.model, { timeout: 90000 })
     .toMatch(/^[a-f0-9-]{36}$/);
-  await expect(pip.locator("canvas")).toHaveCount(1);
+  await expect(pip.locator(".floating-viewport canvas")).toHaveCount(1);
   await expect
     .poll(() =>
-      pip.locator("canvas").evaluate((canvas) => {
+      pip.locator(".floating-viewport canvas").evaluate((canvas) => {
         const gl = canvas.getContext("webgl2")!;
         const pixels = new Uint8Array(canvas.width * canvas.height * 4);
         gl.readPixels(
@@ -338,4 +338,35 @@ test("floating window imports a real Live2D model without changing the reader mo
   ).toHaveCount(2);
   expect(await readerPreferences(page)).toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test("「透明」 explains screen sharing first; a refused share keeps the solid background", async ({
+  page,
+}) => {
+  // A refused share, without a real picker waiting for a person.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  await open(page);
+  await drag(page);
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  const pip = page
+    .context()
+    .pages()
+    .find((candidate) => candidate !== page)!;
+  await pip.locator(".floating-viewport").hover();
+  await pip.getByRole("button", { name: "透明", exact: true }).click();
+  const explain = pip.getByRole("dialog", { name: "透明背景" });
+  await expect(explain).toContainText("共享整个屏幕");
+  await pip.screenshot({ path: "/private/tmp/floating-transparent.png" });
+  await explain.getByRole("button", { name: "取消" }).click();
+  await expect(explain).toBeHidden();
+  await pip.locator(".floating-viewport").hover();
+  await pip.getByRole("button", { name: "透明", exact: true }).click();
+  await explain.getByRole("button", { name: "共享屏幕" }).click();
+  await expect(pip.locator(".floating-status")).toHaveText("没有共享屏幕");
+  await expect(pip.getByRole("button", { name: "停止共享" })).toBeHidden();
+  // The window stays open on its solid background.
+  expect((await pipState(page))?.canvas).toBe(1);
 });

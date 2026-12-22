@@ -746,10 +746,12 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
-    "data-x",
-    /\d/,
-  );
+  // Every figure has stood and reported its place before the snapshot.
+  await expect
+    .poll(async () =>
+      (await positions(page)).every((p) => !p.includes("undefined")),
+    )
+    .toBe(true);
   const still = await positions(page);
   await page.waitForTimeout(3000);
   expect(await positions(page)).toEqual(still);

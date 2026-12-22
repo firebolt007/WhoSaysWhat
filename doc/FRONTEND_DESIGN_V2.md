@@ -11,7 +11,7 @@ UI labels are given in 「」 exactly as they appear on the site.
 | --- | --- |
 | This document | The design. It changes the current site where it says so. |
 | The current site's code (`app/src/`) | **Everything this document does not specify keeps the current behaviour, labels included.** Code references below point to it. |
-| Prototype canvas: https://claude.ai/artifact/3Hot6DcHpiJRgDpHpK3Foq | Visual reference for the reader page's layout and editing. Its code is throwaway. Where its wording differs from the current site and this document does not change it, the site's wording stands. |
+| [Reader prototype](http://127.0.0.1:8765/#reader) and [UI implementation guide](UI_IMPLEMENTATION_V2.md#text-reader) | Layout, controls and interaction examples. Start the [local server](../prototype/README.md) to try them. Reloading resets sample edits. |
 | `doc/READER_DATA_V2.md` | Data: characters, models, lines, collections |
 | `doc/FRONTEND_UI_MAP.md`, `doc/AVATARS.md`, `doc/FLOATING.md` | The current site's UI, avatars and floating window in more detail |
 
@@ -40,6 +40,10 @@ the current cast and collection preserved. Remove the old 「阅读」 and
 
 These are unchanged from the current site (`overlay.ts`, `main.ts`) unless marked *new*.
 
+- ***New:* scrolling within controls.** Use [the shared scrolling rules](UI_IMPLEMENTATION_V2.md#scrolling-within-controls)
+  for header initials, picker rows and speaker chips. Allow touch, wheel,
+  trackpad and mouse drag. Once movement reaches 5 px along the scroll
+  axis on an overflowing list, suppress the click on release.
 - **Popovers and modals:**
   - One at a time; clicking the trigger again closes it.
   - An outside click only closes it. That click does nothing else, except that one avatar-picker trigger can switch straight to another.
@@ -119,15 +123,24 @@ character page (「导出全部」) preserves all notes.
 
 ### 3.3 Text mode toolbar
 
-- **People.** The coloured initials and 「▾」 open 「选择人物」. Each available
-  character has one row.
-  - Click the checkbox or name to expand or fold that character's dialogue.
-    The main character stays checked and speaks on the left.
-  - Click the star to set 「主视角」. This also selects the character if needed.
-    The previous main character remains checked.
-  - Keep the panel open and the rows in place during selection. On reopening,
-    list the main character first, then the rest of the cast, then everyone else.
-  - The panel edits the same cast as the character page's 今天上场 strip ([the cast](READER_DATA_V2.md#everything-saved-in-localstorage)). Members added by the collection start ticked. Unticking one removes them until the collection changes. Making one 主视角 makes them a manual member.
+- **People.** Show all selected initials in one horizontally scrolling row.
+  Click an initial or the fixed ▾ to open 「选择人物」. Scroll the rows
+  vertically below the heading.
+  - **Original.** List the main character first, then the remaining cast,
+    then all other visible individual characters.
+  - **Personal collection.** List only the current cast in that order,
+    including speakers added automatically. Add anyone else on the
+    [character page](CHARACTER_PAGE_V2.md#choosing-characters).
+  - Click a checkbox or name to expand or fold that character's dialogue.
+    The main character stays checked and speaks on the left. Click a star
+    to set 「主视角」 and select that character. Keep the previous main checked.
+  - Update the shared 「今天上场」 cast and initials immediately. Keep rows
+    and order stable until the picker closes so a user can undo a deselection.
+    Rebuild the rows on reopening. Deselecting a character preserves all
+    existing speaker assignments.
+  - Removing an automatic member lasts until the collection changes.
+    Making them 「主视角」 makes them a manual member. See the
+    [cast rules](CHARACTER_PAGE_V2.md#choosing-a-collection).
 - **Search** (modal 「搜索台词」):
   - placeholder 「输入日文或中文，例如：銀髪、切腹、危险」;
   - scope 「所有角色」 or the selected characters;
@@ -234,11 +247,12 @@ Keep the text-mode behaviour of `renderProgress()`. Stage progress follows playb
 | 「＋」 in the margin | Appears when hovering a line, next to the ⋮⋮ handle. Tooltip 「在下方插入台词」. |
 | 「＋」 in the empty state | In an empty collection |
 
-A new line is inserted just below. Its defaults:
-- **type:** dialogue;
-- **speaker:** the other party to the previous dialogue line;
-  - if the previous speaker is the main character, the most recent other speaker (or else the first ticked character);
-  - otherwise, the main character.
+Insert a dialogue line immediately below the current line. Look back to
+the last assigned dialogue, skipping annotations and unassigned lines.
+If the main character spoke last, use the most recent other speaker still
+in the cast. Fall back to the first other cast member, then to the main
+character. In every other case, including an empty script, use the main
+character.
 
 There is no fixed writing box at the bottom.
 
@@ -249,16 +263,18 @@ The toolbar sits under the line being edited.
 **Self-written dialogue:**
 
 ```
-[ 台词 | 注记 ]  │  (桂) (高) … (?)  │  来源 ▾  │  移除
+[ 台词 | 注记 ]  │  (桂) (高) (?)  │  来源 ▾  │  移除
 ```
 
 - **「台词 | 注记」** is a square segmented switch for the line type, visually distinct from the speakers.
   - 「注记」 turns the line into an annotation straight away: it moves to the centre and loses its speaker.
   - 「台词」 gives it a speaker again, by the default rule above.
 - **Speakers** are small chips in each character's colour with just the first character of their name. Keep the full name accessible on hover and to screen readers. Choosing one immediately moves the line to that side and colour.
-  - **Who:** built-ins that are not hidden, plus user characters. Groups never get a chip.
-  - **Order:** the cast first, in the order of the 今天上场 strip (主视角 first), then everyone else, then a dashed 「?」 for 未标注.
-  - **Many characters:** when the chips do not fit on one row, show the cast and the line's current speakers, then a 「…」 chip that opens the full list.
+  - Use only the current cast in 「今天上场」 order, main first. Exclude groups.
+    End with a dashed 「?」 for 「未标注」.
+  - Keep all chips in one horizontally scrolling strip. Preserve their size
+    and gaps. On phones the surrounding toolbar can wrap. Keep the source
+    dropdown and removal action separate from the chips.
 - **「来源 ▾」:** keep 原创, 漫画, 同人 and 其他. Copies from the anime start with 「动画原作」.
 - **「移除」** removes the line from this collection. It can be undone.
 
@@ -433,13 +449,16 @@ the mode switch, which §3.1 requires to stay reachable.
 
 #### Character slots
 
-Keep both portraits visible when the two characters take turns. Fit each
-model to its slot and align it to the bottom. Keep position and scale stable
-as the speaking side changes.
+Keep both portraits visible as turns change. Align the visible feet to
+the top of the dialogue box with a 3 px overlap behind the rim. Correct
+for transparent padding in each model. Hold position and scale through
+annotations and speaker changes. Place the vertical names at the outer edges
+and the active nameplate 4% in from the speaker's side. See the
+[portrait alignment guide](UI_IMPLEMENTATION_V2.md#anchor-portraits-to-the-dialogue-box).
 
 - **Speaker.** Use full brightness, a glow and the 「发言中」 indicator.
   Show model and source details only inside the portrait picker (§3.5).
-- **Listener.** Clearly darken the portrait. Partial transparency is optional.
+- **Listener.** Use 63% brightness and 70% saturation at full opacity.
   Keep facial expressions and idle motions readable against the background.
   Keep the name visible and remove the glow and speaking indicator. Transition
   smoothly as turns change. The speaker should be obvious from the contrast
@@ -481,8 +500,9 @@ These controls exist only on the speaking character.
 
 Dragging a portrait out of its slot detaches that character into the floating window.
 While floating, the slot shows nothing for that character ([floating window](FLOATING.md)).
-Only the reader supports drag-to-detach. On the [character page](CHARACTER_PAGE_V2.md#character-groups-easter-egg),
-dragging moves characters within the scene and can reveal a group.
+On the [character page](CHARACTER_PAGE_V2.md#character-groups-easter-egg),
+drop a character or group on the lantern to float it. Dragging elsewhere
+moves figures around the scene or brings them together for a group encounter.
 
 #### End of playback
 
@@ -566,6 +586,14 @@ final step. *Changed:*
     that the share link and single-collection file include the annotation
     and contain no private note text. Repeat with 「备注」 off. Restore a
     full backup and verify that both the annotation and note survive.
+18. Open a personal collection with 桂 and 高杉. Untick 高杉, recheck the
+    same row, then untick it again. Reopen the picker. Only 桂 remains.
+    The editor offers 桂 and 「?」. Existing 高杉 lines keep their author.
+    Add 高杉 again from home. Check that the original collection still
+    offers other visible characters.
+19. With enough characters for overflow, drag the initials, picker rows
+    and speaker chips to their last items. Verify no cast, viewpoint or
+    speaker changes on release. Click an item to confirm it still works.
 
 ## 4. Decided against
 
@@ -586,4 +614,5 @@ final step. *Changed:*
 
 ## 5. Not yet designed
 
-- **The phone layout** of the line toolbar and the model picker.
+- **Phone model picker.** Check the bottom sheet with the keyboard open.
+  Use the [phone toolbar](ui-v2/edit-phone.jpg) for the line controls.

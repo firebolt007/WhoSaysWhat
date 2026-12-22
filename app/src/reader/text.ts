@@ -2,7 +2,7 @@ import { button, element, ruby } from "../dom";
 import { closeOverlay, hasOverlay, openPopover } from "../overlay";
 import { foldContext, memberIds } from "../reading";
 import { noteFor } from "../store";
-import { plainJapanese, time } from "../text";
+import { joinBreaks, plainJapanese, time } from "../text";
 import type { Display, Line, ReadingUnit, Source } from "../types";
 import type { ReaderContext } from "./context";
 import {
@@ -56,7 +56,9 @@ export function body(app: ReaderContext, line: Line, translation = true) {
       `${part.key} ${part.key === "zh" && !visible.some((p) => p.key === "ja") ? "primary-text" : ""}`,
     );
     paragraph.lang = part.key === "ja" ? "ja" : "zh-CN";
-    if (part.key === "ja") paragraph.append(ruby(part.text));
+    // Caption lines that fit together are shown on one line (text.ts).
+    if (part.key === "ja") paragraph.append(ruby(joinBreaks(part.text, "ja")));
+    else if (part.key === "zh") paragraph.textContent = joinBreaks(part.text, "zh");
     else paragraph.textContent = part.text;
     if (part.key === "zh" && (line.confidence ?? 1) < 0.5) {
       paragraph.classList.add("doubtful");
@@ -319,7 +321,7 @@ export function annotationBox(lines: Line[], className = "") {
   for (const line of lines) {
     const text = element("p", "");
     text.lang = "ja";
-    text.append(ruby(line.ja));
+    text.append(ruby(joinBreaks(line.ja, "ja")));
     box.append(text);
   }
   return box;

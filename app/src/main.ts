@@ -1,6 +1,6 @@
 import "./style.css";
 import { Archive } from "./data";
-import { plainJapanese, time } from "./text";
+import { joinBreaks, plainJapanese, time } from "./text";
 import { button, element, highlighted } from "./dom";
 import {
   closeOverlay,
@@ -14,7 +14,7 @@ import {
   saveData,
   validateData,
 } from "./store";
-import { FloatingAvatarController } from "./floating/controller";
+import { FloatingAvatarController } from "./avatar-ui/floating";
 import { AvatarLibrary } from "./avatar/library";
 import type { AvatarStage } from "./avatar-ui/stage";
 import {
@@ -1596,8 +1596,8 @@ class ReaderApp {
             );
             const ja = element("p", "ja"),
               zh = element("p", "zh");
-            ja.append(highlighted(plainJapanese(line.ja), query));
-            zh.append(highlighted(line.zh, query));
+            ja.append(highlighted(plainJapanese(joinBreaks(line.ja, "ja")), query));
+            zh.append(highlighted(joinBreaks(line.zh, "zh"), query));
             hit.append(ja, zh);
             nodes.push(hit);
           }
