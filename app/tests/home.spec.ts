@@ -647,3 +647,74 @@ test("a checked heavy model is drawn backstage within the budget", async ({
   await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
   await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 15000 });
 });
+
+test("a model is drawn at import: its thumbnail and framing are there before it is shown", async ({
+  page,
+}) => {
+  const records = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ id: string; framing?: string; thumbnail?: Blob }[]>(
+          (resolve) => {
+            const open = indexedDB.open("whosayswhat.avatar", 1);
+            open.onsuccess = () => {
+              const all = open.result
+                .transaction("models")
+                .objectStore("models")
+                .getAll();
+              all.onsuccess = () => {
+                resolve(all.result);
+                open.result.close();
+              };
+            };
+          },
+        ),
+    );
+  await page.goto("/");
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
+  await card.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  const tile = card.getByRole("button", { name: /^layered-package（/ });
+  // A picture of the model itself, not the ▧ placeholder.
+  await expect(tile.locator("img")).toHaveCount(1);
+  const [record] = await records();
+  expect(record.thumbnail).toBeTruthy();
+  expect(["full", "half"]).toContain(record.framing);
+
+  // A model stored without its picture gets one when the library opens.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open("whosayswhat.avatar", 1);
+        open.onsuccess = () => {
+          const store = open.result
+            .transaction("models", "readwrite")
+            .objectStore("models");
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const model of all.result) {
+              delete model.thumbnail;
+              delete model.framing;
+              store.put(model);
+            }
+            store.transaction.oncomplete = () => {
+              open.result.close();
+              resolve();
+            };
+          };
+        };
+      }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await expect(
+    page.getByRole("button", { name: /^layered-package（/ }).locator("img"),
+  ).toHaveCount(1, { timeout: 15000 });
+  await expect.poll(async () => (await records())[0].framing).toBeTruthy();
+});

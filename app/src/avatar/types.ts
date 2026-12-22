@@ -1,3 +1,4 @@
+import type { Framing } from './framing'
 import type {
   ImportOptions,
   ModelKind,
@@ -25,6 +26,9 @@ export interface ModelInfo {
   warnings: string[]
   stateEmojis?: Record<string, string>
   thumbnail?: Blob
+  // Whole body or cut off at the bottom (framing.ts); drawn with the
+  // thumbnail. Missing: not drawn yet.
+  framing?: Framing
 }
 export interface Appearance {
   key: string

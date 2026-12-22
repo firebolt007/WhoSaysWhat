@@ -7,6 +7,7 @@ import type { Character, CharacterId } from '../types'
 import { AvatarRepository } from './repository'
 import { CHIBI_KIND, chibiPackage } from '../chibi/adapter'
 import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId } from '../chibi/id'
+import { classifyFraming, type Framing } from './framing'
 
 /** What the library needs to know about a model owner. */
 export type ModelOwner = Pick<
@@ -31,6 +32,8 @@ export interface AvatarModel {
   // 'chibi': drawn by the site's code; every character has one (chibi/).
   source: 'site' | 'local' | 'chibi'
   thumbnail?: string
+  /** Whole body or cut off at the bottom; missing until drawn. */
+  framing?: Framing
   warnings: string[]
 }
 export interface SiteAvatar {
@@ -65,8 +68,10 @@ export function stateEmoji(modelId: string, stateId: string): string {
   return icons[hash % icons.length]!
 }
 
-async function imageThumbnail(data: ModelPackage): Promise<Blob | undefined> {
-  if (data.kind !== 'image') return undefined
+/** An image model's picture, drawn from its file without Pixi. */
+async function imagePicture(
+  data: ModelPackage,
+): Promise<{ thumbnail: Blob; framing: Framing }> {
   const blob = data.files.find((file) => file.path === data.entry)?.blob
   if (!blob) throw new Error('图片文件缺失')
   const image = await createImageBitmap(blob)
@@ -93,9 +98,29 @@ async function imageThumbnail(data: ModelPackage): Promise<Blob | undefined> {
       canvas.width,
       canvas.height,
     )
-    return await canvas.convertToBlob({ type: 'image/png' })
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+    return {
+      thumbnail: await canvas.convertToBlob({ type: 'image/png' }),
+      framing: classifyFraming(pixels),
+    }
   } finally {
     image.close()
+  }
+}
+/**
+ * A model's thumbnail and framing, drawn once: images from their file, other
+ * models off screen in their default pose. Undefined when it cannot be drawn.
+ */
+async function picture(
+  data: ModelPackage,
+): Promise<{ thumbnail: Blob; framing: Framing } | undefined> {
+  try {
+    if (data.kind === 'image') return await imagePicture(data)
+    const { drawModel } = await import('./picture')
+    return await drawModel(data)
+  } catch (error) {
+    console.warn(`模型缩略图未能生成：${String(error)}`)
+    return undefined
   }
 }
 
@@ -107,6 +132,8 @@ export class AvatarLibrary {
   private packages = new Map<string, Promise<ModelPackage>>()
   // Chibi pictures by chibi ID: a data URL, or null while drawing or failed.
   private pictures = new Map<string, string | null>()
+  // Site models' framing, drawn when first asked for (they have no record).
+  private siteFraming = new Map<string, Promise<Framing>>()
   // Owners come from the character catalog: names, colours, chibis, defaults.
   private owners: (id: string) => ModelOwner | undefined = () => undefined
   private listeners = new Set<
@@ -185,6 +212,7 @@ export class AvatarLibrary {
       characterId: owner.id,
       name: 'Q版',
       kind: CHIBI_KIND,
+      framing: 'full',
       states: [],
       motions: [],
       source: 'chibi',
@@ -219,6 +247,7 @@ export class AvatarLibrary {
         name: model.name,
         kind: model.kind,
         source: 'local',
+        framing: model.framing,
         warnings: model.warnings,
         thumbnail: this.urls.get(model.id),
         states: model.emotions.map((state) => ({
@@ -283,7 +312,7 @@ export class AvatarLibrary {
       emotions: choices.expressions,
       motions: choices.motions,
       warnings: data.warnings,
-      thumbnail: await imageThumbnail(data),
+      ...(await picture(data)),
       stateEmojis: Object.fromEntries(
         choices.expressions.map((state) => [
           state.id,
@@ -376,13 +405,47 @@ export class AvatarLibrary {
     }
     return pending
   }
-  async saveThumbnail(id: string, blob: Blob): Promise<void> {
-    const model = this.local.get(id)
-    if (!model || model.thumbnail) return
-    const updated = { ...model, thumbnail: blob }
-    await this.repository.updateMetadata(updated)
-    this.local.set(id, updated)
-    this.emit('thumbnail')
+  /**
+   * Draw the pictures stored models are missing (imported before models were
+   * drawn at import, or whose drawing failed): one at a time, in the
+   * background. Emits 'thumbnail' after each.
+   */
+  async fillPictures(): Promise<void> {
+    for (const model of [...this.local.values()]) {
+      if (model.thumbnail && model.framing) continue
+      const drawn = await picture(await this.repository.package(model.id))
+      const current = this.local.get(model.id)
+      if (!drawn || !current) continue
+      const updated = {
+        ...current,
+        thumbnail: current.thumbnail ?? drawn.thumbnail,
+        framing: drawn.framing,
+      }
+      await this.repository.updateMetadata(updated)
+      if (!this.local.has(model.id)) continue
+      this.local.set(model.id, updated)
+      this.emit('thumbnail')
+    }
+  }
+  /**
+   * A model's framing: the chibi is a whole body, a stored model has it on
+   * its record, a site model is drawn the first time (kept for the visit).
+   * A model that cannot be drawn counts as a whole body.
+   */
+  async framingOf(id: string): Promise<Framing> {
+    const model = this.get(id)
+    if (!model) return 'full'
+    if (model.framing) return model.framing
+    if (model.source !== 'site') return 'full'
+    let pending = this.siteFraming.get(id)
+    if (!pending) {
+      pending = this.package(id).then(
+        async (data) => (await picture(data))?.framing ?? 'full',
+        () => 'full' as const,
+      )
+      this.siteFraming.set(id, pending)
+    }
+    return pending
   }
   async delete(id: string): Promise<void> {
     if (isChibiId(id)) throw new Error('Q版不能删除')

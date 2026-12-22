@@ -78,10 +78,11 @@ test("reader imports native model states, remembers each model state, and shows 
   await expect(page.locator(".avatar-picker")).toContainText(
     "图片没有表情；可在动作中选择精灵动画",
   );
-  // The uploaded image and the chibi (Q版) have pictures.
+  // Every model has a picture from its import (the PNGTuber and the image),
+  // and the chibi (Q版) has its own.
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),
   ).toHaveCount(0);

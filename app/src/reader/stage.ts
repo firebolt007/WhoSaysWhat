@@ -88,9 +88,7 @@ export async function updateAvatarStage(
   try {
     app.openingStage ??= import("../avatar-ui/stage").then(
       ({ AvatarStage }) => {
-        const stage = new AvatarStage(app.avatarLibrary!, document, () =>
-          app.refreshAvatarThumbnails(),
-        );
+        const stage = new AvatarStage(app.avatarLibrary!, document);
         app.avatarStage = stage;
         return stage;
       },

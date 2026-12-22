@@ -163,6 +163,8 @@ class ReaderApp {
         else if (this.page === "read" && this.mode === "stage")
           refreshStageAvatars(this);
       });
+      // Models stored without a picture get one in the background.
+      void this.avatarLibrary.fillPictures();
     } catch (error) {
       notify(`头像库未能打开：${String(error)}。台词仍可阅读。`);
     }

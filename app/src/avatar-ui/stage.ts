@@ -14,7 +14,6 @@ export class AvatarStage {
   private models = new Map<string, string>()
   private revisions = new Map<string, number>()
   private current: StageAvatar[] = []
-  private thumbnails = new Map<string, Promise<void>>()
   private disposed = false
   private parent?: HTMLElement
   private pointerMove = (event: PointerEvent): void =>
@@ -24,7 +23,6 @@ export class AvatarStage {
   constructor(
     private library: AvatarLibrary,
     document: Document,
-    private onThumbnail: () => void,
   ) {
     this.host = document.createElement('div')
     this.host.className = 'avatar-canvas-layer'
@@ -109,26 +107,6 @@ export class AvatarStage {
       anchor.dataset.renderState = 'ready'
       anchor.title = ''
       this.layout()
-      if (
-        !model.thumbnail &&
-        model.source === 'local' &&
-        !this.thumbnails.has(model.id)
-      ) {
-        const thumbnail = (async () => {
-          await scene.setState(id, null)
-          const blob = await scene.snapshot(id)
-          const current = this.current.find((item) => item.characterId === id)
-          if (current?.model?.id === model.id)
-            await scene.setState(id, current.stateId)
-          await this.library.saveThumbnail(model.id, blob)
-          this.onThumbnail()
-        })()
-          .catch((error) => {
-            anchor.title = `缩略图未能缓存：${String(error)}`
-          })
-          .finally(() => this.thumbnails.delete(model.id))
-        this.thumbnails.set(model.id, thumbnail)
-      }
     } catch (error) {
       if (this.revisions.get(id) !== revision) return
       this.models.delete(id)
@@ -194,11 +172,6 @@ export class AvatarStage {
       this.scene?.removeAvatar(characterId)
       delete saved.anchor.dataset.renderState
     }
-  }
-  snapshot(characterId: string): Promise<Blob> {
-    if (!this.scene)
-      return Promise.reject(new Error('Avatar scene is not ready'))
-    return this.scene.snapshot(characterId)
   }
   dispose(): void {
     this.disposed = true

@@ -26,7 +26,7 @@ export interface Transform {
 }
 let enginePromise:
   Promise<typeof import('untitled-pixi-live2d-engine')> | undefined
-async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
+export async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
   return (enginePromise ??= (async () => {
     const base = new URL('./avatar-runtime/cubism/', document.baseURI)
     for (const name of ['live2d.min.js', 'live2dcubismcore.js']) {
@@ -106,24 +106,6 @@ export class AvatarScene {
     this.slots.set(id, slot)
     this.layout(this.order)
     this.instances.get(id)?.avatar.setSpeaking?.(slot.speaking)
-  }
-  async snapshot(id: string): Promise<Blob> {
-    const instance = this.instances.get(id)
-    if (!instance) throw new Error('Avatar is not displayed')
-    const bounds = instance.root.getLocalBounds()
-    // A thumbnail is taken at full brightness, even of a listener.
-    const tint = instance.root.tint
-    instance.root.tint = 0xffffff
-    let data: string
-    try {
-      data = await this.app.renderer.extract.base64({
-        target: instance.root,
-        resolution: Math.min(1, 128 / Math.max(bounds.width, bounds.height, 1)),
-      })
-    } finally {
-      instance.root.tint = tint
-    }
-    return (await fetch(data)).blob()
   }
   private frame: number | undefined
   private get viewWindow(): Window {
