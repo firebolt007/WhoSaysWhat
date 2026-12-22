@@ -4,9 +4,9 @@ import {
   selectCollection,
   setMain,
 } from "../cast";
-import { button, element, icon, svgPath } from "../dom";
-import { dragScroll } from "../drag-scroll";
-import { closeOverlay, openPopover } from "../overlay";
+import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
+import { dragScroll } from "../ui/drag-scroll";
+import { closeOverlay, openPopover } from "../ui/overlay";
 import { newCollection } from "../store";
 import { type HomeContext, view } from "./context";
 import { openCreate } from "./manage";
@@ -43,10 +43,8 @@ export function renderHome(app: HomeContext): HTMLElement {
 function board(app: HomeContext): HTMLElement {
   const board = element("div", "home-board");
   const utility = element("div", "home-utility");
-  const importButton = button("导入", () => app.importAll(), "text-button");
-  importButton.prepend(icon("inbox"));
-  const exportButton = button("导出全部", () => app.exportAll(), "text-button");
-  exportButton.prepend(icon("export"));
+  const importButton = iconButton("inbox", "导入", () => app.importAll());
+  const exportButton = iconButton("export", "导出全部", () => app.exportAll());
   utility.append(
     importButton,
     exportButton,
@@ -71,8 +69,7 @@ function castStrip(app: HomeContext): HTMLElement {
   strip.append(element("h2", "cast-label", "今天上场"));
   const added = app.added();
   const ids = castIds(settings, added).filter((id) => app.character(id));
-  const add = button("", () => openRoster(app), "tool cast-add", "选择人物");
-  add.append(icon("plus"));
+  const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
   if (!ids.length) {
     strip.append(button("还没有人上场", () => openRoster(app), "cast-empty"), add);
     return strip;
@@ -132,13 +129,12 @@ function openCastMenu(app: HomeContext, anchor: HTMLElement) {
     if (main) promote.append(element("small", "cast-role", "主视角"));
     if (added.includes(id))
       promote.append(element("small", "cast-role", "由台词集加入"));
-    const remove = button(
-      "",
+    const remove = tool(
+      "x",
       () => change(() => removeFromCast(settings, id)),
-      "tool cast-remove",
+      "cast-remove",
       `让${character.name}下场`,
     );
-    remove.append(icon("x"));
     row.append(promote, remove);
     menu.append(row);
   }

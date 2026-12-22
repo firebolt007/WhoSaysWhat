@@ -1,10 +1,10 @@
-import { button, element } from '../dom'
+import { button, element } from '../ui/dom'
 import {
   closeOverlay,
   notify,
   openPopover,
   refreshPopoverAnchor,
-} from '../overlay'
+} from '../ui/overlay'
 import type { AvatarLibrary } from '../avatar/library'
 import type { ResolvedAppearance } from '../avatar/appearance'
 import type { CharacterId } from '../types'

@@ -90,6 +90,46 @@ export function icon(
   return svgPath(ICONS[name], `glyph ${className}`.trim(), viewBox);
 }
 
+/** A button with a line icon before its label (none for an icon alone). */
+export function iconButton(
+  name: keyof typeof ICONS,
+  text: string,
+  action: (event: MouseEvent) => void,
+  className = "text-button",
+  label?: string,
+): HTMLButtonElement {
+  const node = button(text, action, className, label);
+  node.prepend(icon(name));
+  return node;
+}
+
+/** An icon-only tool button; its label is its accessible name. */
+export function tool(
+  name: keyof typeof ICONS,
+  action: (event: MouseEvent) => void,
+  className: string,
+  label: string,
+): HTMLButtonElement {
+  return iconButton(name, "", action, `tool ${className}`.trim(), label);
+}
+
+/**
+ * An on/off switch: a button with role "switch", its label, then a small
+ * track (style.css .switch). The caller changes the state.
+ */
+export function switchButton(
+  text: string,
+  checked: boolean,
+  action: (event: MouseEvent) => void,
+  className = "",
+): HTMLButtonElement {
+  const node = button(text, action, `switch-button ${className}`.trim());
+  node.setAttribute("role", "switch");
+  node.setAttribute("aria-checked", String(checked));
+  node.append(element("span", "switch"));
+  return node;
+}
+
 /** An aria-hidden SVG with one path. */
 export function svgPath(d: string, className: string, viewBox: string) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

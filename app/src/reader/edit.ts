@@ -1,6 +1,6 @@
-import { button, element } from "../dom";
-import { dragScroll } from "../drag-scroll";
-import { closeOverlay, hasOverlay, notify, openPopover } from "../overlay";
+import { button, element } from "../ui/dom";
+import { dragScroll } from "../ui/drag-scroll";
+import { closeOverlay, hasOverlay, notify, openPopover } from "../ui/overlay";
 import {
   defaultSpeakers,
   type Field,

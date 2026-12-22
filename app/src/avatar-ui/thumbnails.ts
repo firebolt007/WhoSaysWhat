@@ -1,4 +1,4 @@
-import { element } from '../dom'
+import { element } from '../ui/dom'
 import type { AvatarModel } from '../avatar/library'
 
 export function thumbnail(

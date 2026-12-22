@@ -129,16 +129,21 @@
 
 | 要调整的区域 | 创建界面的代码 |
 |---|---|
-| 顶部导航 | [renderNav()](../app/src/main.ts#L259) |
-| 阅读页标题、工具栏、模式切换 | [renderReader()](../app/src/main.ts#L571) |
-| 人物选择面板 | [peoplePanel()](../app/src/main.ts#L642) |
-| 显示设置 | [displayPanel()](../app/src/main.ts#L701) |
-| 集数和台词进度导航 | [renderProgress()](../app/src/main.ts#L726) |
-| 文字模式中的一条台词 | [renderLine()](../app/src/main.ts#L1043) |
-| 舞台与左右人物槽位 | [renderStage()](../app/src/main.ts#L1546)、[stageSlot()](../app/src/main.ts#L1691) |
-| 台词集编辑页 | [renderEditor()](../app/src/main.ts#L1768) |
+| 顶部导航 | [renderNav()](../app/src/main.ts) |
+| 阅读页标题、工具栏、模式切换 | [renderHeader()](../app/src/reader/header.ts) |
+| 人物选择面板 | [peoplePanel()](../app/src/reader/header.ts) |
+| 显示设置 | [displayPanel()](../app/src/reader/header.ts) |
+| 集数和台词进度导航 | [renderProgress()](../app/src/reader/progress.ts) |
+| 文字模式中的一条台词 | [renderLine()](../app/src/reader/text.ts) |
+| 舞台与左右人物槽位 | [renderStage()、stageSlot()](../app/src/reader/stage.ts) |
+| 行内编辑 | [reader/edit.ts](../app/src/reader/edit.ts) |
+| 搜索台词 | [openSearch()](../app/src/reader/search.ts) |
+| 台词集的删除、分享、导入导出 | [reader/collections.ts](../app/src/reader/collections.ts) |
+| 台词的人物模型选择 | [openAppearance()](../app/src/reader/model-picker.ts) |
+| 拖出头像以悬浮 | [bindAvatarDrag()](../app/src/reader/avatar-drag.ts) |
 | 模型面板、模型环、状态环 | [openAvatarPicker()](../app/src/avatar-ui/picker.ts#L34) |
-| 弹窗的位置、关闭和提示条 | [overlay.ts](../app/src/overlay.ts#L20) |
+| 弹窗的位置、关闭和提示条 | [ui/overlay.ts](../app/src/ui/overlay.ts) |
+| 延时悬停、长按、拖动滚动列表 | [ui/gestures.ts](../app/src/ui/gestures.ts)、[ui/drag-scroll.ts](../app/src/ui/drag-scroll.ts) |
 | 颜色、大小、间距、布局 | [style.css](../app/src/style.css) |
 
 代码行号可能随后续修改而变化；可以用表中的函数名搜索定位。

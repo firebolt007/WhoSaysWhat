@@ -1,19 +1,23 @@
 import type { StageAvatar } from "../avatar-ui/stage";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import { speaks } from "../characters";
-import { button, element, icon } from "../dom";
+import { button, element, icon, iconButton } from "../ui/dom";
 import {
   closeOverlay,
   hasOverlay,
   notify,
   refreshPopoverAnchor,
-} from "../overlay";
+} from "../ui/overlay";
 import { memberIds } from "../reading";
 import type { Line } from "../types";
+import { renderProgress, updateProgress } from "./progress";
+import { openAppearance } from "./model-picker";
+import { bindAvatarDrag } from "./avatar-drag";
 import type { ReaderContext } from "./context";
 import { modeSwitch } from "./header";
 import { addMenu, offStageAll, toggleOffStage } from "./selection";
-import { annotationBox, body, longPress, translationVisible } from "./text";
+import { hoverIntent, longPress } from "../ui/gestures";
+import { annotationBox, body, translationVisible } from "./text";
 
 // Stage mode (逐句模式): one step at a time between two character slots, over
 // a shared avatar canvas (FRONTEND_DESIGN_V2 §3.6). A step is a line: dialogue,
@@ -59,7 +63,8 @@ function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
     ),
   );
   // 上一句: the step before, or from the end screen the final step.
-  const previous = button(
+  const previous = iconButton(
+    "left",
     "上一句",
     () =>
       app.jump(
@@ -67,14 +72,12 @@ function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
       ),
     "text-button stage-previous",
   );
-  previous.prepend(icon("left"));
   previous.disabled = !steps.length || (!ended && app.current === 0);
   // 记录: back to the text, centred on this step.
-  const log = button("记录", () => app.setMode("text"), "text-button stage-log");
-  log.prepend(icon("history"));
+  const log = iconButton("history", "记录", () => app.setMode("text"), "text-button stage-log");
   top.append(previous, log, element("span", "tool-divider"), modeSwitch(app));
   app.progress = element("div", "progress stage-progress");
-  app.renderProgress();
+  renderProgress(app);
   return [top, app.progress];
 }
 
@@ -109,7 +112,7 @@ export function finishStage(app: ReaderContext) {
   app.stageEnded = true;
   document.querySelector(".stage")?.remove();
   renderStage(app);
-  app.updateProgress();
+  updateProgress(app);
 }
 export function renderStageEnd(app: ReaderContext, stage: HTMLElement) {
   stage.classList.add("stage-ended");
@@ -413,7 +416,7 @@ export function stageSlot(
     "",
     () => {
       if (speaking)
-        app.openAppearance(portrait, memberIds(line), {
+        openAppearance(app, portrait, memberIds(line), {
           characterId: character.id,
           side,
           rings: true,
@@ -430,22 +433,20 @@ export function stageSlot(
   portrait.setAttribute("aria-disabled", String(!speaking));
   portrait.title = "";
   portrait.append(thumbnail(appearance?.model, character.name[0]));
-  let hover: ReturnType<typeof setTimeout>;
-  portrait.onpointerenter = (event) => {
-    if (speaking && event.pointerType === "mouse" && !hasOverlay())
-      hover = setTimeout(() => {
-        if (portrait.isConnected && !hasOverlay())
-          app.openAppearance(portrait, memberIds(line), {
-            characterId: character.id,
-            side,
-            rings: true,
-          });
-      }, 380);
-  };
-  const cancel = () => clearTimeout(hover);
-  portrait.onpointerleave = cancel;
-  portrait.onpointerdown = cancel;
-  portrait.onpointercancel = cancel;
+  // Resting on the speaker for 380ms opens the arcs.
+  hoverIntent(
+    portrait,
+    380,
+    () => {
+      if (portrait.isConnected && !hasOverlay())
+        openAppearance(app, portrait, memberIds(line), {
+          characterId: character.id,
+          side,
+          rings: true,
+        });
+    },
+    { when: () => speaking && !hasOverlay() },
+  );
   const name = element("strong", "stage-name");
   name.append(element("span", "stage-character-name", character.name));
   if (speaking) name.append(element("span", "stage-speaking-status", "发言中"));
@@ -455,7 +456,7 @@ export function stageSlot(
   slot.classList.toggle("avatar-detached", floating);
   if (appearance && !floating)
     avatars.push({ ...appearance, anchor: portrait, speaking });
-  app.bindAvatarDrag(portrait, characterId, () =>
+  bindAvatarDrag(app, portrait, characterId, () =>
     app.resolveAvatar(target?.id ?? "", character.id),
   );
   return slot;

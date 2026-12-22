@@ -1,4 +1,4 @@
-import { element } from "../dom";
+import { element } from "../ui/dom";
 import veranda from "./scenery/veranda.svg?raw";
 
 // The veranda behind the home page (doc/ART_DIRECTION_V2.md, "Character

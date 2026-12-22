@@ -13,13 +13,12 @@ import {
 } from "../characters";
 import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
-import { button, element, icon } from "../dom";
-import { dragScroll } from "../drag-scroll";
-import { closeOverlay, notify, openModal } from "../overlay";
+import { button, element, icon, iconButton, tool } from "../ui/dom";
+import { dragScroll } from "../ui/drag-scroll";
+import { closeOverlay, notify, openModal } from "../ui/overlay";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
-import { tool } from "./roster";
 
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
@@ -115,7 +114,8 @@ function identity(app: HomeContext, character: Character): HTMLElement {
 function footer(app: HomeContext, character: Character): HTMLElement {
   const foot = element("footer", "card-footer");
   if (character.origin === "builtin") {
-    const hide = button(
+    const hide = iconButton(
+      "hide",
       "隐藏角色",
       () => {
         hideBuiltin(app.data, character.id);
@@ -125,22 +125,22 @@ function footer(app: HomeContext, character: Character): HTMLElement {
       "text-button card-hide",
       `隐藏${character.name}`,
     );
-    hide.prepend(icon("hide"));
     foot.append(hide);
   } else {
-    const remove = button(
+    const remove = iconButton(
+      "trash",
       "删除角色",
       () => confirmDeleteCharacter(app, character),
       "text-button danger card-hide",
       `删除${character.name}`,
     );
-    remove.prepend(icon("trash"));
     foot.append(remove);
   }
   // The cast action: a cast member is on stage, off the veranda.
   const settings = app.data.settings;
   const on = inCast(settings, character.id, app.added());
-  const cast = button(
+  const cast = iconButton(
+    on ? "minus" : "plus",
     on ? "下场" : "上场",
     () => {
       if (on) removeFromCast(settings, character.id);
@@ -150,7 +150,6 @@ function footer(app: HomeContext, character: Character): HTMLElement {
     "text-button card-cast",
     `${on ? "让" : "请"}${character.name}${on ? "下场" : "上场"}`,
   );
-  cast.prepend(icon(on ? "minus" : "plus"));
   cast.setAttribute("aria-pressed", String(on));
   foot.append(cast);
   return foot;

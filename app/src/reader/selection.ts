@@ -1,4 +1,4 @@
-import { button, element } from "../dom";
+import { button, element } from "../ui/dom";
 import {
   copyLines,
   inPools,
@@ -6,7 +6,7 @@ import {
   removeLines,
   togglePools,
 } from "../lines";
-import { closeOverlay, notify, openPopover } from "../overlay";
+import { closeOverlay, notify, openPopover } from "../ui/overlay";
 import { newCollection } from "../store";
 import { plainJapanese } from "../text";
 import type { Collection } from "../types";

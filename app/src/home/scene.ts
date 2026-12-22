@@ -9,7 +9,7 @@ import {
   switchLook,
   type IsHeavy,
 } from "../backstage";
-import { button, element } from "../dom";
+import { button, element } from "../ui/dom";
 import {
   areas,
   avoidAround,

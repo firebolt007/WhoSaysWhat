@@ -3,8 +3,8 @@ import {
   deletionImpact,
   type LineChoice,
 } from "../characters";
-import { button, element } from "../dom";
-import { closeOverlay, openModal } from "../overlay";
+import { button, element } from "../ui/dom";
+import { closeOverlay, openModal } from "../ui/overlay";
 import type { Character, CharacterId } from "../types";
 import { type HomeContext, view } from "./context";
 

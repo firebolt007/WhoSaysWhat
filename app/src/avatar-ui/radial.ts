@@ -1,14 +1,15 @@
-import { button, element } from '../dom'
+import { button, element } from '../ui/dom'
 import {
   closeOverlay,
   notify,
   openPopover,
   refreshPopoverAnchor,
-} from '../overlay'
+} from '../ui/overlay'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
 import type { AvatarPickerContext, AvatarChoice } from './picker'
 import { inheritLabel } from './picker'
 import { thumbnail } from './thumbnails'
+import { hoverIntent } from '../ui/gestures'
 
 /** A transient radial view; hovering never writes collection data. */
 export function openAvatarRing(
@@ -33,7 +34,9 @@ export function openAvatarRing(
     centerY = 0,
     radius = 140
   let closeTimer: ReturnType<typeof setTimeout> | undefined
-  let exploreTimer: ReturnType<typeof setTimeout> | undefined
+  // Pending hover previews of a model (cancelled by a click or by closing).
+  const pending = new Set<() => void>()
+  const stopExploring = () => pending.forEach((cancel) => cancel())
   let keyboard = false
   const pages = { state: 0, motion: 0 }
   const position = () => {
@@ -177,7 +180,7 @@ export function openAvatarRing(
     markSelections()
   }
   const explore = async (model: AvatarModel) => {
-    clearTimeout(exploreTimer)
+    stopExploring()
     if (explored !== model.id) {
       explored = model.id
       pages.state = pages.motion = 0
@@ -207,6 +210,9 @@ export function openAvatarRing(
       },
     )
     inherit.dataset.inherit = 'true'
+    // Old orbs are gone: forget their pending previews.
+    stopExploring()
+    pending.clear()
     const picks = [inherit]
     for (const model of entries.slice(page * 3, page * 3 + 3)) {
       const pick = bubble(
@@ -219,11 +225,12 @@ export function openAvatarRing(
       )
       pick.classList.add('model')
       pick.dataset.modelId = model.id
-      pick.onpointerenter = () => {
-        clearTimeout(exploreTimer)
-        exploreTimer = setTimeout(() => void explore(model), 140)
-      }
-      pick.onpointerleave = () => clearTimeout(exploreTimer)
+      // Resting on a model for 140ms previews its expressions and motions.
+      pending.add(
+        hoverIntent(pick, 140, () => {
+          if (!disposed) void explore(model)
+        }),
+      )
       pick.onfocus = () => {
         if (keyboard) void explore(model)
       }
@@ -300,7 +307,7 @@ export function openAvatarRing(
   openPopover(anchor, content, () => {
     disposed = true
     cancelClose()
-    clearTimeout(exploreTimer)
+    stopExploring()
     unsubscribe()
     document.removeEventListener('pointermove', move)
     document.removeEventListener('pointerleave', leaveDocument)

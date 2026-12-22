@@ -1,8 +1,8 @@
 import { thumbnail } from "../avatar-ui/thumbnails";
 import { addToCast, inCast, removeFromCast } from "../cast";
 import { showBuiltin } from "../characters";
-import { button, element, icon } from "../dom";
-import { dragScroll } from "../drag-scroll";
+import { button, element, icon, iconButton, switchButton, tool } from "../ui/dom";
+import { dragScroll } from "../ui/drag-scroll";
 import type { CharacterId } from "../types";
 import { type HomeContext, view } from "./context";
 import { openCreate } from "./manage";
@@ -105,13 +105,13 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
         );
   }
   const footer = element("footer", "roster-actions");
-  const create = button("新角色", () => openCreate(app), "text-button");
-  create.prepend(icon("plus"));
+  const create = iconButton("plus", "新角色", () => openCreate(app));
   create.setAttribute("aria-haspopup", "dialog");
   // 「显示银魂人物」: Gintama characters on the veranda (backstage only).
   const gintama = settings.showGintamaGuests !== false;
-  const toggle = button(
+  const toggle = switchButton(
     "显示银魂人物",
+    gintama,
     () => {
       settings.showGintamaGuests = !gintama;
       view.pinned = true;
@@ -119,22 +119,7 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
     },
     "text-button roster-gintama",
   );
-  toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-checked", String(gintama));
-  toggle.append(element("i"));
   footer.append(create, toggle);
   content.append(top, names, footer);
   return content;
-}
-
-/** An icon button with an accessible name. */
-export function tool(
-  name: Parameters<typeof icon>[0],
-  action: () => void,
-  className: string,
-  label: string,
-): HTMLButtonElement {
-  const node = button("", action, `tool ${className}`, label);
-  node.append(icon(name));
-  return node;
 }

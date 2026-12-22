@@ -1,6 +1,6 @@
 import { avatarFormats } from '../avatar/formats'
-import { button, element } from '../dom'
-import { closeOverlay, openModal } from '../overlay'
+import { button, element } from '../ui/dom'
+import { closeOverlay, openModal } from '../ui/overlay'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
 import type { CharacterId } from '../types'
 

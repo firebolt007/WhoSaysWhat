@@ -1,9 +1,12 @@
-import { button, element, ruby } from "../dom";
-import { closeOverlay, hasOverlay, openPopover } from "../overlay";
+import { button, element, ruby } from "../ui/dom";
+import { hoverIntent, longPress } from "../ui/gestures";
+import { closeOverlay, hasOverlay, openPopover } from "../ui/overlay";
 import { foldContext, memberIds } from "../reading";
 import { noteFor } from "../store";
 import { joinBreaks, plainJapanese, time } from "../text";
 import type { Display, Line, ReadingUnit, Source } from "../types";
+import { updateVisible } from "./progress";
+import { openAppearance } from "./model-picker";
 import type { ReaderContext } from "./context";
 import {
   editingBubble,
@@ -174,7 +177,7 @@ export function renderLine(app: ReaderContext, line: Line) {
   row.style.setProperty("--character", app.color(line));
   // The avatar opens the model picker for this line (FRONTEND_DESIGN_V2 §3.5).
   const avatar = app.avatar(line, () =>
-    app.openAppearance(avatar, memberIds(line)),
+    openAppearance(app, avatar, memberIds(line)),
   );
   avatar.dataset.uiKey = `line-avatar:${line.id}`;
   // ⋮⋮ in the outer margin selects the line.
@@ -381,17 +384,11 @@ export function contextBlock(app: ReaderContext, units: ReadingUnit[]) {
       app.contextOpen.add(key);
       populate();
     } else app.contextOpen.delete(key);
-    app.updateVisible();
+    updateVisible(app);
   });
   if (app.contextOpen.has(key)) reveal();
-  let openTimer: ReturnType<typeof setTimeout>,
-    closeTimer: ReturnType<typeof setTimeout>;
-  const cancel = () => {
-    clearTimeout(openTimer);
-    clearTimeout(closeTimer);
-  };
+  let closeTimer: ReturnType<typeof setTimeout>;
   const closeSoon = () => {
-    clearTimeout(openTimer);
     closeTimer = setTimeout(() => {
       if (
         preview?.isConnected &&
@@ -402,10 +399,12 @@ export function contextBlock(app: ReaderContext, units: ReadingUnit[]) {
     }, 250);
   };
   let preview: HTMLElement | null = null;
-  summary.addEventListener("pointerenter", (event) => {
-    if (event.pointerType !== "mouse" || details.open || hasOverlay()) return;
-    clearTimeout(closeTimer);
-    openTimer = setTimeout(() => {
+  // Hovering the fold for 180ms previews it; leaving closes the preview
+  // shortly after, unless the pointer went into it.
+  const cancelOpen = hoverIntent(
+    summary,
+    180,
+    () => {
       if (!summary.isConnected || hasOverlay() || details.open) return;
       preview = element("div", "context-preview");
       preview.append(
@@ -438,52 +437,24 @@ export function contextBlock(app: ReaderContext, units: ReadingUnit[]) {
       preview.addEventListener("pointerleave", closeSoon);
       openPopover(summary, preview, cancel);
       preview.parentElement?.classList.add("context-popover");
-    }, 180);
-  });
-  summary.addEventListener("pointerleave", closeSoon);
+    },
+    {
+      when: () => {
+        clearTimeout(closeTimer);
+        return !details.open && !hasOverlay();
+      },
+      onLeave: closeSoon,
+    },
+  );
+  const cancel = () => {
+    cancelOpen();
+    clearTimeout(closeTimer);
+  };
   summary.addEventListener("click", () => {
     cancel();
     if (preview?.isConnected) closeOverlay();
   });
   return details;
-}
-/** Touch: a long press reveals hover controls for 3.5 s. */
-export function longPress(node: HTMLElement) {
-  let timer: ReturnType<typeof setTimeout>;
-  let consumed = false;
-  let x = 0,
-    y = 0;
-  node.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch") return;
-    x = event.clientX;
-    y = event.clientY;
-    consumed = false;
-    timer = setTimeout(() => {
-      consumed = true;
-      node.classList.add("peek");
-      setTimeout(() => node.classList.remove("peek"), 3500);
-    }, 450);
-  });
-  node.addEventListener("pointermove", (event) => {
-    if (Math.hypot(event.clientX - x, event.clientY - y) > 10)
-      clearTimeout(timer);
-  });
-  node.addEventListener("pointerup", () => clearTimeout(timer));
-  node.addEventListener("pointercancel", () => clearTimeout(timer));
-  node.addEventListener(
-    "click",
-    (event) => {
-      if (consumed) {
-        consumed = false;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    },
-    true,
-  );
-  node.addEventListener("contextmenu", (event) => {
-    if (consumed) event.preventDefault();
-  });
 }
 export function toggleSelection(app: ReaderContext, id: string, range = false) {
   // Nothing is edited while lines are selected.

@@ -1,4 +1,5 @@
-import { button, element, svgPath } from "../dom";
+import { button, element, svgPath } from "../ui/dom";
+import { hoverIntent } from "../ui/gestures";
 import { renderCard } from "./card";
 import { type HomeContext, view } from "./context";
 import { renderRoster } from "./roster";
@@ -49,7 +50,6 @@ export function renderDoor(app: HomeContext): HTMLElement {
   door.append(paper, pull, content);
 
   let peeking = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   // A shut door's list or card can't be reached, even while it slides.
   const expanded = () => {
     const open = door.classList.contains("open");
@@ -78,24 +78,27 @@ export function renderDoor(app: HomeContext): HTMLElement {
     if (hadCard) setTimeout(() => app.redraw(), SLIDE);
   }
   // Only the handle's face previews: the strip spans the door's height, and a
-  // door redrawn under a resting pointer must not open by itself.
-  face.addEventListener("pointerenter", (event) => {
-    if (event.pointerType !== "mouse" || door.classList.contains("open"))
-      return;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
+  // door redrawn under a resting pointer must not open by itself. Leaving
+  // the door (not just the face) dismisses a preview.
+  hoverIntent(
+    face,
+    PREVIEW_DELAY,
+    () => {
       peeking = true;
       door.classList.add("open");
       expanded();
-    }, PREVIEW_DELAY);
-  });
-  door.addEventListener("pointerleave", () => {
-    clearTimeout(timer);
-    if (!peeking) return;
-    peeking = false;
-    door.classList.remove("open");
-    expanded();
-  });
+    },
+    {
+      leave: door,
+      when: () => !door.classList.contains("open"),
+      onLeave: () => {
+        if (!peeking) return;
+        peeking = false;
+        door.classList.remove("open");
+        expanded();
+      },
+    },
+  );
   // Using the previewed list keeps it open.
   content.addEventListener("click", () => peeking && pin(), true);
   content.addEventListener("focusin", () => peeking && pin());

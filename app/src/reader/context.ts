@@ -16,9 +16,10 @@ import type {
 export type Page = "home" | "read";
 
 /**
- * What the reader's screen modules (text, selection; later edit, header and
- * stage) use of the app: its state, lookups and actions. ReaderApp in main.ts
- * provides it. Each module takes it as its first argument.
+ * What the reader's screen modules (header, progress, text, edit, selection,
+ * stage, search, collections, the model picker and avatar drag) use of the
+ * app: its state, lookups and actions. ReaderApp in main.ts provides it.
+ * Each module takes it as its first argument.
  */
 export interface ReaderContext {
   // Saved and site data.
@@ -31,6 +32,10 @@ export interface ReaderContext {
   episode: number;
   /** The step on stage: an index into `shown`. */
   current: number;
+  /** Indexes into `shown` of the dialogue lines on screen (text mode). */
+  visible: number[];
+  /** Lines to show outside their folds (search hits, the line returned to). */
+  revealed: Set<string>;
   /** The dialogue steps on screen, in order. */
   shown: Line[];
   units: ReadingUnit[];
@@ -52,6 +57,8 @@ export interface ReaderContext {
   isMain(line: Line): boolean;
   isCast(id: string): boolean;
   castIds(): CharacterId[];
+  /** Members the selected collection adds to the cast (never stored). */
+  added(): CharacterId[];
   characters(): Character[];
   hasSelectedSpeaker(line: Line): boolean;
   focused(line: Line): boolean;
@@ -62,18 +69,16 @@ export interface ReaderContext {
   persist(): void;
   render(): void;
   refresh(focusId?: string): Promise<void>;
-  updateVisible(): void;
   setEpisode(episode: number): Promise<void>;
   navigate(page: Page): void;
   snapshot(): ReaderData;
   undo(before: ReaderData, selected?: string[]): void;
-  // The collection's actions (main.ts; the editor page shares them until 4d).
+  // Reordering a personal collection (main.ts); its other actions are in
+  // reader/collections.ts.
   moveLine(from: string, target: string, after?: boolean): void;
   sortCollection(): void;
-  shareCollection(): void;
-  exportCollection(collection: Collection): ReaderData;
-  download(value: ReaderData, name: string): void;
-  confirmDelete(collection: Collection): void;
+  /** Delete a model file and every reference to it. */
+  deleteModel(modelId: string): Promise<void>;
   // Stage mode (reader/stage.ts).
   stageEnded: boolean;
   /** Stage mode's playback steps: dialogue and the annotations kept out of folds. */
@@ -88,25 +93,9 @@ export interface ReaderContext {
   hasCanonicalSpeaker(line: Line): boolean;
   jump(id: string): void;
   setMode(mode: "text" | "stage"): void;
-  /** The progress bar's container, filled by renderProgress. */
+  /** The progress bar's container, filled by reader/progress.ts. */
   progress: HTMLElement | null;
-  renderProgress(): void;
-  updateProgress(): void;
   refreshAvatarThumbnails(): void;
   disposeModels(): void;
   adjacentEpisode(delta: number): void;
-  bindAvatarDrag(
-    portrait: HTMLElement,
-    characterId: string,
-    appearance: () => ResolvedAppearance,
-  ): void;
-  openAppearance(
-    anchor: HTMLElement,
-    ids: string[],
-    options?: {
-      characterId?: CharacterId;
-      side?: "left" | "right";
-      rings?: boolean;
-    },
-  ): void;
 }

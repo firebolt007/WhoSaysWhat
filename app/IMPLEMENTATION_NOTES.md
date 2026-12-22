@@ -227,7 +227,7 @@ UUID in `collection.lines`, plus its episode in `locations`. Setting `sad` write
 collection; the explicit value `none` blocks inheritance. Notes use the same
 pattern, where an explicit empty string hides an inherited note.
 
-`dom.ts` handles safe text/ruby rendering; `overlay.ts` handles menus, modal focus,
+`ui/dom.ts` handles safe text/ruby rendering; `ui/overlay.ts` handles menus, modal focus,
 outside-click consumption and toast timers; `store.ts` handles local data rules;
 `companion.ts` handles only the model renderer. The main coordinating class keeps
 UI behavior explicit without adding a frontend framework.
