@@ -3,15 +3,19 @@
 // Randomness comes in as a function, so tests can repeat a walk. Distances
 // are in scene pixels, times in milliseconds. The numbers are provisional.
 
-export type Activity = "idle" | "walk" | "hop" | "sleep";
+/** "leave": walking off the side (gone on stage, or unchecked); then "gone". */
+export type Activity = "idle" | "walk" | "hop" | "sleep" | "leave" | "gone";
 
 export const FIGURE = {
   /** Target width: a share of the scene's width, within these bounds. */
   width: { share: 0.085, min: 64, max: 140, margin: 0.2 },
   /** Height band: at most this share of the scene's height. */
   height: { maxShare: 0.42, minOfWidth: 0.7 },
-  /** Walking speed. */
+  /** Walking speed; leaving is faster. */
   speed: 42,
+  leaveSpeed: 160,
+  /** How far beyond the scene's edge a figure enters from or leaves to. */
+  offstage: 80,
   idle: [1800, 5200],
   sleep: [6000, 14000],
   hop: { length: 480, height: 18 },
@@ -107,6 +111,41 @@ export function placeFigure(area: Area, random: () => number): FigureState {
   };
 }
 
+/** A figure arriving during the visit: it walks in from a side. */
+export function enterFigure(
+  area: Area,
+  stage: Stage,
+  random: () => number,
+): FigureState {
+  const left = random() < 0.5;
+  const to = pointIn(area, random);
+  return {
+    x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
+    y: to.y,
+    facing: left ? 1 : -1,
+    activity: "walk",
+    elapsed: 0,
+    length: 0,
+    to,
+  };
+}
+
+/** A figure leaving: it walks off by the nearer side, then is gone. */
+export function leaveFigure(state: FigureState, stage: Stage): FigureState {
+  const left = state.x < stage.width / 2;
+  return {
+    ...state,
+    activity: "leave",
+    elapsed: 0,
+    length: 0,
+    facing: left ? -1 : 1,
+    to: {
+      x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
+      y: state.y,
+    },
+  };
+}
+
 /** Keep a figure inside its area (after a resize or a framing change). */
 export function keepInside(state: FigureState, area: Area): FigureState {
   const clamp = (v: number, low: number, high: number) =>
@@ -151,12 +190,18 @@ export function stepFigure(
   area: Area,
   random: () => number,
 ): FigureState {
-  if (state.activity === "walk" && state.to) {
+  if (state.activity === "gone") return state;
+  if ((state.activity === "walk" || state.activity === "leave") && state.to) {
+    const leaving = state.activity === "leave";
     const dx = state.to.x - state.x,
       dy = state.to.y - state.y;
     const distance = Math.hypot(dx, dy);
-    const travel = (FIGURE.speed * dt) / 1000;
-    if (distance <= travel) return next({ ...state, ...state.to }, area, random);
+    const travel =
+      ((leaving ? FIGURE.leaveSpeed : FIGURE.speed) * dt) / 1000;
+    if (distance <= travel)
+      return leaving
+        ? { ...state, ...state.to, activity: "gone" }
+        : next({ ...state, ...state.to }, area, random);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,

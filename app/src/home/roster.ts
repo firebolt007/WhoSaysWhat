@@ -15,6 +15,7 @@ export function renderRoster(app: HomeContext): HTMLElement {
     view.pinned ? "▶" : "◀",
     () => {
       view.pinned = !view.pinned;
+      view.highlight = null;
       app.redraw();
     },
     "roster-handle",
@@ -39,13 +40,17 @@ export function renderRoster(app: HomeContext): HTMLElement {
   for (const character of app.characters()) {
     const id: CharacterId = character.id;
     const on = inCast(settings, id, added);
-    const row = element("div", "roster-row");
+    const row = element(
+      "div",
+      `roster-row${view.highlight === id ? " highlight" : ""}`,
+    );
     row.style.setProperty("--character", character.color);
     const open = button(
       "",
       () => {
         view.card = id;
         view.pinned = false;
+        view.highlight = null;
         app.redraw();
       },
       "roster-open",
@@ -75,6 +80,8 @@ export function renderRoster(app: HomeContext): HTMLElement {
     );
     row.append(open, cast);
     panel.append(row);
+    if (view.highlight === id)
+      requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
   }
   const hidden = app.hiddenCharacters();
   if (hidden.length) {

@@ -440,7 +440,20 @@ class ReaderApp {
   showBackstage(host: HTMLElement) {
     const library = this.avatarLibrary;
     if (!library) return;
-    const backstage = (this.backstage ??= new BackstageScene(library));
+    const backstage = (this.backstage ??= new BackstageScene(library, {
+      // The nameplate opens the roster at the character's row.
+      plate: (id) => {
+        homeView.card = null;
+        homeView.pinned = true;
+        homeView.highlight = id;
+        this.redraw();
+      },
+      // 上场: on stage, so off the veranda.
+      cast: (id) => {
+        addToCast(this.data.settings, id);
+        this.changed();
+      },
+    }));
     backstage.mount(host);
     const settings = this.data.settings;
     const appearing = whoAppears(this.characters(), {
@@ -472,7 +485,15 @@ class ReaderApp {
         const model =
           library.get(visit.looks.get(c.id), c.id) ?? library.get("chibi", c.id);
         return model
-          ? [{ id: c.id, name: c.name, model, models: backstageModels(c) }]
+          ? [
+              {
+                id: c.id,
+                name: c.name,
+                color: c.color,
+                model,
+                models: backstageModels(c),
+              },
+            ]
           : [];
       }),
       homeView.card,

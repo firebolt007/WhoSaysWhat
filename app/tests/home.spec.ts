@@ -603,32 +603,35 @@ test("the veranda shows checked characters off the cast; 下场 brings one back;
   page,
 }) => {
   await page.goto("/");
-  const figures = page.locator(".backstage-figure");
+  // A figure walking off is marked leaving: it no longer counts.
+  const figures = page.locator(".backstage-figure:not([data-leaving])");
+  const names = () =>
+    figures.evaluateAll((items) => items.map((item) => item.dataset.name));
   // 桂 and 高杉 are on stage (the cast): the others stand backstage.
-  await expect(figures).toHaveText(["冲田", "坂本"]);
+  await expect.poll(names).toEqual(["冲田", "坂本"]);
   await expect(figures.first()).toHaveAttribute("data-render-state", "ready");
   await expect(figures.first()).toHaveAttribute("data-model-kind", "chibi");
   await page.locator(".cast-chip").filter({ hasText: "高杉" }).getByRole("button", { name: "让高杉下场" }).click();
-  await expect(figures).toHaveText(["冲田", "坂本", "高杉"]);
+  await expect.poll(names).toEqual(["冲田", "坂本", "高杉"]);
 
   // Nothing checked: not on the veranda.
   await page.getByRole("button", { name: "选择角色" }).click();
   await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
   await page.getByRole("button", { name: "Q版在后台出现" }).click();
-  await expect(figures).toHaveText(["坂本", "高杉"]);
+  await expect.poll(names).toEqual(["坂本", "高杉"]);
   await page.getByRole("button", { name: "收起角色卡" }).click();
 
   // A user character stays when Gintama characters are hidden.
   await page.getByRole("button", { name: "＋ 新角色" }).click();
   await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
   await page.getByRole("button", { name: "放进后台" }).click();
-  await expect(figures).toHaveText(["坂本", "高杉", "小樱"]);
+  await expect.poll(names).toEqual(["坂本", "高杉", "小樱"]);
   await page.getByRole("button", { name: "收起角色卡" }).click();
   await page.getByRole("button", { name: "选择角色" }).click();
   const gintama = page.getByRole("button", { name: "显示银魂人物" });
   await expect(gintama).toHaveAttribute("aria-pressed", "true");
   await gintama.click();
-  await expect(figures).toHaveText(["小樱"]);
+  await expect.poll(names).toEqual(["小樱"]);
   await expect(gintama).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -825,4 +828,73 @@ test("over the visit a figure switches among its checked models, but not while i
   await page.clock.fastForward(100_000);
   await page.clock.runFor(500);
   await expect.poll(model).not.toBe(shown);
+});
+
+test("hovering a figure shows its nameplate and 上场; the nameplate finds its roster row", async ({
+  page,
+}) => {
+  // Standing still, so the pointer can stay on a figure.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  const plate = okita.getByRole("button", { name: "在角色列表里找到冲田" });
+  await expect(plate).toBeHidden();
+  await okita.getByRole("button", { name: "冲田", exact: true }).hover();
+  await expect(plate).toBeVisible();
+  await expect(plate).toHaveText("冲田");
+  // Moving onto the tag keeps it open.
+  await plate.hover();
+  await plate.click();
+  const row = page.locator(".roster-row.highlight");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("冲田");
+  // Closing the roster clears the highlight.
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await expect(page.locator(".roster-row.highlight")).toHaveCount(0);
+
+  // 上场 from the tag: 冲田 joins the cast and leaves the veranda.
+  await okita.getByRole("button", { name: "冲田", exact: true }).hover();
+  await okita.getByRole("button", { name: "请冲田上场" }).click();
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /冲田/]);
+  await expect(okita).toHaveCount(0);
+});
+
+test("keyboard: focusing a figure shows its tag, and Tab reaches the nameplate and 上场", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await okita.getByRole("button", { name: "冲田", exact: true }).focus();
+  await expect(okita.getByRole("button", { name: "在角色列表里找到冲田" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(okita.getByRole("button", { name: "在角色列表里找到冲田" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(okita.getByRole("button", { name: "请冲田上场" })).toBeFocused();
+});
+
+test("a figure called back walks in from a side; one sent on stage walks off", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await page
+    .locator(".cast-chip")
+    .filter({ hasText: "高杉" })
+    .getByRole("button", { name: "让高杉下场" })
+    .click();
+  // Its first reported place is beyond an edge of the scene, walking in.
+  await expect(takasugi).toHaveAttribute("data-x", /\d/);
+  const width = await page.locator(".home-scene").evaluate((s) => s.clientWidth);
+  const x = Number(await takasugi.getAttribute("data-x"));
+  expect(x < 0 || x > width).toBe(true);
+  await expect(takasugi).toHaveAttribute("data-activity", "walk");
+
+  // Back on stage: it is marked leaving, then removed once off the scene.
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "请高杉上场" }).click();
+  await expect(takasugi).toHaveAttribute("data-leaving", "");
+  await expect(takasugi).toHaveCount(0, { timeout: 15000 });
 });

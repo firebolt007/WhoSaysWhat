@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import {
   areas,
+  enterFigure,
+  leaveFigure,
   FIGURE,
   figureScale,
   keepInside,
@@ -83,4 +85,25 @@ test("a hop lifts and lands; a sleeper leans", () => {
   expect(lean(sleep)).toBeCloseTo(FIGURE.lean);
   expect(lean({ ...sleep, facing: -1 })).toBeCloseTo(-FIGURE.lean);
   expect(lift(sleep)).toBe(0);
+});
+
+test("arriving figures walk in from a side; leaving ones walk off by the nearer side and are gone", () => {
+  const { floor } = areas(stage);
+  const entering = enterFigure(floor, stage, sequence(0.2, 0.5));
+  expect(entering.x).toBe(-FIGURE.offstage);
+  expect(entering.facing).toBe(1);
+  expect(entering.activity).toBe("walk");
+  expect(entering.to!.x).toBeGreaterThanOrEqual(floor.left);
+
+  const standing = placeFigure(floor, sequence(0.9));
+  const leaving = leaveFigure(standing, stage);
+  expect(leaving.activity).toBe("leave");
+  expect(leaving.to!.x).toBe(stage.width + FIGURE.offstage);
+  expect(leaving.facing).toBe(1);
+  // Faster than a walk, and nothing else follows: it is gone.
+  const step = stepFigure(leaving, 1000, floor, Math.random);
+  expect(step.x - leaving.x).toBeCloseTo(FIGURE.leaveSpeed);
+  const gone = stepFigure(leaving, 60_000, floor, Math.random);
+  expect(gone.activity).toBe("gone");
+  expect(stepFigure(gone, 1000, floor, Math.random)).toEqual(gone);
 });

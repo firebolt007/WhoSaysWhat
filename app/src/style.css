@@ -321,6 +321,68 @@ h1.collection-title {
   width: 100%;
   height: 100%;
 }
+/* Each figure's page elements follow it over the canvas (home/scene.ts). */
+.backstage-actors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.backstage-figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.backstage-body {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.backstage-body:focus-visible {
+  outline: 2px dashed var(--character, var(--ink));
+  outline-offset: 2px;
+}
+/* The nameplate and 上场, shown on hover or keyboard focus. */
+.backstage-tag {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  display: flex;
+  gap: 0.25rem;
+  padding-bottom: 6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: auto;
+}
+.backstage-figure:hover .backstage-tag,
+.backstage-figure:focus-within .backstage-tag {
+  visibility: visible;
+}
+.backstage-figure[data-leaving],
+.backstage-figure[data-leaving] * {
+  pointer-events: none;
+  visibility: hidden;
+}
+.backstage-plate,
+.backstage-cast {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid #fffc;
+  border-radius: 3px;
+  background: linear-gradient(110deg, #fff5e9f5, #f3effaf7);
+  box-shadow: 0 2px 7px #3a28461c;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.backstage-plate {
+  border-left: 3px solid var(--character, var(--ink));
+  font-weight: 700;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -378,6 +440,12 @@ h1.collection-title {
   display: flex;
   align-items: center;
   gap: 0.3rem;
+}
+/* The row reached from a backstage nameplate. */
+.roster-row.highlight {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--character) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--character);
 }
 .roster-open {
   flex: 1;

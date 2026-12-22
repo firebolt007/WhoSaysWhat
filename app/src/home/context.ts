@@ -42,4 +42,6 @@ export const view: {
   pinned: boolean;
   card: CharacterId | null;
   hiddenOpen: boolean;
-} = { pinned: false, card: null, hiddenOpen: false };
+  /** The row reached from a backstage nameplate. */
+  highlight: CharacterId | null;
+} = { pinned: false, card: null, hiddenOpen: false, highlight: null };
