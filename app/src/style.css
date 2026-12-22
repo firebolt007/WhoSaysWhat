@@ -762,6 +762,51 @@ h1.collection-title {
   cursor: pointer;
   pointer-events: auto;
 }
+/* A figure can be carried (home/scene.ts): no page gestures on it. */
+.backstage-body {
+  touch-action: none;
+}
+.backstage-figure[data-carried] .backstage-body {
+  cursor: grabbing;
+}
+.backstage-figure[data-carried] :is(.backstage-tag, .backstage-bubble) {
+  visibility: hidden;
+}
+/* The lantern while a figure is carried: a fine dashed ring; over it,
+   amber with 「松开以悬浮」. */
+.lamp-target {
+  position: absolute;
+  z-index: 100001;
+  border: 1.5px dashed var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.lamp-target span {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  padding: 3px 9px;
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: 0 2px 7px #3a28461c;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  visibility: hidden;
+}
+.lamp-target.ready {
+  border-style: solid;
+  border-color: #e09a4f;
+  background: rgb(255 202 145 / 35%);
+  box-shadow: 0 0 18px rgb(255 202 145 / 70%);
+}
+.lamp-target.ready span {
+  visibility: visible;
+}
+.roster-floating {
+  color: var(--accent);
+}
 .backstage-body:focus-visible {
   outline: 2px dashed var(--character, var(--ink));
   outline-offset: 2px;

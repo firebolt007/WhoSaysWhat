@@ -7,6 +7,8 @@ export interface HomeContext {
   data: ReaderData;
   /** Characters offered in lists: hidden built-ins left out. */
   characters(): Character[];
+  /** In the floating window now (the roster marks it 「浮窗中」). */
+  isFloating(id: CharacterId): boolean;
   /** Hidden built-ins, for the roster's 「已隐藏 N」. */
   hiddenCharacters(): Character[];
   character(id: string): Character | undefined;

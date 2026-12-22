@@ -1016,6 +1016,57 @@ test("opening a card brings its figure beside the card and keeps it there", asyn
   await expect(okita).not.toHaveAttribute("data-activity", "stay");
 });
 
+test("a figure can be carried: put down where released, never a body click; Escape puts it back", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  const x = async () => Number(await okita.getAttribute("data-x"));
+  await expect.poll(x).toBeGreaterThan(0);
+  const before = await x();
+  // Figures stand where they were placed at random and may overlap: press
+  // on a point of 冲田 that no other figure covers.
+  const grab = await okita.evaluate((root) => {
+    const body = root.querySelector(".backstage-body")!;
+    const r = body.getBoundingClientRect();
+    for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === body) return { x, y };
+      }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  // Carry it 60px towards the centre of the scene.
+  const dx = before < 640 ? 60 : -60;
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + dx / 2, grab.y, { steps: 3 });
+  await page.mouse.move(grab.x + dx, grab.y, { steps: 3 });
+  await expect(okita).toHaveAttribute("data-carried", "");
+  await page.mouse.up();
+  await expect(okita).not.toHaveAttribute("data-carried");
+  await expect.poll(x).toBeCloseTo(before + dx, -1);
+  await expect(okita.locator(".backstage-bubble")).toHaveCount(0);
+
+  // Picked up again, Escape puts it back where it was.
+  const moved = await x();
+  await page.mouse.move(grab.x + dx, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + dx * 2, grab.y, { steps: 4 });
+  await expect(okita).toHaveAttribute("data-carried", "");
+  await page.keyboard.press("Escape");
+  await expect(okita).not.toHaveAttribute("data-carried");
+  // Released over the figure, back in its place: still not a click.
+  await expect.poll(x).toBeCloseTo(moved, -1);
+  await page.mouse.move(grab.x + dx, grab.y);
+  await page.mouse.up();
+  await expect.poll(x).toBeCloseTo(moved, -1);
+  await expect(okita.locator(".backstage-bubble")).toHaveCount(0);
+});
+
 test("a click on a figure says one of its off-stage lines; with none, 「……」", async ({
   page,
 }) => {

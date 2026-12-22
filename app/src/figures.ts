@@ -14,6 +14,7 @@
 /**
  * "leave": walking off the side (gone on stage, or unchecked); then "gone".
  * "stay": pinned beside the open card; "drop": a new character falls in.
+ * "carried": held by the pointer (a drag), until it is put down.
  */
 export type Activity =
   | "idle"
@@ -23,7 +24,8 @@ export type Activity =
   | "leave"
   | "gone"
   | "stay"
-  | "drop";
+  | "drop"
+  | "carried";
 
 export const FIGURE = {
   /** Target width: a share of the scene's width, within these bounds. */
@@ -272,6 +274,8 @@ export interface FigureState {
   clearing?: boolean;
   /** How far above its spot a dropping figure starts. */
   fall?: number;
+  /** Where a carried figure was picked up (a cancelled drag returns it). */
+  home?: { x: number; y: number };
 }
 
 /** The shared width figures are sized to (see `figureScale`). */
@@ -583,7 +587,7 @@ export function pickReaction(
 /** Rules that decide how a figure answers events. Switches, so they can be tuned. */
 export const RULES = {
   /** Activities in which a click gets no reaction. */
-  deaf: ["leave", "gone"] as readonly Activity[],
+  deaf: ["leave", "gone", "carried"] as readonly Activity[],
   /** A click wakes a sleeping figure. Off: it reacts while asleep. */
   clickWakes: false,
   /**
@@ -629,7 +633,15 @@ export type FigureEvent =
   /** The scene changed size. */
   | { type: "resize" }
   /** Its new model has another framing: it moves to the other area. */
-  | { type: "reframe" };
+  | { type: "reframe" }
+  /** A drag picked it up (only a figure going about its own life). */
+  | { type: "grab" }
+  /** Carried to this place (a half body only along its line). */
+  | { type: "carry"; x: number; y: number }
+  /** Put down where it is, kept inside its area. */
+  | { type: "put" }
+  /** The drag was cancelled, or ended on the lantern: back where it was. */
+  | { type: "return" };
 
 /** What the scene carries out after an event. */
 export type FigureEffect =
@@ -655,6 +667,11 @@ export interface Context {
   held?: boolean;
 }
 
+/** Put down after a drag: standing still for a moment. */
+function settled(body: FigureState): FigureState {
+  return { ...body, activity: "idle", elapsed: 0, length: 1200, home: undefined };
+}
+
 /** How long a line stays on screen. */
 export function speechLength(text: string): number {
   const { base, perCharacter, max } = RULES.speech;
@@ -672,7 +689,7 @@ export function update(
 ): { body: FigureState; voice: Voice; effects: FigureEffect[] } {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
-  const moving = ["walk", "leave", "gone", "drop"].includes(body.activity);
+  const moving = ["walk", "leave", "gone", "drop", "carried"].includes(body.activity);
   switch (event.type) {
     case "tick": {
       // The voice and face count down whether or not the body moves.
@@ -685,6 +702,7 @@ export function update(
       const free = RULES.free.includes(body.activity) && !body.pinned;
       const hold =
         context.still ||
+        body.activity === "carried" ||
         (free &&
           (context.held ||
             (RULES.stillWhileSpeaking && voice.speaking > 0)));
@@ -717,6 +735,7 @@ export function update(
       if (body.pinned) body = unpinFigure(body);
       break;
     case "clear":
+      if (body.activity === "carried") break;
       body = clearOf(body, event.avoid, context.area, context.random);
       break;
     case "leave":
@@ -734,6 +753,31 @@ export function update(
       break;
     case "reframe":
       body = keepInside({ ...body, to: undefined, activity: "idle" }, context.area);
+      break;
+    case "grab":
+      if (!RULES.free.includes(body.activity) || body.pinned) break;
+      body = {
+        ...body,
+        activity: "carried",
+        to: undefined,
+        home: { x: body.x, y: body.y },
+      };
+      break;
+    case "carry":
+      if (body.activity !== "carried") break;
+      // A half body stays on its line, behind its furniture.
+      body =
+        context.area.top === context.area.bottom
+          ? keepInside({ ...body, x: event.x }, context.area)
+          : { ...body, x: event.x, y: event.y };
+      break;
+    case "put":
+      if (body.activity !== "carried") break;
+      body = keepInside(settled(body), context.area);
+      break;
+    case "return":
+      if (body.activity !== "carried") break;
+      body = keepInside({ ...settled(body), ...body.home }, context.area);
       break;
   }
   return { body, voice, effects };

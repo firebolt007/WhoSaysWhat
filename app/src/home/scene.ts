@@ -10,6 +10,8 @@ import {
   type IsHeavy,
 } from "../backstage";
 import { button, element } from "../ui/dom";
+import { swallowClick } from "../ui/gestures";
+import { lanternRect } from "./scenery";
 import {
   areas,
   avoidAround,
@@ -89,6 +91,13 @@ export interface Visit {
 
 /** What the figures' controls do (main.ts). */
 export interface Actions {
+  /** Whether this browser can float a character (the lantern takes drops). */
+  canFloat(): boolean;
+  /**
+   * Float a character in the window, with this model: called straight from
+   * the drop, so the window may open. False when it could not.
+   */
+  float(id: CharacterId, modelId: string): Promise<boolean>;
   /** The nameplate: open the roster at this character's row. */
   plate(id: CharacterId): void;
   /** 上场: the character joins the cast and leaves the veranda. */
@@ -109,8 +118,10 @@ interface Placed {
 }
 
 /** Canvas depths: half bodies, then the furniture, then whole bodies (by feet). */
-const DEPTH = { half: -20000, furniture: -10000 } as const;
+const DEPTH = { half: -20000, furniture: -10000, carried: 100000 } as const;
 const DRAWINGS = { screen: screenSvg, table: tableSvg } as const;
+/** A drag starts past this many pixels; the lantern's ring reaches this far. */
+const DRAG = { threshold: 6, ring: 16 } as const;
 
 /** A figure's page elements, over the canvas. */
 interface Actor {
@@ -145,6 +156,10 @@ export class BackstageScene {
   private laidOut = "";
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
+  /** Figures dropped on the lantern: they leave at once, not walking. */
+  private floated = new Set<string>();
+  /** The lantern's dashed ring while a figure is carried. */
+  private readonly lamp = element("div", "lamp-target");
   private size = { width: 0, height: 0 };
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private disposed = false;
@@ -163,7 +178,9 @@ export class BackstageScene {
     this.actorsLayer.setAttribute("role", "group");
     this.actorsLayer.setAttribute("aria-label", "后台的角色");
     this.spoken.setAttribute("aria-live", "polite");
-    this.actorsLayer.append(this.spoken);
+    this.lamp.hidden = true;
+    this.lamp.append(element("span", "", "松开以悬浮"));
+    this.actorsLayer.append(this.spoken, this.lamp);
   }
 
   /** Put the scene into this redraw's page. */
@@ -313,7 +330,7 @@ export class BackstageScene {
 
   /** A figure no longer listed: walk off, or go at once if not standing. */
   private leaveScene(id: string): void {
-    if (!this.placed.has(id)) {
+    if (!this.placed.has(id) || this.floated.delete(id)) {
       this.remove(id);
       return;
     }
@@ -554,7 +571,8 @@ export class BackstageScene {
         ? cutAt(slot.piece, state.x, drawing.width * placed.scale)
         : state.y;
     figure.position.set(state.x, y);
-    figure.zIndex = slot ? DEPTH.half + y : y;
+    const carried = state.activity === "carried";
+    figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
     const up = lift(state);
     this.scene!.pose(id, { lift: up, facing: state.facing, lean: lean(state) });
     placed.shadow.scale.set(1 - up / 60);
@@ -568,7 +586,7 @@ export class BackstageScene {
     root.style.width = `${width}px`;
     root.style.height = `${height}px`;
     root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
-    root.style.zIndex = String(Math.round(slot ? y / 10 : y));
+    root.style.zIndex = String(carried ? DEPTH.carried : Math.round(slot ? y / 10 : y));
   }
 
   /** A figure's page elements: the body button and the tag above its head. */
@@ -592,6 +610,9 @@ export class BackstageScene {
       // Under the pointer or holding focus, the figure pauses.
       const hold = (on: boolean) =>
         on ? this.held.add(figure.id) : this.held.delete(figure.id);
+      body.addEventListener("pointerdown", (event) =>
+        this.press(figure.id, body, event),
+      );
       root.addEventListener("pointerenter", () => hold(true));
       root.addEventListener("pointerleave", () => hold(false));
       root.addEventListener("focusin", () => hold(true));
@@ -613,6 +634,133 @@ export class BackstageScene {
     plate.setAttribute("aria-label", `在角色列表里找到${figure.name}`);
     cast.setAttribute("aria-label", `请${figure.name}上场`);
     return actor;
+  }
+
+  /**
+   * Dragging a figure (CHARACTER_PAGE_V2 §3, UI_IMPLEMENTATION_V2 "Scene
+   * targets"): past a few pixels it is picked up and follows the pointer (a
+   * half body only along its line); released, it is put down there, inside
+   * its area. While it is carried the lantern shows a dashed ring, amber
+   * with 「松开以悬浮」 when the pointer is over it; a release there floats
+   * the character. Escape or a cancelled pointer puts it back. The click
+   * that ends a drag is dropped, so a drag never counts as a body click.
+   */
+  private press(id: string, body: HTMLElement, down: PointerEvent): void {
+    if (down.button !== 0 || !down.isPrimary) return;
+    const start = { x: down.clientX, y: down.clientY };
+    let carrying = false;
+    let cancelled = false;
+    let offset = { x: 0, y: 0 };
+    const gesture = new AbortController();
+    const options = { signal: gesture.signal };
+    const mine = (event: PointerEvent) => event.pointerId === down.pointerId;
+    // Set down (put, returned or floated). The click that ends the press
+    // is swallowed; after Escape the press goes on until the release.
+    const setDown = (how: "put" | "return" | "float") => {
+      this.showLamp(false);
+      if (!carrying) return;
+      carrying = false;
+      this.actors.get(id)?.root.removeAttribute("data-carried");
+      if (how === "float") this.float(id);
+      this.dispatch(id, { type: how === "put" ? "put" : "return" });
+    };
+    const end = (how: "put" | "return" | "float") => {
+      gesture.abort();
+      if (carrying || cancelled) swallowClick(body);
+      setDown(how);
+    };
+    document.addEventListener(
+      "pointermove",
+      (move) => {
+        if (!mine(move) || cancelled) return;
+        const point = this.toScene(move);
+        if (!carrying) {
+          if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < DRAG.threshold)
+            return;
+          this.dispatch(id, { type: "grab" });
+          const state = this.placed.get(id)?.state;
+          // Only a figure going about its own life can be picked up.
+          if (state?.activity !== "carried") return gesture.abort();
+          carrying = true;
+          const from = this.toScene(start);
+          offset = { x: state.x - from.x, y: state.y - from.y };
+          this.actors.get(id)?.root.setAttribute("data-carried", "");
+          this.showLamp(true);
+        }
+        this.dispatch(id, {
+          type: "carry",
+          x: point.x + offset.x,
+          y: point.y + offset.y,
+        });
+        this.lamp.classList.toggle("ready", this.overLamp(move));
+      },
+      options,
+    );
+    document.addEventListener(
+      "pointerup",
+      (up) => {
+        if (mine(up)) end(carrying && this.overLamp(up) ? "float" : "put");
+      },
+      options,
+    );
+    document.addEventListener(
+      "pointercancel",
+      (cancel) => mine(cancel) && end("return"),
+      options,
+    );
+    document.addEventListener(
+      "keydown",
+      (key) => {
+        if (key.key !== "Escape" || !carrying) return;
+        key.preventDefault();
+        key.stopImmediatePropagation();
+        cancelled = true;
+        setDown("return");
+      },
+      { ...options, capture: true },
+    );
+  }
+  /** A point on screen in the scene's coordinates. */
+  private toScene(point: { clientX: number; clientY: number } | { x: number; y: number }) {
+    const box = this.host.getBoundingClientRect();
+    const x = "clientX" in point ? point.clientX : point.x;
+    const y = "clientY" in point ? point.clientY : point.y;
+    return { x: x - box.left, y: y - box.top };
+  }
+  /** The lantern's ring: around the lantern, while a figure is carried. */
+  private showLamp(on: boolean): void {
+    const rect = on && this.actions.canFloat() ? lanternRect() : undefined;
+    this.lamp.hidden = !rect;
+    this.lamp.classList.remove("ready");
+    if (!rect) return;
+    const box = this.host.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) + DRAG.ring * 2;
+    Object.assign(this.lamp.style, {
+      left: `${rect.left - box.left + rect.width / 2 - size / 2}px`,
+      top: `${rect.top - box.top + rect.height / 2 - size / 2}px`,
+      width: `${size}px`,
+      height: `${size}px`,
+    });
+  }
+  private overLamp(event: PointerEvent): boolean {
+    if (this.lamp.hidden) return false;
+    const ring = this.lamp.getBoundingClientRect();
+    const r = ring.width / 2;
+    return (
+      Math.hypot(
+        event.clientX - (ring.left + r),
+        event.clientY - (ring.top + r),
+      ) <= r
+    );
+  }
+  /** Dropped on the lantern: float the character with the look it has now. */
+  private float(id: string): void {
+    const figure = this.figures.find((f) => f.id === id);
+    if (!figure) return;
+    this.floated.add(id);
+    void this.actions.float(figure.id, figure.model.id).then((opened) => {
+      if (!opened) this.floated.delete(id);
+    });
   }
 
   /**

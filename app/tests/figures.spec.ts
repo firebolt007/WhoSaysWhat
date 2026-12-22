@@ -339,3 +339,43 @@ test("a resize keeps standing figures inside; a new framing moves the figure to 
   const moved = update({ body: standing(), voice: silent() }, { type: "reframe" }, context({ area: line }));
   expect(moved.body).toMatchObject({ y: 650, activity: "idle" });
 });
+
+test("carrying: picked up, follows the pointer, put down inside its area or returned", () => {
+  const floor = zones.floor;
+  const tick = { type: "tick", dt: 1000 } as const;
+  let figure = { body: standing({ x: 300, y: 500 }), voice: silent() };
+  const step = (event: Parameters<typeof update>[1], over = {}) =>
+    (figure = update(figure, event, context(over)));
+  step({ type: "grab" });
+  expect(figure.body).toMatchObject({ activity: "carried", home: { x: 300, y: 500 } });
+  // Carried anywhere (up to the lantern); time passing does not move it.
+  step({ type: "carry", x: 900, y: 40 });
+  expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
+  step(tick);
+  expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
+  // No reaction while carried, and others' room-making leaves it alone.
+  expect(step({ type: "click" }).effects).toEqual([]);
+  step({ type: "clear", avoid: { x: 900, radius: 500 } });
+  expect(figure.body.activity).toBe("carried");
+  // Put down: kept inside the floor, standing still for a moment.
+  step({ type: "put" });
+  expect(figure.body).toMatchObject({ activity: "idle", x: 900, y: floor.top });
+  expect(figure.body.home).toBeUndefined();
+  // Returned (Escape, or dropped on the lantern): back where it was.
+  step({ type: "grab" });
+  step({ type: "carry", x: 2000, y: 400 });
+  step({ type: "return" });
+  expect([figure.body.x, figure.body.y]).toEqual([900, floor.top]);
+  // Only a figure going about its own life can be picked up.
+  const leaving = { body: standing({ activity: "leave" }), voice: silent() };
+  expect(update(leaving, { type: "grab" }, context()).body.activity).toBe("leave");
+  const pinned = { body: standing({ pinned: true, activity: "stay" }), voice: silent() };
+  expect(update(pinned, { type: "grab" }, context()).body.activity).toBe("stay");
+  // A half body moves only along its line.
+  const line = { left: 100, right: 300, top: 650, bottom: 650 };
+  let half = { body: standing({ x: 200, y: 650 }), voice: silent() };
+  half = update(half, { type: "grab" }, context({ area: line }));
+  half = update(half, { type: "carry", x: 900, y: 40 }, context({ area: line }));
+  expect([half.body.x, half.body.y]).toEqual([300, 650]);
+});
+

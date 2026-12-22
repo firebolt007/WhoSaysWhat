@@ -29,3 +29,8 @@ export function scenery(): HTMLElement {
   fit();
   return drawing;
 }
+
+/** Where the hanging lantern is on screen: the target for floating a figure. */
+export function lanternRect(): DOMRect | undefined {
+  return drawing?.querySelector("#paper-lantern")?.getBoundingClientRect();
+}

@@ -370,3 +370,48 @@ test("「透明」 explains screen sharing first; a refused share keeps the soli
   // The window stays open on its solid background.
   expect((await pipState(page))?.canvas).toBe(1);
 });
+
+test("a backstage figure dropped on the lantern floats; the veranda and roster show it; closing brings it back", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  const body = (await okita.getByRole("button", { name: "冲田", exact: true }).boundingBox())!;
+  const lamp = await page.evaluate(() => {
+    const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(body.x + body.width / 2 + 20, body.y + body.height / 2, { steps: 2 });
+  // While carried, the lantern has its ring; over it, 「松开以悬浮」.
+  const ring = page.locator(".lamp-target");
+  await expect(ring).toBeVisible();
+  await expect(ring).not.toHaveClass(/ready/);
+  await page.mouse.move(lamp.x, lamp.y, { steps: 8 });
+  await expect(ring).toHaveClass(/ready/);
+  await expect(ring).toContainText("松开以悬浮");
+  await page.mouse.up();
+  await expect(ring).toBeHidden();
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  // Floating: gone from the veranda at once, marked in the roster.
+  await expect(okita).toHaveCount(0);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await expect(
+    page.locator(".roster-row").filter({ hasText: "冲田" }),
+  ).toContainText("浮窗中");
+  // Closing the window brings 冲田 back to the veranda.
+  await page.evaluate(() =>
+    (
+      window as Window & { documentPictureInPicture: { window: Window | null } }
+    ).documentPictureInPicture.window?.close(),
+  );
+  await expect(okita).toHaveCount(1);
+  await expect(
+    page.locator(".roster-row").filter({ hasText: "冲田" }),
+  ).not.toContainText("浮窗中");
+});
+

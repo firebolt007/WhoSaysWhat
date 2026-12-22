@@ -52,6 +52,8 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
       thumbnail(library?.get("chibi", id), character.name[0] ?? ""),
       element("span", "roster-name", character.name),
     );
+    if (app.isFloating(id))
+      open.append(element("small", "roster-mark roster-floating", "浮窗中"));
     if (settings.main === id) {
       const mark = element("small", "roster-mark", "主视角");
       mark.prepend(icon("star"));

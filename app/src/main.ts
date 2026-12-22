@@ -391,6 +391,10 @@ class ReaderApp {
     this.render();
     notify(`已删除${name}`);
   }
+  /** In the floating window now (the roster marks it 「浮窗中」). */
+  isFloating(id: CharacterId): boolean {
+    return this.floating?.isFloating(id) ?? false;
+  }
   /** Hidden built-ins, for the home roster's 「已隐藏 N」. */
   hiddenCharacters(): Character[] {
     const hidden = new Set<string>(this.data.hiddenBuiltins);
@@ -414,6 +418,21 @@ class ReaderApp {
     const library = this.avatarLibrary;
     if (!library) return;
     const backstage = (this.backstage ??= new BackstageScene(library, {
+      // The lantern (CHARACTER_PAGE_V2 §3 "Floating window").
+      canFloat: () => this.floating?.supported ?? false,
+      float: (id, modelId) => {
+        const character = this.character(id);
+        if (!this.floating || !character) return Promise.resolve(false);
+        return this.floating
+          .open(character, { modelId, stateId: null, motionId: null })
+          .then(
+            () => true,
+            (error) => {
+              notify(error instanceof Error ? error.message : String(error));
+              return false;
+            },
+          );
+      },
       // The nameplate opens the roster at the character's row.
       plate: (id) => {
         homeView.card = null;

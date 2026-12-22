@@ -8,6 +8,8 @@
 // keep their own behaviour. Over a horizontal strip, a plain vertical wheel
 // moves it sideways while it can still move.
 
+import { swallowClick } from "./gestures";
+
 export type Axis = "x" | "y";
 
 /** How far the pointer must travel along the axis before a drag starts. */
@@ -93,15 +95,4 @@ export function dragScroll(area: HTMLElement, axis: Axis): () => void {
     controller.abort();
     delete area.dataset.dragScroll;
   };
-}
-
-/** The click that ends a drag lands on the item below: drop it. */
-function swallowClick(area: HTMLElement): void {
-  const swallow = (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
-  area.addEventListener("click", swallow, { capture: true, once: true });
-  // If no click follows (released outside the item), forget it.
-  setTimeout(() => area.removeEventListener("click", swallow, true), 0);
 }
