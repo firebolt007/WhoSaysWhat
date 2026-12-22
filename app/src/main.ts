@@ -453,6 +453,16 @@ class ReaderApp {
         addToCast(this.data.settings, id);
         this.changed();
       },
+      // The character's 台下台词, from its own off-stage list.
+      lines: (id) => {
+        const pool = this.data.collections.find(
+          (c) => c.type === "pool" && c.owner === id,
+        );
+        return (pool?.lines ?? []).flatMap((lineId) => {
+          const line = this.data.userLines.find((l) => l.id === lineId);
+          return line ? [{ ja: line.ja, zh: line.zh }] : [];
+        });
+      },
     }));
     backstage.mount(host);
     const settings = this.data.settings;
@@ -497,7 +507,9 @@ class ReaderApp {
           : [];
       }),
       homeView.card,
+      homeView.dropping,
     );
+    homeView.dropping = null;
   }
   /** 「开始！」: the selected collection in text mode. */
   start() {

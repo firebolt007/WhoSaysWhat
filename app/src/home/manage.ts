@@ -74,6 +74,7 @@ export function openCreate(app: HomeContext) {
       if (!character) return;
       closeOverlay();
       view.card = character.id;
+      view.dropping = character.id;
       view.pinned = false;
       app.changed();
     },

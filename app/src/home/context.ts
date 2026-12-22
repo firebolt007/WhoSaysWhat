@@ -44,4 +44,12 @@ export const view: {
   hiddenOpen: boolean;
   /** The row reached from a backstage nameplate. */
   highlight: CharacterId | null;
-} = { pinned: false, card: null, hiddenOpen: false, highlight: null };
+  /** A character just created: it drops into the scene. */
+  dropping: CharacterId | null;
+} = {
+  pinned: false,
+  card: null,
+  hiddenOpen: false,
+  highlight: null,
+  dropping: null,
+};

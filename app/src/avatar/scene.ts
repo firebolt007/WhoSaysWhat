@@ -388,6 +388,14 @@ export class AvatarScene {
   drawing(id: string): Drawing | undefined {
     return this.instances.get(id)?.drawing
   }
+  /** The expressions and motions a figure's model offers. */
+  choices(id: string): AvatarChoices | undefined {
+    return this.instances.get(id)?.choices
+  }
+  /** Mouth and bounce while a figure says a line. */
+  speak(id: string, speaking: boolean): void {
+    this.instances.get(id)?.avatar.setSpeaking?.(speaking)
+  }
   /** Scale the model so its drawing's bottom centre stands on the figure's origin. */
   fit(id: string, scale: number): void {
     const instance = this.instances.get(id)

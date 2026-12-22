@@ -898,3 +898,63 @@ test("a figure called back walks in from a side; one sent on stage walks off", a
   await expect(takasugi).toHaveAttribute("data-leaving", "");
   await expect(takasugi).toHaveCount(0, { timeout: 15000 });
 });
+
+test("opening a card brings its figure beside the card and keeps it there", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await expect(okita).toHaveAttribute("data-activity", "stay");
+  // Left of the card, not under it.
+  const card = await page.locator(".character-card").boundingBox();
+  const scene = await page.locator(".home-scene").boundingBox();
+  const x = Number(await okita.getAttribute("data-x"));
+  expect(scene!.x + x).toBeLessThan(card!.x);
+  expect(scene!.x + x).toBeGreaterThan(card!.x - 200);
+  // A cast member's card brings nobody over.
+  await page.getByRole("button", { name: "收起角色卡" }).click();
+  await expect(okita).not.toHaveAttribute("data-activity", "stay");
+});
+
+test("a click on a figure says one of its off-stage lines; with none, 「……」", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const body = okita.getByRole("button", { name: "冲田", exact: true });
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  // Only the chibi, no lines: the only reaction is 「……」.
+  await body.click();
+  await expect(okita.locator(".backstage-bubble")).toHaveText("……");
+  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("冲田：……");
+
+  await page.getByRole("button", { name: "选择角色" }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "加一句台下台词" }).click();
+  await page.getByRole("textbox", { name: "日文台词" }).fill("死んでください");
+  await page.getByRole("textbox", { name: "中文翻译" }).fill("请去死吧");
+  await page.getByRole("button", { name: "收起角色卡" }).click();
+  // Enter on the focused figure works like a click.
+  await body.focus();
+  await page.keyboard.press("Enter");
+  await expect(okita.locator(".backstage-bubble")).toContainText("死んでください");
+  await expect(okita.locator(".backstage-bubble small")).toHaveText("请去死吧");
+});
+
+test("a new character drops onto the spot beside its card", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "＋ 新角色" }).click();
+  await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
+  await page.getByRole("button", { name: "放进后台" }).click();
+  const sakura = page.locator('.backstage-figure[data-name="小樱"]');
+  await expect(sakura).toHaveAttribute("data-activity", /drop|stay/);
+  await expect(sakura).toHaveAttribute("data-activity", "stay");
+  const card = await page.locator(".character-card").boundingBox();
+  const scene = await page.locator(".home-scene").boundingBox();
+  expect(scene!.x + Number(await sakura.getAttribute("data-x"))).toBeLessThan(card!.x);
+});

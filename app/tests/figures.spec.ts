@@ -1,8 +1,16 @@
 import { expect, test } from "@playwright/test";
 import {
   areas,
+  avoidAround,
+  clearOf,
+  dropFigure,
   enterFigure,
   leaveFigure,
+  pickReaction,
+  pinFigure,
+  sharedWidth,
+  spotFor,
+  unpinFigure,
   FIGURE,
   figureScale,
   keepInside,
@@ -106,4 +114,67 @@ test("arriving figures walk in from a side; leaving ones walk off by the nearer 
   const gone = stepFigure(leaving, 60_000, floor, Math.random);
   expect(gone.activity).toBe("gone");
   expect(stepFigure(gone, 1000, floor, Math.random)).toEqual(gone);
+});
+
+test("the open card's figure walks beside the card briskly and stays; unpinned, it carries on", () => {
+  const { floor } = areas(stage);
+  const spot = spotFor(stage, floor);
+  // Beside the card (420 px at the right) with a gap, at the front.
+  expect(spot.x).toBeLessThan(stage.width - FIGURE.card.width);
+  expect(spot.y).toBe(floor.bottom);
+  const start = placeFigure(floor, sequence(0.1));
+  const coming = pinFigure(start, spot);
+  const step = stepFigure(coming, 1000, floor, Math.random);
+  expect(Math.hypot(step.x - start.x, step.y - start.y)).toBeCloseTo(FIGURE.leaveSpeed);
+  const there = stepFigure(coming, 60_000, floor, Math.random);
+  expect(there).toMatchObject({ ...spot, activity: "stay" });
+  expect(stepFigure(there, 60_000, floor, Math.random)).toEqual(there);
+  const free = unpinFigure(there);
+  expect(free).toMatchObject({ pinned: false, activity: "idle" });
+});
+
+test("others clear the pinned spot, and their walks avoid it", () => {
+  const { floor } = areas(stage);
+  const spot = spotFor(stage, floor);
+  const avoid = avoidAround(spot, stage);
+  expect(avoid.radius).toBeCloseTo(sharedWidth(stage) * FIGURE.clearance);
+  const near = { ...placeFigure(floor, Math.random), x: spot.x + 10 };
+  for (const r of [0, 0.3, 0.6, 0.99]) {
+    const cleared = clearOf(near, avoid, floor, sequence(r));
+    expect(cleared.activity).toBe("walk");
+    expect(cleared.clearing).toBe(true);
+    expect(Math.abs(cleared.to!.x - spot.x)).toBeGreaterThanOrEqual(avoid.radius);
+  }
+  const far = { ...near, x: spot.x - avoid.radius * 2 };
+  expect(clearOf(far, avoid, floor, Math.random)).toEqual(far);
+  // An ordinary walk picked while the spot is kept clear lands outside it.
+  const idle = { ...far, activity: "idle" as const, elapsed: 0, length: 10 };
+  for (const r of [0.05, 0.5, 0.95]) {
+    const walk = stepFigure(idle, 20, floor, sequence(0.1, r, 0.5), avoid);
+    expect(walk.activity).toBe("walk");
+    expect(Math.abs(walk.to!.x - spot.x)).toBeGreaterThanOrEqual(avoid.radius);
+  }
+});
+
+test("a new character falls onto the spot with a bounce and stays", () => {
+  const { floor } = areas(stage);
+  const spot = spotFor(stage, floor);
+  const drop = dropFigure(spot, stage);
+  expect(lift(drop)).toBeGreaterThan(spot.y);
+  const landed = stepFigure(drop, FIGURE.drop.length, floor, Math.random);
+  expect(landed.activity).toBe("stay");
+  expect(lift(landed)).toBe(0);
+  expect([landed.x, landed.y]).toEqual([spot.x, spot.y]);
+});
+
+test("a click's reaction: a line always; expressions, motions or a switch when possible", () => {
+  const none = { expression: false, motion: false, switch: false };
+  for (const r of [0, 0.5, 0.99]) expect(pickReaction(none, sequence(r))).toBe("line");
+  const all = { expression: true, motion: true, switch: true };
+  expect([0, 0.3, 0.6, 0.9].map((r) => pickReaction(all, sequence(r)))).toEqual([
+    "line",
+    "expression",
+    "motion",
+    "switch",
+  ]);
 });

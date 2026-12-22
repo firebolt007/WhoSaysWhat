@@ -12,14 +12,22 @@ import {
 import { button, element } from "../dom";
 import {
   areas,
+  avoidAround,
+  clearOf,
+  dropFigure,
   enterFigure,
   figureScale,
   keepInside,
   lean,
   leaveFigure,
   lift,
+  pickReaction,
+  pinFigure,
   placeFigure,
+  spotFor,
   stepFigure,
+  unpinFigure,
+  type Area,
   type FigureState,
 } from "../figures";
 import type { CharacterId } from "../types";
@@ -40,6 +48,10 @@ import type { CharacterId } from "../types";
 // the nameplate and 上场, shown on hover or keyboard focus. Figures that
 // arrive during the visit walk in from a side; figures that leave (sent on
 // stage, unchecked) walk off before they are removed.
+// The open card's character comes into view beside the card and stays
+// there (others keep clear); a new character drops in. A click on a figure
+// gets a reaction: an off-stage line in a bubble, an expression or motion,
+// or another checked model. Nothing here is saved.
 
 export interface Figure {
   id: CharacterId;
@@ -66,6 +78,8 @@ export interface Actions {
   plate(id: CharacterId): void;
   /** 上场: the character joins the cast and leaves the veranda. */
   cast(id: CharacterId): void;
+  /** The character's off-stage lines (台下台词), for its bubble. */
+  lines(id: CharacterId): { ja: string; zh: string }[];
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -82,11 +96,15 @@ interface Actor {
   body: HTMLButtonElement;
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
+  /** The speech bubble while it says a line. */
+  bubble?: { element: HTMLElement; timer: number };
 }
 
 export class BackstageScene {
   readonly host = element("div", "backstage-layer");
   private readonly actorsLayer = element("div", "backstage-actors");
+  /** Lines said backstage, announced to screen readers. */
+  private readonly spoken = element("p", "visually-hidden");
   private scene?: AvatarScene;
   private opening?: Promise<AvatarScene>;
   private figures: Figure[] = [];
@@ -117,6 +135,8 @@ export class BackstageScene {
   ) {
     this.actorsLayer.setAttribute("role", "group");
     this.actorsLayer.setAttribute("aria-label", "后台的角色");
+    this.spoken.setAttribute("aria-live", "polite");
+    this.actorsLayer.append(this.spoken);
   }
 
   /** Put the scene into this redraw's page. */
@@ -129,9 +149,14 @@ export class BackstageScene {
    * Show these figures: load new looks one at a time; a figure no longer
    * listed walks off and is then removed.
    */
-  update(figures: Figure[], pinned: string | null = null): void {
+  update(
+    figures: Figure[],
+    pinned: string | null = null,
+    dropping: string | null = null,
+  ): void {
     this.figures = figures;
-    this.pinned = pinned;
+    if (dropping) this.dropping = dropping;
+    if (pinned !== this.pinned) this.repin(pinned);
     const ids = new Set<string>(figures.map((f) => f.id));
     for (const id of [...this.loaded.keys()])
       if (!ids.has(id)) this.leaveScene(id);
@@ -185,6 +210,48 @@ export class BackstageScene {
     this.scene?.dispose();
   }
 
+  /** A new character, dropping in when it first stands. */
+  private dropping: string | null = null;
+
+  /** The open card changed: release the old figure, bring the new one over. */
+  private repin(pinned: string | null): void {
+    const old = this.pinned && this.placed.get(this.pinned);
+    if (old && old.state.pinned) old.state = unpinFigure(old.state);
+    this.pinned = pinned;
+    if (pinned) this.bringIntoView(pinned);
+  }
+  /** The pinned figure walks to the spot beside the card; others clear it. */
+  private bringIntoView(id: string): void {
+    const placed = this.placed.get(id);
+    if (!placed || ["leave", "gone"].includes(placed.state.activity)) return;
+    const stage = this.stage();
+    const area = this.areaOf(placed);
+    const spot = spotFor(stage, area);
+    if (this.reducedMotion.matches)
+      // No walking: it is simply there.
+      placed.state = {
+        ...placed.state,
+        ...spot,
+        pinned: true,
+        activity: "stay",
+        to: undefined,
+      };
+    else if (placed.state.activity !== "drop")
+      placed.state = pinFigure(placed.state, spot);
+    const avoid = avoidAround(spot, stage);
+    for (const [other, figure] of this.placed)
+      if (other !== id)
+        figure.state = clearOf(figure.state, avoid, this.areaOf(figure), Math.random);
+  }
+  /** The scene's current size (before the first frame, too). */
+  private stage(): { width: number; height: number } {
+    return this.scene?.size ?? this.size;
+  }
+  private areaOf(placed: Placed): Area {
+    const zones = areas(this.stage());
+    return placed.framing === "half" ? zones.band : zones.floor;
+  }
+
   /** A figure no longer listed: walk off, or go at once if not standing. */
   private leaveScene(id: string): void {
     const placed = this.placed.get(id);
@@ -195,11 +262,12 @@ export class BackstageScene {
     // It can no longer be loaded or switched; it only walks off.
     this.loaded.delete(id);
     if (placed.state.activity !== "leave" && placed.state.activity !== "gone")
-      placed.state = leaveFigure(placed.state, this.size);
+      placed.state = leaveFigure(placed.state, this.stage());
     this.actors.get(id)?.root.setAttribute("data-leaving", "");
   }
 
   private remove(id: string): void {
+    this.hush(id);
     this.bump(id);
     this.loaded.delete(id);
     this.placed.delete(id);
@@ -266,6 +334,7 @@ export class BackstageScene {
       color: 0x3a2f4a,
       alpha: framing === "half" ? 0 : 0.16,
     });
+    const still = this.reducedMotion.matches;
     let state: FigureState;
     if (previous && previous.framing === framing)
       state = keepInside(previous.state, area);
@@ -275,11 +344,16 @@ export class BackstageScene {
         { ...previous.state, to: undefined, activity: "idle" },
         area,
       );
-    else if (this.arriving.has(id) && !this.reducedMotion.matches)
+    else if (this.dropping === id && !still)
+      state = dropFigure(spotFor(stage, area), stage);
+    else if (this.arriving.has(id) && !still)
       state = enterFigure(area, stage, Math.random);
     else state = placeFigure(area, Math.random);
+    if (this.dropping === id) this.dropping = null;
     this.arriving.delete(id);
     this.placed.set(id, { state, framing, scale, shadow });
+    // The open card's character comes into view.
+    if (id === this.pinned) this.bringIntoView(id);
     this.apply(id);
   }
 
@@ -310,15 +384,20 @@ export class BackstageScene {
     const stage = scene.size;
     if (stage.width !== this.size.width || stage.height !== this.size.height)
       this.resize(scene);
-    const zones = areas(stage);
     const still = this.reducedMotion.matches;
+    // While a card is open, the others keep clear of its figure's spot.
+    const pinned = this.pinned ? this.placed.get(this.pinned) : undefined;
+    const avoid = pinned?.state.pinned
+      ? avoidAround(spotFor(stage, this.areaOf(pinned)), stage)
+      : undefined;
     for (const [id, placed] of this.placed) {
       if (!still)
         placed.state = stepFigure(
           placed.state,
           Math.min(ticker.deltaMS, 100),
-          placed.framing === "half" ? zones.band : zones.floor,
+          this.areaOf(placed),
           Math.random,
+          id === this.pinned ? undefined : avoid,
         );
       if (placed.state.activity === "gone") {
         this.remove(id);
@@ -352,12 +431,15 @@ export class BackstageScene {
       placed.scale = figureScale(drawing, this.size);
       scene.fit(id, placed.scale);
       // Figures walking in or off may be outside the area for now.
-      if (!["walk", "leave", "gone"].includes(placed.state.activity))
+      if (!["walk", "leave", "gone", "drop"].includes(placed.state.activity))
         placed.state = keepInside(
           placed.state,
           placed.framing === "half" ? zones.band : zones.floor,
         );
     }
+    // The spot beside the card moved with the scene.
+    if (this.pinned && this.placed.get(this.pinned)?.state.pinned)
+      this.bringIntoView(this.pinned);
   }
 
   /** Draw a figure where its state says: canvas layers, then its actor. */
@@ -392,8 +474,8 @@ export class BackstageScene {
       const root = element("div", "backstage-figure");
       root.hidden = true; // until the figure stands on the canvas
       root.dataset.id = figure.id;
-      // The body: reactions to a click come in step 8f.
-      const body = button("", () => {}, "backstage-body");
+      // The body: a click (or Enter) gets a reaction.
+      const body = button("", () => this.react(figure.id), "backstage-body");
       const tag = element("div", "backstage-tag");
       const plate = button("", () => this.actions.plate(figure.id), "backstage-plate");
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
@@ -414,6 +496,75 @@ export class BackstageScene {
     plate.setAttribute("aria-label", `在角色列表里找到${figure.name}`);
     cast.setAttribute("aria-label", `请${figure.name}上场`);
     return actor;
+  }
+
+  /**
+   * A click on a figure: an off-stage line, an expression or motion its
+   * model offers, or another checked model (within the heavy budget).
+   */
+  private react(id: CharacterId): void {
+    const scene = this.scene;
+    const placed = this.placed.get(id);
+    const figure = this.figures.find((f) => f.id === id);
+    if (!scene || !placed || !figure || placed.state.activity === "leave") return;
+    const choices = scene.choices(id);
+    const change = switchLook([figure], this.visit.looks, this.isHeavy, {
+      random: Math.random,
+    });
+    const reaction = pickReaction(
+      {
+        expression: !!choices?.expressions.length,
+        motion: !!choices?.motions.length,
+        switch: change.size > 0,
+      },
+      Math.random,
+    );
+    this.actors.get(id)?.root.setAttribute("data-reaction", reaction);
+    const pick = <T>(items: readonly T[]) =>
+      items[Math.floor(Math.random() * items.length)]!;
+    if (reaction === "line") {
+      const lines = this.actions.lines(id).filter((l) => l.ja || l.zh);
+      this.say(figure, lines.length ? pick(lines) : { ja: "……", zh: "" });
+    } else if (reaction === "expression") {
+      const revision = this.revisions.get(id);
+      void scene.setState(id, pick(choices!.expressions).id).catch(() => {});
+      // A passing expression: back to the default after a moment.
+      setTimeout(() => {
+        if (this.revisions.get(id) === revision)
+          void scene.setState(id, null).catch(() => {});
+      }, 3000);
+    } else if (reaction === "motion")
+      void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
+    else this.change(change, this.scene!.ticker.lastTime);
+  }
+
+  /** A speech bubble above the figure, for a while; read out once. */
+  private say(figure: Figure, line: { ja: string; zh: string }): void {
+    const actor = this.actors.get(figure.id);
+    if (!actor) return;
+    this.hush(figure.id);
+    const bubble = element("div", "backstage-bubble");
+    bubble.append(element("span", "backstage-bubble-ja", line.ja || line.zh));
+    if (line.ja && line.zh) bubble.append(element("small", "", line.zh));
+    actor.root.append(bubble);
+    this.scene?.speak(figure.id, true);
+    this.spoken.textContent = `${figure.name}：${line.ja || line.zh}`;
+    const length = (line.ja || line.zh).length;
+    actor.bubble = {
+      element: bubble,
+      timer: window.setTimeout(
+        () => this.hush(figure.id),
+        Math.min(8000, 2500 + length * 120),
+      ),
+    };
+  }
+  private hush(id: string): void {
+    const actor = this.actors.get(id);
+    if (!actor?.bubble) return;
+    clearTimeout(actor.bubble.timer);
+    actor.bubble.element.remove();
+    actor.bubble = undefined;
+    this.scene?.speak(id, false);
   }
 
   /** Where each figure is and what it does, on its actor (a few times a second). */

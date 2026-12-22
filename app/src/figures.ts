@@ -3,15 +3,26 @@
 // Randomness comes in as a function, so tests can repeat a walk. Distances
 // are in scene pixels, times in milliseconds. The numbers are provisional.
 
-/** "leave": walking off the side (gone on stage, or unchecked); then "gone". */
-export type Activity = "idle" | "walk" | "hop" | "sleep" | "leave" | "gone";
+/**
+ * "leave": walking off the side (gone on stage, or unchecked); then "gone".
+ * "stay": pinned beside the open card; "drop": a new character falls in.
+ */
+export type Activity =
+  | "idle"
+  | "walk"
+  | "hop"
+  | "sleep"
+  | "leave"
+  | "gone"
+  | "stay"
+  | "drop";
 
 export const FIGURE = {
   /** Target width: a share of the scene's width, within these bounds. */
   width: { share: 0.085, min: 64, max: 140, margin: 0.2 },
   /** Height band: at most this share of the scene's height. */
   height: { maxShare: 0.42, minOfWidth: 0.7 },
-  /** Walking speed; leaving is faster. */
+  /** Walking speed; leaving and coming to the card are faster. */
   speed: 42,
   leaveSpeed: 160,
   /** How far beyond the scene's edge a figure enters from or leaves to. */
@@ -23,6 +34,12 @@ export const FIGURE = {
   chances: { walk: 0.55, idle: 0.27, hop: 0.12, sleep: 0.06 },
   /** A sleeper leans this far (radians). */
   lean: 0.14,
+  /** The open card's width (style.css .character-card) and the gap to it. */
+  card: { width: 420, gap: 36 },
+  /** Others keep this many shared widths away from a pinned figure. */
+  clearance: 1.4,
+  /** A new character's fall. */
+  drop: { length: 750 },
 } as const;
 
 /**
@@ -66,7 +83,7 @@ export function figureScale(
   stage: Stage,
 ): number {
   const w = FIGURE.width;
-  const target = Math.min(w.max, Math.max(w.min, stage.width * w.share));
+  const target = sharedWidth(stage);
   const maxHeight = stage.height * FIGURE.height.maxShare;
   const minHeight = Math.min(maxHeight, target * FIGURE.height.minOfWidth);
   let scale = target / drawing.width;
@@ -89,14 +106,130 @@ export interface FigureState {
   length: number;
   /** Where a walk is heading. */
   to?: { x: number; y: number };
+  /** Pinned beside the open card: it walks there and stays. */
+  pinned?: boolean;
+  /** Making room for a pinned figure: a brisk walk. */
+  clearing?: boolean;
+  /** How far above its spot a dropping figure starts. */
+  fall?: number;
+}
+
+/** The shared width figures are sized to (see `figureScale`). */
+export function sharedWidth(stage: Stage): number {
+  const w = FIGURE.width;
+  return Math.min(w.max, Math.max(w.min, stage.width * w.share));
+}
+
+/**
+ * Where the open card's character stands: beside the card, at the front of
+ * its area (the line for a half body).
+ */
+export function spotFor(stage: Stage, area: Area): { x: number; y: number } {
+  const x =
+    stage.width - FIGURE.card.width - FIGURE.card.gap - sharedWidth(stage) / 2;
+  return {
+    x: Math.min(area.right, Math.max(area.left, x)),
+    y: area.bottom,
+  };
+}
+/** A place kept clear around a pinned figure. */
+export interface Avoid {
+  x: number;
+  radius: number;
+}
+export function avoidAround(spot: { x: number }, stage: Stage): Avoid {
+  return { x: spot.x, radius: sharedWidth(stage) * FIGURE.clearance };
+}
+
+/** Pin a figure: it walks to the spot and stays there. */
+export function pinFigure(
+  state: FigureState,
+  spot: { x: number; y: number },
+): FigureState {
+  return {
+    ...state,
+    pinned: true,
+    activity: "walk",
+    elapsed: 0,
+    length: 0,
+    to: spot,
+    facing: spot.x < state.x ? -1 : 1,
+  };
+}
+/** Unpinned (the card closed): a short pause, then its usual life. */
+export function unpinFigure(state: FigureState): FigureState {
+  return {
+    ...state,
+    pinned: false,
+    activity: "idle",
+    elapsed: 0,
+    length: 800,
+    to: undefined,
+  };
+}
+/** A new character falls onto the spot and stays there (its card is open). */
+export function dropFigure(
+  spot: { x: number; y: number },
+  stage: Stage,
+): FigureState {
+  return {
+    x: spot.x,
+    y: spot.y,
+    facing: 1,
+    activity: "drop",
+    elapsed: 0,
+    length: FIGURE.drop.length,
+    pinned: true,
+    fall: spot.y + stage.height * 0.2,
+  };
+}
+/** A figure too near a pinned one walks clear of it. */
+export function clearOf(
+  state: FigureState,
+  avoid: Avoid,
+  area: Area,
+  random: () => number,
+): FigureState {
+  if (state.pinned || ["leave", "gone", "drop"].includes(state.activity))
+    return state;
+  const near = (x: number) => Math.abs(x - avoid.x) < avoid.radius;
+  if (!near(state.x) && !(state.to && near(state.to.x))) return state;
+  const to = pointIn(area, random, avoid);
+  return {
+    ...state,
+    activity: "walk",
+    elapsed: 0,
+    length: 0,
+    to,
+    clearing: true,
+    facing: to.x < state.x ? -1 : 1,
+  };
 }
 
 const between = (random: () => number, [low, high]: readonly [number, number]) =>
   low + random() * (high - low);
-const pointIn = (area: Area, random: () => number) => ({
-  x: between(random, [area.left, area.right]),
-  y: between(random, [area.top, area.bottom]),
-});
+/** A random point in an area, outside the avoided place when there is room. */
+function pointIn(
+  area: Area,
+  random: () => number,
+  avoid?: Avoid,
+): { x: number; y: number } {
+  const y = between(random, [area.top, area.bottom]);
+  if (!avoid) return { x: between(random, [area.left, area.right]), y };
+  // The free stretches either side of the avoided place.
+  const stretches = [
+    [area.left, Math.min(area.right, avoid.x - avoid.radius)],
+    [Math.max(area.left, avoid.x + avoid.radius), area.right],
+  ].filter(([low, high]) => high! > low!) as [number, number][];
+  const total = stretches.reduce((sum, [low, high]) => sum + high - low, 0);
+  if (!total) return { x: between(random, [area.left, area.right]), y };
+  let at = random() * total;
+  for (const [low, high] of stretches) {
+    if (at <= high - low) return { x: low + at, y };
+    at -= high - low;
+  }
+  return { x: stretches.at(-1)![1], y };
+}
 
 /** A new figure: somewhere in its area, idling. */
 export function placeFigure(area: Area, random: () => number): FigureState {
@@ -162,12 +295,20 @@ export function keepInside(state: FigureState, area: Area): FigureState {
 }
 
 /** What comes after an activity ends: chosen by `FIGURE.chances`. */
-function next(state: FigureState, area: Area, random: () => number): FigureState {
+function next(
+  state: FigureState,
+  area: Area,
+  random: () => number,
+  avoid?: Avoid,
+): FigureState {
+  // A pinned figure that arrived, or landed, stays.
+  if (state.pinned)
+    return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
   const roll = random();
   const { walk, idle, hop } = FIGURE.chances;
-  const base = { ...state, elapsed: 0, to: undefined };
+  const base = { ...state, elapsed: 0, to: undefined, clearing: false };
   if (roll < walk) {
-    const to = pointIn(area, random);
+    const to = pointIn(area, random, avoid);
     return {
       ...base,
       activity: "walk",
@@ -183,25 +324,34 @@ function next(state: FigureState, area: Area, random: () => number): FigureState
   return { ...base, activity: "sleep", length: between(random, FIGURE.sleep) };
 }
 
-/** Advance a figure by `dt` milliseconds. */
+/**
+ * Advance a figure by `dt` milliseconds. `avoid`: a place kept clear while
+ * another figure is pinned there.
+ */
 export function stepFigure(
   state: FigureState,
   dt: number,
   area: Area,
   random: () => number,
+  avoid?: Avoid,
 ): FigureState {
-  if (state.activity === "gone") return state;
+  if (state.activity === "gone" || state.activity === "stay") return state;
   if ((state.activity === "walk" || state.activity === "leave") && state.to) {
     const leaving = state.activity === "leave";
     const dx = state.to.x - state.x,
       dy = state.to.y - state.y;
     const distance = Math.hypot(dx, dy);
+    // Leaving, or coming over to the open card, is brisk.
     const travel =
-      ((leaving ? FIGURE.leaveSpeed : FIGURE.speed) * dt) / 1000;
+      ((leaving || state.pinned || state.clearing
+        ? FIGURE.leaveSpeed
+        : FIGURE.speed) *
+        dt) /
+      1000;
     if (distance <= travel)
       return leaving
         ? { ...state, ...state.to, activity: "gone" }
-        : next({ ...state, ...state.to }, area, random);
+        : next({ ...state, ...state.to }, area, random, avoid);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -210,12 +360,16 @@ export function stepFigure(
     };
   }
   const elapsed = state.elapsed + dt;
-  if (elapsed >= state.length) return next(state, area, random);
+  if (elapsed >= state.length) return next(state, area, random, avoid);
   return { ...state, elapsed };
 }
 
-/** How high a hopping figure is off the ground. */
+/** How high a figure is off the ground: hopping, or falling in. */
 export function lift(state: FigureState): number {
+  if (state.activity === "drop") {
+    const t = Math.min(1, state.elapsed / state.length);
+    return (state.fall ?? 0) * (1 - bounce(t));
+  }
   if (state.activity !== "hop") return 0;
   const t = Math.min(1, state.elapsed / state.length);
   return Math.sin(t * Math.PI) * FIGURE.hop.height;
@@ -225,4 +379,31 @@ export function lean(state: FigureState): number {
   if (state.activity !== "sleep") return 0;
   const ease = Math.min(1, state.elapsed / 600, (state.length - state.elapsed) / 600);
   return FIGURE.lean * Math.max(0, ease) * state.facing;
+}
+
+/** An ease that lands with a small bounce. */
+function bounce(t: number): number {
+  const n = 7.5625,
+    d = 2.75;
+  if (t < 1 / d) return n * t * t;
+  if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
+  if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
+  return n * (t -= 2.625 / d) * t + 0.984375;
+}
+
+export type Reaction = "line" | "expression" | "motion" | "switch";
+/**
+ * What a click on a figure does: an off-stage line (always possible: 「……」
+ * without lines), an expression or a motion the model offers, or a switch
+ * to another checked model. Equal chances among what is possible.
+ */
+export function pickReaction(
+  can: { expression: boolean; motion: boolean; switch: boolean },
+  random: () => number,
+): Reaction {
+  const options: Reaction[] = ["line"];
+  if (can.expression) options.push("expression");
+  if (can.motion) options.push("motion");
+  if (can.switch) options.push("switch");
+  return options[Math.floor(random() * options.length)]!;
 }

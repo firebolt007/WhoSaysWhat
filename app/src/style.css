@@ -383,6 +383,30 @@ h1.collection-title {
   border-left: 3px solid var(--character, var(--ink));
   font-weight: 700;
 }
+/* A line said backstage: Japanese above the smaller translation. */
+.backstage-bubble {
+  position: absolute;
+  bottom: calc(100% + 34px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: max-content;
+  max-width: 240px;
+  padding: 0.4rem 0.65rem;
+  transform: translateX(-50%);
+  border: 1px solid #fffc;
+  border-radius: 6px;
+  background: linear-gradient(110deg, #fff5e9f5, #f3effaf7);
+  box-shadow: 0 2px 7px #3a28461c;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.backstage-bubble small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
