@@ -186,7 +186,12 @@ Keep the text-mode behaviour of `renderProgress()`. Stage progress follows playb
   - the empty episode state 「这里还没有相关台词」;
   - the link 「下一集相关对话 · 第 N 集」.
 - **Name row:**
-  - name;
+  - name: the line's site characters, then, on original lines, speakers the
+    site has no character for, by the data's name without a reading
+    (`display_speakers`; 「銀時(ぎんとき)」 shows 「銀時」; grey without a site
+    character). 「未标注」
+    only when a line has neither. These names are display only: filters,
+    counts, the stage and models use site characters;
   - 「推测」 or 「自写」 tag;
   - source info, shown on hover: 「第 N 集 · scene · time」 for original lines, the same episode and time for editable copies from the original, and the source label for other self-written lines.
 - **Bubble:**
@@ -428,7 +433,7 @@ Preserve the current cast and display settings across mode changes.
        previous step into history exactly once. Older entries move up, become
        fainter and smaller, and blur slightly. Fade each annotation together
        with its background. Stepping back restores the earlier order and opacity.
-   - **Right slot:** the other party. That is the most recent speaker other than the main character, up to this line, or else the next one. For an unassigned line, the right side shows only the text 「未标注对白」, with no portrait.
+   - **Right slot:** the other party. That is the most recent speaker other than the main character, up to this line, or else the next one. For a line with no site character, the right side shows only the text 「其他对白」, with no portrait.
 3. **Dialogue box:** a fixed height (about 190 px on desktop, 210 px on small screens).
    - Use the speaker's colour. Anchor the nameplate to the top edge of the
      dialogue box, **upper left for the left speaker and upper right for the
@@ -466,8 +471,8 @@ and the active nameplate 4% in from the speaker's side. See the
 - **Annotation.** Keep the current pair in place. Neither character has
   speaking emphasis while the annotation is active.
 - **Exceptions.** Leave a slot empty if there is no character for it or its
-  character is in the floating window. For unassigned dialogue, keep the
-  main character in the listening state and show 「未标注对白」 on the right
+  character is in the floating window. For dialogue with no site character,
+  keep the main character in the listening state and show 「其他对白」 on the right
   without assigning the line to a portrait.
 
 #### Advancing
@@ -543,7 +548,7 @@ final step. *Changed:*
 6. Repeat with that line's speaker unticked. The line still shows when you return.
 7. In both collection types, select 桂 and 高杉. Play an unassigned line,
    then a line by an unselected speaker, then a line by 高杉. The first line
-   shows 「未标注对白」 on the right. Normal advance visits all three lines.
+   shows 「其他对白」 on the right. Normal advance visits all three lines.
    「跳过」 on either of the first two lands on 高杉, where the button disappears.
    Repeat with no selected speaker ahead and verify that skipping ends playback.
 8. Scroll in text mode and verify that the mode switch stays visible. Enter

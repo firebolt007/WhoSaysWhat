@@ -242,7 +242,7 @@ data/views/web/
   frontend/episodes/0009/reading.json # reading/1; all entries as ordered UUID-based items
   character_index.jsonl            # canonical name -> episode/line UUID references
   characters.json                  # canonical names, confirmed counts and episode lists
-  speaker_index.json               # enabled canonical perspective options
+  speaker_index.json               # canonical perspective options
   speaker_review.jsonl             # unresolved speaker references
   alignment_review.jsonl           # alignment links below 0.5 confidence
 ```
@@ -525,12 +525,11 @@ members and unresolved fallbacks.
 
 `speaker_index.json` contains a sorted `options` array of
 `{text, line_count, episodes}` and a total `count`. Its text options are the
-enabled canonical names from `curation/characters.json` (`website: "on"`,
-including the default). Unregistered markers and website-off characters never
+canonical names in `curation/characters.json`. Unregistered markers never
 become perspective options, even though their names remain in dialogue.
 `character_index.jsonl` indexes these selectable display identities with UUID
 references. Matching uses display names, so an unmapped marker with exactly
-the same text as an enabled canonical name is included without declaring the
+the same text as a canonical name is included without declaring the
 marker canonical; canonical truth stays in each line's `speakers`.
 The frontend uses `speaker_index.json` for its selector, counts and episode
 navigation, while `characters.json` remains the canonical character catalog.
@@ -826,7 +825,7 @@ than rerunning dynamic programming. A measured unchanged 328-episode build took
 about 3.5 seconds in this workspace. The migration is verified against the v2
 data; v2 may later be archived after frontend migration is complete.
 
-## Assigned speaker labels and website selection
+## Assigned speaker labels
 
 `curation/speaker_overrides.jsonl` keeps its existing `speakers` input field,
 but its values now mean assigned labels. Both `桂` and `桂(かつら)` are allowed;
@@ -847,13 +846,11 @@ preserve original markers. An empty override clears the assigned identity.
 Character episode collection uses the same canonical lookup for override labels.
 Update logs include effective-label and translation-assignment changes.
 
-Each entry in `curation/characters.json` accepts `website: "on"` or `"off"`;
-new entries and missing values default to `"on"`. Character refresh preserves this manual flag.
-Off removes the character from exported `characters.json` and
-`character_index.jsonl`. Episode lines, reading context, source-label search and
-review data stay complete. This is a selection setting, not a content-removal
-rule. Website changes require only `export`; invalid values fail before web
-files are written. No frontend code needs to interpret the flag.
+The web export indexes every canonical name in `curation/characters.json`.
+Which characters the website offers is decided by the site catalog,
+`app/public/characters.json`, not by the pipeline: a name that is not in it
+is ignored by the frontend. Character entries used to carry a `website:
+"on"/"off"` flag; character refresh now drops it.
 
 ## Canonical-first display and partial speaker resolution
 
@@ -871,11 +868,12 @@ canonical. The stricter equal-count timing fallback continues to require fully
 resolved canonical identities, so a partially resolved joint line cannot be
 mistaken for one confirmed speaker.
 
-The frontend retains display identities even when a canonical name is excluded
-from website selection: the context still shows its name. Website visibility
-is checked separately when choosing focused speakers. Episode bars omit zero
+The frontend shows `display_speakers` names that are not site characters (a
+canonical name not in the site catalog, or an unmapped label) by name, without
+a trailing reading, so the context still shows who speaks. The site catalog is
+checked separately when choosing focused speakers. Episode bars omit zero
 counts. Unresolved marker fallbacks remain available for dialogue display and
-grouping, but only enabled canonical registry names are selectable perspectives.
+grouping, but only canonical registry names are selectable perspectives.
 
 Run `update --all` once after this change to refresh decisions and assignments
 on saved calibration and republish the web view. `export` alone does not apply

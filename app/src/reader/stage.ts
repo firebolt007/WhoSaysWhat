@@ -186,8 +186,8 @@ export function renderStage(app: ReaderContext) {
   const nextOther = app.stageSteps
     .slice(app.current + 1)
     .find((l) => l.speakers[0] && !speaks(l, main));
-  // On an annotation the current pair stays; for unassigned dialogue the
-  // right side shows 「未标注对白」.
+  // On an annotation the current pair stays; for dialogue without a site
+  // character the right side shows 「其他对白」.
   const other = note
     ? (previousOther?.speakers[0] ?? nextOther?.speakers[0] ?? "none")
     : !line.speakers.length
@@ -406,7 +406,7 @@ export function stageSlot(
     // Empty when there is no character for this side (on an annotation).
     if (line.kind === "annotation") return slot;
     slot.classList.add("neutral-speaker");
-    slot.append(element("strong", "", "未标注对白"));
+    slot.append(element("strong", "", "其他对白"));
     return slot;
   }
   const appearance = app.avatarLibrary

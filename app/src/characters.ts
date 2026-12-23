@@ -58,12 +58,19 @@ export function speaks(line: Pick<Line, "speakers">, id?: string | null): boolea
   return !!id && line.speakers.some((speaker) => speaker === id);
 }
 type Lookup = (id: string) => Character | undefined;
-/** A line's speakers by name, joined with ・; 未标注 when unknown. */
-export function speakerNames(line: Pick<Line, "speakers">, character: Lookup): string {
-  return (
-    line.speakers.map((id) => character(id)?.name ?? "未标注").join("・") ||
-    "未标注"
-  );
+/**
+ * A line's speakers by name, joined with ・: its characters, then the names
+ * the site has no character for; 未标注 when it has neither.
+ */
+export function speakerNames(
+  line: Pick<Line, "speakers" | "otherSpeakers">,
+  character: Lookup,
+): string {
+  const names = [
+    ...line.speakers.flatMap((id) => character(id)?.name ?? []),
+    ...(line.otherSpeakers ?? []),
+  ];
+  return names.join("・") || "未标注";
 }
 /** The first speaker's colour, grey when unknown. */
 export function speakerColor(line: Pick<Line, "speakers">, character: Lookup): string {

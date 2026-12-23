@@ -8,7 +8,7 @@ from .conventions import clean_srt_text
 from .identities import EntryRegistry, canonical_uuid
 from .io import digest, file_digest, load_saved_dataset, read_jsonl, write_json, write_jsonl
 from .models import Track
-from .speakers import character_website, speaker_is_resolved, speaker_label_keys
+from .speakers import speaker_is_resolved, speaker_label_keys
 
 
 def header_bindings(reference: Track) -> dict[str, str]:
@@ -141,7 +141,7 @@ def reading_items(rows: list[dict], source_order: list[str]) -> list[dict]:
 
 
 def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters: dict) -> dict:
-    enabled = {row["name"] for row in characters["characters"] if character_website(row) == "on"}
+    registered = {row["name"] for row in characters["characters"]}
     character_refs, speaker_review, alignment_review = [], [], []
     seen_uuids, seen_lines = set(), set()
     entry_kinds = Counter()
@@ -165,9 +165,9 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
             for name in row["speakers"]:
                 character_counts[name] += 1
                 character_episodes[name].add(episode)
-            # Selection is limited to enabled canonical registry names; display stays complete.
+            # Selection is limited to canonical registry names; display stays complete.
             for name in display_speakers(row):
-                if name not in enabled:
+                if name not in registered:
                     continue
                 character_refs.append({"character": name, **ref})
                 name_counts[name] += 1
@@ -180,7 +180,7 @@ def rebuild_indexes(dataset: Path, output: Path, entries: list[dict], characters
                 **link} for link in artifact["links"] if link["status"] == "aligned" and link["confidence"] < .5)
     available = {entry["episode"] for entry in entries}
     presence = {row["name"]: sorted(set(row["episodes"]) & available) for row in characters["characters"]}
-    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) & enabled
+    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) & registered
     write_json(output / "characters.json", {"count": len(names), "characters": [
         {"name": name, "line_count": character_counts[name],
          "episode_count": len(character_episodes[name]), "episodes": sorted(character_episodes[name]),
@@ -220,8 +220,6 @@ def check_output(output: Path, web_output: Path, registry: EntryRegistry) -> Non
 
 def export_web_dataset(output: Path, web_output: Path, registry: EntryRegistry, characters: dict) -> dict:
     """Publish one web row copy, derived only from saved canonical artifacts."""
-    for row in characters["characters"]:
-        character_website(row)
     check_output(output, web_output, registry)
     entries = load_saved_dataset(output)
     web_entries = []

@@ -460,7 +460,7 @@ Scroll only the words. Keep advance at bottom right. Reveal 「台下」 and
 | Speaking | Main stays left. Other party stays right. Give the speaker full brightness, a warm highlight and 「发言中」. Set the listener to `brightness(.63) saturate(.7)` at full opacity. |
 | [History](ui-v2/history.jpg) | Show up to five preceding steps. Align dialogue by speaker. Older entries rise, shrink, soften and fade. Soften the lake behind them. |
 | [Playable annotation](ui-v2/annotation.jpg) | Centre an unnamed neutral patch. Dim both actors. Clear the plate, words and line actions. Keep 「点击继续」. Wait for a click and fade the whole patch into history. |
-| Unselected or unassigned dialogue | Keep the step. Offer 「跳过」 to the next selected speaker. For unassigned dialogue show 「未标注对白」 in the right slot. |
+| Unselected or unassigned dialogue | Keep the step. Offer 「跳过」 to the next selected speaker. For dialogue with no site character show 「其他对白」 in the right slot. |
 | Last step | Change advance to 「结束本集」 or 「结束台词集」. Keep trailing annotations under 「片尾注记」 on the end screen. |
 
 Count every dialogue plus only annotations outside the default folds.

@@ -27,6 +27,8 @@ const rows = [
   start_ms: i * 1000,
   end_ms: i * 1000 + 900,
   speaker_labels: row.uuid === "context-1" ? ["冲田"] : row.speakers,
+  // A speaker the site has no character for: shown by name, without reading.
+  ...(row.uuid === "context-2" ? { display_speakers: ["土方(ひじかた)"] } : {}),
   speaker_source: row.kind === "annotation" ? "annotation" : "cc_label",
   translations:
     row.kind === "annotation"
@@ -304,7 +306,7 @@ for (const viewport of [
     await expect(page.locator(".stage-slot.left")).toBeVisible();
     await expect(page.locator(".stage-slot.left")).not.toHaveClass(/speaking/);
     await expect(page.locator(".neutral-speaker")).toBeVisible();
-    await expect(page.locator(".neutral-speaker")).toHaveText("未标注对白");
+    await expect(page.locator(".neutral-speaker")).toHaveText("其他对白");
     await expect(page.locator(".neutral-speaker-icon")).toHaveCount(0);
     expect(
       await page.locator(".advance-hint").evaluate((hint) => {
@@ -450,6 +452,9 @@ test("reading respects chosen canonical speakers and expands raw labels and situ
   await expect(
     folded.locator('.reading-line[data-id="context-1"] .line-name strong'),
   ).toHaveText("未标注");
+  await expect(
+    folded.locator('.reading-line[data-id="context-2"] .line-name strong'),
+  ).toHaveText("土方");
   await expect(folded.locator(".reading-line")).toHaveCount(4);
   await expect(
     folded.locator(".annotation-box button, .annotation-box .avatar"),

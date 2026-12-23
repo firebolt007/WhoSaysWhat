@@ -104,6 +104,8 @@ export interface WebLine {
   text: string;
   speakers: string[];
   speaker_labels: string[];
+  // Canonical names, then unmapped CC labels: the names to show.
+  display_speakers?: string[];
   speaker_source: string;
   translations?: {
     zh?: {
@@ -127,7 +129,9 @@ export interface Line {
   zh: string;
   speakers: CharacterId[];
   speakerSource?: string;
-  rawLabels?: string[];
+  // Original lines: speakers the site has no character for (unpublished
+  // characters, unmapped CC labels such as 土方), by name. Shown only.
+  otherSpeakers?: string[];
   group?: string;
   confidence?: number;
   scene: string;

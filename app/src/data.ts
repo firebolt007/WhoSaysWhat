@@ -176,6 +176,7 @@ export class Archive {
       ];
       if (row.kind === "dialogue")
         for (const id of speakers) counts[id] = (counts[id] ?? 0) + 1;
+      const otherSpeakers = otherNames(row, speakers, this.ids);
       const t = row.translations?.zh;
       const line: Line = {
         id: row.uuid,
@@ -187,7 +188,7 @@ export class Archive {
         ja: row.text,
         zh: t?.text ?? "",
         speakers,
-        rawLabels: row.speaker_labels,
+        ...(otherSpeakers.length ? { otherSpeakers } : {}),
         speakerSource: row.speaker_source,
         // A parent alignment can contain independent or separately shared
         // translations. Only members of the same shared assignment collapse.
@@ -232,4 +233,20 @@ export class Archive {
     ];
     await Promise.all(episodes.map((episode) => this.load(episode)));
   }
+}
+
+/**
+ * A row's display names that are not one of its site characters, without a
+ * reading: 「銀時(ぎんとき)」 shows as 「銀時」.
+ */
+function otherNames(
+  row: Pick<WebLine, "display_speakers">,
+  speakers: CharacterId[],
+  ids: Map<string, CharacterId>,
+): string[] {
+  const names = (row.display_speakers ?? [])
+    .filter((name) => !speakers.includes(ids.get(name) as CharacterId))
+    .map((name) => name.replace(/[(（][^()（）]*[)）]$/, "").trim())
+    .filter(Boolean);
+  return [...new Set(names)];
 }

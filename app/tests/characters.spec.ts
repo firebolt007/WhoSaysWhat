@@ -94,6 +94,10 @@ test("a line is labelled with its speakers' names and the first one's colour", (
   expect(speakerColor(both, lookup)).toBe("#111111");
   expect(speakerNames({ speakers: ["gone"] as never[] }, lookup)).toBe("未标注");
   expect(speakerNames({ speakers: [] }, lookup)).toBe("未标注");
+  // Speakers the site has no character for are shown by the data's name.
+  const other = { speakers: ["gintama:katsura"] as never[], otherSpeakers: ["銀時"] };
+  expect(speakerNames(other, lookup)).toBe("桂・銀時");
+  expect(speakerNames({ speakers: [], otherSpeakers: ["土方"] }, lookup)).toBe("土方");
   expect(speakerColor({ speakers: [] }, lookup)).toBe("#686966");
 });
 
