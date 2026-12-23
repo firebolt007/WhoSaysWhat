@@ -5,6 +5,7 @@ import {
   FLOURISH_MOTION,
   INTERRUPT_OUT,
   MOTION,
+  markOf,
   RULES,
   areas,
   poseOf,
@@ -50,7 +51,7 @@ const chibi: Capabilities = {
 
 test("every activity has a motion row; every pose reaches stand", () => {
   const activities = Object.keys(MOTION.character) as Activity[];
-  for (const activity of [...RULES.free, "stay", "carried", "leave", "drop", "gone"] as Activity[])
+  for (const activity of [...RULES.free, "stay", "carried", "enter", "exit", "gone"] as Activity[])
     expect(activities).toContain(activity);
   for (const row of Object.values(MOTION.character)) {
     let pose: string | null = row.pose;
@@ -173,12 +174,13 @@ test("an interrupted sleeper gets up first: the event waits for a short out", ()
   expect(waiting.body.length - waiting.body.elapsed).toBe(INTERRUPT_OUT);
   expect(poseOf(waiting.body, silent(), figure, false).phase).toBe("out");
   // A second event replaces the waiting one.
-  const leave = { type: "leave", stage } as const;
-  const replaced = update(waiting, leave, context());
-  expect(replaced.body.pending).toEqual(leave);
-  // When the out ends, the event applies.
+  const exit = { type: "exit" } as const;
+  const replaced = update(waiting, exit, context());
+  expect(replaced.body.pending).toEqual(exit);
+  // When the out ends, the event applies (and its puff).
   const gone = update(replaced, { type: "tick", dt: INTERRUPT_OUT }, context());
-  expect(gone.body.activity).toBe("leave");
+  expect(gone.body.activity).toBe("exit");
+  expect(gone.effects).toEqual(["poof"]);
   expect(gone.body.pending).toBeUndefined();
   // A drag never waits; idle and walk switch at once; still, too.
   expect(update(asleep, { type: "grab" }, context()).body.activity).toBe("carried");
@@ -212,14 +214,35 @@ test("styles: the later one wins, field by field; without styles the row is unch
   expect(poseOf(asleep, silent(), { ...figure, caps: { ...chibi, faces: ["neutral"] } }, false).face).toBe("neutral");
 });
 
-test("reduced motion: a neutral pose for every activity", () => {
+test("reduced motion: a neutral pose for every activity; appearing and disappearing only fade", () => {
   for (const activity of Object.keys(MOTION.character) as Activity[]) {
     const pose = poseOf(
-      standing({ activity, elapsed: 300, fall: 100, flourish: { kind: "hop", elapsed: 200 }, travelled: 10 }),
+      standing({ activity, elapsed: 75, length: 150, flourish: { kind: "hop", elapsed: 200 }, travelled: 10 }),
       silent(),
       figure,
       true,
     );
-    expect([pose.lift, pose.lean, pose.squash, pose.fade, pose.phase]).toEqual([0, 0, 1, 1, "loop"]);
+    const fade = activity === "enter" || activity === "exit" ? 0.5 : 1;
+    expect([pose.lift, pose.lean, pose.squash, pose.fade, pose.phase]).toEqual([0, 0, 1, fade, "loop"]);
   }
+});
+
+test("a puff: appearing fades and grows in, disappearing fades and sinks", () => {
+  const at = (activity: "enter" | "exit", t: number) =>
+    poseOf(standing({ activity, elapsed: t * 400, length: 400 }), silent(), figure, false);
+  expect(at("enter", 0)).toMatchObject({ fade: 0, squash: 0.7 });
+  expect(at("enter", 1)).toMatchObject({ fade: 1, squash: 1 });
+  expect(at("exit", 0)).toMatchObject({ fade: 1, squash: 1 });
+  expect(at("exit", 1)).toMatchObject({ fade: 0, squash: 0.7 });
+  expect(at("exit", 0.5).fade).toBeCloseTo(0.5);
+});
+
+test("marks: zzz while asleep or dozing, none awake, none while its bubble shows", () => {
+  expect(markOf(standing({ activity: "sleep" }), silent())).toBe("zzz");
+  expect(markOf(standing({ activity: "doze" }), silent())).toBe("zzz");
+  for (const activity of ["idle", "walk", "stay", "carried", "enter", "exit"] as const)
+    expect(markOf(standing({ activity }), silent())).toBeUndefined();
+  expect(markOf(standing({ activity: "sleep" }), { speaking: 1000, face: 0 })).toBeUndefined();
+  // A style may change it.
+  expect(markOf(standing({ activity: "sleep" }), silent(), { styles: [{ sleep: { mark: undefined } }] })).toBeUndefined();
 });

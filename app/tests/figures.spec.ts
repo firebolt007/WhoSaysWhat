@@ -7,9 +7,8 @@ import {
   areas,
   avoidAround,
   clearOf,
-  dropFigure,
   enterFigure,
-  leaveFigure,
+  exitFigure,
   pickReaction,
   pinFigure,
   sharedWidth,
@@ -112,8 +111,6 @@ test("a free walk never ends where the furniture would hide the feet", () => {
         const walk = stepFigure(idle, 20, floor, sequence(0.1, ry, rx), avoid, pieces);
         expect(walk.activity).toBe("walk");
         expect(hidden(walk.to!)).toBe(false);
-        const entering = enterFigure(floor, stage, sequence(0.2, ry, rx), pieces);
-        expect(hidden(entering.to!)).toBe(false);
         // Some targets are behind a piece: its foot line hides nothing there.
         if (pieces.some((f) => walk.to!.y < f.top && f.left <= walk.to!.x && walk.to!.x <= f.right))
           behind++;
@@ -192,25 +189,26 @@ test("a figure walks to its target facing it, then picks what comes next", () =>
   expect(arrived.activity).toBe("idle");
 });
 
-test("arriving figures walk in from a side; leaving ones walk off by the nearer side and are gone", () => {
+test("arriving figures appear in a puff where they stand; leaving ones disappear in place and are gone", () => {
   const { floor } = areas(stage);
-  const entering = enterFigure(floor, stage, sequence(0.2, 0.5));
-  expect(entering.x).toBe(-FIGURE.offstage);
-  expect(entering.facing).toBe(1);
-  expect(entering.activity).toBe("walk");
-  expect(entering.to!.x).toBeGreaterThanOrEqual(floor.left);
+  const standing = placeFigure(floor, sequence(0.4));
+  const entering = enterFigure(standing);
+  expect(entering).toMatchObject({ x: standing.x, y: standing.y, activity: "enter" });
+  expect(entering.length).toBe(FIGURE.puff.length);
+  // It never crosses the scene's edges, and goes about its life once there.
+  const there = stepFigure(entering, FIGURE.puff.length, floor, sequence(0.7, 0.5));
+  expect(there).toMatchObject({ x: standing.x, y: standing.y, activity: "idle" });
 
-  const standing = placeFigure(floor, sequence(0.9));
-  const leaving = leaveFigure(standing, stage);
-  expect(leaving.activity).toBe("leave");
-  expect(leaving.to!.x).toBe(stage.width + FIGURE.offstage);
-  expect(leaving.facing).toBe(1);
-  // Faster than a walk, and nothing else follows: it is gone.
-  const step = stepFigure(leaving, 1000, floor, Math.random);
-  expect(step.x - leaving.x).toBeCloseTo(FIGURE.leaveSpeed);
-  const gone = stepFigure(leaving, 60_000, floor, Math.random);
+  const leaving = exitFigure(standing);
+  expect(leaving).toMatchObject({ x: standing.x, y: standing.y, activity: "exit" });
+  const step = stepFigure(leaving, 100, floor, Math.random);
+  expect([step.x, step.y, step.activity]).toEqual([standing.x, standing.y, "exit"]);
+  const gone = stepFigure(leaving, FIGURE.puff.length, floor, Math.random);
   expect(gone.activity).toBe("gone");
   expect(stepFigure(gone, 1000, floor, Math.random)).toEqual(gone);
+  // Reduced motion: a short fade.
+  expect(enterFigure(standing, true).length).toBe(FIGURE.puff.still);
+  expect(exitFigure(standing, true).length).toBe(FIGURE.puff.still);
 });
 
 test("the card is as wide as style.css draws it, door strip included", () => {
@@ -230,7 +228,7 @@ test("the open card's figure walks beside the card briskly and stays; unpinned, 
   const start = placeFigure(floor, sequence(0.1));
   const coming = pinFigure(start, spot);
   const step = stepFigure(coming, 1000, floor, Math.random);
-  expect(Math.hypot(step.x - start.x, step.y - start.y)).toBeCloseTo(FIGURE.leaveSpeed);
+  expect(Math.hypot(step.x - start.x, step.y - start.y)).toBeCloseTo(FIGURE.brisk);
   const there = stepFigure(coming, 60_000, floor, Math.random);
   expect(there).toMatchObject({ ...spot, activity: "stay" });
   expect(stepFigure(there, 60_000, floor, Math.random)).toEqual(there);
@@ -261,16 +259,17 @@ test("others clear the pinned spot, and their walks avoid it", () => {
   }
 });
 
-test("a new character falls onto the spot with a bounce and stays", () => {
+test("a new character appears in a puff beside its card and stays", () => {
   const { floor } = areas(stage);
   const spot = spotFor(stage, floor);
-  const drop = dropFigure(spot, stage);
-  const lift = (state: FigureState) =>
-    poseOf(state, silent(), { stride: 40, height: 100 }, false).lift;
-  expect(lift(drop)).toBeGreaterThan(spot.y);
-  const landed = stepFigure(drop, FIGURE.drop.length, floor, Math.random);
+  const entering = enterFigure({ ...placeFigure(floor, Math.random), ...spot, pinned: true });
+  const fade = (state: FigureState) =>
+    poseOf(state, silent(), { stride: 40, height: 100 }, false).fade;
+  expect(fade(entering)).toBe(0);
+  expect(fade({ ...entering, elapsed: FIGURE.puff.length / 2 })).toBeCloseTo(0.5);
+  const landed = stepFigure(entering, FIGURE.puff.length, floor, Math.random);
   expect(landed.activity).toBe("stay");
-  expect(lift(landed)).toBe(0);
+  expect(fade(landed)).toBe(1);
   expect([landed.x, landed.y]).toEqual([spot.x, spot.y]);
 });
 
@@ -307,7 +306,7 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
 
 test("a click gets a reaction, except while leaving; a sleeper reacts in its sleep", () => {
   const click = { type: "click" } as const;
-  for (const activity of ["idle", "walk", "sleep", "doze", "stay", "drop"] as const) {
+  for (const activity of ["idle", "walk", "sleep", "doze", "stay", "enter"] as const) {
     const next = update({ body: standing({ activity }), voice: silent() }, click, context());
     expect(next.effects).toEqual(["react"]);
     expect(next.body.activity).toBe(activity);
@@ -358,18 +357,31 @@ test("the card: pin brings the figure over (or puts it there without motion); un
     activity: "idle",
   });
   // A leaving figure cannot be pinned.
-  const leaving = standing({ activity: "leave" });
+  const leaving = standing({ activity: "exit" });
   expect(update({ body: leaving, voice: silent() }, { type: "pin", spot }, context()).body).toEqual(leaving);
 });
 
-test("leaving walks off, or goes at once without motion; a recall turns it round", () => {
-  const leave = { type: "leave", stage } as const;
-  const going = update({ body: standing(), voice: silent() }, leave, context());
-  expect(going.body.activity).toBe("leave");
-  expect(going.effects).toEqual([]);
+test("leaving disappears in a puff, or fades without motion; a recall brings it back from where it got", () => {
+  const exit = { type: "exit" } as const;
+  const going = update({ body: standing(), voice: silent() }, exit, context());
+  expect(going.body.activity).toBe("exit");
+  expect(going.effects).toEqual(["poof"]);
   expect(update(going, { type: "tick", dt: 60_000 }, context()).effects).toEqual(["gone"]);
-  expect(update({ body: standing(), voice: silent() }, leave, context({ still: true })).effects).toEqual(["gone"]);
-  expect(update(going, { type: "recall" }, context()).body.activity).toBe("idle");
+  // Reduced motion: no puff; a short fade, then gone.
+  const fading = update({ body: standing(), voice: silent() }, exit, context({ still: true }));
+  expect(fading.effects).toEqual([]);
+  expect(update(fading, { type: "tick", dt: FIGURE.puff.still }, context({ still: true })).effects).toEqual(["gone"]);
+  // Called back a quarter of the way out: it comes back from three quarters in.
+  const partway = update(going, { type: "tick", dt: FIGURE.puff.length / 4 }, context());
+  const back = update(partway, { type: "recall" }, context()).body;
+  expect(back).toMatchObject({ activity: "enter", elapsed: (FIGURE.puff.length * 3) / 4 });
+  // Pinned while appearing: it comes over once it has appeared.
+  const appearing = { body: enterFigure(standing()), voice: silent() };
+  const spot = { x: 800, y: 580 };
+  const waiting = update(appearing, { type: "pin", spot }, context());
+  expect(waiting.body).toMatchObject({ activity: "enter", pending: { type: "pin" } });
+  const coming = update(waiting, { type: "tick", dt: FIGURE.puff.length }, context());
+  expect(coming.body).toMatchObject({ activity: "walk", pinned: true, to: spot });
 });
 
 test("a resize keeps standing figures inside; a new framing moves the figure to its area", () => {
@@ -410,8 +422,8 @@ test("carrying: picked up, follows the pointer, put down inside its area or retu
   step({ type: "return" });
   expect([figure.body.x, figure.body.y]).toEqual([900, floor.top]);
   // Only a figure going about its own life can be picked up.
-  const leaving = { body: standing({ activity: "leave" }), voice: silent() };
-  expect(update(leaving, { type: "grab" }, context()).body.activity).toBe("leave");
+  const leaving = { body: standing({ activity: "exit" }), voice: silent() };
+  expect(update(leaving, { type: "grab" }, context()).body.activity).toBe("exit");
   const pinned = { body: standing({ pinned: true, activity: "stay" }), voice: silent() };
   expect(update(pinned, { type: "grab" }, context()).body.activity).toBe("stay");
   // A half body moves only along its line.

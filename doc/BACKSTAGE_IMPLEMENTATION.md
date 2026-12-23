@@ -661,6 +661,23 @@ of `home/scene.ts`.
 **Done when** no figure crosses the edges, every model kind puffs in and
 out, and the suite passes.
 
+**Done (2026-12-23).** As built:
+
+- `machine.ts`: `enterFigure(state, still)` and `exitFigure(state,
+  still)` (400ms, or a 150ms fade with reduced motion); the `exit` event
+  replaces `leave`, with effect `poof`; `drop`, `leave`, `dropFigure`,
+  `leaveFigure`, `FIGURE.offstage` and `FIGURE.drop` are gone;
+  `leaveSpeed` is now `brisk`. A pin while a figure is still appearing
+  waits for the arrival (the `pending` of step 4). With reduced motion
+  only `enter` and `exit` advance.
+- `motion.ts`: outer recipe `fade` (`way` in or out; fades and grows
+  from, or sinks to, squash 0.7); with reduced motion, the fade only.
+- `home/effects.ts`: `Effects` with `puff(x, y, size)`, stepped by the
+  scene's frame, sorted by the feet (zIndex `y + 1`).
+- Back from the floating window: a puff where it will stand, not yet by
+  the lantern.
+- Test hook: `.backstage-layer[data-puffs]`, puffs this visit.
+
 ---
 
 ## Step 8b: Marks
@@ -701,6 +718,20 @@ done.
 
 **Done when** the look is approved, every model kind shows the mark while
 asleep, and the suite passes.
+
+**Built (2026-12-23), look not yet approved.**
+
+- `motion.ts`: `MarkName` (`zzz`), `mark` on the `sleep` and `doze` rows,
+  `markOf(state, voice, figure)`.
+- `home/effects.ts`: `MarkView`, three "z"s drawn as `Graphics` strokes
+  (ink `#3d4a5c`), each floating up and to the side it faces over 2.4s,
+  0.8s apart, fading in and out; still: one "z". Size: 12% of the drawn
+  width (at least 8px), at 92% of the drawn height, 32% of the width to
+  the facing side.
+- `home/scene.ts`: one `MarkView` per figure while it has a mark, in the
+  figure's container and kept last (above the model after a switch).
+- Test hooks: `data-mark`, and `data-lean` beside `data-squash` and
+  `data-lift`.
 
 ---
 

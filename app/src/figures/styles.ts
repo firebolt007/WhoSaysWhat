@@ -14,7 +14,6 @@ export const BODY_STYLES: Record<Body, Style> = {
   stick: {},
   elizabeth: {
     walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
-    leave: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
   },
 };
 

@@ -379,14 +379,26 @@ test("a backstage figure dropped on the lantern floats; the veranda and roster s
   await page.goto("/");
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
   await expect(okita).toHaveAttribute("data-render-state", "ready");
-  const body = (await okita.getByRole("button", { name: "冲田", exact: true }).boundingBox())!;
+  // Figures stand where they were placed at random and may overlap: press
+  // on a point of 冲田 that no other figure covers.
+  const grab = await okita.evaluate((root) => {
+    const body = root.querySelector(".backstage-body")!;
+    const r = body.getBoundingClientRect();
+    for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === body) return { x, y };
+      }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
   const lamp = await page.evaluate(() => {
     const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
-  await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2);
+  await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
-  await page.mouse.move(body.x + body.width / 2 + 20, body.y + body.height / 2, { steps: 2 });
+  await page.mouse.move(grab.x + 20, grab.y, { steps: 2 });
   // While carried, the lantern has its ring; over it, 「松开以悬浮」.
   const ring = page.locator(".lamp-target");
   await expect(ring).toBeVisible();

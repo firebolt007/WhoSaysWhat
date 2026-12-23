@@ -235,7 +235,11 @@ and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
 Characters walk, idle, sleep, doze, speak and hop. How each activity
 looks (stepping instead of sliding, hops with squash and stretch) is in
-[BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. They can also
+[BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. A figure
+never crosses the scene's edges: arriving (back from the cast, newly
+checked, back from the floating window, a new character beside its card)
+it appears in a puff where it stands; leaving (sent on stage, unchecked,
+hidden) it disappears in a puff where it is (§2.2). They can also
 occasionally change appearance **during the visit**. Each character switches
 at random among the models checked for the backstage (§4 Models). With one
 checked model, it keeps that model.

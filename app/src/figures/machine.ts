@@ -23,11 +23,9 @@ export type Species = "character" | "cat";
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
  * Free: "idle", "walk", "sit", "lie", "sleep" (lying down), "doze"
  * (sitting, nodding).
- * Directed: "enter" and "exit" (arriving, leaving: guide step 8); "stay",
- * pinned beside the open card; "carried", held by the pointer (a drag)
- * until it is put down. End: "gone".
- * Still in use until step 8 replaces them: "drop" (a new character falls
- * in) and "leave" (walking off the side, gone on stage or unchecked).
+ * Directed: "enter" and "exit", appearing and disappearing in a puff where
+ * it stands (design §2.2); "stay", pinned beside the open card; "carried",
+ * held by the pointer (a drag) until it is put down. End: "gone".
  * Place activities ("fill", "pet") and the cat's come with their steps.
  */
 export type Activity =
@@ -41,20 +39,18 @@ export type Activity =
   | "exit"
   | "stay"
   | "carried"
-  | "gone"
-  | "drop"
-  | "leave";
+  | "gone";
 
 /** A short movement over an activity, which it does not change (§2.8). */
 export type Flourish = "hop";
 
 export const FIGURE = {
   ...FIGURE_SIZE,
-  /** Walking speed; leaving and coming to the card are faster. */
+  /** Walking speed; coming to the card and making room are brisk. */
   speed: 42,
-  leaveSpeed: 160,
-  /** How far beyond the scene's edge a figure enters from or leaves to. */
-  offstage: 80,
+  brisk: 160,
+  /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
+  puff: { length: 400, still: 150 },
   idle: [1800, 5200],
   sleep: [6000, 14000],
   doze: [4000, 9000],
@@ -72,8 +68,6 @@ export const FIGURE = {
   card: { lip: { wide: 5.7, portrait: 9.5 }, gap: 36 },
   /** Others keep this many shared widths away from a pinned figure. */
   clearance: 1.4,
-  /** A new character's fall. */
-  drop: { length: 750 },
 } as const;
 
 export interface FigureState {
@@ -90,8 +84,6 @@ export interface FigureState {
   pinned?: boolean;
   /** Making room for a pinned figure: a brisk walk. */
   clearing?: boolean;
-  /** How far above its spot a dropping figure starts. */
-  fall?: number;
   /** Where a carried figure was picked up (a cancelled drag returns it). */
   home?: { x: number; y: number };
   /** How far it has walked in this activity (the steps follow it). */
@@ -175,22 +167,6 @@ export function unpinFigure(state: FigureState): FigureState {
     to: undefined,
   };
 }
-/** A new character falls onto the spot and stays there (its card is open). */
-export function dropFigure(
-  spot: { x: number; y: number },
-  stage: Stage,
-): FigureState {
-  return {
-    x: spot.x,
-    y: spot.y,
-    facing: 1,
-    activity: "drop",
-    elapsed: 0,
-    length: FIGURE.drop.length,
-    pinned: true,
-    fall: spot.y + stage.height * 0.2,
-  };
-}
 /** A figure too near a pinned one walks clear of it. */
 export function clearOf(
   state: FigureState,
@@ -199,7 +175,7 @@ export function clearOf(
   random: () => number,
   footprints: readonly Area[] = [],
 ): FigureState {
-  if (state.pinned || ["leave", "gone", "drop"].includes(state.activity))
+  if (state.pinned || ["enter", "exit", "gone"].includes(state.activity))
     return state;
   const near = (x: number) => Math.abs(x - avoid.x) < avoid.radius;
   if (!near(state.x) && !(state.to && near(state.to.x))) return state;
@@ -284,40 +260,30 @@ export function placeFigure(
   };
 }
 
-/** A figure arriving during the visit: it walks in from a side. */
-export function enterFigure(
-  area: Area,
-  stage: Stage,
-  random: () => number,
-  footprints: readonly Area[] = [],
-): FigureState {
-  const left = random() < 0.5;
-  const to = pointIn(area, random, undefined, footprints);
+/**
+ * A figure appearing in a puff where it stands (back from the cast, newly
+ * checked, back from the floating window, a new character beside its card).
+ */
+export function enterFigure(state: FigureState, still = false): FigureState {
   return {
-    x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
-    y: to.y,
-    facing: left ? 1 : -1,
-    activity: "walk",
+    ...state,
+    activity: "enter",
     elapsed: 0,
-    length: 0,
-    to,
+    length: still ? FIGURE.puff.still : FIGURE.puff.length,
+    to: undefined,
   };
 }
 
-/** A figure leaving: it walks off by the nearer side, then is gone. */
-export function leaveFigure(state: FigureState, stage: Stage): FigureState {
-  const left = state.x < stage.width / 2;
+/** A figure leaving (sent on stage, unchecked): it disappears in a puff, then is gone. */
+export function exitFigure(state: FigureState, still = false): FigureState {
   return {
     ...state,
-    activity: "leave",
+    activity: "exit",
     elapsed: 0,
-    length: 0,
-    travelled: 0,
-    facing: left ? -1 : 1,
-    to: {
-      x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
-      y: state.y,
-    },
+    length: still ? FIGURE.puff.still : FIGURE.puff.length,
+    to: undefined,
+    pinned: false,
+    clearing: false,
   };
 }
 
@@ -389,22 +355,15 @@ export function stepFigure(
   footprints: readonly Area[] = [],
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
-  if ((state.activity === "walk" || state.activity === "leave") && state.to) {
-    const leaving = state.activity === "leave";
+  if (state.activity === "walk" && state.to) {
     const dx = state.to.x - state.x,
       dy = state.to.y - state.y;
     const distance = Math.hypot(dx, dy);
-    // Leaving, or coming over to the open card, is brisk.
+    // Coming over to the open card, or making room for it, is brisk.
     const travel =
-      ((leaving || state.pinned || state.clearing
-        ? FIGURE.leaveSpeed
-        : FIGURE.speed) *
-        dt) /
-      1000;
+      ((state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed) * dt) / 1000;
     if (distance <= travel)
-      return leaving
-        ? { ...state, ...state.to, activity: "gone" }
-        : next({ ...state, ...state.to }, area, random, avoid, footprints);
+      return next({ ...state, ...state.to }, area, random, avoid, footprints);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -414,7 +373,10 @@ export function stepFigure(
     };
   }
   const elapsed = state.elapsed + dt;
-  if (elapsed >= state.length) return next(state, area, random, avoid, footprints);
+  if (elapsed >= state.length)
+    return state.activity === "exit"
+      ? { ...state, elapsed: state.length, activity: "gone" }
+      : next(state, area, random, avoid, footprints);
   return { ...state, elapsed };
 }
 
@@ -440,7 +402,7 @@ export function pickReaction(
 /** Rules that decide how a figure answers events. Switches, so they can be tuned. */
 export const RULES = {
   /** Activities in which a click gets no reaction. */
-  deaf: ["leave", "gone", "carried"] as readonly Activity[],
+  deaf: ["exit", "gone", "carried"] as readonly Activity[],
   /** A click wakes a sleeping figure. Off: it reacts while asleep. */
   clickWakes: false,
   /**
@@ -479,9 +441,9 @@ export type FigureEvent =
   | { type: "unpin" }
   /** Another figure was pinned: keep clear of its place. */
   | { type: "clear"; avoid: Avoid }
-  /** It no longer belongs on the veranda: it walks off. */
-  | { type: "leave"; stage: Stage }
-  /** Called back while it was leaving: it turns round. */
+  /** It no longer belongs on the veranda: it disappears in a puff. */
+  | { type: "exit" }
+  /** Called back while it was leaving: it comes back where it is. */
   | { type: "recall" }
   /** The scene changed size. */
   | { type: "resize" }
@@ -504,7 +466,9 @@ export type FigureEffect =
   | "hush"
   /** The passing expression is over: back to the model's default. */
   | "resetFace"
-  /** It walked off (or leaves at once): remove it. */
+  /** It is starting to disappear: draw a puff where it stands. */
+  | "poof"
+  /** It has disappeared: remove it. */
   | "gone";
 
 /** What `update` needs to know about the figure's surroundings. */
@@ -564,7 +528,7 @@ type Figure = { body: FigureState; voice: Voice };
 type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
 
 /** Events that end what a figure is doing early; they wait for its `out`. */
-const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "leave", "clear"];
+const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear"];
 
 /** How long an activity takes to get out of (a pose change); 0 for most. */
 function outOf(body: FigureState): number {
@@ -615,7 +579,7 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
 function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
-  const moving = ["walk", "leave", "gone", "drop", "carried"].includes(body.activity);
+  const moving = ["walk", "gone", "carried"].includes(body.activity);
   switch (event.type) {
     case "tick": {
       // The voice and face count down whether or not the body moves.
@@ -643,7 +607,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       const free = RULES.free.includes(body.activity) && !body.pinned;
       const paused =
         free && (context.held || (RULES.stillWhileSpeaking && voice.speaking > 0));
-      const hold = context.still || body.activity === "carried" || paused;
+      // With reduced motion only appearing and disappearing run (a short fade).
+      const arriving = body.activity === "enter" || body.activity === "exit";
+      const hold = (context.still && !arriving) || body.activity === "carried" || paused;
       if (!hold)
         body = stepFigure(
           body,
@@ -673,11 +639,13 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = { ...voice, face: RULES.expression };
       break;
     case "pin":
-      if (body.activity === "leave" || body.activity === "gone") break;
+      if (body.activity === "exit" || body.activity === "gone") break;
       if (context.still)
         // No walking: it is simply there.
         body = { ...body, ...event.spot, pinned: true, activity: "stay", to: undefined };
-      else if (body.activity === "drop") body = { ...body, pinned: true };
+      // Still appearing: it comes over once it has.
+      else if (body.activity === "enter" && body.elapsed < body.length)
+        body = { ...body, pending: event };
       else body = pinFigure(body, event.spot);
       break;
     case "unpin":
@@ -688,15 +656,16 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (body.activity === "carried") break;
       body = clearOf(body, event.avoid, context.area, context.random, context.footprints);
       break;
-    case "leave":
-      if (context.still) effects.push("gone");
-      else if (body.activity !== "leave" && body.activity !== "gone")
-        body = leaveFigure(body, event.stage);
+    case "exit":
+      if (body.activity === "exit" || body.activity === "gone") break;
+      body = exitFigure(body, context.still);
+      if (!context.still) effects.push("poof");
       break;
     case "recall":
-      if (body.pending?.type === "leave") body = { ...body, pending: undefined };
-      if (body.activity === "leave")
-        body = { ...body, activity: "idle", elapsed: 0, length: 0, to: undefined };
+      if (body.pending?.type === "exit") body = { ...body, pending: undefined };
+      // Partway gone: it comes back from as far as it went.
+      if (body.activity === "exit")
+        body = { ...body, activity: "enter", elapsed: Math.max(0, body.length - body.elapsed) };
       break;
     case "resize":
       // Figures walking in or off may be outside the area for now.

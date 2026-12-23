@@ -946,6 +946,27 @@ test("a walking figure steps: its squash and lift change as it goes; reduced mot
     expect([item.squash, item.lift]).toEqual(["1.000", "0.0"]);
 });
 
+test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.clock.install();
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
+  const states = () =>
+    figures.evaluateAll((nodes) =>
+      nodes.map((n) => ({ activity: (n as HTMLElement).dataset.activity, mark: (n as HTMLElement).dataset.mark })),
+    );
+  // Let the visit run until someone falls asleep.
+  let asleep = false;
+  for (let i = 0; i < 60 && !asleep; i++) {
+    await page.clock.runFor(4000);
+    asleep = (await states()).some((s) => s.activity === "sleep" || s.activity === "doze");
+  }
+  expect(asleep).toBe(true);
+  for (const { activity, mark } of await states())
+    expect(mark).toBe(activity === "sleep" || activity === "doze" ? "zzz" : undefined);
+});
+
 test("the screen and the table are always in the room, in depth order with the figures", async ({
   page,
 }) => {
@@ -1109,23 +1130,32 @@ test("keyboard: focusing a figure shows its tag, and Tab reaches the nameplate a
   await expect(okita.getByRole("button", { name: "请冲田上场" })).toBeFocused();
 });
 
-test("a figure called back walks in from a side; one sent on stage walks off", async ({
+test("a figure called back appears in a puff where it stands; one sent on stage disappears in place", async ({
   page,
 }) => {
   await page.goto("/");
   const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  const layer = page.locator(".backstage-layer");
+  const puffs = async () => Number((await layer.getAttribute("data-puffs")) ?? 0);
   await castMenu(page, "让高杉下场");
-  // Its first reported place is beyond an edge of the scene, walking in.
+  // Its first reported place is inside the scene, appearing there in a puff.
   await expect(takasugi).toHaveAttribute("data-x", /\d/);
   const width = await page.locator(".home-scene").evaluate((s) => s.clientWidth);
   const x = Number(await takasugi.getAttribute("data-x"));
-  expect(x < 0 || x > width).toBe(true);
-  await expect(takasugi).toHaveAttribute("data-activity", "walk");
+  expect(x).toBeGreaterThan(0);
+  expect(x).toBeLessThan(width);
+  await expect.poll(puffs).toBeGreaterThan(0);
+  const arrived = await puffs();
 
-  // Back on stage: it is marked leaving, then removed once off the scene.
+  // Back on stage: marked leaving, a puff where it is, then removed.
+  await expect(takasugi).not.toHaveAttribute("data-activity", "enter");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "请高杉上场" }).click();
   await expect(takasugi).toHaveAttribute("data-leaving", "");
+  await expect.poll(puffs).toBeGreaterThan(arrived);
+  const leftAt = Number(await takasugi.getAttribute("data-x"));
+  expect(leftAt).toBeGreaterThan(0);
+  expect(leftAt).toBeLessThan(width);
   await expect(takasugi).toHaveCount(0, { timeout: 15000 });
 });
 

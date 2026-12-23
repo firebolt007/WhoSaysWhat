@@ -16,7 +16,6 @@ import {
   areas,
   avoidAround,
   cutAt,
-  dropFigure,
   enterFigure,
   figureScale,
   footprints,
@@ -24,6 +23,7 @@ import {
   halfLimit,
   halfScale,
   halfSlots,
+  markOf,
   poseOf,
   styleOf,
   pickReaction,
@@ -43,6 +43,7 @@ import {
 } from "../figures";
 import type { Pose } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
+import { Effects, MarkView } from "./effects";
 import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
@@ -70,10 +71,12 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // Over the canvas, each figure has an actor of page elements that follows
 // it: an invisible body button (focusable) and a tag above the head with
 // the nameplate and 上场, shown on hover or keyboard focus. Figures that
-// arrive during the visit walk in from a side; figures that leave (sent on
-// stage, unchecked) walk off before they are removed.
-// The open card's character comes into view beside the card and stays
-// there (others keep clear); a new character drops in. A click on a figure
+// arrive during the visit appear in a puff where they will stand; figures
+// that leave (sent on stage, unchecked) disappear in a puff where they are,
+// then are removed (home/effects.ts draws the puff; reduced motion: a short
+// fade). The open card's character comes into view beside the card and
+// stays there (others keep clear); a new character appears in a puff
+// there. A click on a figure
 // gets a reaction: an off-stage line in a bubble, an expression or motion,
 // or another checked model. Nothing here is saved.
 
@@ -159,6 +162,10 @@ export class BackstageScene {
   private scene?: AvatarScene;
   private opening?: Promise<AvatarScene>;
   private figures: Figure[] = [];
+  /** Puffs and other effects beside the figures (home/effects.ts). */
+  private effects?: Effects;
+  /** The mark beside each figure's head, while it has one. */
+  private marks = new Map<string, MarkView>();
   /** Each figure's chibi body design, read when its model loads. */
   private bodies = new Map<string, Body | undefined>();
   /** The model each figure has loaded (or is loading). */
@@ -166,7 +173,7 @@ export class BackstageScene {
   private revisions = new Map<string, number>();
   private placed = new Map<string, Placed>();
   private actors = new Map<string, Actor>();
-  /** Figures that arrived after the visit began: they walk in. */
+  /** Figures that arrived after the visit began: they appear in a puff. */
   private arriving = new Set<string>();
   private begun = false;
   private queue: Promise<void> = Promise.resolve();
@@ -211,7 +218,7 @@ export class BackstageScene {
 
   /**
    * Show these figures: load new looks one at a time; a figure no longer
-   * listed walks off and is then removed.
+   * listed disappears in a puff and is then removed.
    */
   update(
     figures: Figure[],
@@ -254,6 +261,8 @@ export class BackstageScene {
     this.due = undefined;
     this.begun = false;
     this.arriving.clear();
+    this.effects?.clear();
+    delete this.host.dataset.puffs;
     this.scene?.pause();
     this.host.remove();
     this.actorsLayer.remove();
@@ -266,7 +275,7 @@ export class BackstageScene {
     this.scene?.dispose();
   }
 
-  /** A new character, dropping in when it first stands. */
+  /** A new character, appearing beside its card when it first stands. */
   private dropping: string | null = null;
 
   /** The open card changed: release the old figure, bring the new one over. */
@@ -313,7 +322,47 @@ export class BackstageScene {
     else if (effect === "hush") this.hush(id);
     else if (effect === "resetFace")
       void this.scene?.setState(id, null).catch(() => {});
+    else if (effect === "poof") this.puffAt(id);
     else if (effect === "gone") this.remove(id);
+  }
+  /**
+   * The mark beside a figure's head (design §2.9): beside the model in its
+   * figure's container, at the top of the drawing on the side it faces;
+   * kept above the model when the model is replaced.
+   */
+  private drawMark(id: string, figure: Container, name: "zzz" | undefined, lift: number): void {
+    let mark = this.marks.get(id);
+    if (mark && mark.name !== name) {
+      mark.destroy();
+      this.marks.delete(id);
+      mark = undefined;
+    }
+    const placed = this.placed.get(id);
+    const drawing = this.scene?.drawing(id);
+    if (!name || !placed || !drawing) return;
+    if (!mark || mark.view.destroyed) {
+      mark = new MarkView(name);
+      this.marks.set(id, mark);
+    }
+    if (figure.children.at(-1) !== mark.view) figure.addChild(mark.view);
+    const width = drawing.width * placed.scale;
+    const height = drawing.height * placed.scale;
+    const facing = placed.state.facing;
+    const size = Math.max(8, width * 0.12);
+    mark.view.position.set(facing * width * 0.32, -height * 0.92 - lift);
+    mark.draw(performance.now(), size, facing, this.reducedMotion.matches);
+  }
+  /** A puff at a figure's feet, as wide as it is drawn. */
+  private puffAt(id: string): void {
+    const scene = this.scene;
+    const placed = this.placed.get(id);
+    const drawing = scene?.drawing(id);
+    if (!scene || !placed || !drawing) return;
+    this.effects ??= new Effects(scene.stage);
+    const width = drawing.width * placed.scale;
+    this.effects.puff(placed.state.x, placed.state.y, width * 1.1);
+    // For tests: how many puffs this visit.
+    this.host.dataset.puffs = String(Number(this.host.dataset.puffs ?? 0) + 1);
   }
   /** The scene's current size (before the first frame, too). */
   private stage(): { width: number; height: number } {
@@ -353,15 +402,15 @@ export class BackstageScene {
       : figureScale(drawing, stage);
   }
 
-  /** A figure no longer listed: walk off, or go at once if not standing. */
+  /** A figure no longer listed: disappear in a puff, or go at once if not standing. */
   private leaveScene(id: string): void {
     if (!this.placed.has(id) || this.floated.delete(id)) {
       this.remove(id);
       return;
     }
-    // It can no longer be loaded or switched; it only walks off.
+    // It can no longer be loaded or switched; it only disappears.
     this.loaded.delete(id);
-    this.dispatch(id, { type: "leave", stage: this.stage() });
+    this.dispatch(id, { type: "exit" });
     this.actors.get(id)?.root.setAttribute("data-leaving", "");
   }
 
@@ -371,6 +420,8 @@ export class BackstageScene {
     this.loaded.delete(id);
     this.placed.delete(id);
     this.bodies.delete(id);
+    this.marks.get(id)?.destroy();
+    this.marks.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
     this.actors.get(id)?.root.remove();
@@ -453,15 +504,19 @@ export class BackstageScene {
       this.dispatch(id, {
         type: previous.framing !== framing ? "reframe" : "resize",
       });
-    } else
-      // A new figure: it drops in (just created), walks in (arrived during
-      // the visit) or is simply there (on entering the page).
+    } else {
+      // A new figure: it appears in a puff beside its card (just created)
+      // or where it will stand (arrived during the visit), or is simply
+      // there (on entering the page).
+      const at = placeFigure(area, Math.random, this.footprintsOf(placed));
       placed.state =
-        this.dropping === id && !still
-          ? dropFigure(spotFor(stage, area), stage)
-          : this.arriving.has(id) && !still
-            ? enterFigure(area, stage, Math.random, this.footprintsOf(placed))
-            : placeFigure(area, Math.random, this.footprintsOf(placed));
+        this.dropping === id
+          ? enterFigure({ ...at, ...spotFor(stage, area), pinned: true }, still)
+          : this.arriving.has(id)
+            ? enterFigure(at, still)
+            : at;
+      if (placed.state.activity === "enter" && !still) this.puffAt(id);
+    }
     if (this.dropping === id) this.dropping = null;
     this.arriving.delete(id);
     // The open card's character comes into view.
@@ -520,9 +575,10 @@ export class BackstageScene {
     const dt = Math.min(ticker.deltaMS, 100);
     for (const id of [...this.placed.keys()]) {
       this.dispatch(id, { type: "tick", dt }, id === this.pinned ? undefined : avoid);
-      // A figure that walked off is gone (removed by the effect).
+      // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
     }
+    this.effects?.step(dt);
     this.report(ticker.lastTime);
     this.schedule(ticker.lastTime);
   };
@@ -629,6 +685,8 @@ export class BackstageScene {
     this.scene!.pose(id, pose);
     const up = pose.lift;
     placed.shadow.scale.set(1 - up / 60);
+    const styles = styleOf({ body: placed.body, characterId: id });
+    this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
     if (!actor || !drawing) return;
@@ -896,10 +954,14 @@ export class BackstageScene {
       actor.root.dataset.x = String(Math.round(placed.state.x));
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
+      const mark = this.marks.get(id);
+      if (mark) actor.root.dataset.mark = mark.name;
+      else delete actor.root.dataset.mark;
       // For tests: the outer layer's squash and lift this frame.
       if (placed.pose) {
         actor.root.dataset.squash = placed.pose.squash.toFixed(3);
         actor.root.dataset.lift = placed.pose.lift.toFixed(1);
+        actor.root.dataset.lean = placed.pose.lean.toFixed(3);
       }
       actor.root.dataset.framing = placed.framing;
       const piece = placed.framing === "half" ? this.slotOf(id)?.piece.kind : undefined;

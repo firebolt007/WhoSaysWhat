@@ -50,12 +50,24 @@ export type Outer =
   | { recipe: "lean"; angle: number; onlyStanding: boolean }
   /** Carried: a slight swing, ±`angle` every `period` ms. */
   | { recipe: "sway"; angle: number; period: number }
-  /** A new character's fall (until guide step 8): from `fall` with a bounce. */
-  | { recipe: "fall" };
+  /**
+   * Appearing (`in`) or disappearing (`out`) in a puff, over the whole
+   * activity: fades, and grows from (or sinks to) `squash`. With reduced
+   * motion, the fade only.
+   */
+  | { recipe: "fade"; way: "in" | "out"; squash: number };
+
+/**
+ * A symbol beside a figure's head, the same for every model, drawn by the
+ * scene (home/effects.ts), never by the model (design §2.9).
+ */
+export type MarkName = "zzz";
 
 /** One row of the motion table. */
 export interface MotionRow {
   pose: PoseName;
+  /** Shown beside the head while in this activity. */
+  mark?: MarkName;
   /** Overrides any passing face (the body wins). */
   face?: FaceName;
   /** For the inner layer: slow the model's own breathing. */
@@ -90,6 +102,7 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     sleep: {
       pose: "lie",
       face: "closed",
+      mark: "zzz",
       breath: "slow",
       in: 400,
       out: 400,
@@ -98,6 +111,7 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     doze: {
       pose: "sit",
       face: "closed",
+      mark: "zzz",
       breath: "slow",
       nod: true,
       in: 300,
@@ -112,12 +126,21 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
       out: 0,
       outer: { recipe: "sway", angle: 3 * DEGREE, period: 1600 },
     },
-    // Until guide step 8: a departure walks off, and steps like a walk.
-    leave: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
-    drop: { pose: "stand", face: "neutral", in: 0, out: 0, outer: { recipe: "fall" } },
-    // Arrivals and departures by puff come with guide step 8.
-    enter: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
-    exit: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    // In a puff, in place (design §2.2); the length is the activity's.
+    enter: {
+      pose: "stand",
+      face: "neutral",
+      in: 0,
+      out: 0,
+      outer: { recipe: "fade", way: "in", squash: 0.7 },
+    },
+    exit: {
+      pose: "stand",
+      face: "neutral",
+      in: 0,
+      out: 0,
+      outer: { recipe: "fade", way: "out", squash: 0.7 },
+    },
     gone: { pose: "stand", in: 0, out: 0, outer: STILL },
   },
 };
@@ -210,6 +233,20 @@ function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progre
   return { phase: "loop", progress: 0 };
 }
 
+/**
+ * The mark beside a figure's head: its activity's, except while its speech
+ * bubble shows (they would share the space above the head). Kept out of
+ * `Pose`: the model never sees it.
+ */
+export function markOf(
+  state: FigureState,
+  voice: Voice,
+  figure: Pick<Figure, "species" | "styles"> = {},
+): MarkName | undefined {
+  if (voice.speaking > 0) return undefined;
+  return rowOf(state.activity, figure).mark;
+}
+
 /** This frame's pose for a figure: the activity, the flourish and the face together. */
 export function poseOf(
   state: FigureState,
@@ -235,8 +272,11 @@ export function poseOf(
     ...(row.breath && { breath: row.breath }),
     ...(row.nod && { nod: true }),
   };
-  // Reduced motion: a neutral pose; nothing moves.
-  if (still) return base;
+  // Reduced motion: a neutral pose; nothing moves, appearing only fades.
+  if (still) {
+    if (row.outer.recipe === "fade") base.fade = faded(state, row.outer.way);
+    return base;
+  }
   const { phase, progress } = phaseOf(state, row);
   const result: Pose = { ...base, phase, progress };
   outer(result, state, row, figure, pose);
@@ -291,9 +331,9 @@ function outer(
     case "sway":
       pose.lean = Math.sin((state.elapsed / recipe.period) * Math.PI * 2) * recipe.angle;
       return;
-    case "fall": {
-      const t = state.length > 0 ? Math.min(1, state.elapsed / state.length) : 1;
-      pose.lift = (state.fall ?? 0) * (1 - bounce(t));
+    case "fade": {
+      pose.fade = faded(state, recipe.way);
+      pose.squash = recipe.squash + (1 - recipe.squash) * ease(pose.fade);
       return;
     }
   }
@@ -319,15 +359,11 @@ function flourish(pose: Pose, { kind, elapsed }: { kind: Flourish; elapsed: numb
   pose.squash *= 1 - (1 - motion.squash) * Math.sin(((t - land) / (1 - land)) * Math.PI);
 }
 
+/** How much is shown while appearing or disappearing, 0–1. */
+function faded(state: FigureState, way: "in" | "out"): number {
+  const t = state.length > 0 ? clamp01(state.elapsed / state.length) : 1;
+  return way === "in" ? t : 1 - t;
+}
+
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const ease = (t: number) => 0.5 - Math.cos(clamp01(t) * Math.PI) / 2;
-
-/** An ease that lands with a small bounce. */
-function bounce(t: number): number {
-  const n = 7.5625,
-    d = 2.75;
-  if (t < 1 / d) return n * t * t;
-  if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
-  if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
-  return n * (t -= 2.625 / d) * t + 0.984375;
-}
