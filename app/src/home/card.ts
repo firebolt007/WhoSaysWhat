@@ -2,7 +2,7 @@ import { openAvatarImport } from "../avatar-ui/import";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import type { AvatarModel } from "../avatar/library";
 import { backstageModels, HEAVY_KINDS } from "../backstage";
-import { addToCast, inCast, removeFromCast } from "../cast";
+import { addToCast, removeFromCast } from "../cast";
 import {
   appearsIn,
   hideBuiltin,
@@ -39,7 +39,9 @@ export function renderCard(
   app: HomeContext,
   close: () => void,
 ): HTMLElement | null {
-  const character = view.card ? app.character(view.card) : undefined;
+  // Only a character the lists offer: a built-in's card closes while
+  // 「属性关闭」.
+  const character = app.characters().find((c) => c.id === view.card);
   if (!character) return null;
   const card = element("aside", "character-card");
   card.setAttribute("role", "dialog");
@@ -137,7 +139,7 @@ function footer(app: HomeContext, character: Character): HTMLElement {
   }
   // The cast action: a cast member is on stage, off the veranda.
   const settings = app.data.settings;
-  const on = inCast(settings, character.id, app.added());
+  const on = app.isCast(character.id);
   const cast = iconButton(
     on ? "minus" : "plus",
     on ? "下场" : "上场",

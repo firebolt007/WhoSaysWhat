@@ -9,6 +9,32 @@ import type { CastSettings, CharacterId, Collection } from "./types";
 type Added = readonly CharacterId[];
 type SpeakersOf = (lineId: string) => readonly CharacterId[];
 
+/** 「属性开启」: the Gintama characters and the original are shown. */
+export const gintamaShown = (settings: CastSettings) =>
+  settings.showGintama !== false;
+/**
+ * The selected collection as shown: none while 「属性关闭」 hides the
+ * original it points to (the saved selection stays).
+ */
+export function shownCollectionId(settings: CastSettings): string | null {
+  return settings.collectionId === "orig" && !gintamaShown(settings)
+    ? null
+    : settings.collectionId;
+}
+/**
+ * The cast as shown: members not in `shown` (built-ins while 「属性关闭」) are
+ * left out without changing the saved cast. If main is one of them, the first
+ * shown member stands in. Read the cast from this; change the saved one.
+ */
+export function shownCast(
+  settings: CastSettings,
+  shown: ReadonlySet<string>,
+): CastSettings {
+  const members = [settings.main, ...settings.others].filter(
+    (id): id is CharacterId => !!id && shown.has(id),
+  );
+  return { ...settings, main: members[0] ?? null, others: members.slice(1) };
+}
 export function castIds(settings: CastSettings, added: Added = []): CharacterId[] {
   return settings.main ? [settings.main, ...settings.others, ...added] : [];
 }
@@ -91,10 +117,10 @@ export function addedMembers(
   );
 }
 /**
- * The home page's picker: the original, then personal collections featuring
- * at least one character chosen by hand. The selection and empty
- * collections are always listed; with no one chosen, every collection is.
- * Off-stage lists never are.
+ * The home page's picker: the original (not while 「属性关闭」), then personal
+ * collections featuring at least one character chosen by hand. The selection
+ * and empty collections are always listed; with no one chosen, every
+ * collection is. Off-stage lists never are.
  */
 export function pickerCollections(
   settings: CastSettings,
@@ -103,7 +129,7 @@ export function pickerCollections(
 ): Collection[] {
   return collections.filter(
     (c) =>
-      c.type === "orig" ||
+      (c.type === "orig" && gintamaShown(settings)) ||
       (c.type === "user" &&
         (!settings.main ||
           c.id === settings.collectionId ||

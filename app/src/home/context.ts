@@ -1,11 +1,17 @@
 import type { AvatarLibrary } from "../avatar/library";
 import type { LineChoice } from "../characters";
-import type { Character, CharacterId, Collection, ReaderData } from "../types";
+import type {
+  CastSettings,
+  Character,
+  CharacterId,
+  Collection,
+  ReaderData,
+} from "../types";
 
 /** What the home page uses of the app (main.ts provides it). */
 export interface HomeContext {
   data: ReaderData;
-  /** Characters offered in lists: hidden built-ins left out. */
+  /** Characters offered in lists: hidden built-ins left out, all built-ins while 「属性关闭」. */
   characters(): Character[];
   /** In the floating window now (the roster marks it 「浮窗中」). */
   isFloating(id: CharacterId): boolean;
@@ -15,6 +21,13 @@ export interface HomeContext {
   collection(): Collection;
   /** Members the selected collection adds to the cast (never stored). */
   added(): CharacterId[];
+  /**
+   * The cast as shown: built-ins left out while 「属性关闭」 (cast.ts
+   * shownCast). Read it from here; change `data.settings`.
+   */
+  cast(): CastSettings;
+  castIds(): CharacterId[];
+  isCast(id: string): boolean;
   /** The collections the picker lists, the original first. */
   pickable(): Collection[];
   lineCount(collection: Collection): number;

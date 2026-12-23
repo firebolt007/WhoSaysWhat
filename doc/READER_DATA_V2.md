@@ -114,11 +114,16 @@ motions are fixed by the code and listed through `choices()`, like a real model'
 
 ### Backstage visibility and groups
 
-The [backstage scene](CHARACTER_PAGE_V2.md#who-appears) uses a separate
-`showGintamaGuests` preference. Turning it off leaves `hiddenBuiltins`,
-`settings.main` and `settings.others` unchanged. Apply it only when deciding
-who is on the veranda. Who is on the veranda follows `backstageModelIds` and
-the cast; there is no random guest draw.
+`settings.showGintama` is the site-wide
+[Gintama content switch](CHARACTER_PAGE_V2.md#gintama-content-switch-属性开启--属性关闭)
+(missing: on). Turning it off leaves `hiddenBuiltins`, `settings.main`,
+`settings.others` and `settings.collectionId` unchanged; apply it when
+showing characters and collections. Screens read the cast through
+`shownCast` (built-ins left out, the first one left standing in for a
+hidden main) and the selection through `shownCollectionId` (none for the
+original); changes go to the saved settings. Data saved with the earlier,
+backstage-only `showGintamaGuests` keeps its value. Who is on the veranda
+follows `backstageModelIds` and the cast; there is no random guest draw.
 
 Keep discovered groups in the browser. Identify a group by its set of
 distinct, stable member IDs, independent of names, position or drag order.
@@ -270,7 +275,7 @@ interface ReaderData {                  // key "whosayswhat.reader.v2"
   hiddenBuiltins: CharacterId[]         // built-ins removed from the character page
   collections: Collection[]
   settings: {
-    showGintamaGuests: boolean          // default true, backstage only
+    showGintama: boolean                // 属性开启 / 属性关闭, site-wide; default true
     main: CharacterId | null            // 主视角, always chosen by hand; null when the cast is empty
     others: CharacterId[]               // 对话角色 chosen by hand, in the order the cast strip shows them
     collectionId: string                // the collection selected on the character page; default "orig"

@@ -15,6 +15,7 @@ import {
   createCharacter,
   toggleBackstage,
 } from "../src/characters";
+import { gintamaShown } from "../src/cast";
 import { initialData, validateData } from "../src/store";
 import type { Character, CharacterId } from "../src/types";
 
@@ -46,6 +47,17 @@ test("only the chibi is checked by default, for built-ins and new characters", (
   expect(validateData(data).userCharacters[0].backstageModelIds).toEqual([
     "chibi",
   ]);
+});
+
+test("「属性开启」 is on by default; the old 「显示银魂人物」 value carries over", () => {
+  const data = initialData(builtins);
+  expect(gintamaShown(data.settings)).toBe(true);
+  const old = JSON.parse(JSON.stringify(data));
+  old.settings.showGintamaGuests = false;
+  const loaded = validateData(old);
+  expect(loaded.settings.showGintama).toBe(false);
+  expect("showGintamaGuests" in loaded.settings).toBe(false);
+  expect(gintamaShown(loaded.settings)).toBe(false);
 });
 
 test("check marks: several models, none at all, and a built-in's override", () => {
@@ -122,7 +134,7 @@ const sequence = (...values: number[]) => {
   return () => values[i++ % values.length]!;
 };
 
-test("who appears: checked, off the cast, not floating; 「显示银魂人物」 hides built-ins only", () => {
+test("who appears: checked, off the cast, not floating; 「属性关闭」 hides built-ins only", () => {
   const all = [
     character("gintama:katsura", "builtin"),
     character("gintama:takasugi", "builtin"),

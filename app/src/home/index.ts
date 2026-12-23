@@ -1,11 +1,20 @@
 import {
-  castIds,
+  gintamaShown,
   removeFromCast,
   selectCollection,
   setMain,
+  shownCollectionId,
 } from "../cast";
 import { brandMark } from "../ui/brand";
-import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
+import {
+  button,
+  element,
+  icon,
+  iconButton,
+  svgPath,
+  switchButton,
+  tool,
+} from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openPopover } from "../ui/overlay";
 import { type HomeContext, view } from "./context";
@@ -45,9 +54,22 @@ function board(app: HomeContext): HTMLElement {
   const utility = element("div", "home-utility");
   const importButton = iconButton("inbox", "导入", () => app.importAll());
   const exportButton = iconButton("export", "导出全部", () => app.exportAll());
+  // 「属性开启 / 属性关闭」: off hides the Gintama characters and the original
+  // across the site (CHARACTER_PAGE_V2.md §1). The label names the state.
+  const shown = gintamaShown(app.data.settings);
+  const gintama = switchButton(
+    shown ? "属性开启" : "属性关闭",
+    shown,
+    () => {
+      app.data.settings.showGintama = !shown;
+      app.changed();
+    },
+    "text-button home-gintama",
+  );
   utility.append(
     importButton,
     exportButton,
+    gintama,
     element("small", "home-storage", "我的台词集 · 保存在这个浏览器里"),
   );
   const title = element("h1", "home-title");
@@ -59,12 +81,11 @@ function board(app: HomeContext): HTMLElement {
 }
 
 function castStrip(app: HomeContext): HTMLElement {
-  const settings = app.data.settings;
   const strip = element("section", "cast-strip");
   strip.setAttribute("aria-label", "今天上场");
   strip.append(element("h2", "cast-label", "今天上场"));
   const added = app.added();
-  const ids = castIds(settings, added).filter((id) => app.character(id));
+  const ids = app.castIds().filter((id) => app.character(id));
   const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
   if (!ids.length) {
     strip.append(button("还没有人上场", () => openRoster(app), "cast-empty"), add);
@@ -74,7 +95,7 @@ function castStrip(app: HomeContext): HTMLElement {
   dragScroll(members, "x");
   for (const id of ids) {
     const character = app.character(id)!;
-    const main = id === settings.main;
+    const main = id === app.cast().main;
     // A name opens the cast menu: viewpoint and removal (castMenu).
     const chip = button(
       "",
@@ -108,10 +129,10 @@ function openCastMenu(app: HomeContext, anchor: HTMLElement) {
     if (first) openCastMenu(app, first);
     else closeOverlay();
   };
-  for (const id of castIds(settings, added)) {
+  for (const id of app.castIds()) {
     const character = app.character(id);
     if (!character) continue;
-    const main = id === settings.main;
+    const main = id === app.cast().main;
     const row = element("div", `cast-menu-row${added.includes(id) ? " added" : ""}`);
     row.style.setProperty("--character", character.color);
     const promote = button(
@@ -147,7 +168,6 @@ function openRoster(app: HomeContext) {
 
 /** The collection picker and 「开始！」. */
 function action(app: HomeContext): HTMLElement {
-  const settings = app.data.settings;
   const action = element("div", "home-action");
   const picker = button(
     "",
@@ -155,14 +175,14 @@ function action(app: HomeContext): HTMLElement {
     "collection-picker",
     "选择台词集",
   );
-  picker.title = app.collection().name;
-  picker.append(
-    element("span", "collection-name", app.collection().name),
-    icon("down"),
-  );
+  // 「属性关闭」 with the original selected: nothing is, until one is picked.
+  const chosen = shownCollectionId(app.data.settings) !== null;
+  const name = chosen ? app.collection().name : "选择台词集";
+  picker.title = name;
+  picker.append(element("span", "collection-name", name), icon("down"));
   const start = button("开始！", () => app.start(), "start");
   start.append(svgPath("M2 12h33m-8-8 8 8-8 8", "start-arrow", "0 0 38 24"));
-  start.disabled = !settings.main;
+  start.disabled = !app.cast().main || !chosen;
   action.append(picker, start);
   return action;
 }

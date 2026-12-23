@@ -1,4 +1,4 @@
-import { setMain, toggleOther } from "../cast";
+import { gintamaShown, setMain, toggleOther } from "../cast";
 import { exportCollection } from "../transfer";
 import { button, element, iconButton, switchButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
@@ -119,8 +119,7 @@ export function renderHeader(app: ReaderContext): HTMLElement {
   );
   active.sort(
     (a, b) =>
-      Number(b.id === app.data.settings.main) -
-      Number(a.id === app.data.settings.main),
+      Number(b.id === app.cast().main) - Number(a.id === app.cast().main),
   );
   const faces = element("div", "people-faces");
   dragScroll(faces, "x");
@@ -141,7 +140,10 @@ export function renderHeader(app: ReaderContext): HTMLElement {
     "显示设置",
   );
   display.dataset.uiKey = "display";
-  tools.append(strip, search, display, element("span", "tool-divider"), modeSwitch(app));
+  // Search looks through the original only: not while 「属性关闭」.
+  if (gintamaShown(app.data.settings)) tools.append(strip, search);
+  else tools.append(strip);
+  tools.append(display, element("span", "tool-divider"), modeSwitch(app));
   row.append(titleGroup, tools);
   header.append(row, collectionSubtitle(app));
   app.progress = element("div", "progress");
@@ -187,7 +189,7 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
     pick.style.setProperty("--character", c.color);
     pick.setAttribute(
       "aria-pressed",
-      String(c.id === app.data.settings.main),
+      String(c.id === app.cast().main),
     );
     main.append(pick);
   }
@@ -200,7 +202,7 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
   const others = element("div", "people-options");
   others.dataset.peopleGroup = "others";
   for (const c of app.characters().filter(
-    (c) => c.id !== app.data.settings.main,
+    (c) => c.id !== app.cast().main,
   )) {
     const pick = button(
       c.name,

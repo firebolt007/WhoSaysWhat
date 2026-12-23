@@ -17,7 +17,7 @@ for the curtain, door and card layout. All growing lists support
 ## 1. Home page and reader
 
 ```text
-导入   导出全部                  銀魂台詞
+导入   导出全部   属性开启         万 WhoSaysWhat
               今天上场  ★桂  高杉  ＋    原作台词 ▾   开始！ →
 
                       Backstage scene                       ◀ 人物
@@ -61,6 +61,35 @@ Both actions are available before choosing a cast or collection.
   import their files separately.
 
 The reader retains 「分享」 and 「导出这个台词集」 for the current collection.
+
+### Gintama content switch (属性开启 / 属性关闭)
+
+Place a switch beside 「导入」 and 「导出全部」. Its label names the state:
+「属性开启」 when on (the default), 「属性关闭」 when off. Turning it off hides
+everything from Gintama across the site:
+
+- **Built-in characters** (all of them are Gintama characters): the
+  backstage scene, the roster (including 「已隐藏 N」), the cast strip and
+  its menus, character cards, the reader's people panel and speaker chips.
+  A built-in in the floating window leaves it, and none can be dragged out
+  to float.
+- **The original, 「原作台词」**: the collection picker lists only personal
+  collections, the reader's address returns home, and 「搜索台词」, which
+  searches the original only, leaves the reader's toolbar.
+- **Shared links** import as usual: they carry a personal collection, and
+  importing one opens neither the original nor a built-in.
+
+Personal collections stay as they are, including lines copied from the
+original and lines spoken by built-in characters, with their names and
+colours.
+
+Turning it off changes no saved choice: the cast, the main character,
+hidden built-ins and the selected collection stay saved, and turning it on
+restores them. While it is off, built-ins in the saved cast are left out;
+if the main character is one, the first character left stands in. With the
+original selected, the picker reads 「选择台词集」. Either way 「开始！」 waits
+for a character and a collection of the user's own. There is no default
+main character in either state.
 
 ## 2. Cast and collection picker
 
@@ -144,13 +173,8 @@ anchored at the feet with their heads below the lower door rail at rest.
 2. There is no random guest draw. A capacity remains only as a safety cap:
    above it, pick at random once per visit. The capacity will be set after
    checking how the figures fit the finished scene.
-3. 「显示银魂人物」 (Show Gintama characters) defaults to on. Turning it off
-   hides the Gintama characters from the veranda.
-
-The switch affects only the backstage scene. It leaves the right-hand roster,
-cast, main character, collection picker and reader unchanged. For example,
-switching off 「显示银魂人物」 hides 冲田 from the veranda; 冲田 remains
-available from the roster and can still join the cast.
+3. 「属性关闭」 hides the Gintama characters from the veranda, along with
+   the rest of the site ([§1](#gintama-content-switch-属性开启--属性关闭)).
 
 Groups form only on the veranda (§3 Character groups). To make a group with a
 cast member, take it off the cast first.
@@ -345,7 +369,7 @@ The saved group, its models and its lines remain intact.
 ## 4. Character card
 
 Keep the roster between the door rails. Scroll its rows vertically between
-the heading and the fixed 「新角色」 and 「显示银魂人物」 controls.
+the heading and the fixed 「新角色」 control.
 Click the portrait or name to open a card. The separate ＋ or − changes
 cast membership directly.
 

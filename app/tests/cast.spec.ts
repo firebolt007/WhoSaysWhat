@@ -3,12 +3,15 @@ import {
   addedMembers,
   addToCast,
   castIds,
+  gintamaShown,
   inCast,
   normalizeCast,
   pickerCollections,
   selectCollection,
   removeFromCast,
   setMain,
+  shownCast,
+  shownCollectionId,
   toggleOther,
 } from "../src/cast";
 import type { CastSettings, Collection } from "../src/types";
@@ -118,4 +121,33 @@ test("the picker lists collections featuring the cast chosen by hand, the select
     pickerCollections(s, collections, speakersOf).map((c) => c.id);
   expect(ids(settings)).toEqual(["orig", "withA", "empty", "selected"]);
   expect(ids(cast(null))).toEqual(["orig", "withA", "onlyC", "empty", "selected"]);
+});
+
+test("「属性关闭」: the shown cast leaves built-ins out; the saved cast stays", () => {
+  // "a" and "b" are built-ins, hidden while off; "me" is the user's own.
+  const settings = { ...cast("a", ["b", "me"]), showGintama: false };
+  const shown = new Set(["me"]);
+  const view = shownCast(settings, shown);
+  expect(view.main).toBe("me");
+  expect(castIds(view)).toEqual(["me"]);
+  expect(settings.main).toBe("a");
+  expect(settings.others).toEqual(["b", "me"]);
+  // Nothing of the user's own: no main, so 开始！ waits.
+  expect(shownCast(cast("a", ["b"]), shown).main).toBeNull();
+  // Adding one while off: the saved main stays and comes back with 属性开启.
+  const empty = cast("a", ["b"]);
+  addToCast(empty, "me");
+  expect(shownCast(empty, shown).main).toBe("me");
+  expect(castIds(empty)).toEqual(["a", "b", "me"]);
+});
+
+test("「属性关闭」: the original leaves the picker and the selection", () => {
+  const collections = [collection("orig", [], "orig"), collection("mine", ["me"])];
+  const off = { ...cast(null), showGintama: false };
+  expect(gintamaShown(off)).toBe(false);
+  expect(pickerCollections(off, collections, speakersOf).map((c) => c.id)).toEqual(["mine"]);
+  expect(shownCollectionId(off)).toBeNull();
+  expect(off.collectionId).toBe("orig");
+  expect(shownCollectionId({ ...off, collectionId: "mine" })).toBe("mine");
+  expect(shownCollectionId(cast(null))).toBe("orig");
 });

@@ -169,7 +169,10 @@ export interface CastSettings {
   others: CharacterId[]; // 对话角色 chosen by hand, in strip order
   collectionId: string; // the collection selected on the home page
   castDismissed: CharacterId[]; // members removed until the collection changes
-  showGintamaGuests?: boolean; // 「显示银魂人物」, backstage only; missing: on
+  // 「属性开启 / 属性关闭」 on the home page: off hides the Gintama characters
+  // and the original (CHARACTER_PAGE_V2.md §1). Missing: on. Was
+  // `showGintamaGuests` (backstage only), read by validateData.
+  showGintama?: boolean;
 }
 export interface ReaderData {
   version: 2;

@@ -108,6 +108,7 @@ export function validateData(value: unknown): ReaderData {
     !safeRecord(value.settings) ||
     (value.settings.main !== null && typeof value.settings.main !== "string") ||
     typeof value.settings.collectionId !== "string" ||
+    !["undefined", "boolean"].includes(typeof value.settings.showGintama) ||
     !["undefined", "boolean"].includes(typeof value.settings.showGintamaGuests) ||
     ![value.settings.others, value.settings.castDismissed].every(
       (ids) => Array.isArray(ids) && ids.every((v) => typeof v === "string"),
@@ -199,6 +200,12 @@ export function validateData(value: unknown): ReaderData {
     )
   )
     throw new Error("集数索引格式无效");
+  // The backstage-only 「显示银魂人物」 became the site-wide 「属性开启」.
+  const settings = value.settings;
+  if ("showGintamaGuests" in settings) {
+    settings.showGintama ??= settings.showGintamaGuests;
+    delete settings.showGintamaGuests;
+  }
   return value as unknown as ReaderData;
 }
 const strings = (value: unknown): value is string[] =>

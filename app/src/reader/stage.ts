@@ -178,7 +178,7 @@ export function renderStage(app: ReaderContext) {
   }
   stage.append(...compactHeader(app));
   const middle = element("div", "stage-middle");
-  const main = app.data.settings.main ?? "unknown";
+  const main = app.cast().main ?? "unknown";
   const previousOther = app.stageSteps
     .slice(0, app.current + 1)
     .reverse()

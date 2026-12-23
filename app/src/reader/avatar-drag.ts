@@ -17,7 +17,8 @@ export function bindAvatarDrag(
   appearance: () => ResolvedAppearance,
 ) {
   const floating = app.floating;
-  const character = app.character(characterId);
+  // Only a character the lists offer floats: no built-in while 「属性关闭」.
+  const character = app.characters().find((c) => c.id === characterId);
   if (!floating?.supported || !character) return;
   portrait.classList.add("avatar-draggable");
   portrait.title = "拖出头像区域以悬浮";

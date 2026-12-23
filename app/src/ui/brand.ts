@@ -9,12 +9,12 @@ export const SITE_NAME = "WhoSaysWhat";
 
 /**
  * The red 「万」 seal and the name (ART_DIRECTION_V2 "Text mode"). The seal is
- * decoration: the mark reads 「銀魂台詞」, in Japanese. The wrapper has
+ * decoration: the mark reads the English name. The wrapper has
  * `display: contents`, so the parent's flex gap spaces seal and name.
  */
 export function brandMark(): HTMLElement {
   const mark = element("span", "brand-mark");
-  mark.lang = "ja";
+  mark.lang = "en";
   const seal = element("b", "seal", "万");
   seal.setAttribute("aria-hidden", "true");
   mark.append(seal, SITE_NAME);

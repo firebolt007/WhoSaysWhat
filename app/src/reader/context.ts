@@ -5,6 +5,7 @@ import type { Archive } from "../data";
 import type { FloatingAvatarController } from "../avatar-ui/floating";
 import type { Field } from "../lines";
 import type {
+  CastSettings,
   Character,
   CharacterId,
   Collection,
@@ -57,6 +58,8 @@ export interface ReaderContext {
   isMain(line: Line): boolean;
   isCast(id: string): boolean;
   castIds(): CharacterId[];
+  /** The cast as shown (cast.ts shownCast). Read it here; change `data.settings`. */
+  cast(): CastSettings;
   /** Members the selected collection adds to the cast (never stored). */
   added(): CharacterId[];
   characters(): Character[];

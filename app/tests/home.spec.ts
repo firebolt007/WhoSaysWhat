@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { SITE_NAME } from "../src/ui/brand";
 import { castKatsuraTakasugi, castMenu } from "./cast";
 
 // These tests read with 桂 and 高杉 in the cast.
@@ -10,7 +11,7 @@ test("home shows the cast; 开始！ opens the reader in text mode; back and bra
   await page.goto("/");
   // Home has no nav: the title hangs on the curtain.
   await expect(page.locator("#nav")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "銀魂台詞", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: SITE_NAME, exact: true })).toBeVisible();
   const chips = page.locator(".cast-chip");
   await expect(chips.first()).toHaveClass(/main/);
   await expect(chips.first()).toContainText("主视角");
@@ -699,7 +700,7 @@ test("「太多人啦」 refuses a ninth heavy model on the backstage", async ({
   await expect(ninth).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the veranda shows checked characters off the cast; 下场 brings one back; 「显示银魂人物」", async ({
+test("the veranda shows checked characters off the cast; 下场 brings one back; 「属性关闭」", async ({
   page,
 }) => {
   await page.goto("/");
@@ -727,12 +728,66 @@ test("the veranda shows checked characters off the cast; 下场 brings one back;
   await page.getByRole("button", { name: "放进后台" }).click();
   await expect.poll(names).toEqual(["坂本", "高杉", "小樱"]);
   await page.getByRole("button", { name: "关上拉门" }).click();
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  const gintama = page.getByRole("switch", { name: "显示银魂人物" });
-  await expect(gintama).toHaveAttribute("aria-checked", "true");
-  await gintama.click();
+  // The switch sits beside 导入 / 导出全部; its label names the state.
+  const on = page.locator(".home-utility").getByRole("switch", { name: "属性开启" });
+  await expect(on).toHaveAttribute("aria-checked", "true");
+  await on.click();
   await expect.poll(names).toEqual(["小樱"]);
-  await expect(gintama).toHaveAttribute("aria-checked", "false");
+  const off = page.getByRole("switch", { name: "属性关闭" });
+  await expect(off).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".roster-actions").getByRole("switch")).toHaveCount(0);
+});
+
+test("「属性关闭」 hides the Gintama characters and the original everywhere; 「属性开启」 brings them back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const chips = page.locator(".cast-chip");
+  const picker = page.getByRole("button", { name: "选择台词集" });
+  const start = page.getByRole("button", { name: "开始！", exact: true });
+  await expect(chips).toHaveText([/桂/, /高杉/]);
+  await expect(picker).toHaveText("原作台词");
+  await page.getByRole("switch", { name: "属性开启" }).click();
+
+  // The saved cast (桂, 高杉) and selection (原作) are out of sight.
+  await expect(chips).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "还没有人上场" })).toBeVisible();
+  await expect(picker).toHaveText("选择台词集");
+  await expect(start).toBeDisabled();
+  await expect(page.locator(".backstage-figure:not([data-leaving])")).toHaveCount(0);
+  // The reader's address leads back home while 原作 is hidden.
+  await page.goto("/#/read");
+  await expect(page.locator(".home")).toBeVisible();
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await expect(page.locator(".roster-row")).toHaveCount(0);
+
+  // One's own character and collection work as usual.
+  await page.locator(".roster-actions").getByRole("button", { name: "新角色" }).click();
+  await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
+  await page.getByRole("button", { name: "放进后台" }).click();
+  await page
+    .getByRole("dialog", { name: "小樱 的角色卡" })
+    .getByRole("button", { name: "上场" })
+    .click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(chips).toHaveText([/小樱/]);
+  await picker.click();
+  await expect(page.locator(".collection-menu .menu-item")).toHaveText(["＋ 新建台词集"]);
+  await page.getByRole("button", { name: "＋ 新建台词集" }).click();
+  await page.getByRole("textbox", { name: "新台词集名称" }).fill("小樱集");
+  await page.getByRole("textbox", { name: "新台词集名称" }).press("Enter");
+  await expect(picker).toHaveText("小樱集");
+  await start.click();
+  await expect(page.locator(".reader-header")).toBeVisible();
+  // Search looks through the original only: gone while off.
+  await expect(page.getByRole("button", { name: "搜索台词" })).toHaveCount(0);
+
+  // 「属性开启」: the saved cast returns, with 小樱 after it.
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("switch", { name: "属性关闭" }).click();
+  await expect(chips).toHaveText([/桂/, /高杉/, /小樱/]);
+  await picker.click();
+  await expect(page.locator(".collection-menu .menu-item").first()).toHaveText(/原作台词/);
 });
 
 test("a checked heavy model is drawn backstage within the budget", async ({

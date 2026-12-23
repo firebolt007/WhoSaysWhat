@@ -53,7 +53,7 @@ export function heavyChecked(
 /**
  * Who is on the veranda: characters with a checked model, off the cast (cast
  * members have gone on stage), not floating, and not Gintama characters when
- * 「显示银魂人物」 is off. `characters` are the visible ones (no hidden
+ * 「属性关闭」 (`gintamaShown`). `characters` are the visible ones (no hidden
  * built-ins).
  */
 export function whoAppears(

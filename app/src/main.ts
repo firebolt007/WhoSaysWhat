@@ -32,9 +32,12 @@ import {
   addedMembers,
   addToCast,
   castIds,
+  gintamaShown,
   inCast,
   pickerCollections,
   selectCollection,
+  shownCast,
+  shownCollectionId,
 } from "./cast";
 import { renderHome } from "./home/index";
 import { view as homeView } from "./home/context";
@@ -62,6 +65,7 @@ import {
   sortLines,
 } from "./lines";
 import type {
+  CastSettings,
   Character,
   CharacterId,
   Collection,
@@ -123,7 +127,7 @@ class ReaderApp {
       notify(saved.warning);
     }
     this.episode =
-      this.character(this.data.settings.main)?.episodes[0] ??
+      this.character(this.cast().main)?.episodes[0] ??
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
@@ -190,7 +194,11 @@ class ReaderApp {
       .addEventListener("change", (event) => importFile(this, event));
   }
   // Rebuilt after every save, since characters only change through saved data.
-  private characterCache?: { all: Character[]; visible: Character[] };
+  private characterCache?: {
+    all: Character[];
+    shown: Character[];
+    ids: Set<string>;
+  };
   private addedCache?: CharacterId[];
   /** An original or self-written line's speakers, without loading its episode. */
   speakersOf = (id: string): readonly CharacterId[] =>
@@ -201,34 +209,48 @@ class ReaderApp {
   /** Members the selected collection adds to the cast (never stored). */
   added(): CharacterId[] {
     return (this.addedCache ??= addedMembers(
-      this.data.settings,
+      this.cast(),
       this.collection(this.data.settings.collectionId),
       this.speakersOf,
-      new Set(this.characters().map((c) => c.id)),
+      this.characterLists().ids,
     ));
   }
   pickable(): Collection[] {
     return pickerCollections(
-      this.data.settings,
+      this.cast(),
       this.data.collections,
       this.speakersOf,
     );
   }
+  /** The cast as shown (cast.ts shownCast); change `data.settings`. */
+  cast(): CastSettings {
+    return shownCast(this.data.settings, this.characterLists().ids);
+  }
   castIds(): CharacterId[] {
-    return castIds(this.data.settings, this.added());
+    return castIds(this.cast(), this.added());
   }
   isCast(id: string): boolean {
-    return inCast(this.data.settings, id, this.added());
+    return inCast(this.cast(), id, this.added());
   }
   private characterLists() {
-    return (this.characterCache ??= {
+    if (this.characterCache) return this.characterCache;
+    const visible = visibleCharacters(this.archive.characters, this.data);
+    // 「属性关闭」: no built-in is offered anywhere (CHARACTER_PAGE_V2.md §1).
+    const shown = gintamaShown(this.data.settings)
+      ? visible
+      : visible.filter((c) => c.origin !== "builtin");
+    return (this.characterCache = {
       all: allCharacters(this.archive.characters, this.data),
-      visible: visibleCharacters(this.archive.characters, this.data),
+      shown,
+      ids: new Set(shown.map((c) => c.id)),
     });
   }
-  /** Characters offered in pickers and lists: hidden built-ins left out. */
+  /**
+   * Characters offered in pickers and lists: hidden built-ins left out, and
+   * every built-in while 「属性关闭」.
+   */
   characters(): Character[] {
-    return this.characterLists().visible;
+    return this.characterLists().shown;
   }
   /** Any character by ID, hidden built-ins included: for names and colours. */
   character(id?: string | null): Character | undefined {
@@ -246,6 +268,15 @@ class ReaderApp {
   persist() {
     this.characterCache = undefined;
     this.addedCache = undefined;
+    // A character no longer offered (a built-in while 「属性关闭」, a hidden
+    // or deleted one) leaves the floating window.
+    const floating = this.floating?.getState();
+    if (
+      floating &&
+      "characterId" in floating &&
+      !this.characterLists().ids.has(floating.characterId)
+    )
+      this.floating?.close();
     if (!this.storageWritable) {
       notify("本地存储尚未恢复；请导出备份后再刷新。");
       return;
@@ -267,7 +298,7 @@ class ReaderApp {
     return speakerColor(line, (id) => this.character(id));
   }
   isMain(line: Line) {
-    const main = this.data.settings.main;
+    const main = this.cast().main;
     return speaks(line, main);
   }
   displayLines(collection = this.collection()) {
@@ -307,6 +338,10 @@ class ReaderApp {
     this.stageEnded = false;
     const request = ++this.request;
     closeOverlay();
+    // 「属性关闭」: the original is not shown; its reader (a reload, the
+    // browser's back button) returns home.
+    if (this.page !== "home" && shownCollectionId(this.data.settings) === null)
+      this.page = "home";
     try {
       const collection = this.collection();
       if (this.page === "home") {
@@ -396,6 +431,8 @@ class ReaderApp {
   }
   /** Hidden built-ins, for the home roster's 「已隐藏 N」. */
   hiddenCharacters(): Character[] {
+    // 「属性关闭」: hidden built-ins are out of sight like the rest.
+    if (!gintamaShown(this.data.settings)) return [];
     const hidden = new Set<string>(this.data.hiddenBuiltins);
     return this.characterLists().all.filter((c) => hidden.has(c.id));
   }
@@ -458,13 +495,13 @@ class ReaderApp {
     backstage.mount(host);
     const settings = this.data.settings;
     const appearing = whoAppears(this.characters(), {
-      cast: new Set(castIds(settings, this.added())),
+      cast: new Set(this.castIds()),
       floating: new Set(
         this.characters()
           .filter((c) => this.floating?.isFloating(c.id))
           .map((c) => c.id),
       ),
-      showGintama: settings.showGintamaGuests !== false,
+      showGintama: gintamaShown(settings),
     });
     const visit = backstage.visit;
     visit.pick = withinCapacity(

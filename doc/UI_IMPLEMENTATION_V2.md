@@ -198,8 +198,9 @@ a long collection title before its chevron.
    reminder available before any choice.
 
 Show only eligible backstage figures with checked models. Exclude cast
-members, hidden characters and anyone currently floating. 「显示银魂人物」
-affects the scene alone.
+members, hidden characters and anyone currently floating. 「属性开启 /
+属性关闭」 sits beside import and export and applies to the whole site
+(CHARACTER_PAGE_V2.md §1).
 
 ### Sliding roster and character card
 
@@ -214,7 +215,7 @@ affects the scene alone.
   `cubic-bezier(.22,.75,.22,1)`. Skip the transition for reduced motion.
 - **Roster.** Keep the exposed strip translucent and the content nearly
   opaque. The header occupies 15% of the door. Scroll the roster vertically
-  between it and the fixed 「新角色」 and 「显示银魂人物」 controls. Separate
+  between it and the fixed 「新角色」 control. Separate
   the portrait and name from the right-aligned ＋ or −. Tint hovered rows
   `#f8f2e5`. Put 「已隐藏 N」 at the end when applicable.
 - **Card.** Opening a character replaces the list with one right-aligned
