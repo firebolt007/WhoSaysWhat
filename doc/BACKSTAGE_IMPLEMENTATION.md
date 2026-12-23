@@ -29,7 +29,7 @@ touches.
 - **Tests.** `npm run test:frontend`. Pure rules in `app/tests/figures.spec.ts`
   and new spec files beside it; the page in `app/tests/home.spec.ts` and
   `app/tests/backstage.spec.ts`.
-- **Names come from the [vocabulary](#vocabulary).** A new activity, pose,
+- **Names come from the [vocabulary](BACKSTAGE_BEHAVIOUR.md#28-vocabulary).** A new activity, pose,
   face, place or species is added there first, never invented inside a
   step.
 
@@ -130,51 +130,12 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
 
 ## Vocabulary
 
-**Draft. Approve in step 3 before it goes into the types.** Names are
-English and match the code.
-
-| Term | Meaning | In code |
-| --- | --- | --- |
-| species | A kind of figure with its own tables: `character`, `cat` | `Species` |
-| activity | What the body is doing | `Activity` |
-| flourish | A short overlay that does not change the activity: `hop`, `look` | `FigureState.flourish` |
-| pose | What the model is asked to show; falls back when it cannot | `Pose.pose` |
-| view | `front` or `back` | `Pose.view` |
-| phase | `in` → `loop` → `out` within an activity | `Pose.phase` |
-| face | The chibi's eye and mouth shapes | `Pose.face` |
-| voice | An off-stage line being said | `Voice.speaking` |
-| way | How a figure arrives or leaves: `screen`, `poof`, `drop`, `stage` | `enter`, `exit` |
-| place | A spot that offers activities, hosted by a piece or a figure | `Place` |
-| world | Room state that belongs to no figure (the bowl's food) | `World` |
-| behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
-| motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
-| foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
-| footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
-
-**Character activities.** Free: `idle`, `walk`, `sit`, `lie`, `sleep`;
-at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
-`stay` (beside the open card), `carried`; end: `gone`. Today's `drop`
-becomes `enter` with way `drop`, `leave` becomes `exit`, `hop` becomes a
-flourish.
-
-**Cat activities.** `idle` (sitting), `walk`, `loaf`, `sleep`, `eat`
-(bowl), `enter`, `exit`, `gone`.
-
-**Poses.** Character: `stand`, `walk`, `sit`, `lie`. Cat: its own set,
-named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
-`stand`.
-
-**Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
-Other models ignore faces; a click on them still picks from their own
-expressions.
-
-**Precedence.** The body overrides the face: `sleep` shows `closed`,
-`carried` shows `surprised`; otherwise a passing face shows for its time,
-then `neutral`; no blinking while `closed`.
-
-**Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
-place; `sit`, `lie` fall back to `idle`; places on their piece may offer
-half-body activities later (peek, chin on the table).
+Approved on 2026-12-23. It lives in
+[BACKSTAGE_BEHAVIOUR.md §2.8](BACKSTAGE_BEHAVIOUR.md#28-vocabulary): species,
+activities (character and cat), flourish, pose, view, phase, face, voice,
+way, place, world, behaviour table, motion table, foot line, footprint;
+the pose fallback chain, the face precedence and what half bodies do. Add
+a name there before any code uses it.
 
 ---
 
@@ -184,7 +145,7 @@ half-body activities later (peek, chin on the table).
 | --- | --- | --- | --- |
 | 1 | [Split figures.ts](#step-1-split-figurests) | — | — |
 | 2 | [Furniture as data, always present](#step-2-furniture-as-data-always-present) | 1 | — |
-| 3 | [Vocabulary into the types](#step-3-vocabulary-into-the-types) | 1 | approve the draft |
+| 3 | [Vocabulary into the types](#step-3-vocabulary-into-the-types) | 1 | — (approved 2026-12-23) |
 | 4 | [Pose and the outer layer](#step-4-pose-and-the-outer-layer) | 3 | interruption rule |
 | 5 | [Chibi standing figure in parts](#step-5-chibi-standing-figure-in-parts) | — | scarf; look approval |
 | 6 | [Inner layer: walk and faces](#step-6-inner-layer-walk-and-faces) | 4, 5 | — |
@@ -316,7 +277,7 @@ figure comes to rest with hidden feet, and the suite passes.
 
 **Changes**
 
-- Approve the [vocabulary](#vocabulary) draft; record it in
+- Approve the [vocabulary](BACKSTAGE_BEHAVIOUR.md#28-vocabulary) draft; record it in
   BACKSTAGE_BEHAVIOUR.md.
 - `figures/machine.ts`: `Species`; the `Activity` union with the new names
   (`sit`, `lie`, `enter`, `exit`; `fill`, `pet`, cat activities can wait
@@ -327,6 +288,12 @@ figure comes to rest with hidden feet, and the suite passes.
 
 **Done when** the lists are approved, recorded, typed, and the suite
 passes.
+
+**Done (2026-12-23).** The vocabulary moved to BACKSTAGE_BEHAVIOUR §2.8.
+`figures/machine.ts`: `Species`; `Activity` gains `sit`, `lie`, `enter`,
+`exit` (unused until their steps). `avatar/pose.ts`: `PoseName`,
+`ViewName`, `PhaseName`, `FaceName`, `POSE_FALLBACK`, `Pose` (types only;
+`Poseable` comes with step 4). Test: `app/tests/pose.spec.ts`.
 
 ---
 

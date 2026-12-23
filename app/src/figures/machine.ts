@@ -12,20 +12,37 @@ import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 
 /**
- * "leave": walking off the side (gone on stage, or unchecked); then "gone".
- * "stay": pinned beside the open card; "drop": a new character falls in.
- * "carried": held by the pointer (a drag), until it is put down.
+ * A kind of figure with its own tables (doc/BACKSTAGE_BEHAVIOUR.md §2.8):
+ * the characters, and the room's cat (guide step 12).
+ */
+export type Species = "character" | "cat";
+
+/**
+ * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
+ * Free: "idle", "walk", "sit", "lie", "sleep".
+ * Directed: "enter" and "exit" (arriving, leaving: guide step 8); "stay",
+ * pinned beside the open card; "carried", held by the pointer (a drag)
+ * until it is put down. End: "gone".
+ * Still in use until their steps replace them: "hop" (a flourish from
+ * step 4), "drop" (a new character falls in; "enter" by drop from step 8)
+ * and "leave" (walking off the side, gone on stage or unchecked; "exit"
+ * from step 8). Place activities ("fill", "pet") and the cat's come with
+ * their steps.
  */
 export type Activity =
   | "idle"
   | "walk"
-  | "hop"
+  | "sit"
+  | "lie"
   | "sleep"
-  | "leave"
-  | "gone"
+  | "enter"
+  | "exit"
   | "stay"
+  | "carried"
+  | "gone"
+  | "hop"
   | "drop"
-  | "carried";
+  | "leave";
 
 export const FIGURE = {
   ...FIGURE_SIZE,

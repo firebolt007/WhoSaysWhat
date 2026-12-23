@@ -4,10 +4,11 @@ How the backstage figures live in the room: what they do, how they move,
 how they come and go, and how the code for it is organised. This extends
 [CHARACTER_PAGE_V2 §3](CHARACTER_PAGE_V2.md#3-backstage-scene) and prepares
 step 7b in `local/implement_progress.md` (the chibi art and the figure
-table). Nothing here is implemented yet.
+table). Guide steps 1–3 are built (the split, the furniture, the names);
+the rest is not yet.
 
-Status (2026-12-23): the decisions in §2 and the code organisation in §4
-are agreed. Needs, personality and persistence are still open (§6).
+Status (2026-12-23): the decisions in §2 (with the vocabulary, §2.8) and
+the code organisation in §4 are agreed. Needs, personality and persistence are still open (§6).
 Effects stay simple for now: get the structure right first, then tune the
 look. Keep the code extensible rather than designing every feature now.
 How and in which order to build it: [BACKSTAGE_IMPLEMENTATION.md](BACKSTAGE_IMPLEMENTATION.md).
@@ -162,6 +163,55 @@ first is open (§6).
 
 These exist to prove the structure (room state, places, a second
 species); their play is not designed further now.
+
+### 2.8 Vocabulary
+
+Approved 2026-12-23 (guide step 3). Names are English and match the code.
+A new activity, pose, face, place or species is added here first, never
+invented inside a step.
+
+| Term | Meaning | In code |
+| --- | --- | --- |
+| species | A kind of figure with its own tables: `character`, `cat` | `Species` |
+| activity | What the body is doing | `Activity` |
+| flourish | A short overlay that does not change the activity: `hop`, `look` | `FigureState.flourish` |
+| pose | What the model is asked to show; falls back when it cannot | `Pose.pose` |
+| view | `front` or `back` | `Pose.view` |
+| phase | `in` → `loop` → `out` within an activity | `Pose.phase` |
+| face | The chibi's eye and mouth shapes | `Pose.face` |
+| voice | An off-stage line being said | `Voice.speaking` |
+| way | How a figure arrives or leaves: `screen`, `poof`, `drop`, `stage` | `enter`, `exit` |
+| place | A spot that offers activities, hosted by a piece or a figure | `Place` |
+| world | Room state that belongs to no figure (the bowl's food) | `World` |
+| behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
+| motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
+| foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
+| footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
+
+**Character activities.** Free: `idle`, `walk`, `sit`, `lie`, `sleep`;
+at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
+`stay` (beside the open card), `carried`; end: `gone`. Today's `drop`
+becomes `enter` with way `drop`, `leave` becomes `exit`, `hop` becomes a
+flourish.
+
+**Cat activities.** `idle` (sitting), `walk`, `loaf`, `sleep`, `eat`
+(bowl), `enter`, `exit`, `gone`.
+
+**Poses.** Character: `stand`, `walk`, `sit`, `lie`. Cat: its own set,
+named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
+`stand`.
+
+**Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
+Other models ignore faces; a click on them still picks from their own
+expressions.
+
+**Precedence.** The body overrides the face: `sleep` shows `closed`,
+`carried` shows `surprised`; otherwise a passing face shows for its time,
+then `neutral`; no blinking while `closed`.
+
+**Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
+place; `sit`, `lie` fall back to `idle`; places on their piece may offer
+half-body activities later (peek, chin on the table).
 
 ## 3. What other projects do
 
