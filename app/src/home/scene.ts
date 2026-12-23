@@ -19,6 +19,7 @@ import {
   dropFigure,
   enterFigure,
   figureScale,
+  footprints,
   furniture,
   halfLimit,
   halfScale,
@@ -51,10 +52,13 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // Each figure has two layers on the canvas (avatar/scene.ts, free
 // placement): the figure (position, depth, shadow), moved here every frame
 // by figures/, and the model inside it, sized to the figure and replaced
-// on a switch. Whole bodies roam the floor; half bodies stand behind the
-// folding screen and the low table (figures/room.ts `halfSlots`), drawn on the
-// canvas between them and the whole bodies so they hide the cut. Figures
-// going about their own life pause while hovered, focused or speaking.
+// on a switch. The furniture (figures/room.ts `PIECES`: the folding screen
+// and the low table) is always in the room, drawn in one depth order with
+// the whole bodies by foot line; a free walk never ends where a piece
+// would hide the feet. Whole bodies roam the floor; half bodies stand
+// behind the screen and the table (`halfSlots`), drawn under everything so
+// the furniture hides the cut. Figures going about their own life pause
+// while hovered, focused or speaking.
 // Over the visit, figures switch among their checked models and the heavy
 // slots rotate (backstage.ts; the card's figure is left alone).
 // Each figure is a state machine (figures/machine.ts `update`): this file
@@ -117,9 +121,13 @@ interface Placed {
   shadow: Graphics;
 }
 
-/** Canvas depths: half bodies, then the furniture, then whole bodies (by feet). */
-const DEPTH = { half: -20000, furniture: -10000, carried: 100000 } as const;
-const DRAWINGS = { screen: screenSvg, table: tableSvg } as const;
+/**
+ * Canvas depths: half bodies under everything; then the furniture (at its
+ * foot line) and whole bodies (at their feet), in one order; a carried
+ * figure on top.
+ */
+const DEPTH = { half: -20000, carried: 100000 } as const;
+const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tableSvg };
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
 
@@ -150,7 +158,7 @@ export class BackstageScene {
   private arriving = new Set<string>();
   private begun = false;
   private queue: Promise<void> = Promise.resolve();
-  /** The furniture drawn for the half bodies, with the size it was drawn at. */
+  /** The furniture drawn, with the size it was drawn at. */
   private pieces = new Map<Piece["kind"], { sprite: Sprite; drawn: string }>();
   /** What the last layout was for: the scene's size and the half bodies. */
   private laidOut = "";
@@ -281,6 +289,7 @@ export class BackstageScene {
       random: Math.random,
       still: this.reducedMotion.matches,
       avoid,
+      footprints: this.footprintsOf(placed),
       held: this.held.has(id),
     });
     placed.state = next.body;
@@ -310,6 +319,10 @@ export class BackstageScene {
     const halves = this.halves();
     const i = halves.indexOf(id);
     return i < 0 ? undefined : halfSlots(this.stage(), halves.length)[i];
+  }
+  /** Where the furniture would hide a whole body's feet (a half body: none). */
+  private footprintsOf(placed: Placed): Area[] {
+    return placed.framing === "half" ? [] : footprints(this.stage());
   }
   /** A whole body's floor (deeper for a short one), or a half body's line. */
   private areaOf(id: string, placed: Placed): Area {
@@ -429,8 +442,8 @@ export class BackstageScene {
         this.dropping === id && !still
           ? dropFigure(spotFor(stage, area), stage)
           : this.arriving.has(id) && !still
-            ? enterFigure(area, stage, Math.random)
-            : placeFigure(area, Math.random);
+            ? enterFigure(area, stage, Math.random, this.footprintsOf(placed))
+            : placeFigure(area, Math.random, this.footprintsOf(placed));
     if (this.dropping === id) this.dropping = null;
     this.arriving.delete(id);
     // The open card's character comes into view.
@@ -497,8 +510,9 @@ export class BackstageScene {
   };
 
   /**
-   * The scene changed size, or half bodies came or went: draw the furniture
-   * they need, then refit and re-place every figure in its area.
+   * The scene changed size, or half bodies came or went (their slots
+   * depend on how many): draw the furniture at its size, then refit and
+   * re-place every figure in its area.
    */
   private layout(scene: AvatarScene): void {
     const stage = scene.size;
@@ -507,7 +521,7 @@ export class BackstageScene {
     if (key === this.laidOut) return;
     this.laidOut = key;
     this.size = stage;
-    this.furnish(scene, furniture(stage, halves.length));
+    this.furnish(scene, furniture(stage));
     for (const [id, placed] of this.placed) {
       if (!scene.drawing(id)) continue;
       placed.scale = this.scaleOf(id, placed);
@@ -520,21 +534,30 @@ export class BackstageScene {
       this.bringIntoView(this.pinned);
   }
 
-  /** The screen and the table, drawn from their SVGs at their size on screen. */
+  /**
+   * Every piece of furniture, drawn from its SVG at its size on screen, at
+   * the depth of its foot line: a whole body behind it is under it, one in
+   * front over it.
+   */
   private furnish(scene: AvatarScene, pieces: Piece[]): void {
-    for (const [kind, drawn] of this.pieces)
-      drawn.sprite.visible = pieces.some((piece) => piece.kind === kind);
+    // For tests: each piece's footprint (left top right foot) and depth.
+    const round = (n: number) => Math.round(n);
+    this.host.dataset.furniture = pieces
+      .map((p) =>
+        [p.kind, ...[p.left, p.top, p.left + p.width, p.foot, p.foot].map(round)].join(" "),
+      )
+      .join(";");
     for (const piece of pieces) {
       let drawn = this.pieces.get(piece.kind);
       if (!drawn) {
         const sprite = new Sprite();
-        sprite.zIndex = DEPTH.furniture;
         sprite.eventMode = "none";
         scene.stage.addChild(sprite);
         drawn = { sprite, drawn: "" };
         this.pieces.set(piece.kind, drawn);
       }
       const { sprite } = drawn;
+      sprite.zIndex = piece.foot;
       sprite.position.set(piece.left, piece.top);
       const size = `${Math.round(piece.width)}x${Math.round(piece.height)}`;
       if (drawn.drawn === size) {

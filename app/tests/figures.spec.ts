@@ -18,6 +18,7 @@ import {
   cardWidth,
   cutAt,
   FIGURE,
+  footprints,
   furniture,
   halfScale,
   halfSlots,
@@ -64,17 +65,75 @@ test("whole bodies stand on the floor, their heads below the door's rail", () =>
   expect(placed.activity).toBe("idle");
 });
 
+test("the screen and the table are always in the room, with a foot line and a footprint", () => {
+  const room = { width: 1440, height: 840 };
+  const phone = { width: 390, height: 844 };
+  for (const stage of [room, phone])
+    expect(furniture(stage).map((p) => p.kind)).toEqual(["screen", "table"]);
+  const [screen, table] = furniture(room);
+  expect(screen).toMatchObject({ left: -0.046 * 1440, top: 0.795 * 840, cover: "half" });
+  expect(screen!.foot).toBeCloseTo((0.795 + 0.164) * 840);
+  expect(screen!.footprint).toEqual({
+    left: screen!.left,
+    right: screen!.left + screen!.width,
+    top: screen!.top,
+    bottom: screen!.foot,
+  });
+  expect(table!.left).toBeCloseTo(0.746 * 1440);
+  expect(table!.foot).toBeCloseTo((0.748 + 0.08) * 840);
+  // Portrait: the table moves in and grows.
+  expect(furniture(phone)[1]!.left).toBeCloseTo(0.64 * 390);
+  expect(footprints(room)).toEqual([screen!.footprint, table!.footprint]);
+});
+
+test("a free walk never ends where the furniture would hide the feet", () => {
+  for (const stage of [
+    { width: 1440, height: 840 },
+    { width: 390, height: 844 },
+  ]) {
+    const { floor } = areas(stage);
+    const pieces = footprints(stage);
+    const hidden = ({ x, y }: { x: number; y: number }) =>
+      pieces.some((f) => f.left < x && x < f.right && f.top <= y && y <= f.bottom);
+    const avoid = avoidAround(spotFor(stage, floor), stage);
+    const idle: FigureState = {
+      x: stage.width / 2,
+      y: floor.bottom,
+      facing: 1,
+      activity: "idle",
+      elapsed: 0,
+      length: 10,
+    };
+    let behind = 0;
+    for (let i = 0; i <= 20; i++)
+      for (let j = 0; j <= 20; j++) {
+        const [ry, rx] = [i / 20, j / 20];
+        const placed = placeFigure(floor, sequence(ry, rx, 0.5), pieces);
+        expect(hidden(placed)).toBe(false);
+        const walk = stepFigure(idle, 20, floor, sequence(0.1, ry, rx), avoid, pieces);
+        expect(walk.activity).toBe("walk");
+        expect(hidden(walk.to!)).toBe(false);
+        const entering = enterFigure(floor, stage, sequence(0.2, ry, rx), pieces);
+        expect(hidden(entering.to!)).toBe(false);
+        // Some targets are behind a piece: its foot line hides nothing there.
+        if (pieces.some((f) => walk.to!.y < f.top && f.left <= walk.to!.x && walk.to!.x <= f.right))
+          behind++;
+      }
+    expect(behind).toBeGreaterThan(0);
+  }
+});
+
 test("half bodies: the screen first, then the table, alternating; each its share", () => {
   const room = { width: 1440, height: 840 };
-  expect(furniture(room, 0)).toEqual([]);
-  expect(furniture(room, 1).map((p) => p.kind)).toEqual(["screen"]);
-  expect(furniture(room, 5).map((p) => p.kind)).toEqual(["screen", "table"]);
-  const [screen, table] = furniture(room, 2);
-  expect(screen).toMatchObject({ left: -0.046 * 1440, top: 0.795 * 840 });
-  expect(table!.left).toBeCloseTo(0.746 * 1440);
-  // Portrait: the table moves in and grows.
-  const phone = { width: 390, height: 844 };
-  expect(furniture(phone, 2)[1]!.left).toBeCloseTo(0.64 * 390);
+  const [screen, table] = furniture(room);
+  expect(halfSlots(room, 0)).toEqual([]);
+  expect(halfSlots(room, 2).map((s) => s.piece.kind)).toEqual(["screen", "table"]);
+  expect(halfSlots(room, 4).map((s) => s.piece.kind)).toEqual([
+    "screen",
+    "table",
+    "screen",
+    "table",
+  ]);
 
   const one = halfSlots(room, 1);
   expect(one[0]!.piece.kind).toBe("screen");
@@ -97,7 +156,7 @@ test("half bodies: the screen first, then the table, alternating; each its share
 });
 
 test("behind the screen, the cut follows the sloping leaf: lower further left", () => {
-  const [screen] = furniture({ width: 1440, height: 840 }, 1);
+  const [screen] = furniture({ width: 1440, height: 840 });
   const left = cutAt(screen!, screen!.from + 100, 100);
   const right = cutAt(screen!, screen!.to - 100, 100);
   expect(left).toBeGreaterThan(right);

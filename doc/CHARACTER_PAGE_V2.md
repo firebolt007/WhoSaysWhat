@@ -204,8 +204,11 @@ the on-screen instructions so it can be discovered through play.
 Use the framing of the **model currently on display**. A character can have
 both full-body and half-body models checked. Apply the same rule to a
 combined group's own model. The chibi and default stack are full-body.
+The screen and the table are always in the room, whatever the framings.
 
-- **Full body.** Walk on the open floor with a contact shadow.
+- **Full body.** Walk on the open floor with a contact shadow. Pass behind
+  or in front of the furniture, but never come to rest where it hides the
+  feet.
 - **Half body.** Keep the first cropped figure behind the angled folding
   screen on the left and the second behind the low table on the right.
   Alternate additional figures between these two positions. Keep both

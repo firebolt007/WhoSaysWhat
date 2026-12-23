@@ -912,6 +912,41 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
   expect(await positions(page)).toEqual(still);
 });
 
+test("the screen and the table are always in the room, in depth order with the figures", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-framing", "full");
+  // Only whole bodies, yet both pieces are drawn, each at its foot line.
+  const layer = page.locator(".backstage-layer");
+  await expect(layer).toHaveAttribute("data-furniture", /^screen .*;table /);
+  const pieces = ((await layer.getAttribute("data-furniture")) ?? "").split(";").map((p) => {
+    const [kind, left, top, right, foot, depth] = p.split(" ");
+    return { kind, left: +left!, top: +top!, right: +right!, foot: +foot!, depth: +depth! };
+  });
+  const height = (await layer.boundingBox())!.height;
+  expect(pieces.map((p) => p.kind)).toEqual(["screen", "table"]);
+  expect(pieces[0]!.foot).toBeCloseTo((0.795 + 0.164) * height, -1);
+  for (const piece of pieces) expect(piece.depth).toBe(piece.foot);
+  // No figure stands where a piece hides its feet; each is over a piece
+  // whose foot line is behind it, under one in front.
+  await expect
+    .poll(async () => (await figures.evaluateAll((n) => n.map((f) => f.dataset.y))).every(Boolean))
+    .toBe(true);
+  for (const figure of await figures.all()) {
+    if ((await figure.getAttribute("data-framing")) !== "full") continue;
+    const x = Number(await figure.getAttribute("data-x"));
+    const y = Number(await figure.getAttribute("data-y"));
+    const depth = Number(await figure.evaluate((n) => (n as HTMLElement).style.zIndex));
+    for (const piece of pieces) {
+      expect(piece.left < x && x < piece.right && piece.top < y && y < piece.foot).toBe(false);
+      expect(depth > piece.depth).toBe(y > piece.foot);
+    }
+  }
+});
+
 test("a half-body model stands behind the folding screen, under the whole bodies", async ({
   page,
 }) => {
@@ -949,7 +984,7 @@ test("a half-body model stands behind the folding screen, under the whole bodies
     expect(await x()).toBeLessThan(screen.to);
     await page.waitForTimeout(700);
   }
-  // Drawn under the whole bodies (the furniture between them).
+  // Drawn under the whole bodies (and under the furniture).
   const depth = async (item: typeof okita) =>
     Number(await item.evaluate((n) => (n as HTMLElement).style.zIndex));
   expect(await depth(sakamoto)).toBeLessThan(await depth(okita));

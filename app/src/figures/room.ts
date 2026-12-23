@@ -5,8 +5,9 @@
  * The room (doc/UI_IMPLEMENTATION_V2.md "Character page" and "Half-body
  * models"), in shares of the scene. Whole bodies stand on the floor in the
  * lower part of the scene, their heads below the sliding door's lower rail.
- * Half bodies stand behind the folding screen (the first, third…) and the
- * low table (the second, fourth…), which hide where they are cut off.
+ * The furniture (`PIECES`) is always there. Half bodies stand behind the
+ * folding screen (the first, third…) and the low table (the second,
+ * fourth…), which hide where they are cut off.
  */
 export const ROOM = {
   /** Backstage figures are drawn at 112% of their base size. */
@@ -26,25 +27,44 @@ export const ROOM = {
   },
   /** Scenes up to this height use the portrait's lower height limit. */
   short: 370,
-  /**
-   * Left, top, width, height; the stretch a portrait walks along (shares
-   * of the piece's width). The screen's long leaf slopes (svg units of
-   * scenery/byobu.svg, 400 × 170): its edge runs from y 52 at the hinge
-   * (x 94) to y 0 at x 394, and the cut is buried 9 units below it. The
-   * table's cut sits 18% down, inside its solid top.
-   */
-  screen: {
-    wide: [-0.046, 0.795, 0.35, 0.164],
-    portrait: [-0.046, 0.795, 0.435, 0.118],
+} as const;
+
+export type PieceKind = "screen" | "table";
+/** Left, top, width, height, in shares of the scene. */
+type Rect = readonly [number, number, number, number];
+/** One piece of furniture, as the room describes it. */
+export interface PieceSpec {
+  kind: PieceKind;
+  /** Where it stands in each composition. */
+  rect: { wide: Rect; portrait: Rect };
+  /** It hides the cut of the half bodies standing behind it. */
+  cover?: "half";
+  /** The stretch a half body walks along behind it (shares of its width). */
+  walk?: readonly [number, number];
+}
+/**
+ * The furniture, always in the room; a new piece is one more entry. The
+ * screen's long leaf slopes (svg units of scenery/byobu.svg, 400 × 170):
+ * its edge runs from y 52 at the hinge (x 94) to y 0 at x 394, and the cut
+ * is buried 9 units below it (`cutAt`). The table's cut sits `TABLE_CUT`
+ * down, inside its solid top.
+ */
+export const PIECES: readonly PieceSpec[] = [
+  {
+    kind: "screen",
+    rect: { wide: [-0.046, 0.795, 0.35, 0.164], portrait: [-0.046, 0.795, 0.435, 0.118] },
+    cover: "half",
     walk: [0.26, 0.96],
   },
-  table: {
-    wide: [0.746, 0.748, 0.216, 0.08],
-    portrait: [0.64, 0.748, 0.337, 0.072],
+  {
+    kind: "table",
+    rect: { wide: [0.746, 0.748, 0.216, 0.08], portrait: [0.64, 0.748, 0.337, 0.072] },
+    cover: "half",
     walk: [0.105, 0.87],
-    cut: 0.18,
   },
-} as const;
+];
+/** Where a half body behind the table is cut off: a share of its height down. */
+const TABLE_CUT = 0.18;
 
 /** The scene's size, in pixels. */
 export interface Stage {
@@ -84,38 +104,53 @@ export function areas(stage: Stage, height = 0): { floor: Area } {
   };
 }
 
-/** A piece of indoor furniture, in scene pixels. */
+/** A piece of furniture, in scene pixels. */
 export interface Piece {
-  kind: "screen" | "table";
+  kind: PieceKind;
   left: number;
   top: number;
   width: number;
   height: number;
-  /** Where portraits walk: from and to, in pixels. */
+  /** Its foot line: where it meets the floor. Sets its depth. */
+  foot: number;
+  /**
+   * Where feet would be hidden by it (its x span, from its top to its foot):
+   * a free walk never ends there.
+   */
+  footprint: Area;
+  cover?: "half";
+  /** Where half bodies walk behind it: from and to (its width if none). */
   from: number;
   to: number;
 }
 
-/** The furniture for this many half bodies: the screen, then the table. */
-export function furniture(stage: Stage, halves: number): Piece[] {
+/** Every piece of furniture, as drawn in this scene. */
+export function furniture(stage: Stage): Piece[] {
   const shape = isPortrait(stage) ? "portrait" : "wide";
-  return (["screen", "table"] as const)
-    .slice(0, Math.min(2, halves))
-    .map((kind) => {
-      const [l, t, w, h] = ROOM[kind][shape];
-      const [from, to] = ROOM[kind].walk;
-      const left = l * stage.width;
-      const width = w * stage.width;
-      return {
-        kind,
-        left,
-        top: t * stage.height,
-        width,
-        height: h * stage.height,
-        from: left + width * from,
-        to: left + width * to,
-      };
-    });
+  return PIECES.map((spec) => {
+    const [l, t, w, h] = spec.rect[shape];
+    const [from, to] = spec.walk ?? [0, 1];
+    const left = l * stage.width;
+    const width = w * stage.width;
+    const top = t * stage.height;
+    const height = h * stage.height;
+    return {
+      kind: spec.kind,
+      left,
+      top,
+      width,
+      height,
+      foot: top + height,
+      footprint: { left, right: left + width, top, bottom: top + height },
+      ...(spec.cover && { cover: spec.cover }),
+      from: left + width * from,
+      to: left + width * to,
+    };
+  });
+}
+/** Where feet would be hidden: every piece's footprint. */
+export function footprints(stage: Stage): Area[] {
+  return furniture(stage).map((piece) => piece.footprint);
 }
 
 /** How big a half body may be: a share of the room's width and height. */
@@ -136,12 +171,13 @@ export interface HalfSlot {
   width: number;
 }
 export function halfSlots(stage: Stage, count: number): HalfSlot[] {
-  const pieces = furniture(stage, count);
+  const pieces = furniture(stage).filter((piece) => piece.cover === "half");
   const limit = halfLimit(stage);
   return Array.from({ length: count }, (_, i) => {
-    const piece = pieces[i % 2]!;
-    const sharing = Math.ceil((count - (i % 2)) / 2);
-    const k = Math.floor(i / 2);
+    const n = pieces.length;
+    const piece = pieces[i % n]!;
+    const sharing = Math.ceil((count - (i % n)) / n);
+    const k = Math.floor(i / n);
     const share = (piece.to - piece.from) / sharing;
     const width = Math.min(limit.width, share * ROOM.half.slot);
     const start = piece.from + k * share;
@@ -159,7 +195,7 @@ export function halfSlots(stage: Stage, count: number): HalfSlot[] {
  * behind the table, inside the top.
  */
 export function cutAt(piece: Piece, x: number, width: number): number {
-  if (piece.kind === "table") return piece.top + piece.height * ROOM.table.cut;
+  if (piece.kind === "table") return piece.top + piece.height * TABLE_CUT;
   const edge = (x - width / 2 - piece.left) / piece.width;
   const units = Math.min(52, Math.max(0, 52 - ((400 * edge - 94) * 52) / 300)) + 9;
   return piece.top + (piece.height * units) / 170;

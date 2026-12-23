@@ -152,12 +152,13 @@ export function clearOf(
   avoid: Avoid,
   area: Area,
   random: () => number,
+  footprints: readonly Area[] = [],
 ): FigureState {
   if (state.pinned || ["leave", "gone", "drop"].includes(state.activity))
     return state;
   const near = (x: number) => Math.abs(x - avoid.x) < avoid.radius;
   if (!near(state.x) && !(state.to && near(state.to.x))) return state;
-  const to = pointIn(area, random, avoid);
+  const to = pointIn(area, random, avoid, footprints);
   return {
     ...state,
     activity: "walk",
@@ -171,32 +172,62 @@ export function clearOf(
 
 const between = (random: () => number, [low, high]: readonly [number, number]) =>
   low + random() * (high - low);
-/** A random point in an area, outside the avoided place when there is room. */
+/**
+ * A random point in an area, outside the avoided place and the furniture's
+ * footprints when there is room at that depth. When there is not, hidden
+ * feet are worse than crowding: outside the footprints only, then outside
+ * the avoided place only, then anywhere.
+ */
 function pointIn(
   area: Area,
   random: () => number,
   avoid?: Avoid,
+  footprints: readonly Area[] = [],
 ): { x: number; y: number } {
   const y = between(random, [area.top, area.bottom]);
-  if (!avoid) return { x: between(random, [area.left, area.right]), y };
-  // The free stretches either side of the avoided place.
-  const stretches = [
-    [area.left, Math.min(area.right, avoid.x - avoid.radius)],
-    [Math.max(area.left, avoid.x + avoid.radius), area.right],
-  ].filter(([low, high]) => high! > low!) as [number, number][];
-  const total = stretches.reduce((sum, [low, high]) => sum + high - low, 0);
-  if (!total) return { x: between(random, [area.left, area.right]), y };
-  let at = random() * total;
-  for (const [low, high] of stretches) {
-    if (at <= high - low) return { x: low + at, y };
-    at -= high - low;
+  const pinned: [number, number][] = avoid
+    ? [[avoid.x - avoid.radius, avoid.x + avoid.radius]]
+    : [];
+  const hidden = footprints
+    .filter((footprint) => footprint.top <= y && y <= footprint.bottom)
+    .map((footprint): [number, number] => [footprint.left, footprint.right]);
+  const at = random();
+  for (const blocked of [[...pinned, ...hidden], hidden, pinned]) {
+    const stretches = freeStretches([area.left, area.right], blocked);
+    const total = stretches.reduce((sum, [low, high]) => sum + high - low, 0);
+    if (!total) continue;
+    let left = at * total;
+    for (const [low, high] of stretches) {
+      if (left <= high - low) return { x: Math.min(high, low + left), y };
+      left -= high - low;
+    }
+    return { x: stretches.at(-1)![1], y };
   }
-  return { x: stretches.at(-1)![1], y };
+  return { x: area.left + at * (area.right - area.left), y };
+}
+/** What is left of a stretch once the blocked ones are taken out. */
+function freeStretches(
+  [low, high]: [number, number],
+  blocked: [number, number][],
+): [number, number][] {
+  let free: [number, number][] = [[low, high]];
+  for (const [from, to] of blocked)
+    free = free.flatMap(([a, b]): [number, number][] =>
+      [
+        [a, Math.min(b, from)],
+        [Math.max(a, to), b],
+      ].filter(([c, d]) => d! > c!) as [number, number][],
+    );
+  return free;
 }
 
 /** A new figure: somewhere in its area, idling. */
-export function placeFigure(area: Area, random: () => number): FigureState {
-  const { x, y } = pointIn(area, random);
+export function placeFigure(
+  area: Area,
+  random: () => number,
+  footprints: readonly Area[] = [],
+): FigureState {
+  const { x, y } = pointIn(area, random, undefined, footprints);
   return {
     x,
     y,
@@ -212,9 +243,10 @@ export function enterFigure(
   area: Area,
   stage: Stage,
   random: () => number,
+  footprints: readonly Area[] = [],
 ): FigureState {
   const left = random() < 0.5;
-  const to = pointIn(area, random);
+  const to = pointIn(area, random, undefined, footprints);
   return {
     x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
     y: to.y,
@@ -263,6 +295,7 @@ function next(
   area: Area,
   random: () => number,
   avoid?: Avoid,
+  footprints: readonly Area[] = [],
 ): FigureState {
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
@@ -271,7 +304,7 @@ function next(
   const { walk, idle, hop } = FIGURE.chances;
   const base = { ...state, elapsed: 0, to: undefined, clearing: false };
   if (roll < walk) {
-    const to = pointIn(area, random, avoid);
+    const to = pointIn(area, random, avoid, footprints);
     return {
       ...base,
       activity: "walk",
@@ -289,7 +322,8 @@ function next(
 
 /**
  * Advance a figure by `dt` milliseconds. `avoid`: a place kept clear while
- * another figure is pinned there.
+ * another figure is pinned there; `footprints`: where the furniture would
+ * hide its feet. A walk it picks ends outside both.
  */
 export function stepFigure(
   state: FigureState,
@@ -297,6 +331,7 @@ export function stepFigure(
   area: Area,
   random: () => number,
   avoid?: Avoid,
+  footprints: readonly Area[] = [],
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
   if ((state.activity === "walk" || state.activity === "leave") && state.to) {
@@ -314,7 +349,7 @@ export function stepFigure(
     if (distance <= travel)
       return leaving
         ? { ...state, ...state.to, activity: "gone" }
-        : next({ ...state, ...state.to }, area, random, avoid);
+        : next({ ...state, ...state.to }, area, random, avoid, footprints);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -323,7 +358,7 @@ export function stepFigure(
     };
   }
   const elapsed = state.elapsed + dt;
-  if (elapsed >= state.length) return next(state, area, random, avoid);
+  if (elapsed >= state.length) return next(state, area, random, avoid, footprints);
   return { ...state, elapsed };
 }
 
@@ -452,6 +487,8 @@ export interface Context {
   still: boolean;
   /** A place kept clear while another figure is pinned there. */
   avoid?: Avoid;
+  /** Where the furniture would hide its feet (none for a half body). */
+  footprints?: readonly Area[];
   /** The pointer or keyboard focus is on the figure. */
   held?: boolean;
 }
@@ -496,7 +533,14 @@ export function update(
           (context.held ||
             (RULES.stillWhileSpeaking && voice.speaking > 0)));
       if (!hold)
-        body = stepFigure(body, event.dt, context.area, context.random, context.avoid);
+        body = stepFigure(
+          body,
+          event.dt,
+          context.area,
+          context.random,
+          context.avoid,
+          context.footprints,
+        );
       if (body.activity === "gone") effects.push("gone");
       break;
     }
@@ -525,7 +569,7 @@ export function update(
       break;
     case "clear":
       if (body.activity === "carried") break;
-      body = clearOf(body, event.avoid, context.area, context.random);
+      body = clearOf(body, event.avoid, context.area, context.random, context.footprints);
       break;
     case "leave":
       if (context.still) effects.push("gone");

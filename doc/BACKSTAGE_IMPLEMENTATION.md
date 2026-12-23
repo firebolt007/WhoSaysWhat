@@ -229,7 +229,11 @@ unchanged.
 
 **Done (2026-12-23).** `cardWidth` and `spotFor` went to `machine.ts`, not
 `room.ts`: they need `FIGURE.card` and `sharedWidth`, and `room.ts` imports
-nothing, so there is no import cycle. Suite: 158 passed, 1 skipped.
+nothing, so there is no import cycle. Suite: 158 passed, 24 failed, 1
+skipped; the 24 fail the same way before step 1. Commit 5192081 took 冲田
+and 坂本 out of `app/public/characters.json`, and those tests use them.
+With the old list (`characters.json.old`) put back for the run, the
+backstage, home, floating, avatars and reader specs pass.
 
 ---
 
@@ -286,6 +290,23 @@ otherwise.
 
 **Done when** both pieces show on every visit, depth looks right, no
 figure comes to rest with hidden feet, and the suite passes.
+
+**Done (2026-12-23).** As built, differing from the plan above:
+
+- `PIECES` entries are `kind`, `rect`, `cover`, `walk`; no `places` field
+  yet (step 10 adds it with its type). The table's cut is `TABLE_CUT`.
+- `Avoid` stays the pinned spot only. The footprints travel beside it: an
+  optional `footprints` argument on `placeFigure`, `enterFigure`,
+  `stepFigure`, `clearOf`, and `Context.footprints` (empty for half
+  bodies). `footprints(stage)` lists them.
+- `pointIn`: outside the pinned spot and the footprints at the chosen
+  depth; when that row has no room, outside the footprints only (hidden
+  feet are worse than crowding), then the pinned spot only, then anywhere.
+- `halfSlots` alternates over the cover pieces (`i % n`; n is 2 today).
+- Test hook: `.backstage-layer[data-furniture]` lists each piece's kind,
+  footprint (left top right foot) and depth.
+- The prototype (git-ignored, local only): `furniture()` no longer slices;
+  each piece's `z-index` is 100 × its foot share.
 
 ---
 

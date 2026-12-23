@@ -289,10 +289,11 @@ prototype, choose 模型 → ＋ → 图片 on a character card to try a local s
 Check the lower-right box to show it backstage. A tile marked 「半身」 uses
 the screen or table. Files stay in memory until reload.
 
-Use the [screen](../prototype/palette/byobu.svg) for the first half body.
-Add the [table](../prototype/palette/zataku.svg) for the second. Alternate
-between them for additional half bodies. Hide both when all models are
-full-body. All dimensions below are percentages of the room.
+The [screen](../prototype/palette/byobu.svg) and the
+[table](../prototype/palette/zataku.svg) are always in the room, also when
+all models are full-body. Put the first half body behind the screen and the
+second behind the table. Alternate between them for additional half bodies.
+All dimensions below are percentages of the room.
 
 | Piece | Left × top, wide | Width × height, wide | Left × top, portrait | Width × height, portrait |
 | --- | --- | --- | --- | --- |
@@ -300,8 +301,12 @@ full-body. All dimensions below are percentages of the room.
 | Low table | 74.6 × 74.8 | 21.6 × 8 | 64 × 74.8 | 33.7 × 7.2 |
 
 - Use the active model's [framing](READER_DATA_V2.md#model) to choose the
-  movement area. Draw the furniture over the cropped portraits and below
-  the full bodies. Let pointer events pass through it.
+  movement area. Draw the cropped portraits under the furniture. Order the
+  furniture and the full bodies by foot line (a piece's bottom edge, a
+  figure's feet): a full body behind a piece is under it, one in front is
+  over it. A free walk never ends where a piece would hide the feet (its
+  box, from its top to its foot line); it may pass through. Let pointer
+  events pass through the furniture.
 - **Screen.** Use two panels joined at a single hinge. Keep the
   whole portrait within 26–96% of the screen width.
   Include idle movement when finding its leftmost edge. Follow the slope
