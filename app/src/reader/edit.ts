@@ -1,6 +1,7 @@
 import { button, element } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, hasOverlay, notify, openPopover } from "../ui/overlay";
+import { composing } from "../ui/text-field";
 import {
   defaultSpeakers,
   type Field,
@@ -317,7 +318,7 @@ export function marginInsert(app: ReaderContext, line: Line): HTMLElement[] {
 
 // Keys while editing (§3.5). An input method's composition keeps its keys.
 function keys(app: ReaderContext, line: Line, event: KeyboardEvent) {
-  if (event.isComposing || event.keyCode === 229) return;
+  if (composing(event)) return;
   const collection = app.collection();
   if (event.key === "Escape") {
     // Stop editing and select this line.

@@ -3,8 +3,11 @@ import {
   deletionImpact,
   type LineChoice,
 } from "../characters";
+import { selectCollection } from "../cast";
+import { newCollection } from "../store";
 import { button, element } from "../ui/dom";
 import { closeOverlay, openModal } from "../ui/overlay";
+import { composing, inlineField } from "../ui/text-field";
 import type { Character, CharacterId } from "../types";
 import { type HomeContext, view } from "./context";
 
@@ -85,7 +88,7 @@ export function openCreate(app: HomeContext) {
     create.disabled = !name.value.trim();
   });
   name.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (composing(event)) return;
     if (event.key === "Enter") create.click();
   });
   const actions = element("div", "confirm-actions");
@@ -199,4 +202,30 @@ export function confirmDeleteCharacter(app: HomeContext, character: Character) {
     ),
   );
   openModal("删除角色", panel);
+}
+
+/**
+ * 「＋ 新建台词集」: the picker turns into a name field in place. Leaving it
+ * (a click elsewhere, or Enter) creates and selects the collection; Escape
+ * cancels. Nothing is created before that.
+ */
+export function openNewCollection(app: HomeContext, picker: HTMLElement) {
+  closeOverlay();
+  const name = inlineField(
+    "collection-picker collection-name-input",
+    "新台词集名称",
+    {
+      placeholder: "未命名台词集",
+      once: true,
+      commit: (text) => {
+        const collection = newCollection(text || "未命名台词集");
+        app.data.collections.push(collection);
+        selectCollection(app.data.settings, collection.id);
+        app.changed(); // save and redraw: the picker shows the new name
+      },
+      cancel: () => app.redraw(), // the picker button comes back
+    },
+  );
+  picker.replaceWith(name);
+  name.focus();
 }

@@ -482,6 +482,16 @@ select {
 .collection-picker .glyph {
   width: 0.75em;
 }
+/* 「＋ 新建台词集」: the picker becomes its name field in place. */
+.collection-name-input {
+  width: 10em;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  font: inherit;
+  outline: none;
+}
 .home-board .start {
   flex: none;
   gap: 0.2em;
@@ -1322,23 +1332,33 @@ input.card-name:is(:hover, :focus) {
   width: 12px;
   height: 12px;
 }
+/* Delete an added model: a small square at the tile's top left, the twin of
+   the backstage check at its bottom right. */
 .card-model-delete {
   position: absolute;
-  top: -7px;
-  right: -5px;
-  width: 21px;
-  height: 21px;
+  top: 5px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  min-width: 0; /* .tool's 36px minimum would win otherwise */
+  min-height: 0;
   padding: 0;
-  border: 1px solid var(--edge);
-  border-radius: 50%;
-  background: #fcf9f8;
+  border: 1px solid var(--red);
+  border-radius: 2px;
+  background: var(--float);
+  color: var(--red);
 }
 .card-model-delete:hover:not(:disabled) {
-  background: #f6ddd9;
+  background: var(--red);
+  color: #fff;
 }
 .card-model-delete .glyph {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
+}
+/* 「默认」 moves right of the X when both are on one tile. */
+.card-model:has(.card-model-delete) .card-default {
+  left: 24px;
 }
 .card-model-add {
   flex: 0 0 48px;
@@ -1856,6 +1876,10 @@ body[data-view="text"] #nav {
   padding: 0 var(--reader-side);
   border-top: 5px solid var(--wood);
   background: var(--wash);
+}
+/* ui/brand.ts: seal and name; its parent (.brand, .home-title) lays them out. */
+.brand-mark {
+  display: contents;
 }
 /* The brand: a small version of the home curtain with the title and seal. */
 .brand {

@@ -1,5 +1,6 @@
 import "./style.css";
 import { Archive } from "./data";
+import { brandMark } from "./ui/brand";
 import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
 import { loadData, saveData } from "./store";
@@ -339,9 +340,7 @@ class ReaderApp {
     nav.hidden = this.page === "home" || this.mode === "stage";
     // A small curtain with the title and seal (ART_DIRECTION_V2 "Text mode").
     const brand = element("a", "brand");
-    const seal = element("b", "seal", "万");
-    seal.setAttribute("aria-hidden", "true");
-    brand.append(seal, "銀魂台詞");
+    brand.append(brandMark());
     brand.href = location.pathname + location.search;
     brand.onclick = (event) => {
       event.preventDefault();

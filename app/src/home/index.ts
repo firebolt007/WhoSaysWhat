@@ -4,12 +4,12 @@ import {
   selectCollection,
   setMain,
 } from "../cast";
+import { brandMark } from "../ui/brand";
 import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openPopover } from "../ui/overlay";
-import { newCollection } from "../store";
 import { type HomeContext, view } from "./context";
-import { openCreate } from "./manage";
+import { openCreate, openNewCollection } from "./manage";
 import { renderDoor } from "./door";
 import { scenery } from "./scenery";
 
@@ -51,11 +51,7 @@ function board(app: HomeContext): HTMLElement {
     element("small", "home-storage", "我的台词集 · 保存在这个浏览器里"),
   );
   const title = element("h1", "home-title");
-  title.lang = "ja";
-  // The seal is decoration: the heading reads 「銀魂台詞」.
-  const seal = element("b", "seal", "万");
-  seal.setAttribute("aria-hidden", "true");
-  title.append(seal, "銀魂台詞");
+  title.append(brandMark());
   const choices = element("div", "home-choices");
   choices.append(castStrip(app), action(app));
   board.append(utility, title, choices);
@@ -203,11 +199,7 @@ function openPicker(app: HomeContext, anchor: HTMLElement) {
   menu.append(
     button(
       "＋ 新建台词集",
-      () => {
-        const collection = newCollection("未命名台词集");
-        app.data.collections.push(collection);
-        choose(collection.id);
-      },
+      () => openNewCollection(app, anchor),
       "menu-item menu-create",
     ),
   );

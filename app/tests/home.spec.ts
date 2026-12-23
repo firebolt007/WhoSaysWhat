@@ -169,6 +169,7 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
       collection("c_okita", "冲田日记", ["U_1", "U_2"]),
       collection("c_sakamoto", "坂本集", ["U_3"]),
     );
+
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.reload();
@@ -218,7 +219,16 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   await picker.click();
   await menu.getByRole("button", { name: "＋ 新建台词集" }).click();
-  await expect(picker).toHaveText("未命名台词集");
+  const field = page.getByRole("textbox", { name: "新台词集名称" });
+  await expect(field).toBeFocused();
+  await field.fill("周末重看");
+  await field.blur(); // "click somewhere else"
+  await expect(picker).toHaveText("周末重看");
+  // Escape creates nothing.
+  await picker.click();
+  await menu.getByRole("button", { name: "＋ 新建台词集" }).click();
+  await field.press("Escape");
+  await expect(picker).toHaveText("周末重看");
 });
 
 test("import and export all sit beside the curtain, not in the reader", async ({

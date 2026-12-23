@@ -265,6 +265,14 @@ test("the header renames, sorts and shares; ⋯ exports and deletes; ⋮⋮ drag
   await title.fill(" ");
   await title.press("Enter");
   await expect(title).toHaveValue("未命名台词集");
+  // An input method's Enter confirms characters, not the title; Escape puts
+  // the saved title back.
+  await title.fill("拼音中");
+  await title.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(title).toBeFocused();
+  await title.press("Escape");
+  await expect(title).toHaveValue("未命名台词集");
+  expect((await saved(page)).collections.at(-1).name).toBe("未命名台词集");
   await expect(page.locator(".reader-subtitle")).toContainText(
     "3 句 · 拖动排序，点文字直接编辑",
   );

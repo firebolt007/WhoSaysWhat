@@ -16,6 +16,7 @@ import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
 import { button, element, icon, iconButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, notify, openModal } from "../ui/overlay";
+import { composing, inlineField } from "../ui/text-field";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
@@ -85,18 +86,16 @@ function identity(app: HomeContext, character: Character): HTMLElement {
   // A built-in's name is read-only; a user character's is edited in place.
   if (builtin) section.append(element("h3", "card-name", character.name));
   else {
-    const name = element("input", "card-name");
-    name.value = character.name;
-    name.setAttribute("aria-label", "名字");
-    name.placeholder = "名字（必填）";
-    name.onchange = () => {
-      if (renameCharacter(app.data, character.id, name.value)) app.changed();
-      else name.value = character.name;
-    };
-    name.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) name.blur();
-    });
-    section.append(name);
+    section.append(
+      inlineField("card-name", "名字", {
+        value: character.name,
+        placeholder: "名字（必填）",
+        commit: (text) => {
+          if (renameCharacter(app.data, character.id, text)) app.changed();
+          else return character.name; // a name is required: keep the old one
+        },
+      }),
+    );
   }
   section.append(
     element(
@@ -308,7 +307,7 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
         app.persist();
       });
       input.addEventListener("keydown", (event) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (composing(event)) return;
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (!isEmptyCustom(app.data, pool, id)) add(id);

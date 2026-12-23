@@ -3,6 +3,7 @@ import { exportCollection } from "../transfer";
 import { button, element, iconButton, switchButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, notify, openPopover } from "../ui/overlay";
+import { inlineField } from "../ui/text-field";
 import { confirmDelete, download, shareCollection } from "./collections";
 import type { ReaderContext } from "./context";
 import { openSearch } from "./search";
@@ -27,18 +28,14 @@ export function collectionTitle(app: ReaderContext): HTMLElement {
   const collection = app.collection();
   if (collection.type !== "user")
     return element("h1", "collection-title", collection.name);
-  const input = element("input", "collection-title editable-title");
-  input.value = collection.name;
-  input.setAttribute("aria-label", "台词集名称");
-  input.onchange = () => {
-    collection.name = input.value.trim() || "未命名台词集";
-    input.value = collection.name;
-    app.persist();
-  };
-  input.onkeydown = (event) => {
-    if (event.key === "Enter") input.blur();
-  };
-  return input;
+  return inlineField("collection-title editable-title", "台词集名称", {
+    value: collection.name,
+    commit: (text) => {
+      collection.name = text || "未命名台词集";
+      app.persist();
+      return collection.name;
+    },
+  });
 }
 
 /** 「N 句 · description」 and the collection's actions. */

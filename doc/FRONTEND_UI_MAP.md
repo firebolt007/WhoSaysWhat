@@ -144,6 +144,8 @@
 | 模型面板、模型环、状态环 | [openAvatarPicker()](../app/src/avatar-ui/picker.ts#L34) |
 | 弹窗的位置、关闭和提示条 | [ui/overlay.ts](../app/src/ui/overlay.ts) |
 | 延时悬停、长按、拖动滚动列表 | [ui/gestures.ts](../app/src/ui/gestures.ts)、[ui/drag-scroll.ts](../app/src/ui/drag-scroll.ts) |
+| 原地改名（名字、标题、新台词集）与输入法回车 | [ui/text-field.ts](../app/src/ui/text-field.ts) |
+| 站名与「万」印章（首页标题、阅读页导航） | [brandMark()](../app/src/ui/brand.ts) |
 | 颜色、大小、间距、布局 | [style.css](../app/src/style.css) |
 
 代码行号可能随后续修改而变化；可以用表中的函数名搜索定位。

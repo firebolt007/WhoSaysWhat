@@ -100,6 +100,7 @@ test("speaker chips list every character, even in an empty collection, and follo
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   await page.getByRole("button", { name: "选择台词集" }).click();
   await page.getByRole("button", { name: "＋ 新建台词集" }).click();
+  await page.getByRole("textbox", { name: "新台词集名称" }).press("Enter");
   await page.getByRole("button", { name: "开始！", exact: true }).click();
   await page.getByRole("button", { name: "添加第一句台词", exact: true }).click();
   const editing = page.locator(".reading-line.editing");
