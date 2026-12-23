@@ -90,6 +90,25 @@ initial or accessible label wherever colour identifies someone.
 | Japanese dialogue | Mincho 500, line height 1.72 | 19 text, 23 stage | 17 text, 18 stage |
 | Chinese translation | UI 400, line height 1.7 | 14 text, 16 stage | 13 text, 14 stage |
 
+In `style.css`, "Type roles" holds every text size:
+
+- `--text-*` tokens give a whole font (weight, size, line height, face)
+  for the text roles: brand, collection title, dialogue, translation (and
+  translation alone), note, their stage sizes, the speaker name, the name
+  plate, the episode heading and the card name. Phone sizes are set in the
+  same place, so reading and editing a line always match.
+- `--size-*` tokens are the UI steps for controls and labels: tiny 10,
+  micro 11, meta 12, label 13, control 14, section 15, body 16, heading 18.
+  The component keeps its weight and face. A phone rule steps down to the
+  next token rather than naming a size.
+
+Rules use a token instead of a number. Left as they are: the home scene,
+which scales with its drawing (`cqw`, and `em` inside the door); the stage
+history's shrinking rows (`em`); ruby; the subtitle's fluid `clamp()`;
+initials inside avatar circles and the 「Aa」 glyph; the card's Japanese
+line (16px Mincho); and the older `.ja`, `.zh` and `.editable-title`
+fallbacks that the reader overrides.
+
 Set `lang="ja"` on Japanese copy and `lang="zh-Hans"` on Chinese. Tilt
 only the seal. Use normal tracking for running text. Allow room for ruby
 at .53em. When only Chinese is visible, promote it to body size.
