@@ -50,16 +50,16 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // visit: models are released and the visit's random choices forgotten.
 // Each figure has two layers on the canvas (avatar/scene.ts, free
 // placement): the figure (position, depth, shadow), moved here every frame
-// by figures.ts, and the model inside it, sized to the figure and replaced
+// by figures/, and the model inside it, sized to the figure and replaced
 // on a switch. Whole bodies roam the floor; half bodies stand behind the
-// folding screen and the low table (figures.ts `halfSlots`), drawn on the
+// folding screen and the low table (figures/room.ts `halfSlots`), drawn on the
 // canvas between them and the whole bodies so they hide the cut. Figures
 // going about their own life pause while hovered, focused or speaking.
 // Over the visit, figures switch among their checked models and the heavy
 // slots rotate (backstage.ts; the card's figure is left alone).
-// Each figure is a state machine (figures.ts `update`): this file turns what
-// happens (time, clicks, the card, the cast) into events, and carries out the
-// effects `update` returns. It never changes a figure's state itself.
+// Each figure is a state machine (figures/machine.ts `update`): this file
+// turns what happens (time, clicks, the card, the cast) into events, and
+// carries out the effects `update` returns. It never changes a figure's state itself.
 // Over the canvas, each figure has an actor of page elements that follows
 // it: an invisible body button (focusable) and a tag above the head with
 // the nameplate and 上场, shown on hover or keyboard focus. Figures that
