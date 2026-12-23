@@ -912,6 +912,40 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
   expect(await positions(page)).toEqual(still);
 });
 
+test("a walking figure steps: its squash and lift change as it goes; reduced motion keeps them at rest", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-squash", /\d/);
+  // While some figure walks, its body rises and squashes with each step.
+  const seen = { squash: new Set<string>(), lift: new Set<string>() };
+  await expect
+    .poll(
+      async () => {
+        for (const item of await figures.evaluateAll((nodes) =>
+          nodes.map((n) => ({ ...(n as HTMLElement).dataset })),
+        ))
+          if (item.activity === "walk") {
+            seen.squash.add(item.squash!);
+            seen.lift.add(item.lift!);
+          }
+        return seen.squash.size > 1 && seen.lift.size > 1;
+      },
+      { timeout: 30000, intervals: [100] },
+    )
+    .toBe(true);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(figures.first()).toHaveAttribute("data-squash", /\d/);
+  await page.waitForTimeout(1000);
+  for (const item of await figures.evaluateAll((nodes) =>
+    nodes.map((n) => ({ ...(n as HTMLElement).dataset })),
+  ))
+    expect([item.squash, item.lift]).toEqual(["1.000", "0.0"]);
+});
+
 test("the screen and the table are always in the room, in depth order with the figures", async ({
   page,
 }) => {

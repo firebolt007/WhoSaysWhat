@@ -60,9 +60,9 @@ Consequences:
 - **Where figures rest.** A free walk may pass behind a piece but never
   ends inside a piece's footprint. The current single `Avoid` becomes a
   list of places to keep clear (pinned figure, screen, table, sign).
-- **Furniture has uses.** The screen is the room's wing: figures come out
-  from behind it and leave behind it (§2.2). Pieces offer activities at
-  places (§2.6).
+- **Furniture has uses.** Pieces offer activities at places (§2.6).
+  Later the screen may become the room's wing, where figures come out and
+  leave (§2.2).
 - **Furniture is data.** Each piece is one entry in a table (drawing,
   position per composition, foot line, footprint, whether it hides half
   bodies, its places), so new pieces such as the stove and the bowl are
@@ -76,12 +76,20 @@ cause has its own way, provisionally:
 | When | How (first pass) |
 | --- | --- |
 | The page opens | No entrance. Each figure is already doing something, drawn from its long-run share of activities (some already asleep). |
-| Back from the cast, or newly checked | Comes out from behind the screen. |
-| Sent on stage (上场) | Leaves behind the screen, or hops up towards the stage (open, §6). |
+| Back from the cast, or newly checked | Appears in a puff. |
+| Sent on stage (上场) | Disappears in a puff. |
 | Unchecked, hidden, 「属性关闭」 | Disappears in a puff. |
-| A new character | Drops in, as now, with a squash on landing. |
+| A new character | Appears in a puff, like the others. |
 | Back from the floating window | Appears in a puff by the lantern. |
 | Reduced motion | A short fade for all of them. |
+
+Decided 2026-12-23: for now every arrival and departure is a puff in
+place, a new character's included (its drop is dropped for now). The figure squashes and fades (the
+outer layer, so it works for every model) while a little smoke grows and
+fades. Nothing walks to a door and nothing hides behind the screen. If 上场
+should look different from being unchecked, a hop before the puff is a
+cheap way to tell them apart. Coming out from and leaving behind the
+screen is [later](BACKSTAGE_IMPLEMENTATION.md#later).
 
 ### 2.3 Movement is never a slide
 
@@ -93,10 +101,20 @@ keeps it simple:
   the distance walked, not the time, so the feet never slide at any speed.
 - **Start and stop.** A small lean forward before the first step, a small
   settle after the last.
-- **Turn.** A flip through zero width (about 150ms), like turning a card,
-  instead of an instant mirror.
+- **Turn.** For now an instant mirror, as today. A card-like flip through
+  zero width is [later](BACKSTAGE_IMPLEMENTATION.md#later).
 - **Hop.** Squash before, stretch in the air, squash on landing.
-- **Rest.** Breathing, as now.
+- **Rest.** Breathing, as now, and it stays the model's own: the chibi,
+  Live2D and most pictures already breathe, so the shared body movement
+  adds none (it would breathe twice). Asleep, the chibi breathes slower
+  and deeper; other models lean a little instead.
+- **Interrupted.** When an event ends an activity early (sent on stage
+  while sitting), the activity's `out` plays first, shortened to at most
+  ~150ms, then the new one starts. Nothing snaps. Most activities have no
+  `out` (idle, walk: 0ms); those that change posture (sit, lie, sleep)
+  use their `in` reversed. Only the poses are designed; `in` and `out` are
+  blends between them, and the outer layer eases its numbers back to
+  rest.
 
 Half bodies behind the furniture do not walk. They shift along their line
 with the same rise and fall.
@@ -135,10 +153,10 @@ is open (§6). The `Chibi` record has only `base` and `outfit` today.
 
 ### 2.5 Back views are allowed
 
-A figure may turn its back (sitting at the table, looking at the lake,
-walking off behind the screen). A model that can draw its back does so
+A figure may turn its back (sitting at the table, looking at the lake;
+later, walking off behind the screen). A model that can draw its back does so
 (the chibi: back hair, coat back, no face). Any other model shows a
-mirrored silhouette instead, switched at the middle of the turn. The
+mirrored silhouette instead, switched the moment it turns. The
 silhouette's colour is open (§6).
 
 ### 2.6 Some activities happen only at a place
@@ -174,24 +192,28 @@ invented inside a step.
 | --- | --- | --- |
 | species | A kind of figure with its own tables: `character`, `cat` | `Species` |
 | activity | What the body is doing | `Activity` |
-| flourish | A short overlay that does not change the activity: `hop`, `look` | `FigureState.flourish` |
+| flourish | A short overlay that does not change the activity: `hop`, `look`. Starts at any moment of an activity that allows it | `FigureState.flourish` |
 | pose | What the model is asked to show; falls back when it cannot | `Pose.pose` |
 | view | `front` or `back` | `Pose.view` |
 | phase | `in` → `loop` → `out` within an activity | `Pose.phase` |
 | face | The chibi's eye and mouth shapes | `Pose.face` |
+| mark | A symbol beside a figure's head, the same for every model: `zzz` first | `markOf`, `home/effects.ts` |
 | voice | An off-stage line being said | `Voice.speaking` |
-| way | How a figure arrives or leaves: `screen`, `poof`, `drop`, `stage` | `enter`, `exit` |
+| way | How a figure arrives or leaves: `poof` now; `drop`, `screen` later | `enter`, `exit` |
 | place | A spot that offers activities, hosted by a piece or a figure | `Place` |
 | world | Room state that belongs to no figure (the bowl's food) | `World` |
 | behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
 | motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
+| style | Overrides of motion rows, stacked row ← body style (`stick`, `elizabeth`) ← character style (one character) | `figures/styles.ts` |
 | foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
 | footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
 
-**Character activities.** Free: `idle`, `walk`, `sit`, `lie`, `sleep`;
+**Character activities.** Free: `idle`, `walk`, `sit`, `lie`, `sleep`
+(lying down), `doze` (sitting, head nodding);
 at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
 `stay` (beside the open card), `carried`; end: `gone`. Today's `drop`
-becomes `enter` with way `drop`, `leave` becomes `exit`, `hop` becomes a
+goes (a new character arrives by `enter` with way `poof`; a drop is
+later), `leave` becomes `exit`, `hop` becomes a
 flourish.
 
 **Cat activities.** `idle` (sitting), `walk`, `loaf`, `sleep`, `eat`
@@ -203,15 +225,76 @@ named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 
 **Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
 Other models ignore faces; a click on them still picks from their own
-expressions.
+expressions. Faces fall back like poses, ending at `neutral`. A face only
+one character has (later) is added here with its fallback, for example
+`mask` → `closed`.
 
 **Precedence.** The body overrides the face: `sleep` shows `closed`,
 `carried` shows `surprised`; otherwise a passing face shows for its time,
 then `neutral`; no blinking while `closed`.
 
+**Marks.** `zzz` while asleep. Later candidates: `!` when picked up, `♪`
+when happy. A mark comes from the activity's motion row; none while the
+figure's speech bubble is showing (they would share the space above the
+head).
+
 **Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
 place; `sit`, `lie` fall back to `idle`; places on their piece may offer
 half-body activities later (peek, chin on the table).
+
+### 2.8a Motion table (approved 2026-12-23)
+
+How each activity looks. The inner layer (the chibi, from guide steps 6–7)
+draws the pose, face, breathing and nodding; the outer layer (every model)
+moves the whole model. Models without an inner layer show `stand` and the
+outer column only, with their own animation (breathing, blinking,
+physics) running as usual. The exact numbers live in `figures/motion.ts`
+and may be tuned later.
+
+| Activity | Pose | Face | Breathing (inner) | Outer layer | Mark | In / out |
+| --- | --- | --- | --- | --- | --- | --- |
+| idle | `stand` | `neutral` | its own | still | — | — |
+| walk | `walk` (by `gait`) | `neutral` | its own | step: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop | — | ~150ms start, ~150ms settle |
+| sleep | `lie` | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 400ms / 400ms |
+| doze | `sit`, head nodding about every 4s | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 300ms / 300ms |
+| stay | `stand` | `neutral` | its own | still | — | — |
+| carried | `stand` | `surprised` | its own | sway: a slight swing | — | — |
+| leave / exit | `stand` | `neutral` | its own | until step 8: steps like a walk; from step 8: squash and fade with the puff | — | — |
+| hop (flourish, over idle or walk) | the activity's | the activity's | — | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — | — |
+| sit (later) | `sit` | `neutral` | its own | still | — | 300ms / 300ms |
+| lie (later) | `lie` | `neutral` | its own | still | — | 400ms / 400ms |
+
+Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
+No character styles for now. Left out for now: a turn animation, the drop
+(until step 8 it keeps today's fall), an outer deform, outer breathing.
+
+### 2.9 Marks beside the head
+
+A sleeping figure shows a small "zzz" beside its head: a few "z" shapes
+that float up and fade, in a loop. It is a mark, not a face or a pose: it
+sits outside the model, so every model gets it, Live2D and pictures
+included. Which activity shows which mark is in the motion table; the
+first is `zzz` for `sleep`. With reduced motion it is a still "z". The look
+(shape, colour, speed) is approved by eye with screenshots.
+
+### 2.10 Seen on the canvas, used on the page
+
+Anything only seen is drawn with Pixi, on the canvas; anything clicked,
+focused or read stays a page element over it.
+
+| Pixi (canvas) | Page elements (DOM) |
+| --- | --- |
+| Models, shadows, furniture | The body button (click, keyboard focus) |
+| The puff, marks, and later effects | The tag: nameplate and 上场 |
+| The silhouette | The speech bubble (real text, fonts, screen readers) |
+
+Why: page elements cannot interleave with the canvas's depth order (all
+of them sit above it), so a puff or a mark behind the table would show
+over the table; on the canvas, effects sort with the figures and the
+furniture, follow the figure without per-frame page layout, and use the
+same ticker and reduced-motion check as the outer layer. If a mark should
+mean something to screen-reader users, it goes into the body button's
+label (for example 「冲田，睡着了」), not into the drawing.
 
 ## 3. What other projects do
 
@@ -276,14 +359,13 @@ steps ordered by dependency, each about the size of v2 step 1a.
    forward from a timestamp (life while away; needs a `ReaderData` field
    and backup handling), or no storage but the real clock (sleepier at
    night). Leaning: nothing saved, plus the clock.
-4. **Going on stage.** Leave behind the screen, or hop up towards the
-   stage.
+4. **Going on stage.** Decided 2026-12-23: a puff in place, like every
+   departure for now (§2.2). Behind the screen, or a hop first, is later.
 5. **Chibi choices.** Hair, eyes and accessory chosen on the card, or fixed
    for built-ins and a default for user characters at first. Whether the
    scarf stays.
-6. **Interruptions.** An event during an activity jumps straight to the new
-   one, or plays a shortened end (~150ms) first. Leaning: the shortened
-   end.
+6. **Interruptions.** Decided 2026-12-23: the activity's `out` plays first,
+   shortened to at most ~150ms (§2.3).
 7. **Silhouette colour.** Ink, the character's colour darkened, or ink half
    transparent. Leaning: the character's colour darkened.
 8. **First places, capacity, sharing.** Which places come first; how many

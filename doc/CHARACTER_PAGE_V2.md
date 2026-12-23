@@ -233,7 +233,9 @@ and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
 ### Random model changes
 
-Characters walk, idle, sleep, speak and hop as in the prototype. They can also
+Characters walk, idle, sleep, doze, speak and hop. How each activity
+looks (stepping instead of sliding, hops with squash and stretch) is in
+[BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. They can also
 occasionally change appearance **during the visit**. Each character switches
 at random among the models checked for the backstage (§4 Models). With one
 checked model, it keeps that model.

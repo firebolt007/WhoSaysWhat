@@ -38,7 +38,8 @@ export function chibiPackage(look: ChibiLook): ModelPackage {
   };
 }
 
-async function readLook(data: ModelPackage): Promise<ChibiLook> {
+/** The look a chibi package draws (its body design, outfit, colour). */
+export async function chibiLookOf(data: ModelPackage): Promise<ChibiLook> {
   const file = data.files.find((f) => f.path === data.entry);
   if (!file) throw new Error("Q版数据缺失");
   return JSON.parse(await file.blob.text()) as ChibiLook;
@@ -49,7 +50,7 @@ export const chibiAdapter: AvatarAdapter = {
   extensions: [],
   choices: () => ({ expressions: [], motions: [] }),
   async create(data, { ticker }): Promise<AvatarInstance> {
-    return animate(drawChibi(await readLook(data)), ticker);
+    return animate(drawChibi(await chibiLookOf(data)), ticker);
   },
 };
 

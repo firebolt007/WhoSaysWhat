@@ -25,9 +25,8 @@ import {
   ROOM,
   figureScale,
   keepInside,
-  lean,
-  lift,
   placeFigure,
+  poseOf,
   stepFigure,
   type FigureState,
 } from "../src/figures";
@@ -187,27 +186,10 @@ test("a figure walks to its target facing it, then picks what comes next", () =>
   const step = stepFigure(walking, 1000, floor, Math.random);
   expect(walking.x - step.x).toBeGreaterThan(0);
   expect(Math.hypot(walking.x - step.x, walking.y - step.y)).toBeCloseTo(FIGURE.speed);
-  // Far enough, it arrives and moves on (0.6 → an idle).
-  const arrived = stepFigure(step, 60_000, floor, sequence(0.6, 0.5));
+  // Far enough, it arrives and moves on (0.7 → an idle).
+  const arrived = stepFigure(step, 60_000, floor, sequence(0.7, 0.5));
   expect([arrived.x, arrived.y]).toEqual([walking.to!.x, walking.to!.y]);
   expect(arrived.activity).toBe("idle");
-});
-
-test("a hop lifts and lands; a sleeper leans", () => {
-  const hop: FigureState = {
-    x: 0,
-    y: 0,
-    facing: 1,
-    activity: "hop",
-    elapsed: FIGURE.hop.length / 2,
-    length: FIGURE.hop.length,
-  };
-  expect(lift(hop)).toBeCloseTo(FIGURE.hop.height);
-  expect(lift({ ...hop, elapsed: 0 })).toBeCloseTo(0);
-  const sleep = { ...hop, activity: "sleep" as const, elapsed: 3000, length: 8000 };
-  expect(lean(sleep)).toBeCloseTo(FIGURE.lean);
-  expect(lean({ ...sleep, facing: -1 })).toBeCloseTo(-FIGURE.lean);
-  expect(lift(sleep)).toBe(0);
 });
 
 test("arriving figures walk in from a side; leaving ones walk off by the nearer side and are gone", () => {
@@ -283,6 +265,8 @@ test("a new character falls onto the spot with a bounce and stays", () => {
   const { floor } = areas(stage);
   const spot = spotFor(stage, floor);
   const drop = dropFigure(spot, stage);
+  const lift = (state: FigureState) =>
+    poseOf(state, silent(), { stride: 40, height: 100 }, false).lift;
   expect(lift(drop)).toBeGreaterThan(spot.y);
   const landed = stepFigure(drop, FIGURE.drop.length, floor, Math.random);
   expect(landed.activity).toBe("stay");
@@ -323,7 +307,7 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
 
 test("a click gets a reaction, except while leaving; a sleeper reacts in its sleep", () => {
   const click = { type: "click" } as const;
-  for (const activity of ["idle", "walk", "hop", "sleep", "stay", "drop"] as const) {
+  for (const activity of ["idle", "walk", "sleep", "doze", "stay", "drop"] as const) {
     const next = update({ body: standing({ activity }), voice: silent() }, click, context());
     expect(next.effects).toEqual(["react"]);
     expect(next.body.activity).toBe(activity);

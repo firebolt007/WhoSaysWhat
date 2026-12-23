@@ -15,6 +15,7 @@ import type {
 } from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
 import { avatarFormats } from './formats'
+import { isPoseable, type Capabilities, type Pose } from './pose'
 
 /** How far a listener is dimmed: to brightness .63 and saturation .7. */
 const DIM = { brightness: 0.37, saturation: 0.3 } as const
@@ -439,13 +440,27 @@ export class AvatarScene {
     )
     instance.root.visible = true
   }
-  /** The model layer's pose inside its figure: hop, facing, lean. */
-  pose(id: string, pose: { lift: number; facing: 1 | -1; lean: number }): void {
-    const root = this.instances.get(id)?.root
-    if (!root) return
+  /**
+   * A figure's pose this frame (avatar/pose.ts). The outer layer, the same
+   * for every model, moves the model layer as one piece about the feet:
+   * lift, lean, squash (the width keeps the volume), facing, fade. A model
+   * with an inner layer then moves its own parts.
+   */
+  pose(id: string, pose: Pose): void {
+    const instance = this.instances.get(id)
+    if (!instance) return
+    const { root, avatar } = instance
     root.y = -pose.lift
-    root.scale.x = pose.facing
     root.rotation = pose.lean
+    root.scale.set(pose.flip * (2 - pose.squash), pose.squash)
+    root.alpha = pose.fade
+    if (isPoseable(avatar)) avatar.setPose(pose)
+  }
+  /** What a figure's model can show (its inner layer); none without one. */
+  capabilities(id: string): Capabilities | undefined {
+    const avatar = this.instances.get(id)?.avatar
+    if (!avatar || !isPoseable(avatar)) return undefined
+    return { poses: avatar.poses, views: avatar.views, faces: avatar.faces }
   }
   has(id: string): boolean {
     return this.instances.has(id)

@@ -1,13 +1,15 @@
 // What each backstage figure does: the state machine. Pure; see ./index.ts.
 //
 // Each figure is a state machine with two layers side by side: the body
-// (idle, walk, hop, sleep, leave, stay, drop) and the voice and face (a line
-// being said, a passing expression). Everything that happens to a figure is
+// (its activity, and a flourish played over it) and the voice and face (a
+// line being said, a passing expression). Everything that happens to a figure is
 // an event passed to `update`: time passing, a click, the card opening or
 // closing, being sent away or called back, a resize. `update` returns the
 // next state and the effects for the scene to carry out (react, hush, reset
-// the face, remove). The rules live in `RULES` and in `update` only.
+// the face, remove). The rules live in `RULES` and in `update` only; how
+// each activity looks is in ./motion.ts.
 
+import { FLOURISH_MOTION, MOTION } from "./motion";
 import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 
@@ -19,15 +21,14 @@ export type Species = "character" | "cat";
 
 /**
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
- * Free: "idle", "walk", "sit", "lie", "sleep".
+ * Free: "idle", "walk", "sit", "lie", "sleep" (lying down), "doze"
+ * (sitting, nodding).
  * Directed: "enter" and "exit" (arriving, leaving: guide step 8); "stay",
  * pinned beside the open card; "carried", held by the pointer (a drag)
  * until it is put down. End: "gone".
- * Still in use until their steps replace them: "hop" (a flourish from
- * step 4), "drop" (a new character falls in; "enter" by drop from step 8)
- * and "leave" (walking off the side, gone on stage or unchecked; "exit"
- * from step 8). Place activities ("fill", "pet") and the cat's come with
- * their steps.
+ * Still in use until step 8 replaces them: "drop" (a new character falls
+ * in) and "leave" (walking off the side, gone on stage or unchecked).
+ * Place activities ("fill", "pet") and the cat's come with their steps.
  */
 export type Activity =
   | "idle"
@@ -35,14 +36,17 @@ export type Activity =
   | "sit"
   | "lie"
   | "sleep"
+  | "doze"
   | "enter"
   | "exit"
   | "stay"
   | "carried"
   | "gone"
-  | "hop"
   | "drop"
   | "leave";
+
+/** A short movement over an activity, which it does not change (§2.8). */
+export type Flourish = "hop";
 
 export const FIGURE = {
   ...FIGURE_SIZE,
@@ -53,11 +57,13 @@ export const FIGURE = {
   offstage: 80,
   idle: [1800, 5200],
   sleep: [6000, 14000],
-  hop: { length: 480, height: 18 },
-  /** How likely each next activity is after one ends. */
-  chances: { walk: 0.55, idle: 0.27, hop: 0.12, sleep: 0.06 },
-  /** A sleeper leans this far (radians). */
-  lean: 0.14,
+  doze: [4000, 9000],
+  /**
+   * How likely each next activity is after one ends (the old hop share
+   * spread over the rest; sleep's split with doze). Replaced by the
+   * behaviour table in guide step 9.
+   */
+  chances: { walk: 0.62, idle: 0.31, sleep: 0.04, doze: 0.03 },
   /**
    * The open card (style.css .sliding-door.carded): the door's exposed strip
    * (cqw, wide and portrait) plus min(87cqw, clamp(340px, 27cqw, 430px)),
@@ -88,7 +94,28 @@ export interface FigureState {
   fall?: number;
   /** Where a carried figure was picked up (a cancelled drag returns it). */
   home?: { x: number; y: number };
+  /** How far it has walked in this activity (the steps follow it). */
+  travelled?: number;
+  /** A flourish playing over the activity, and how far through it is. */
+  flourish?: { kind: Flourish; elapsed: number };
+  /**
+   * An event waiting for the activity's shortened `out` to end (an
+   * interruption), and that `out`'s length (./motion.ts reads it).
+   */
+  pending?: FigureEvent;
+  out?: number;
 }
+
+/**
+ * Which flourishes each activity allows, and how often (per second).
+ * Moves into the behaviour table in guide step 9.
+ */
+export const FLOURISHES: Partial<Record<Activity, Partial<Record<Flourish, number>>>> = {
+  idle: { hop: 1 / 50 },
+  walk: { hop: 1 / 120 },
+};
+/** An interruption plays at most this much of the activity's `out`. */
+export const INTERRUPT_OUT = 150;
 
 /**
  * Where the open card's character stands: beside the card, at the front of
@@ -132,6 +159,7 @@ export function pinFigure(
     activity: "walk",
     elapsed: 0,
     length: 0,
+    travelled: 0,
     to: spot,
     facing: spot.x < state.x ? -1 : 1,
   };
@@ -181,6 +209,7 @@ export function clearOf(
     activity: "walk",
     elapsed: 0,
     length: 0,
+    travelled: 0,
     to,
     clearing: true,
     facing: to.x < state.x ? -1 : 1,
@@ -283,6 +312,7 @@ export function leaveFigure(state: FigureState, stage: Stage): FigureState {
     activity: "leave",
     elapsed: 0,
     length: 0,
+    travelled: 0,
     facing: left ? -1 : 1,
     to: {
       x: left ? -FIGURE.offstage : stage.width + FIGURE.offstage,
@@ -318,8 +348,16 @@ function next(
   if (state.pinned)
     return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
   const roll = random();
-  const { walk, idle, hop } = FIGURE.chances;
-  const base = { ...state, elapsed: 0, to: undefined, clearing: false };
+  const { walk, idle, sleep } = FIGURE.chances;
+  const base = {
+    ...state,
+    elapsed: 0,
+    to: undefined,
+    clearing: false,
+    travelled: 0,
+    pending: undefined,
+    out: undefined,
+  };
   if (roll < walk) {
     const to = pointIn(area, random, avoid, footprints);
     return {
@@ -332,9 +370,9 @@ function next(
   }
   if (roll < walk + idle)
     return { ...base, activity: "idle", length: between(random, FIGURE.idle) };
-  if (roll < walk + idle + hop)
-    return { ...base, activity: "hop", length: FIGURE.hop.length };
-  return { ...base, activity: "sleep", length: between(random, FIGURE.sleep) };
+  if (roll < walk + idle + sleep)
+    return { ...base, activity: "sleep", length: between(random, FIGURE.sleep) };
+  return { ...base, activity: "doze", length: between(random, FIGURE.doze) };
 }
 
 /**
@@ -372,38 +410,12 @@ export function stepFigure(
       x: state.x + (dx / distance) * travel,
       y: state.y + (dy / distance) * travel,
       elapsed: state.elapsed + dt,
+      travelled: (state.travelled ?? 0) + travel,
     };
   }
   const elapsed = state.elapsed + dt;
   if (elapsed >= state.length) return next(state, area, random, avoid, footprints);
   return { ...state, elapsed };
-}
-
-/** How high a figure is off the ground: hopping, or falling in. */
-export function lift(state: FigureState): number {
-  if (state.activity === "drop") {
-    const t = Math.min(1, state.elapsed / state.length);
-    return (state.fall ?? 0) * (1 - bounce(t));
-  }
-  if (state.activity !== "hop") return 0;
-  const t = Math.min(1, state.elapsed / state.length);
-  return Math.sin(t * Math.PI) * FIGURE.hop.height;
-}
-/** How far a sleeping figure leans, eased in and out. */
-export function lean(state: FigureState): number {
-  if (state.activity !== "sleep") return 0;
-  const ease = Math.min(1, state.elapsed / 600, (state.length - state.elapsed) / 600);
-  return FIGURE.lean * Math.max(0, ease) * state.facing;
-}
-
-/** An ease that lands with a small bounce. */
-function bounce(t: number): number {
-  const n = 7.5625,
-    d = 2.75;
-  if (t < 1 / d) return n * t * t;
-  if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
-  if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
-  return n * (t -= 2.625 / d) * t + 0.984375;
 }
 
 export type Reaction = "line" | "expression" | "motion" | "switch";
@@ -437,7 +449,7 @@ export const RULES = {
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "hop", "sleep"] as readonly Activity[],
+  free: ["idle", "walk", "sit", "lie", "sleep", "doze"] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -510,6 +522,33 @@ export interface Context {
   held?: boolean;
 }
 
+/**
+ * A flourish plays to its end; a new one may start at any moment of an
+ * activity that allows it, at its rate per second, whatever the frame rate.
+ * Not while still, held or speaking, nor on the way to the card or making
+ * room for it.
+ */
+function flourishes(
+  body: FigureState,
+  dt: number,
+  context: Context,
+  paused: boolean,
+): FigureState {
+  if (body.flourish) {
+    const { kind } = body.flourish;
+    const elapsed = body.flourish.elapsed + dt;
+    return {
+      ...body,
+      flourish: elapsed >= FLOURISH_MOTION[kind].length ? undefined : { kind, elapsed },
+    };
+  }
+  if (context.still || paused || body.pinned || body.clearing) return body;
+  for (const [kind, rate] of Object.entries(FLOURISHES[body.activity] ?? {}))
+    if (context.random() < 1 - Math.exp((-rate! * dt) / 1000))
+      return { ...body, flourish: { kind: kind as Flourish, elapsed: 0 } };
+  return body;
+}
+
 /** Put down after a drag: standing still for a moment. */
 function settled(body: FigureState): FigureState {
   return { ...body, activity: "idle", elapsed: 0, length: 1200, home: undefined };
@@ -521,15 +560,59 @@ export function speechLength(text: string): number {
   return Math.min(max, base + text.length * perCharacter);
 }
 
+type Figure = { body: FigureState; voice: Voice };
+type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
+
+/** Events that end what a figure is doing early; they wait for its `out`. */
+const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "leave", "clear"];
+
+/** How long an activity takes to get out of (a pose change); 0 for most. */
+function outOf(body: FigureState): number {
+  if (body.length <= 0 || body.elapsed >= body.length) return 0;
+  return MOTION.character[body.activity].out;
+}
+/**
+ * Hold an event while the activity plays its `out`, shortened to at most
+ * `INTERRUPT_OUT`; already partway out, it carries on from there.
+ */
+function beginOut(body: FigureState, event: FigureEvent): FigureState {
+  const out = outOf(body);
+  const left = body.length - body.elapsed;
+  const done = left < out ? 1 - left / out : 0;
+  const shortened = Math.min(left, INTERRUPT_OUT);
+  return {
+    ...body,
+    length: body.elapsed + shortened,
+    out: shortened / (1 - done),
+    pending: event,
+  };
+}
+
 /**
  * The state machine: a figure (body and voice) and an event in, the next
- * figure and its effects out.
+ * figure and its effects out. An event that ends an activity with an `out`
+ * (sitting, sleeping) waits for that `out` first (design §2.3); a second
+ * one replaces it.
  */
-export function update(
-  figure: { body: FigureState; voice: Voice },
-  event: FigureEvent,
-  context: Context,
-): { body: FigureState; voice: Voice; effects: FigureEffect[] } {
+export function update(figure: Figure, event: FigureEvent, context: Context): Result {
+  const before = figure.body;
+  const interrupts = INTERRUPTING.includes(event.type) && !context.still;
+  if (interrupts && before.pending)
+    return { ...figure, body: { ...before, pending: event }, effects: [] };
+  let result = apply(figure, event, context);
+  if (interrupts && result.body.activity !== before.activity && outOf(before) > 0)
+    result = { ...figure, body: beginOut(before, event), effects: [] };
+  let { body } = result;
+  // A new activity starts afresh: no waiting event, no shortened `out`.
+  if (body.activity !== before.activity && body.pending === before.pending)
+    body = { ...body, pending: undefined, out: undefined };
+  // A flourish ends where the new activity does not allow it.
+  if (body.flourish && (context.still || !FLOURISHES[body.activity]?.[body.flourish.kind]))
+    body = { ...body, flourish: undefined };
+  return { ...result, body };
+}
+
+function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
   const moving = ["walk", "leave", "gone", "drop", "carried"].includes(body.activity);
@@ -542,13 +625,25 @@ export function update(
         speaking: Math.max(0, voice.speaking - event.dt),
         face: Math.max(0, voice.face - event.dt),
       };
+      // Getting out before a waiting event: then the event applies.
+      if (body.pending) {
+        const elapsed = body.elapsed + event.dt;
+        if (!context.still && elapsed < body.length) {
+          body = { ...body, elapsed };
+          break;
+        }
+        const waiting = body.pending;
+        const next = apply(
+          { body: { ...body, elapsed: body.length, pending: undefined, out: undefined }, voice },
+          waiting,
+          context,
+        );
+        return { ...next, effects: [...effects, ...next.effects] };
+      }
       const free = RULES.free.includes(body.activity) && !body.pinned;
-      const hold =
-        context.still ||
-        body.activity === "carried" ||
-        (free &&
-          (context.held ||
-            (RULES.stillWhileSpeaking && voice.speaking > 0)));
+      const paused =
+        free && (context.held || (RULES.stillWhileSpeaking && voice.speaking > 0));
+      const hold = context.still || body.activity === "carried" || paused;
       if (!hold)
         body = stepFigure(
           body,
@@ -558,6 +653,10 @@ export function update(
           context.avoid,
           context.footprints,
         );
+      // Carried: only its clock runs (the sway).
+      if (body.activity === "carried" && !context.still)
+        body = { ...body, elapsed: body.elapsed + event.dt };
+      body = flourishes(body, event.dt, context, paused);
       if (body.activity === "gone") effects.push("gone");
       break;
     }
@@ -582,6 +681,7 @@ export function update(
       else body = pinFigure(body, event.spot);
       break;
     case "unpin":
+      if (body.pending?.type === "pin") body = { ...body, pending: undefined };
       if (body.pinned) body = unpinFigure(body);
       break;
     case "clear":
@@ -594,6 +694,7 @@ export function update(
         body = leaveFigure(body, event.stage);
       break;
     case "recall":
+      if (body.pending?.type === "leave") body = { ...body, pending: undefined };
       if (body.activity === "leave")
         body = { ...body, activity: "idle", elapsed: 0, length: 0, to: undefined };
       break;
@@ -609,6 +710,7 @@ export function update(
       body = {
         ...body,
         activity: "carried",
+        elapsed: 0,
         to: undefined,
         home: { x: body.x, y: body.y },
       };

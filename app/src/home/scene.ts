@@ -24,8 +24,8 @@ import {
   halfLimit,
   halfScale,
   halfSlots,
-  lean,
-  lift,
+  poseOf,
+  styleOf,
   pickReaction,
   placeFigure,
   silent,
@@ -37,9 +37,12 @@ import {
   type FigureEvent,
   type Voice,
   type FigureState,
+  type Body,
   type HalfSlot,
   type Piece,
 } from "../figures";
+import type { Pose } from "../avatar/pose";
+import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
@@ -119,7 +122,14 @@ interface Placed {
   framing: Framing;
   scale: number;
   shadow: Graphics;
+  /** The chibi's body design (its body style); none for other models. */
+  body?: Body;
+  /** The last pose drawn (for the test hook). */
+  pose?: Pose;
 }
+
+/** A stride (two steps) is this share of the figure's drawn width. */
+const STRIDE = 0.4;
 
 /**
  * Canvas depths: half bodies under everything; then the furniture (at its
@@ -149,6 +159,8 @@ export class BackstageScene {
   private scene?: AvatarScene;
   private opening?: Promise<AvatarScene>;
   private figures: Figure[] = [];
+  /** Each figure's chibi body design, read when its model loads. */
+  private bodies = new Map<string, Body | undefined>();
   /** The model each figure has loaded (or is loading). */
   private loaded = new Map<string, string>();
   private revisions = new Map<string, number>();
@@ -358,6 +370,7 @@ export class BackstageScene {
     this.bump(id);
     this.loaded.delete(id);
     this.placed.delete(id);
+    this.bodies.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
     this.actors.get(id)?.root.remove();
@@ -384,7 +397,10 @@ export class BackstageScene {
         const data = await this.library.package(model.id);
         if (this.revisions.get(id) !== revision) return;
         await scene.setModel(id, data);
+        const body =
+          model.kind === CHIBI_KIND ? (await chibiLookOf(data)).base : undefined;
         if (this.revisions.get(id) !== revision) return;
+        this.bodies.set(id, body);
         // Stored models and the chibi know their framing; a site model's is
         // drawn in the background, and the figure moves if it is a half body.
         this.stand(scene, id, model.framing ?? "full");
@@ -416,9 +432,11 @@ export class BackstageScene {
       figure.addChildAt(shadow, 0);
     }
     const still = this.reducedMotion.matches;
+    const body = this.bodies.get(id);
     const placed: Placed = previous
-      ? { ...previous, framing, shadow }
+      ? { ...previous, framing, shadow, body }
       : {
+          body,
           state: placeFigure(areas(stage).floor, Math.random),
           voice: silent(),
           framing,
@@ -596,8 +614,20 @@ export class BackstageScene {
     figure.position.set(state.x, y);
     const carried = state.activity === "carried";
     figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
-    const up = lift(state);
-    this.scene!.pose(id, { lift: up, facing: state.facing, lean: lean(state) });
+    const pose = poseOf(
+      state,
+      placed.voice,
+      {
+        stride: (drawing?.width ?? 1) * placed.scale * STRIDE,
+        height: (drawing?.height ?? 1) * placed.scale,
+        caps: this.scene!.capabilities(id),
+        styles: styleOf({ body: placed.body, characterId: id }),
+      },
+      this.reducedMotion.matches,
+    );
+    placed.pose = pose;
+    this.scene!.pose(id, pose);
+    const up = pose.lift;
     placed.shadow.scale.set(1 - up / 60);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
@@ -866,6 +896,11 @@ export class BackstageScene {
       actor.root.dataset.x = String(Math.round(placed.state.x));
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
+      // For tests: the outer layer's squash and lift this frame.
+      if (placed.pose) {
+        actor.root.dataset.squash = placed.pose.squash.toFixed(3);
+        actor.root.dataset.lift = placed.pose.lift.toFixed(1);
+      }
       actor.root.dataset.framing = placed.framing;
       const piece = placed.framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
       if (piece) actor.root.dataset.piece = piece;
