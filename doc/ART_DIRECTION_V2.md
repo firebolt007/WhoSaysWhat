@@ -161,9 +161,29 @@ paper or solid tabletop at both ends of its walk.
 ## Chibi poses
 
 Keep the built-in characters in their costumed Elizabeth designs. Give
-user-created characters a round head, a soft body, short capsule limbs and
-a scarf in their own colour. Keep faces and costume details recognisable
-at the smallest roster size.
+user-created characters a storybook figure (after the two references in
+[BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.4, with Monument
+Valley's robe for the silhouette): a dark bob that follows the face's
+shape, cut bluntly with rounded ends, with a blunt fringe and two loose
+strands; a white mochi-shaped face (after chibi head guides: a circle with
+more mass in the lower half, so the cheeks are full and the chin short and
+soft) with a high forehead, dot eyes set low and wide (each with a small
+shine), solid round cheeks beside them and a tiny smile; a short neck
+joined to the chin without a line; a bell of a coat in their own colour
+(after chibi dresses: a rounded collar and soft shoulders, a fitted top,
+flanks flaring out towards the hem, and a hem that rolls round from the
+corners into one smile-shaped curve),
+soft sleeves that swell towards the wrist and small round hands; short
+dark legs tapering from the hem to the ankle, so the figure narrows under
+the cone like a second, upside-down one, shorter than Monument Valley's.
+The head is about 44% of the height (a chibi is two to three heads tall). The cues are the baby schema's (big round head,
+high forehead, low wide-set eyes) and the restraint of Miffy, Molang and
+Sumikko Gurashi (few features, soft round shapes, tiny limbs). Draw it in the scene's manner: flat planes, a pale edge on the side
+facing the opening (the left), a deeper plane on the side away from it, one
+soft vertical wash on the coat (lighter at the shoulders, like the sky),
+and one even outline in the ink `#264b5b`. The fringe's cut repeats the
+curtain's shallow sag. Keep faces and costume details recognisable at the
+smallest roster size.
 
 - **Standing.** Anchor the feet to the contact shadow. Let the eyes and
   costume provide the strongest contrast.

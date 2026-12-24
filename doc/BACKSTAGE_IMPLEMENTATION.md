@@ -555,6 +555,39 @@ picture. Picture-count tests change only if the thumbnail size does.
 
 **Done when** the look is approved and the suite passes.
 
+**Built (2026-12-24), look not yet approved.** `chibi/draw.ts` `RIG.stick`
+and `stick()`, reshaped after the user's first review (longer neck, taller
+triangle body after Monument Valley, softer arms, shorter legs, rounder
+head, cuter): a round bob (back layer) with a short sheen, a round face
+whose chin shows below it, a shaded side, dot eyes with a shine, solid
+cheeks, a smile, bangs with a sagging cut and two strands (front layer); a
+slim neck; a tall cone coat with a vertical `FillGradient` wash, a deeper
+plane on the right and a pale edge on the left, two buttons; soft sleeves
+that swell to the wrist, with round hands, over the coat; short dark legs
+with shoes. Second review: a short neck; a bigger head (about 45%), eyes
+low and wide-set, cheeks beside them, a tiny smile (baby schema; Miffy,
+Molang, Sumikko Gurashi); the cone's flanks swell slightly. Third review:
+the head a little smaller (about 42%); the hem waves in four soft
+scallops (`coat.waves`, `coat.depth`). Fourth review: the hem is one
+soft curve with rounded corners (`coat.corner`, `coat.depth`); the face is
+mochi-shaped, wider in its lower half (`head.top`, `head.wide`,
+`head.chin`, `head.width`, drawn by `faceOutline`), and the bob follows it
+with rounded ends (`bob.scale`, `bob.cut`); the face's outline is open
+where the neck joins, and the neck has no top line; the legs taper from
+the hem to the ankle (`legs.width`, `legs.ankle`). Fifth review: the
+coat is a bell drawn in cubic curves (right half, mirrored): rounded
+collar, soft shoulders (`coat.shoulder`), a fitted top, flanks flaring out
+(`coat.flare`) to `coat.hemWidth`, and the hem rolling round from the
+corners into one curve (`coat.depth`); the darker plane and the pale strip
+follow the flanks. Known:
+mirroring a figure (facing left) mirrors its light side too. Line: `#264b5b`,
+3.4 units, round caps. `ChibiParts` gains optional `legs`, `arms` (each a
+container at hip or shoulder), `hair` (`back`, `front`) and `mouth`;
+Elizabeth has none. The scarf is gone from the user-made chibi (the coat
+carries the colour). The adapter is unchanged: breathing, blinking and
+the speaking bounce still move `body`, `eyes` and `head`. Per the user, no
+tests were run for this step; `chibi.spec.ts` parts test not added yet.
+
 ---
 
 ## Step 6: Inner layer: walk and faces
