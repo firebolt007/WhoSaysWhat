@@ -100,7 +100,9 @@ motions are fixed by the code and listed through `choices()`, like a real model'
 - In memory each chibi has its own ID, `chibi:<look>:<owner>`, where the look covers the design and the owner's colour. The avatar library builds it when it reads `"chibi"` with an owner, and saving turns it back into `"chibi"`. One ID therefore always means one picture, and a colour change redraws every canvas and thumbnail.
 - Page elements (thumbnails, the card's tile) show a picture exported from a small hidden Pixi renderer, cached per look and never saved.
 - It is not stored as a `Model` record, has no row in IndexedDB, and cannot be deleted.
-- The rounded figure's scarf uses `Character.color`. Elizabeth's sash uses it too.
+- The user-made chibi's coat uses `Character.color`. Elizabeth does not
+  use it: her costume (`outfit`) is a wig in the character's own hair
+  colour (ART_DIRECTION_V2 "Chibi poses").
 - Built-ins get `chibi` from the site catalog. User characters are created with `{ base: "stick" }`. Keep the existing `"stick"` identifier for the rounded design. V2 supports tuning the artwork in code only.
 - The [group chibi](ART_DIRECTION_V2.md#chibi-poses) is built from the
   members' generated SVGs in the `lying` pose. Reuse their existing identities

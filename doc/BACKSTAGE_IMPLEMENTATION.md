@@ -579,7 +579,70 @@ coat is a bell drawn in cubic curves (right half, mirrored): rounded
 collar, soft shoulders (`coat.shoulder`), a fitted top, flanks flaring out
 (`coat.flare`) to `coat.hemWidth`, and the hem rolling round from the
 corners into one curve (`coat.depth`); the darker plane and the pale strip
-follow the flanks. Known:
+follow the flanks. Elizabeth (2026-12-24), after anime pictures, in the
+same manner: a bean of curves (`body.crown`, `body.belly`, `body.tuck`,
+`body.hem`) with the feet half under the hem (`legs`, white), a vertical
+wash and a deeper plane on the right, the scene's ink line; tall oval eyes
+with dot pupils and three lashes; a lens-shaped bill split by a line, its
+lower half in `mouth`, with a soft shadow; the sash between two points
+(`sash.from`, `sash.to`). Costumes are not drawn yet. The curve helpers (`Curve`, `trace`,
+`mirror`, `backwards`) are shared by both figures. Sixth review (both
+figures, after the furniture's manner and the curve rule of few anchors at
+the extremes): the line 2 units; no gradients, flat fills with light and
+shade as flat planes at low opacity (`stick.lit`, `stick.shade`,
+`elizabeth.shade`); the coat colour lifted a tenth. Seventh review (Elizabeth, after full-length pictures): a robe, its
+right half four curves (crown to `body.shoulder`, side to `body.flare`,
+corner to `body.corner`, hem sagging `body.sag`) flattened for the planes
+(`flatten`, `crossings`); a vertical shade plane at `body.split`, a pale
+strip inside the left side, the sash's corners from the outline; yellow
+webbed duck feet (`feet`: three round toes on a fan, turned out by
+`splay`, heels under the hem, in `legs`); the eyes rounder and higher, the bill just under them, its shadow a flat
+crescent. Eighth review (after cute fan art): the outline convex all the
+way, a circle's arc (`body.arch`) that the sides leave at `body.depart`
+still heading out, bulging to `body.widest` low near the hem, a rounded
+base to `body.corner`; two flippers (`arms`, `length` 0 for none) in `ChibiParts.arms`. Ninth
+review (both figures): arms stroked only along their free edges (`edge`
+open, the fill closed and reaching 2 units into the body), so no line crosses the shoulder. Tenth review: the chibi's sleeves hang
+from the shoulder points nearly straight down (`arms.angle` 0.16, from
+0.44); Elizabeth's flippers moved out to her sides and behind the body
+(drawn before the torso), drooping out (`arms.angle` 0.35). Eleventh review (after twelve
+standing-chibi references): the sleeves rebuilt as soft tubes in the
+coat's colour from an origin on the shoulder curve (`arms.at` along
+`half[1]`, `pointOn`), hanging at `arms.angle` 0.16, `width` 11 flaring
+to a rounded cuff, drawn for the right side and mirrored (`scale.x`); the
+hand under the cuff; the far sleeve takes the shade plane, the near one a pale edge. Twelfth
+review: the pose itself changed, not just the construction: the coat is
+fitted down to `coat.waist` (168) and flares below it (`coat.flare` 11),
+and the sleeves hang splayed (`arms.angle` 0.27, `length` 38) so they
+form the silhouette beside the fitted top with the hands out at the
+coat's sides, after the red-coat chibi reference. Thirteenth review (the
+twelfth was invisible at screen size: the hands moved about 2 px): the
+coat is loose again, its side one convex curve from the collar to the
+hem's corner (`half` is now collar, side, hem; no `shoulder`, `waist` or
+`flare`); the arms are out to the sides along a curved spine (`arms.out`
+1.0 at the shoulder, `arms.hang` 0.6 at the cuff, `width` 10 widening to
+`cuff` 14, the outer line starting on the coat's outline at `arms.at`
+along the side, `directionOn`), the hands about 23 units (10 px on
+screen) further out than before. Fourteenth review (Elizabeth, after
+pictures of Katsura and Takasugi and of Elizabeth in their looks): the
+sash is gone; `ChibiLook.outfit` picks a wig (`wigs.katsura`: long
+straight blue-black hair, fringe tips just above the eyes, locks to
+`lock.end`; `wigs.takasugi`: short purple hair, ends at the cheeks, a lock
+over the right eye to `lock`), drawn in the head container as
+`hair.front` (`katsuraWig`, `takasugiWig`, `wigShape`, `path`); any other
+outfit is plain Elizabeth. Fifteenth review (Takasugi, after cropping his
+chibi pictures): sharp hair, an outline of straight segments between
+tips (`wigs.takasugi.left`, `right`, `bangs`) with `spikes` on the crown
+and dark lines parting the strands; a linen bandage (`bandage`: a band
+along a curve, `wraps` lines, masked by her outline) drawn under the bill
+in the head container, the hair over it. Sixteenth review: no crown
+spikes (the crown a smooth arc from `sides` to `sides`); short sideburns
+rising diagonally to it (`left`, `right`); hair sections as soft curves
+from the fringe's notches (`pieces`). Seventeenth review: the side hair's
+slope was backwards; it is now short by the face and longer towards the
+back (`left`, `right`: inner edge high, outer edge low), and the crown is
+a smooth arc from side to side with two soft curved `locks` lifting out
+of it. Known:
 mirroring a figure (facing left) mirrors its light side too. Line: `#264b5b`,
 3.4 units, round caps. `ChibiParts` gains optional `legs`, `arms` (each a
 container at hip or shoulder), `hair` (`back`, `front`) and `mouth`;

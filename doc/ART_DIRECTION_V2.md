@@ -160,7 +160,51 @@ paper or solid tabletop at both ends of its walk.
 
 ## Chibi poses
 
-Keep the built-in characters in their costumed Elizabeth designs. Give
+Keep the built-in characters in their costumed Elizabeth designs, drawn
+after full-length pictures of her (anime stills, fan art, two costumes)
+and in the same manner. She is a plump white cloth robe worn over someone, after the cute fan
+art most: one convex curve from the top to the hem's corner, a round arch
+of a crown, sides that leave the circle still heading a little outward
+and bulge gently to the widest points low near the hem (never in: a
+vertical tangent at the shoulder followed by a flare is what makes a
+waist), a short rounded base, and a hem that is one soft curve sagging in
+the middle; big yellow webbed duck feet, turned a little out, flat on the
+ground below it; two little flippers hanging behind the body at its sides, drooping a
+little out like a resting bird's, so the body's own line passes in front
+of them. Each joint of the outline keeps one tangent, so the curve has no
+kinks. The user-made chibi's arms are out to the sides and relaxed, as chibi
+artists draw a standing figure in a coat: each sleeve leaves the shoulder
+heading well out (about 57° from vertical) and curves back towards
+hanging (about 34° at the cuff), a loose tube in the coat's own colour
+widening to a rounded cuff, with the hand below it out beside the coat.
+Its only marks are its outer line, the cuff and an inner line that stops
+short of the armpit; the top edge, inside the coat and the same colour,
+vanishes, so there is no seam at the shoulder. Judge every change at the
+size the figure is seen in the room (about 100 px tall): a change under
+about 10 units of the 200 × 240 box is under 4 px there and goes
+unnoticed. Light and
+shade are flat planes: a deeper plane right of one vertical line, a pale
+edge on the left. Round eyes set wide, with tiny dot pupils and three
+short lashes each, no shine; a big bill like a lens just under them,
+pointed at both ends and split by a line from tip to tip (the upper half
+yellow with a pale glint, the lower half deeper), with a flat crescent of shadow under it. She wears no sash: a costume is
+a wig on her crown, after pictures of each character, in one flat hair
+colour with the same thin line and a pale sheen round the crown on the lit
+side. Katsura's is long, straight blue-black hair: a fringe of soft points
+just above the eyes and locks falling straight down both sides past the
+shoulders, ending in two strand tips. Takasugi's is short, messy dark purple hair cut in sharp strands, after
+his chibi and anime pictures: a smooth crown with two small soft locks lifting out of it, curved and
+leaning with the hair's flow (no spikes), a few hair sections marked by
+soft curves, side hair short by the face and longer towards the back, so
+from the front its lower edge slopes down from the inner edge to the
+outside, and a fringe of knife-like
+strands, short
+above one eye and long where they sweep over the other (his left), which a
+linen bandage covers. The bandage wraps round her head under the hair,
+coming out from under it diagonally over that eye, with wrap lines along
+it; it lies on her face, under the bill and the hair, clipped to her
+outline. Any other outfit is
+plain Elizabeth. Give
 user-created characters a storybook figure (after the two references in
 [BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.4, with Monument
 Valley's robe for the silhouette): a dark bob that follows the face's
@@ -170,18 +214,23 @@ more mass in the lower half, so the cheeks are full and the chin short and
 soft) with a high forehead, dot eyes set low and wide (each with a small
 shine), solid round cheeks beside them and a tiny smile; a short neck
 joined to the chin without a line; a bell of a coat in their own colour
-(after chibi dresses: a rounded collar and soft shoulders, a fitted top,
-flanks flaring out towards the hem, and a hem that rolls round from the
-corners into one smile-shaped curve),
+(after chibi dresses: loose and relaxed, a rounded collar, then one
+convex curve down each side that leaves the collar at a soft slope for
+the shoulder and falls nearly straight at the hem's corner, with no waist
+and never dipping in, and a hem that rolls round from the corners into
+one smile-shaped curve),
 soft sleeves that swell towards the wrist and small round hands; short
 dark legs tapering from the hem to the ankle, so the figure narrows under
 the cone like a second, upside-down one, shorter than Monument Valley's.
 The head is about 44% of the height (a chibi is two to three heads tall). The cues are the baby schema's (big round head,
 high forehead, low wide-set eyes) and the restraint of Miffy, Molang and
-Sumikko Gurashi (few features, soft round shapes, tiny limbs). Draw it in the scene's manner: flat planes, a pale edge on the side
-facing the opening (the left), a deeper plane on the side away from it, one
-soft vertical wash on the coat (lighter at the shoulders, like the sky),
-and one even outline in the ink `#264b5b`. The fringe's cut repeats the
+Sumikko Gurashi (few features, soft round shapes, tiny limbs). Draw it in the scene's manner, with no gradients (those stay in the sky
+and the mountain): flat fills, the character's colour lifted a tenth
+towards white for cloth in daylight; a pale edge on the side facing the
+opening (the left) and a deeper plane on the side away from it, both flat
+shapes at low opacity with straight inner edges, like the furniture's; and
+one thin, even outline in the ink `#264b5b` (2 units in the 200 × 240
+box). The fringe's cut repeats the
 curtain's shallow sag. Keep faces and costume details recognisable at the
 smallest roster size.
 
