@@ -6,11 +6,13 @@
 // room.ts: the room, its furniture and the half-body slots.
 // size.ts: how big a figure is drawn.
 // machine.ts: the state machine (activities, events, effects, `update`).
+// behaviour.ts: what a figure does next on its own (`BEHAVIOUR`, `choose`).
 // motion.ts: how each activity looks (`MOTION`, `poseOf`).
 // styles.ts: overrides of the motion table per body and character.
 
 export * from "./room";
 export * from "./size";
 export * from "./machine";
+export * from "./behaviour";
 export * from "./motion";
 export * from "./styles";

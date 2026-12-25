@@ -183,8 +183,8 @@ test("a figure walks to its target facing it, then picks what comes next", () =>
   const step = stepFigure(walking, 1000, floor, Math.random);
   expect(walking.x - step.x).toBeGreaterThan(0);
   expect(Math.hypot(walking.x - step.x, walking.y - step.y)).toBeCloseTo(FIGURE.speed);
-  // Far enough, it arrives and moves on (0.7 → an idle).
-  const arrived = stepFigure(step, 60_000, floor, sequence(0.7, 0.5));
+  // Far enough, it arrives and moves on (0.3 → an idle: walk's row is idle 55 · sit 30 · walk 15).
+  const arrived = stepFigure(step, 60_000, floor, sequence(0.3, 0.5));
   expect([arrived.x, arrived.y]).toEqual([walking.to!.x, walking.to!.y]);
   expect(arrived.activity).toBe("idle");
 });
@@ -321,10 +321,10 @@ test("the voice and face count down with time, even when nothing may move", () =
   expect(figure.voice.speaking).toBe(speechLength("こんにちは"));
   figure = update(figure, { type: "express" }, context());
   expect(figure.voice.face).toBe(RULES.expression);
-  // Reduced motion: the body stays, the voice still runs out.
+  // Reduced motion: the body stays (only its time awake counts), the voice still runs out.
   const still = context({ still: true });
   const later = update(figure, { type: "tick", dt: RULES.expression }, still);
-  expect(later.body).toEqual(body);
+  expect(later.body).toEqual({ ...body, awake: RULES.expression });
   expect(later.effects).toEqual(["resetFace"]);
   const done = update(later, { type: "tick", dt: RULES.speech.max }, still);
   expect(done.effects).toEqual(["hush"]);

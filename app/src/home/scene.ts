@@ -28,6 +28,7 @@ import {
   styleOf,
   pickReaction,
   placeFigure,
+  startFigure,
   silent,
   spotFor,
   update,
@@ -312,10 +313,18 @@ export class BackstageScene {
       avoid,
       footprints: this.footprintsOf(placed),
       held: this.held.has(id),
+      flourishing: this.flourishingBesides(id),
     });
     placed.state = next.body;
     placed.voice = next.voice;
     for (const effect of next.effects) this.carryOut(id, effect);
+  }
+  /** How many other figures are playing a flourish now (one at a time in the room). */
+  private flourishingBesides(id: string): number {
+    let count = 0;
+    for (const [other, placed] of this.placed)
+      if (other !== id && placed.state.flourish) count++;
+    return count;
   }
   private carryOut(id: string, effect: FigureEffect): void {
     if (effect === "react") this.react(id as CharacterId);
@@ -507,8 +516,13 @@ export class BackstageScene {
     } else {
       // A new figure: it appears in a puff beside its card (just created)
       // or where it will stand (arrived during the visit), or is simply
-      // there (on entering the page).
-      const at = placeFigure(area, Math.random, this.footprintsOf(placed));
+      // there, already going about its life (on entering the page).
+      const appearing = this.dropping === id || this.arriving.has(id);
+      const at = (appearing ? placeFigure : startFigure)(
+        area,
+        Math.random,
+        this.footprintsOf(placed),
+      );
       placed.state =
         this.dropping === id
           ? enterFigure({ ...at, ...spotFor(stage, area), pinned: true }, still)

@@ -7,6 +7,7 @@ import {
   MOTION,
   markOf,
   RULES,
+  SPRING,
   areas,
   poseOf,
   resolvePose,
@@ -46,7 +47,7 @@ const context = (over: Partial<Parameters<typeof update>[2]> = {}) => ({
 const chibi: Capabilities = {
   poses: ["stand", "walk", "sit", "lie"],
   views: ["front"],
-  faces: ["neutral", "happy", "surprised", "closed", "cross"],
+  faces: ["neutral", "happy", "surprised", "sleepy", "angry"],
 };
 
 test("every activity has a motion row; every pose reaches stand", () => {
@@ -93,20 +94,21 @@ test("facing flips at once; at rest the outer layer is still (no breathing)", ()
   }
 });
 
-test("asleep: lies down if it can, otherwise stands and leans; breathes slower; closed eyes win", () => {
+test("asleep: lies down if it can, otherwise stands and leans; the sleepy face wins", () => {
   const asleep = standing({ activity: "sleep", elapsed: 3000, length: 8000 });
   const lying = poseOf(asleep, silent(), { ...figure, caps: chibi }, false);
-  expect(lying).toMatchObject({ pose: "lie", lean: 0, breath: "slow", face: "closed" });
+  expect(lying).toMatchObject({ pose: "lie", lean: 0, face: "sleepy" });
+  expect(lying).not.toHaveProperty("breath");
   const plain = poseOf(asleep, silent(), figure, false);
   expect(plain.pose).toBe("stand");
   expect(plain.lean).toBeGreaterThan(0);
   expect(poseOf({ ...asleep, facing: -1 }, silent(), figure, false).lean).toBeLessThan(0);
   // A passing expression does not open its eyes.
   const expressing: Voice = { speaking: 0, face: 2000 };
-  expect(poseOf(asleep, expressing, { ...figure, caps: chibi }, false).face).toBe("closed");
+  expect(poseOf(asleep, expressing, { ...figure, caps: chibi }, false).face).toBe("sleepy");
   // Dozing sits and nods.
   const dozing = poseOf(standing({ activity: "doze", elapsed: 2000 }), silent(), { ...figure, caps: chibi }, false);
-  expect(dozing).toMatchObject({ pose: "sit", nod: true, breath: "slow", face: "closed" });
+  expect(dozing).toMatchObject({ pose: "sit", nod: true, face: "sleepy" });
   // Without an inner layer, sitting and lying show standing.
   expect(resolvePose("sit")).toBe("stand");
   expect(resolvePose("lie")).toBe("stand");
@@ -190,15 +192,32 @@ test("an interrupted sleeper gets up first: the event waits for a short out", ()
   expect(update(waiting, { type: "unpin" }, context()).body.pending).toBeUndefined();
 });
 
-test("next never picks a hop; doze and sleep are picked", () => {
-  const picks = new Set<string>();
-  for (let i = 0; i < 100; i++) {
-    const body = standing({ elapsed: 4999 });
-    const next = update({ body, voice: silent() }, { type: "tick", dt: 10 }, context({ random: sequence(i / 100, 0.5, 0.99) }));
-    picks.add(next.body.activity);
-  }
-  expect([...picks].sort()).toEqual(["doze", "idle", "sleep", "walk"]);
-  expect(FIGURE.chances.walk + FIGURE.chances.idle + FIGURE.chances.sleep + FIGURE.chances.doze).toBeCloseTo(1);
+test("the next activity comes from the behaviour table: never a hop; naps only after 90 s awake; no fill without a bowl", () => {
+  const picks = (awake: number) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      const body = standing({ elapsed: 4999, awake });
+      const next = update({ body, voice: silent() }, { type: "tick", dt: 10 }, context({ random: sequence(i / 100, 0.5, 0.99) }));
+      seen.add(next.body.activity);
+    }
+    return [...seen].sort();
+  };
+  expect(picks(0)).toEqual(["idle", "sit", "spring", "walk"]);
+  expect(picks(90_000)).toEqual(["doze", "idle", "sit", "sleep", "spring", "walk"]);
+});
+
+test("spring: the whole model bounces, smaller each time, then stands; nothing with reduced motion", () => {
+  const at = (t: number) =>
+    poseOf(standing({ activity: "spring", elapsed: t * SPRING.length, length: SPRING.length }), silent(), figure, false);
+  // The top of each bounce: lower each time.
+  const tops = [0, 1, 2].map((i) => at((i + 0.5) / SPRING.bounces).lift);
+  expect(tops[0]).toBeCloseTo(SPRING.height * figure.height);
+  expect(tops[1]).toBeLessThan(tops[0]!);
+  expect(tops[2]).toBeLessThan(tops[1]!);
+  // A crouch before the first bounce; at the end it stands as at rest.
+  expect(at(0.05 / SPRING.bounces).squash).toBeLessThan(1);
+  expect(at(1)).toMatchObject({ lift: 0, squash: 1, pose: "stand", face: "surprised" });
+  expect(poseOf(standing({ activity: "spring", elapsed: 500, length: SPRING.length }), silent(), figure, true)).toMatchObject({ lift: 0, squash: 1 });
 });
 
 test("styles: the later one wins, field by field; without styles the row is unchanged", () => {
@@ -207,8 +226,8 @@ test("styles: the later one wins, field by field; without styles the row is unch
   const waddle = rowOf("walk", { styles: styleOf({ body: "elizabeth" }) });
   expect(waddle.outer).toMatchObject({ recipe: "step", rock: BODY_STYLES.elizabeth.walk!.outer!.rock });
   expect(waddle.pose).toBe("walk");
-  const both = styled(row, { face: "happy", outer: { rise: 0.1 } }, { face: "cross" });
-  expect(both).toMatchObject({ face: "cross", pose: "walk", outer: { rise: 0.1, rock: (row.outer as { rock: number }).rock } });
+  const both = styled(row, { face: "happy", outer: { rise: 0.1 } }, { face: "angry" });
+  expect(both).toMatchObject({ face: "angry", pose: "walk", outer: { rise: 0.1, rock: (row.outer as { rock: number }).rock } });
   // A face the model does not list falls back.
   const asleep = standing({ activity: "sleep", elapsed: 3000 });
   expect(poseOf(asleep, silent(), { ...figure, caps: { ...chibi, faces: ["neutral"] } }, false).face).toBe("neutral");

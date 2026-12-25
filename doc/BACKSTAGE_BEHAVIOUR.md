@@ -111,7 +111,7 @@ keeps it simple:
 - **Interrupted.** When an event ends an activity early (sent on stage
   while sitting), the activity's `out` plays first, shortened to at most
   ~150ms, then the new one starts. Nothing snaps. Most activities have no
-  `out` (idle, walk: 0ms); those that change posture (sit, lie, sleep)
+  `out` (idle, walk: 0ms); those that change posture (sit, sleep, doze)
   use their `in` reversed. Only the poses are designed; `in` and `out` are
   blends between them, and the outer layer eases its numbers back to
   rest.
@@ -196,8 +196,8 @@ invented inside a step.
 | pose | What the model is asked to show; falls back when it cannot | `Pose.pose` |
 | view | `front` or `back` | `Pose.view` |
 | phase | `in` → `loop` → `out` within an activity | `Pose.phase` |
-| face | The chibi's eye and mouth shapes | `Pose.face` |
-| mark | A symbol beside a figure's head, the same for every model: `zzz` first | `markOf`, `home/effects.ts` |
+| face | A feeling the face shows; it borrows a state, and each model type shows it its own way (§2.8 "Faces") | `Pose.face` |
+| mark | The symbol of the state a figure's face borrows, beside its head, for every model (`sleepy`: Zzz; `surprised`: !) | `markOf`, `home/effects.ts` |
 | voice | An off-stage line being said | `Voice.speaking` |
 | way | How a figure arrives or leaves: `poof` now; `drop`, `screen` later | `enter`, `exit` |
 | place | A spot that offers activities, hosted by a piece or a figure | `Place` |
@@ -208,8 +208,9 @@ invented inside a step.
 | foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
 | footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
 
-**Character activities.** Free: `idle`, `walk`, `sit`, `lie`, `sleep`
-(lying down), `doze` (sitting, head nodding);
+**Character activities.** Free: `idle`, `walk`, `sit`, `sleep`
+(lying down), `doze` (sitting, head nodding), `spring` (the whole figure
+bounces like a spring: an outer-layer movement with a fixed length);
 at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
 `stay` (beside the open card), `carried`; end: `gone`. Today's `drop`
 goes (a new character arrives by `enter` with way `poof`; a drop is
@@ -223,27 +224,48 @@ flourish.
 named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 `stand`.
 
-**Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
-Other models ignore faces; a click on them still picks from their own
-expressions. A picture's expressions are its character's psychological
-states (the engine's `WhoSaysWhatDoc` states doc; `app/src/image/states.ts`),
-and on the backstage each situation allows only some of them: a click
-allows only 开心 (`happy`) and 认真 (`serious`), of those the character's
-set has (§6, item 13). Faces fall back like poses, ending at `neutral`. A
-face only one character has (later) is added here with its fallback, for
-example `mask` → `closed`.
+**Faces.** `neutral`, `happy`, `surprised`, `sleepy`, `angry`,
+`speechless` (falls back to `neutral`), `smug` (falls back to `happy`). A
+face word names a feeling and borrows a designed state, or has its own
+entry like `sleepy` (table below). Each model type shows the face its own
+way: the chibi draws its eyes and mouth
+(`sleepy`: closed eyes, slower breathing), a picture plays the state's
+movement, PNGTuber and Live2D show nothing special for now. Every model
+gets the state's symbol beside its head (the mark) and its background as
+a soft patch behind the figure only, never across the room. A face uses
+the owner's version of the state when the character's set has it,
+otherwise the designed one.
 
-**Precedence.** The body overrides the face: `sleep` shows `closed`,
+| Face word | Borrows | Picture's movement | Symbol | Background |
+| --- | --- | --- | --- | --- |
+| neutral | — | its own | — | — |
+| happy | 开心 | breath + hop | — | a few small pink flowers |
+| surprised | 惊讶 | elastic | ! | flickering concentration lines |
+| angry | 生气 | explosion | red anger vein | pulsing dark red, rising heat |
+| speechless | 无言 | none (still) | … (dots one by one) | flat, pale |
+| smug | 得意 | breath + puff | glint | sparkles |
+| sleepy | — (its own entry) | none + droop | Zzz | — |
+
+A click on a model still picks from its own expressions. A picture's
+expressions are its character's psychological states (the engine's
+`WhoSaysWhatDoc` states doc; `app/src/image/states.ts`), and on the
+backstage each situation allows only some of them: a click allows only
+开心 (`happy`) and 认真 (`serious`), of those the character's set has
+(built with guide step 14; §6, item 13). Faces fall back like poses,
+ending at `neutral`. A face only one character has (later) is added here
+with its fallback, for example `mask` → `sleepy`.
+
+**Precedence.** The body overrides the face: `sleep` shows `sleepy`,
 `carried` shows `surprised`; otherwise a passing face shows for its time,
-then `neutral`; no blinking while `closed`.
+then `neutral`; no blinking while `sleepy`.
 
-**Marks.** `zzz` while asleep. Later candidates: `!` when picked up, `♪`
-when happy. A mark comes from the activity's motion row; none while the
-figure's speech bubble is showing (they would share the space above the
-head).
+**Marks.** A mark is the symbol of the state the figure's face borrows
+(table above): Zzz while asleep or dozing (`sleepy`), ! when carried with
+`surprised`. None while the figure's speech bubble is showing (they would
+share the space above the head).
 
 **Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
-place; `sit`, `lie` fall back to `idle`; places on their piece may offer
+place; `sit` falls back to `idle`; places on their piece may offer
 half-body activities later (peek, chin on the table).
 
 ### 2.8a Motion table (approved 2026-12-23)
@@ -255,31 +277,108 @@ outer column only, with their own animation (breathing, blinking,
 physics) running as usual. The exact numbers live in `figures/motion.ts`
 and may be tuned later.
 
-| Activity | Pose | Face | Breathing (inner) | Outer layer | Mark | In / out |
-| --- | --- | --- | --- | --- | --- | --- |
-| idle | `stand` | `neutral` | its own | still | — | — |
-| walk | `walk` (by `gait`) | `neutral` | its own | step: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop | — | ~150ms start, ~150ms settle |
-| sleep | `lie` | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 400ms / 400ms |
-| doze | `sit`, head nodding about every 4s | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 300ms / 300ms |
-| stay | `stand` | `neutral` | its own | still | — | — |
-| carried | `stand` | `surprised` | its own | sway: a slight swing | — | — |
-| leave / exit | `stand` | `neutral` | its own | until step 8: steps like a walk; from step 8: squash and fade with the puff | — | — |
-| hop (flourish, over idle or walk) | the activity's | the activity's | — | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — | — |
-| sit (later) | `sit` | `neutral` | its own | still | — | 300ms / 300ms |
-| lie (later) | `lie` | `neutral` | its own | still | — | 400ms / 400ms |
+| Activity | Pose | Face | Outer layer | In / out |
+| --- | --- | --- | --- | --- |
+| idle | `stand` | `neutral` | still | — |
+| walk | way `step`: `walk` (by `gait`); way `poof`: `stand` | `neutral` | way `step`: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop. Way `poof`: fades and squashes out with a puff at the start position, jumps to the end position, fades back in with a puff; a fixed time whatever the distance, not the walking speed | `step`: ~150ms start, ~150ms settle; `poof`: ~0.4s out, ~0.4s in |
+| sleep | `lie` | `sleepy` | lean ~8°, only when shown standing | 400ms / 400ms |
+| doze | `sit`, head nodding about every 4s | `sleepy` | lean ~8°, only when shown standing | 300ms / 300ms |
+| stay | `stand` | `neutral` | still | — |
+| carried | `stand` | `surprised` | sway: a slight swing | — |
+| spring | `stand` | `surprised` | spring: the whole model bounces like a spring (squash down, stretch up, smaller bounces, settle), for every model like the other recipes; a fixed length, which is the activity's (~1.5s to start; numbers to tune); still with reduced motion | — |
+| leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
+| hop (flourish, over idle or walk) | the activity's | the activity's | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — |
+| sit (later) | `sit` | `neutral` | still | 300ms / 300ms |
+| fill (at the bowl, step 11) | `stand` | `neutral` | still; its look comes with step 11 | — |
 
 Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
-No character styles for now. Left out for now: a turn animation, the drop
-(until step 8 it keeps today's fall), an outer deform, outer breathing.
+
+Character styles: 
+高杉 carried, face `speechless` 4 · `angry` 1; 
+桂 carried, face `surprised` 1 · `smug` 1. 
+高杉 spring, face `speechless`;
+桂 spring, face `surprised` 1 · `smug` 1. 
+A face given with weights is picked once when the activity starts and kept until it ends. Left out for now: a turn animation, the drop (until step 8 it keeps today's fall), an outer deform, outer breathing.
+
+### 2.8b Behaviour table
+
+Approved (2026-12-25) and built (guide step 9a). What a figure does next
+on its own (guide step 9); reactions to the user are step 14's table.
+The numbers now live only in `app/src/figures/behaviour.ts`; this section
+keeps the rules and the diagram generated from that file.
+
+| Activity | Lasts | What follows (weights) | Only if | Hops |
+| --- | --- | --- | --- | --- |
+| idle (standing) | 4–13 s | walk 55 · sit 22 · idle 12 · doze 8 · fill 8 · sleep 3 · spring 3 | — | 1 per 50 s |
+| walk | a stroll: 8–30% of the room's width (2–9 s on desktop) | idle 55 · sit 30 · walk 15 | — | 1 per 120 s |
+| fill (at the bowl, step 11) | 5-10 s | walk | a free place at the bowl; it walks there first | — |
+| sit | 8–16 s | idle 35 · walk 35 · doze 18  | — | — |
+| doze | 6–12 s | idle 55 · sit 30 · sleep 15 | awake ≥ 90 s | — |
+| sleep | 20–40 s | idle 60 · sit 40 | awake ≥ 90 s | — |
+| spring | fixed: its animation's length (§2.8a) | idle 80 · doze 20 | — | — |
+
+- **Weights** are relative; they need not add up to 100. When a guard
+  blocks an option, the others share its chance.
+- **Awake** counts the time a figure is not napping. It starts again when
+  the figure wakes from a nap, so a doze can still deepen into sleep.
+- **Opening the page:** each figure starts in an activity drawn from the
+  long-run shares, partway through it, so some are already asleep.
+- **Hops:** at most one at a time in the room, and none while an
+  expression shows (开心 already hops).
+- **Half bodies** use the same table: sit shows as idle, a walk shifts
+  along their line, sleep shows the lean and the zzz (§2.8). The cat gets
+  its own table (guide step 12).
+- **Until guide step 7,** sit shows as standing still: the chibi cannot
+  draw it yet, and pictures never can.
+
+The table as a diagram, generated from `BEHAVIOUR`:
+
+```mermaid
+stateDiagram-v2
+  idle --> walk: 55
+  idle --> sit: 22
+  idle --> idle: 12
+  idle --> doze: 8
+  idle --> fill: 8
+  idle --> sleep: 3
+  idle --> spring: 3
+  walk --> idle: 55
+  walk --> sit: 30
+  walk --> walk: 15
+  fill --> walk
+  sit --> idle: 35
+  sit --> walk: 35
+  sit --> doze: 18
+  doze --> idle: 55
+  doze --> sit: 30
+  doze --> sleep: 15
+  sleep --> idle: 60
+  sleep --> sit: 40
+  spring --> idle: 80
+  spring --> doze: 20
+  note right of fill: only at the bowl
+  note right of doze: awake ≥ 90 s
+  note right of sleep: awake ≥ 90 s
+```
+
+Simulated shares (`longRunShares`, no bowl yet): desktop (a 1200px floor)
+resting 68% (idle 38, sit 31), walking 23%, napping 8% (doze 4, sleep 4),
+spring 0.2%, a nap about every 3 minutes; phone (360px) resting 82%,
+walking 9%, napping 9%. Hops at these rates come about every 1¾ minutes
+per figure.
 
 ### 2.9 Marks beside the head
 
-A sleeping figure shows a small "zzz" beside its head: a few "z" shapes
-that float up and fade, in a loop. It is a mark, not a face or a pose: it
-sits outside the model, so every model gets it, Live2D and pictures
-included. Which activity shows which mark is in the motion table; the
-first is `zzz` for `sleep`. With reduced motion it is a still "z". The look
-(shape, colour, speed) is approved by eye with screenshots.
+A figure shows the symbol of the state its face borrows beside its head
+(§2.8 "Faces"); asleep, a small Zzz: a few "z" shapes that float up and
+fade, in a loop. It is a mark, not a face or a pose: it sits outside the
+model, so every model gets it, Live2D and pictures included. The face's
+background goes behind the figure as a soft patch, never across the room.
+Marks and backgrounds use the same drawing as the states' symbols and
+backgrounds on the stage (the states prototype's `markers.ts` and
+`background.ts`); only where they sit differs. With reduced motion a mark
+is still (a single "z"). The look (shape, colour, speed) is approved by
+eye with screenshots.
 
 ### 2.10 Seen on the canvas, used on the page
 
@@ -387,11 +486,25 @@ steps ordered by dependency, each about the size of v2 step 1a.
     mesh); approve before it is planned. Part of it needs no engine
     change: the engine's `setEffect` already moves a picture (`droop`
     could show a nap).
-13. **Picture states on the backstage.** Which situations allow which
-    states (today only a click: 开心 and 认真); whether their symbols and
-    backgrounds appear on the backstage; whether the states' symbols and
-    the `zzz` mark become one system. Until then a state's symbol is drawn
-    as part of the picture, as in the states prototype.
+13. **Picture states on the backstage.** Decided 2026-12-25: a face
+    borrows a state (§2.8 "Faces"); every model gets its symbol beside the
+    head (the mark) and its background as a soft patch behind the figure;
+    marks and the states' symbols are one drawing. Still open: which
+    situations allow which expressions beyond a click (开心 and 认真,
+    built with guide step 14).
+14. **Which models walk and which poof.** A walk has two ways (§2.8a):
+    `step` (walking) and `poof` (disappearing at the start, reappearing at
+    the end). Which models use which is open: all models without legs
+    poof, or some still hop-walk with the outer layer's steps.
+15. **A spring under pictures.** A spring under every model except the
+    chibi (or under cut-off ones only) would let pictures stand on the
+    floor like whole bodies: no classification into half and full bodies
+    (`avatar/framing.ts`), no half-body slots behind the furniture
+    (`halfSlots`, `cutAt`, the depth rule), and the screen and the table
+    could become ordinary furniture, or go. To decide: which models get a
+    spring, how big a spring figure is, how it moves (a spring makes a
+    natural hop-walk), and the look in the prototype. Decide before guide
+    step 10, since places sit on furniture.
 
 Starting values to tune once the table exists (provisional, from the
 discussion): resting (idle, sit, lie, sleep) 60–70% of the time, walking

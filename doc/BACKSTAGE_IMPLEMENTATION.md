@@ -115,7 +115,7 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
 | Where | `root`, in `avatar/scene.ts`; one implementation | Inside the model: `instance.setPose(pose)`, optional, per adapter |
 | What | The whole model as one rigid piece: lift, lean, squash, flip, fade; a silhouette | Parts relative to the body: legs, arms, head, eyes, mouth; back view |
 | Who has it | Every model | Models whose instance implements `setPose` (first: the chibi) |
-| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` (for the silhouette) | `pose`, `gait`, `face`, `phase`, `progress`, `view`, `breath` |
+| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` (for the silhouette) | `pose`, `gait`, `face`, `phase`, `progress`, `view`, `nod` |
 
 - **Additive by default.** Both layers always run. The outer layer gives
   every model the same body rhythm; the inner layer adds detail where the
@@ -199,11 +199,22 @@ in between:
    (`app/src/image/states.ts`). Done.
 2. States step B: pictures offer their owner's states as 表情 and no 动作
    (`app/src/image/adapter.ts`). Built.
-3. States step C: a backstage click on a picture shows only 开心 or 认真.
-   It comes before step 14, whose reaction table takes the rule over.
-4. Step 9, the behaviour table: the draft table waits for approval.
-5. Step 10, places: its decisions first.
-6. Later: the states' symbols and backgrounds, then steps 6–7 and 11–14.
+3. Step 9, the behaviour table
+   ([BACKSTAGE_BEHAVIOUR §2.8b](BACKSTAGE_BEHAVIOUR.md#28b-behaviour-table)):
+   approved; 9a built, 9b (the walk's `poof` way) waits for
+   BACKSTAGE_BEHAVIOUR §6, item 14.
+4. Step 10, places: its decisions first.
+5. Later: the states' symbols and backgrounds, on the stage and on the
+   backstage (through a figure's face: its marks and background patches,
+   BACKSTAGE_BEHAVIOUR §2.8 "Faces"), then steps 6–7 and 11–14.
+   Step 14's reaction table includes a click on a picture showing only
+   开心 or 认真 (once planned as states step C); until then a click on a
+   picture can show any state of its set.
+
+Open suggestion (2026-12-25), not decided: steps 6–7 before step 10, so
+that sitting at a place (the table end) is visible; until step 7 a figure
+at a place would only stand. The spring question (BACKSTAGE_BEHAVIOUR §6,
+item 15) also comes before step 10.
 
 ---
 
@@ -388,15 +399,15 @@ sitting), its `out` plays first, shortened to at most ~150ms (design
 - `figures/motion.ts` (new, pure)
   - `MOTION[species][activity]`: `pose`, `in` and `out` lengths, an outer
     recipe with its numbers, an optional face override, an optional
-    `breath` for the inner layer.
+    `nod` for the inner layer.
     - Outer recipes: `still` (at rest: nothing), `step` (the walk's rise,
       rock and squash), `lean` (a fixed tilt, eased in and out), `sway`
       (carried), `fade` (arriving, leaving). None of them breathes.
     - `lean` can be marked "only when the pose fell back": a sleeper that
       lies down does not also lean; one shown standing does.
-    - `breath: "slow"` (sleep): passed in `Pose.breath` to the inner layer,
-      which slows the model's own breathing. Models without an inner layer
-      ignore it.
+    - Asleep or dozing, the face is `sleepy`. Each model type shows it its
+      own way: the chibi's inner layer closes its eyes and slows its own
+      breathing; models without faces ignore it.
   - `FLOURISH_MOTION[kind]`: each flourish's length and outer numbers
     (`hop`: squash, rise, stretch, land), added on top of the activity's.
   - `poseOf(state, voice, figure: { stride, caps? }, still) → Pose`:
@@ -483,7 +494,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
 - No outer recipe breathes: idle and stay give exactly `lift 0`, `lean 0`,
   `squash 1` on the outer layer.
 - Sleep: `lean` when the pose fell back to `stand`, none when the model
-  lies down; `breath` is `slow`.
+  lies down; the face is `sleepy`.
 - A hop squashes before lifting and on landing; `pose` and `phase` stay
   the activity's during it.
 - A hop starts during an idle or a walk without changing the activity, its
@@ -495,7 +506,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
   ~150ms in `out`, then applies; a second event replaces it; `grab` does
   not wait; with `out: 0`, or still, it switches at once.
 - `next()` never returns `hop`.
-- Asleep shows `closed`; a passing face does not override it.
+- Asleep shows `sleepy`; a passing face does not override it.
 - Without `caps`, `sit` and `lie` fall back to `stand`.
 - Styles: a character style changes only the fields it names; a
   character style wins over a body style, which wins over the row; a
@@ -534,7 +545,7 @@ rhythm is tuned with the user; reduced motion is still; the suite passes.
   `recall` drop a waiting `pin` or `leave`. The wait uses the base row's
   `out`, not a styled one. A carried figure's clock runs (its sway).
 - `avatar/pose.ts`: `Poseable`, `Capabilities`, `isPoseable`,
-  `FACE_FALLBACK`, `Pose.breath`, `Pose.nod`. `Pose.face` missing means
+  `FACE_FALLBACK`, `Pose.nod`. `Pose.face` missing means
   the model's own current expression shows (a passing expression).
 - `avatar/scene.ts` `pose(id, pose)` applies the outer layer and calls
   `setPose`; `capabilities(id)`.
@@ -674,29 +685,63 @@ tests were run for this step; `chibi.spec.ts` parts test not added yet.
 
 ## Step 6: Inner layer: walk and faces
 
-**Goal.** The chibi moves its parts with the outer layer.
+**Goal.** The chibi moves its parts with the outer layer, and every model
+type shows the face words its own way (BACKSTAGE_BEHAVIOUR §2.8 "Faces").
+Large enough that it may split into 6a (the chibi) and 6b (the face map,
+pictures, weighted faces).
 
 **Changes**
 
+- `avatar/pose.ts`: `FaceName` gains `speechless` (falls back to
+  `neutral`) and `smug` (falls back to `happy`): seven face words.
+- `avatar/faces.ts` (new, pure): the face map, from §2.8's face table.
+  `FACES[face]` is the state the face borrows (`happy` → `'happy'`), its
+  own entry (`sleepy`: `{ motion: 'none', effect: 'droop', symbol: 'zzz' }`,
+  no background), or `null` (`neutral`). `faceLook(face, characterId)`
+  gives the look: the owner's version of the state when the character's
+  set has it (`stateIn(setOf(characterId), id)`), otherwise the designed
+  one (`STATES[id]`): its movement (motion, effect), symbol and background.
+  Read by the image adapter (the movement) and by the backstage scene (the
+  mark and the background, step 8b's redesign).
 - `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`;
-  `views: front`; `faces: all five`). `setPose` sets parts at once: legs
+  `views: front`; `faces: all seven`). `setPose` sets parts at once: legs
   swing and arms counter-swing by `gait`; eyes and mouth by `face`;
-  blinking pauses while `closed`.
+  blinking pauses while `sleepy`.
 - The adapter's own ticker keeps only breathing and blinking; neither
   writes a property `setPose` writes.
 - Breathing stays the adapter's: `setPose` only changes its parameters.
-  With `breath: "slow"` (asleep) the period lengthens and the amount
+  With face `sleepy` (asleep, dozing) the period lengthens and the amount
   deepens, eased over a second so it does not jump; otherwise the
   current 3.2s and 1.8%.
 - Elizabeth: the same contract with its own parts (feet by `gait`; faces
   it can show).
+- `image/adapter.ts`: the image instance is `Poseable` for faces only
+  (`poses: stand, walk`; `views: front`; `faces: all seven`). `setPose`
+  reads only `face` and plays `faceLook`'s movement (`setMotion`,
+  `setEffect`), never its symbol or background: the scene draws those for
+  every model. A face and a passing expression (a click, a stage line)
+  combine as `poseOf` already rules: the activity's face wins; with no
+  face in the pose, the expression shows.
+- Weighted faces: a motion row's or a style's `face` may be one word or
+  weights (`{ speechless: 4, angry: 1 }`). `figures/machine.ts` picks once
+  when the activity starts and keeps the pick in `FigureState`, so
+  `poseOf` stays pure and the face never flickers.
+- `figures/styles.ts` `CHARACTER_STYLES`: 高杉 carried
+  `{ speechless: 4, angry: 1 }`, 桂 carried `{ surprised: 1, smug: 1 }`
+  (BACKSTAGE_BEHAVIOUR §2.8a, Styles).
 
 **Tests.** A chibi given `gait` 0 and 0.5 has its legs on opposite sides;
-`face: "closed"` closes the eyes and stops blinking; `breath: "slow"`
-lengthens the breathing period, and normal breathing returns after it.
+`face: "sleepy"` closes the eyes, stops blinking and lengthens the
+breathing period, and normal breathing returns after it. `faceLook`: 高杉's
+`happy` is his own 开心 (ripple); a state his set lacks uses the designed
+one; `sleepy` is its own entry with no background; `neutral` is nothing. A
+picture given `surprised` plays 惊讶's movement and no symbol, and
+`neutral` returns it to its own motion; the activity's face wins over a
+passing expression. A weighted face stays the same through one activity,
+and over a seeded run 高杉's carried faces come out about 4 : 1.
 
-**Done when** a walking chibi steps in time with its rise and fall, and
-faces change; the suite passes.
+**Done when** a walking chibi steps in time with its rise and fall, faces
+change on the chibi and on pictures, and the suite passes.
 
 ---
 
@@ -848,6 +893,21 @@ asleep, and the suite passes.
 - Test hooks: `data-mark`, and `data-lean` beside `data-squash` and
   `data-lift`.
 
+**Redesign (2026-12-25), not built.** Marks come from the face
+(BACKSTAGE_BEHAVIOUR §2.8 "Faces", §2.9):
+
+- `markOf` reads the figure's face word and takes the symbol of its look
+  (`faceLook`, step 6), not a `mark` on the motion row: the rows lose
+  `mark`, and `MarkName` gives way to the states' symbol names.
+- `MarkView` gives way to the shared symbol drawing, ported from the
+  states prototype's `markers.ts`: the same code the stage uses for a
+  state's symbol. Only the placement differs: beside the head, outside the
+  model.
+- The face's background is drawn as a soft patch behind the figure
+  (ported from `background.ts`), sorted with the figure by its foot line.
+- Built with the states' symbols and backgrounds step; the look is
+  approved by eye, as for the zzz.
+
 ---
 
 ## Step 9: Behaviour table
@@ -865,23 +925,32 @@ generated diagram; the exact numbers live only in `figures/behaviour.ts`.
 **Changes**
 
 - `figures/behaviour.ts`: `BEHAVIOUR[species][activity]` with
-  `duration: [min, max]`, `next: { activity: weight }`, `flourishes: {
+  `lasts: [min, max]`, `next: { activity: weight }`, `flourishes: {
   kind: rate per second }` (from step 4's `FLOURISHES`), `guard?` (pure:
   sleep only after a while awake). `at` is reserved for step 10. Directed
   activities stay event-driven in `machine.ts` and override free ones.
 - `next()` looks up the row: candidates from `next`, filtered by guards,
-  chosen by weight, duration drawn from the range. Replaces
+  chosen by weight, the length drawn from `lasts`. Replaces
   `FIGURE.chances`.
-- `placeFigure`: the starting activity from the table's long-run shares,
-  at a random point of its duration (some are already asleep on
-  arrival).
-- `Context` gains a scene-wide flourish allowance (at most one or two at
-  once).
+- `startFigure` (opening the page): the starting activity from the
+  table's long-run shares, at a random point of its length (some are
+  already asleep). `placeFigure` stays for figures that appear in a puff.
+- `Context` gains a scene-wide flourish allowance: `Context.flourishing`
+  (how many other figures play one now), at most
+  `FIGURE.flourishesAtOnce` (one).
+- A walk's way (BACKSTAGE_BEHAVIOUR §2.8a): `step`, as today, or `poof`. A
+  `poof` walk keeps the walk's start and end (`x, y` → `to`) but runs on
+  a fixed time, not the walking speed: it fades out with a puff at the
+  start (~0.4s), jumps to `to` facing its way, fades in with a puff at the
+  end (~0.4s), then `next()` as usual. The scene draws both puffs
+  (`puffAt`, step 8); the figure's depth, tag, bubble and marks jump with
+  it. Which models use which way is open (BACKSTAGE_BEHAVIOUR §6, item 14).
 - Base weights only. Personality and needs plug in [later](#later) as
   weight factors without changing this structure.
 
-**Starting shares** (provisional): resting 60–70%, walking 20–25%,
-flourishes 5–10%; naps 20–60s after a minute or two awake.
+**Starting shares** (simulated, BACKSTAGE_BEHAVIOUR §2.8b): desktop
+resting 68%, walking 23%, napping 8%, spring 0.2%; phone resting 82%,
+walking 9%, napping 9%; a hop about every 1¾ minutes per figure.
 
 **Tests.** Every free activity reachable, with a way out and positive
 weights; a seeded ~100k-tick run within the target shares; never outside
@@ -890,6 +959,13 @@ the design doc.
 
 **Done when** the table is approved and recorded, the shares hold in the
 simulation, and the user agrees they look right on the page.
+
+**9a built (2026-12-25), look on the page not yet approved.** The table
+in `figures/behaviour.ts` (`BEHAVIOUR`, `choose`, `longRunShares`), naps
+only after `NAP_AFTER` awake, strolls of 8–30% of the width
+(`strollTo`), `startFigure`, the flourish allowance; `lie` is no longer
+an activity. 9b, the walk's `poof` way, waits for BACKSTAGE_BEHAVIOUR §6,
+item 14.
 
 ---
 
@@ -1044,7 +1120,7 @@ that already exists. Decisions inside it:
 
 - Does a click wake a sleeper, or does it start and keep sleeping?
 - Quick repeated clicks: how many, and what follows (for example
-  `surprised`, then `cross`, then it walks away)?
+  `surprised`, then `angry`, then it walks away)?
 - Can a figure be put down onto furniture (put down at the table end, it
   sits)? Today a drop only targets another figure (groups) or the lantern.
 
@@ -1067,8 +1143,7 @@ the exact weights live only in code. How `carried` looks (dangling, face
 - A count of recent clicks in `FigureState`, for repeated clicks.
 - For a picture, "an expression" is one of the states its situation
   allows (a click: 开心, 认真), kept only if the character's set has it.
-  States step C builds the click's list first; the reaction table takes it
-  over.
+  The reaction table holds that list from the start.
 - Put down at a place, if decided: the place under the pointer offering a
   free activity to the figure's species (step 10) starts it.
 
@@ -1094,7 +1169,7 @@ Not in the order above; each fits without changing the structure.
 - **Character styles in use.** Which characters get which overrides (a
   different face, mark or rhythm for an activity). Faces only one
   character has (Okita's sleep mask, a nose bubble): the name joins the
-  vocabulary with its fallback (`mask` → `closed`), only that character's
+  vocabulary with its fallback (`mask` → `sleepy`), only that character's
   chibi draws it and lists it in `Poseable.faces`, every other model falls
   back. Choosing a style on the card for user characters. Mapping an
   activity to a model's own expression (a Live2D "sleepy") goes with

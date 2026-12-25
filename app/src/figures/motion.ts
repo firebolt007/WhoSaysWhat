@@ -6,9 +6,10 @@
 //
 // The outer layer (every model) gets the numbers: lift, lean, squash, flip,
 // fade. The inner layer (models that can: the chibi from guide step 6) gets
-// the names: pose, face, breath, nod. Breathing belongs to each model, so
-// no outer recipe breathes (BACKSTAGE_IMPLEMENTATION.md, "Outer layer and
-// inner layer").
+// the names: pose, face, nod. Breathing belongs to each model, so no outer
+// recipe breathes (BACKSTAGE_IMPLEMENTATION.md, "Outer layer and inner
+// layer"); a model shows a `sleepy` face its own way, the chibi with slower
+// breathing.
 
 import {
   FACE_FALLBACK,
@@ -51,6 +52,22 @@ export type Outer =
   /** Carried: a slight swing, ±`angle` every `period` ms. */
   | { recipe: "sway"; angle: number; period: number }
   /**
+   * Bouncing like a spring over `length` ms: `bounces` bounces, each
+   * `decay` as big as the one before, the first `height` × the drawn height
+   * high; a crouch to `squash` before each and on each landing, a stretch
+   * to `stretch` leaving the ground. The activity lasts `length` (the
+   * behaviour table reads it), so a style should not change it.
+   */
+  | {
+      recipe: "spring";
+      length: number;
+      bounces: number;
+      height: number;
+      decay: number;
+      squash: number;
+      stretch: number;
+    }
+  /**
    * Appearing (`in`) or disappearing (`out`) in a puff, over the whole
    * activity: fades, and grows from (or sinks to) `squash`. With reduced
    * motion, the fade only.
@@ -70,8 +87,6 @@ export interface MotionRow {
   mark?: MarkName;
   /** Overrides any passing face (the body wins). */
   face?: FaceName;
-  /** For the inner layer: slow the model's own breathing. */
-  breath?: "slow";
   /** For the inner layer: the head nods. */
   nod?: boolean;
   /** Getting into and out of it: a pose change (0: none). */
@@ -91,6 +106,16 @@ const WALK: Outer = {
   ease: 0.2,
 };
 const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
+/** The spring's bounce (numbers to tune); its length is the activity's. */
+export const SPRING = {
+  recipe: "spring",
+  length: 1500,
+  bounces: 3,
+  height: 0.12,
+  decay: 0.55,
+  squash: 0.82,
+  stretch: 1.18,
+} as const satisfies Outer;
 
 /** The motion table (BACKSTAGE_BEHAVIOUR.md §2.8a). */
 export const MOTION: { character: Record<Activity, MotionRow> } = {
@@ -98,21 +123,21 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
-    lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
+    spring: { pose: "stand", face: "surprised", in: 0, out: 0, outer: SPRING },
+    // At the bowl (guide step 11), where its look is designed.
+    fill: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     sleep: {
       pose: "lie",
-      face: "closed",
+      face: "sleepy",
       mark: "zzz",
-      breath: "slow",
       in: 400,
       out: 400,
       outer: ASLEEP,
     },
     doze: {
       pose: "sit",
-      face: "closed",
+      face: "sleepy",
       mark: "zzz",
-      breath: "slow",
       nod: true,
       in: 300,
       out: 300,
@@ -269,7 +294,6 @@ export function poseOf(
     phase: "loop",
     progress: 0,
     ...(face && { face: resolveFace(face, figure.caps) }),
-    ...(row.breath && { breath: row.breath }),
     ...(row.nod && { nod: true }),
   };
   // Reduced motion: a neutral pose; nothing moves, appearing only fades.
@@ -336,27 +360,50 @@ function outer(
       pose.squash = recipe.squash + (1 - recipe.squash) * ease(pose.fade);
       return;
     }
+    case "spring": {
+      // Each bounce smaller than the last; at the end it stands still.
+      const t = clamp01(state.elapsed / recipe.length) * recipe.bounces;
+      const i = Math.min(recipe.bounces - 1, Math.floor(t));
+      const size = recipe.decay ** i;
+      bounce(pose, t - i, size, recipe.squash, recipe.stretch, recipe.height * figure.height);
+      return;
+    }
   }
 }
 
 /** A flourish on top: a hop crouches, jumps with a stretch, lands with a squash. */
 function flourish(pose: Pose, { kind, elapsed }: { kind: Flourish; elapsed: number }): void {
   const motion = FLOURISH_MOTION[kind];
-  const t = clamp01(elapsed / motion.length);
+  bounce(pose, clamp01(elapsed / motion.length), 1, motion.squash, motion.stretch, motion.height);
+}
+
+/**
+ * One bounce, `u` from 0 to 1: a crouch to `squash`, a jump `height` high
+ * with a stretch to `stretch` as it leaves the ground, a landing squash.
+ * `size` scales all of it (1: the full bounce).
+ */
+function bounce(
+  pose: Pose,
+  u: number,
+  size: number,
+  squash: number,
+  stretch: number,
+  height: number,
+): void {
   const crouch = 0.2,
     land = 0.8;
-  if (t < crouch) {
-    pose.squash *= 1 - (1 - motion.squash) * Math.sin((t / crouch) * Math.PI);
+  if (u < crouch) {
+    pose.squash *= 1 - (1 - squash) * size * Math.sin((u / crouch) * Math.PI);
     return;
   }
-  if (t < land) {
-    const air = (t - crouch) / (land - crouch);
-    pose.lift += Math.sin(air * Math.PI) * motion.height;
+  if (u < land) {
+    const air = (u - crouch) / (land - crouch);
+    pose.lift += Math.sin(air * Math.PI) * height * size;
     // Stretched as it leaves the ground, round again at the top.
-    pose.squash *= 1 + (motion.stretch - 1) * Math.max(0, 1 - air * 2);
+    pose.squash *= 1 + (stretch - 1) * size * Math.max(0, 1 - air * 2);
     return;
   }
-  pose.squash *= 1 - (1 - motion.squash) * Math.sin(((t - land) / (1 - land)) * Math.PI);
+  pose.squash *= 1 - (1 - squash) * size * Math.sin(((u - land) / (1 - land)) * Math.PI);
 }
 
 /** How much is shown while appearing or disappearing, 0–1. */
