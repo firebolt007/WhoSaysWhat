@@ -4,7 +4,8 @@
 // (its activity, and a flourish played over it) and the voice and face (a
 // line being said, a passing expression). Everything that happens to a figure is
 // an event passed to `update`: time passing, a click, the card opening or
-// closing, being sent away or called back, a resize. `update` returns the
+// closing, being sent away or called back, a resize, a bump into another
+// figure (./meeting.ts; the scene notices it). `update` returns the
 // next state and the effects for the scene to carry out (react, hush, reset
 // the face, remove). The rules live in `RULES` and in `update` only; how
 // each activity looks is in ./motion.ts.
@@ -389,7 +390,21 @@ function next(
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
     return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
-  const activity = choose("character", state, random);
+  return begin(state, choose("character", state, random), area, random, avoid, footprints);
+}
+
+/**
+ * A free activity starting now: a walk gets a stroll's end, the others a
+ * length drawn from the behaviour table.
+ */
+function begin(
+  state: FigureState,
+  activity: Activity,
+  area: Area,
+  random: () => number,
+  avoid?: Avoid,
+  footprints: readonly Area[] = [],
+): FigureState {
   const base = {
     ...state,
     elapsed: 0,
@@ -509,6 +524,11 @@ export type FigureEvent =
   | { type: "say"; text: string }
   /** Its reaction is an expression: it passes after a while. */
   | { type: "express" }
+  /**
+   * It bumped into another figure, and the meeting gives it this free
+   * activity (BACKSTAGE_BEHAVIOUR.md §2.11): it starts now.
+   */
+  | { type: "meet"; activity: Activity }
   /** Its card opened: it comes to the spot beside the card and stays. */
   | { type: "pin"; spot: { x: number; y: number } }
   /** Its card closed. */
@@ -610,7 +630,7 @@ type Figure = { body: FigureState; voice: Voice };
 type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
 
 /** Events that end what a figure is doing early; they wait for its `out`. */
-const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear"];
+const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear", "meet"];
 
 /** How long an activity takes to get out of (a pose change); 0 for most. */
 function outOf(body: FigureState): number {
@@ -642,6 +662,8 @@ function beginOut(body: FigureState, event: FigureEvent): FigureState {
  */
 export function update(figure: Figure, event: FigureEvent, context: Context): Result {
   const before = figure.body;
+  // A bump never replaces an event already waiting: the figure is busy.
+  if (event.type === "meet" && before.pending) return { ...figure, effects: [] };
   const interrupts = INTERRUPTING.includes(event.type) && !context.still;
   if (interrupts && before.pending)
     return { ...figure, body: { ...before, pending: event }, effects: [] };
@@ -724,6 +746,21 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "express":
       voice = { ...voice, face: RULES.expression };
+      break;
+    case "meet":
+      // Only while going about its own life, and only a free activity
+      // that needs no place.
+      if (!RULES.free.includes(body.activity) || body.pinned || body.clearing) break;
+      if (!RULES.free.includes(event.activity) || BEHAVIOUR.character[event.activity]?.at)
+        break;
+      body = begin(
+        body,
+        event.activity,
+        context.area,
+        context.random,
+        context.avoid,
+        context.footprints,
+      );
       break;
     case "pin":
       if (body.activity === "exit" || body.activity === "gone") break;

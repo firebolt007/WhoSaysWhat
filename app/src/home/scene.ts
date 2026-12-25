@@ -13,8 +13,12 @@ import { button, element } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
 import {
+  NO_MEETINGS,
   areas,
   avoidAround,
+  bumps,
+  canMeet,
+  chooseMeeting,
   cutAt,
   enterFigure,
   figureScale,
@@ -28,6 +32,7 @@ import {
   styleOf,
   pickReaction,
   placeFigure,
+  sharedWidth,
   startFigure,
   silent,
   spotFor,
@@ -40,9 +45,12 @@ import {
   type FigureState,
   type Body,
   type HalfSlot,
+  type Meeter,
+  type Meeting,
+  type MeetingMemory,
   type Piece,
 } from "../figures";
-import type { Pose } from "../avatar/pose";
+import type { FaceName, Pose } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
 import { joinBreaks } from "../text";
@@ -195,6 +203,8 @@ export class BackstageScene {
   private pinned: string | null = null;
   /** When the next rotation and the next switch are due (the scene's clock). */
   private due?: { rotation: number; switching: number };
+  /** Who touched whom in the last frame, and the pairs cooling down (figures/meeting.ts). */
+  private meetings: MeetingMemory = NO_MEETINGS;
   private isHeavy: IsHeavy = (owner, id) =>
     HEAVY_KINDS.has(this.library.get(id, owner)?.kind ?? "");
   visit: Visit = { looks: new Map(), turns: new Map() };
@@ -260,6 +270,7 @@ export class BackstageScene {
     this.figures = [];
     this.visit = { looks: new Map(), turns: new Map() };
     this.due = undefined;
+    this.meetings = NO_MEETINGS;
     this.begun = false;
     this.arriving.clear();
     this.effects?.clear();
@@ -592,6 +603,7 @@ export class BackstageScene {
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
     }
+    this.meet(ticker.lastTime, avoid);
     this.effects?.step(dt);
     this.report(ticker.lastTime);
     this.schedule(ticker.lastTime);
@@ -926,6 +938,58 @@ export class BackstageScene {
     } else if (reaction === "motion")
       void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
     else this.change(change, this.scene!.ticker.lastTime);
+  }
+
+  /**
+   * Meetings by chance (BACKSTAGE_BEHAVIOUR §2.11): whole bodies whose feet
+   * just started touching react to each other. A half body stays on its
+   * line behind the furniture and never bumps (until pictures have a base).
+   */
+  private meet(now: number, avoid?: Avoid): void {
+    const stage = this.stage();
+    const floor = areas(stage).floor;
+    const meeters: Meeter[] = [];
+    for (const [id, placed] of this.placed)
+      if (placed.framing !== "half")
+        meeters.push({
+          id,
+          x: placed.state.x,
+          y: placed.state.y,
+          free: canMeet(placed.state, placed.voice) && !this.held.has(id),
+        });
+    const { pairs, memory } = bumps(
+      meeters,
+      { width: sharedWidth(stage), depth: floor.bottom - floor.top },
+      this.meetings,
+      now,
+    );
+    this.meetings = memory;
+    for (const pair of pairs) {
+      // No saved groups yet, so never the group's encounter.
+      const meeting = chooseMeeting(false, Math.random);
+      if (meeting) this.carryOutMeeting(pair, meeting, avoid);
+    }
+  }
+  /** What a bump leads to, on each of the two figures. */
+  private carryOutMeeting(pair: [string, string], meeting: Meeting, avoid?: Avoid): void {
+    for (const id of pair) this.actors.get(id)?.root.setAttribute("data-meeting", meeting.kind);
+    if (meeting.kind === "face") pair.forEach((id, i) => this.showFace(id, meeting.faces[i]!));
+    else if (meeting.kind === "activity")
+      pair.forEach((id, i) =>
+        this.dispatch(id, { type: "meet", activity: meeting.activities[i]! }, avoid),
+      );
+    // "group": the group's encounter comes with the groups work.
+  }
+  /**
+   * A passing face. Until the face map (guide step 6), a model shows the
+   * expression of the same name when it has one (a picture's 开心, 惊讶,
+   * 生气); otherwise nothing changes.
+   */
+  private showFace(id: string, face: FaceName): void {
+    const scene = this.scene;
+    if (!scene?.choices(id)?.expressions.some((expression) => expression.id === face)) return;
+    void scene.setState(id, face).catch(() => {});
+    this.dispatch(id, { type: "express" });
   }
 
   /** A speech bubble above the figure, until the voice layer hushes it. */

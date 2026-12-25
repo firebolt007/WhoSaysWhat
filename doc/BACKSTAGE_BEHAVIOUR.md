@@ -65,8 +65,7 @@ Consequences:
   leave (§2.2).
 - **Furniture is data.** Each piece is one entry in a table (drawing,
   position per composition, foot line, footprint, whether it hides half
-  bodies, its places), so new pieces such as the stove and the bowl are
-  one entry each.
+  bodies, its places), so a new piece such as the bowl is one entry.
 
 ### 2.2 Appearing and disappearing are animated
 
@@ -166,18 +165,17 @@ of furniture (sit at the table end) or on a figure (pet the cat). An
 activity marked with a place in the behaviour table is chosen only when a
 free place offers it; a place can make its activity more likely when it
 is needed (an empty bowl). Two figures interact only through the scene:
-one figure's effect becomes an event for the other. Which places come
-first is open (§6).
+one figure's effect becomes an event for the other. A bump is not a
+place: the scene notices it and tells each figure (§2.11). Which places
+come first is open (§6).
 
-### 2.7 A bowl, a cat and a stove, kept simple
+### 2.7 A bowl and a cat, kept simple
 
 - **Bowl.** A small prop whose food drops at random moments. A character
   refills it; the emptier it is, the more likely someone goes.
 - **Cat.** A system figure, not a character (no card, roster, cast,
   nameplate or lines), that appears at random, lives by its own table,
   eats from the bowl and can be petted.
-- **Stove.** A new piece. Its use and the room layout with the new pieces
-  are open (§6).
 
 These exist to prove the structure (room state, places, a second
 species); their play is not designed further now.
@@ -399,6 +397,42 @@ same ticker and reduced-motion check as the outer layer. If a mark should
 mean something to screen-reader users, it goes into the body button's
 label (for example 「冲田，睡着了」), not into the drawing.
 
+### 2.11 Meetings by chance
+
+When two figures bump into each other while going about their own life,
+they react to each other. The scene notices the bump and a small table,
+`app/src/figures/meeting.ts` (`MEETING`), says what happens; each figure
+is then told its own part, so a figure's rules still see only itself. A
+bump is not a place: nobody walks anywhere to meet.
+
+- **A bump:** the two figures' feet come close, across and in depth
+  (`MEETING.reach`). It counts once, when they start touching, not for as
+  long as they stand together.
+- **Who can bump:** awake figures going about their own life. Not asleep
+  or dozing, carried, pinned beside the card, making room, arriving or
+  leaving, busy at a place, or speaking. A figure that has just appeared
+  (the page opened, or it arrived) bumps into nobody it already touches.
+- **Cooldown:** the same two figures bump again only after a while
+  (`MEETING.cooldown`). A figure bumps into one other at a time.
+- **What happens:**
+
+| Outcome | When | What happens |
+| --- | --- | --- |
+| group | at the group's chance (`MEETING.group`), only when the two form a saved group | the group's encounter (CHARACTER_PAGE_V2 "Character groups") |
+| face | otherwise, by weight | each figure shows a passing face, drawn from `MEETING.faces` |
+| activity | otherwise, by weight | each figure starts an activity, drawn from `MEETING.activities` (free activities only, none that needs a place) |
+
+Without a saved group, or when the group's chance misses, a face or an
+activity happens (nothing, if neither list has anything). The faces and
+activities are set by hand in `meeting.ts`; a face or an activity with
+nothing listed is left out.
+
+- **A bump's activity** starts at once (a sitting figure gets up first)
+  and skips the behaviour table's rules: a doze from a bump can come
+  before 90 s awake.
+- **A bump's face:** until the face map (guide step 6), only a picture
+  shows one, as its state of the same name; a chibi shows nothing new.
+
 ## 3. What other projects do
 
 | Project | Structure | What we take |
@@ -441,8 +475,9 @@ The full picture is in the implementation guide's
 
 ## 5. Steps
 
-See [BACKSTAGE_IMPLEMENTATION.md](BACKSTAGE_IMPLEMENTATION.md#order): 14
-steps ordered by dependency, each about the size of v2 step 1a.
+See [BACKSTAGE_IMPLEMENTATION.md](BACKSTAGE_IMPLEMENTATION.md#order): the
+steps ordered by dependency, each about the size of v2 step 1a (step 13,
+the stove and the room layout, was dropped).
 
 ## 6. Open questions
 
@@ -471,12 +506,10 @@ steps ordered by dependency, each about the size of v2 step 1a.
    shortened to at most ~150ms (§2.3).
 7. **Silhouette colour.** Ink, the character's colour darkened, or ink half
    transparent. Leaning: the character's colour darkened.
-8. **First places, capacity, sharing.** Which places come first; how many
-   figures a place holds; what happens when half bodies use a piece full
-   bodies would use (suspend those places, or put places only at the
-   ends).
-9. **Room layout.** Where the stove and the bowl stand in both
-   compositions; what the stove is for.
+8. **First places, capacity.** Which places come first; how many figures
+   a place holds. Places need no half- or full-body rule: every figure is
+   assumed to stand on the floor (item 15).
+9. **Where the bowl stands.** In both compositions (guide step 11).
 10. **The cat.** Draggable or not; can it be turned off; does 「属性关闭」
     hide it; a name.
 11. **Dropping onto furniture.** Whether a dragged figure dropped at a
@@ -496,21 +529,26 @@ steps ordered by dependency, each about the size of v2 step 1a.
     `step` (walking) and `poof` (disappearing at the start, reappearing at
     the end). Which models use which is open: all models without legs
     poof, or some still hop-walk with the outer layer's steps.
-15. **A spring under pictures.** A spring under every model except the
-    chibi (or under cut-off ones only) would let pictures stand on the
-    floor like whole bodies: no classification into half and full bodies
-    (`avatar/framing.ts`), no half-body slots behind the furniture
-    (`halfSlots`, `cutAt`, the depth rule), and the screen and the table
-    could become ordinary furniture, or go. To decide: which models get a
-    spring, how big a spring figure is, how it moves (a spring makes a
-    natural hop-walk), and the look in the prototype. Decide before guide
-    step 10, since places sit on furniture.
+15. **A spring under pictures.** Decided 2026-12-25: every picture stands
+    on a base (a spring) on the floor, like a whole body. From guide step
+    10 on, the steps assume every figure stands on the floor, with no
+    half- or full-body rules, and that the screen and the table stay as
+    today (§2.1). The base itself is designed later: which other models
+    get one (Live2D, PNGTuber), how big a figure on a base is, how it
+    moves (a spring makes a natural hop-walk), what becomes of the screen
+    and the table, and the look in the prototype. Building it removes the
+    classification into half and full bodies (`avatar/framing.ts`) and the
+    half-body slots behind the furniture (`halfSlots`, `cutAt`, the depth
+    rule).
+16. **Meetings by chance (§2.11).** Decided 2026-12-25: a bump leads to
+    the group's encounter at its chance, otherwise to a face or an
+    activity; no line and no greeting activity of its own; the faces and
+    activities are set by hand in `meeting.ts`. Still open: whether
+    bumping into a sleeper wakes it; only one meeting at a time in the
+    room; a trio's encounter; the numbers (reach, cooldown, chances).
 
-Starting values to tune once the table exists (provisional, from the
-discussion): resting (idle, sit, lie, sleep) 60–70% of the time, walking
-20–25%, flourishes 5–10%; shorter walks, more often nearby; naps of 20–60s,
-only after a minute or two awake; at most one or two flourishes at once
-across the scene.
+The starting values are decided: the behaviour table and its simulated
+shares (§2.8b).
 
 ## 7. Documents to update when implemented
 
@@ -524,5 +562,5 @@ across the scene.
   user-made chibi's look (§2.4).
 - The comment at the top of `home/scene.ts` ("figures that arrive during
   the visit walk in from a side…").
-- ART_DIRECTION_V2 "Composition" and the prototype, when the stove and the
-  bowl are placed.
+- ART_DIRECTION_V2 "Composition" and the prototype, when the bowl is
+  placed.

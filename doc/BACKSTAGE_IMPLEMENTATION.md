@@ -82,7 +82,8 @@ app.stage
 - **Each frame** (`home/scene.ts` `tick`), for every figure:
   1. `dispatch(id, { type: "tick", dt })` → `update` → the new state is
      stored. Inside, `stepFigure` advances time or the walk; when an
-     activity ends, `next()` rolls `FIGURE.chances` for the next one.
+     activity ends, `next()` picks the next one from the behaviour table
+     (`choose` in `figures/behaviour.ts`).
   2. `apply(id)` positions the figure and calls `avatarScene.pose(id,
      { lift, facing, lean })` from `lift(state)` and `lean(state)`.
 
@@ -91,7 +92,7 @@ app.stage
 ### After these steps
 
 The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
-(draw). Three things are added.
+(draw). Four things are added.
 
 1. **The behaviour table** (`figures/behaviour.ts`), one per species. When
    an activity ends, `next()` looks up the current activity's row instead
@@ -105,6 +106,9 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
    places; a small room state (`world`) holds things like the bowl's food.
    The scene collects them each frame and passes them to `update` in the
    context; effects from one figure reach another through the scene.
+4. **Meetings by chance** (`figures/meeting.ts`). After the ticks, the
+   scene notices figures that start touching and tells each its part of
+   the meeting (a face or an activity) with an event.
 
 ### Outer layer and inner layer
 
@@ -172,17 +176,18 @@ a name there before any code uses it.
 | 7 | [Inner layer: sit, lie, back view; silhouette](#step-7-inner-layer-sit-lie-back-view-silhouette) | 6 | silhouette colour |
 | 8 | [Arrivals and departures](#step-8-arrivals-and-departures) | 4 | — |
 | 8b | [Marks](#step-8b-marks) | 8 | look approval |
-| 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | approve the behaviour table |
-| 10 | [Places](#step-10-places) | 2, 9 | first places; capacity; half/full conflict |
+| 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | — (approved 2026-12-25); 9b waits for BACKSTAGE_BEHAVIOUR §6, item 14 |
+| 10 | [Places](#step-10-places) | 2, 9 | first places; capacity |
+| 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
-| 13 | [The stove and the room layout](#step-13-the-stove-and-the-room-layout) | 10 | layout; stove's use |
 | 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | approve the reaction table (waking, repeated clicks, onto furniture) |
 
 Step 5 is independent and can run beside 1–4 (it has a review loop with
 screenshots). Step 8 can come right after 4. Personality, needs,
 persistence and an image inner layer are [later](#later), outside this
-order.
+order. Step 13 (the stove and the room layout) was dropped on
+2026-12-25; the other steps keep their numbers.
 
 Why this order: the split first, so every later step lands in its own
 file; the room as data before anything uses furniture; names before the
@@ -204,17 +209,20 @@ in between:
    approved; 9a built, 9b (the walk's `poof` way) waits for
    BACKSTAGE_BEHAVIOUR §6, item 14.
 4. Step 10, places: its decisions first.
-5. Later: the states' symbols and backgrounds, on the stage and on the
+5. Step 10b, meetings by chance: built; the look on the page is not yet
+   approved.
+6. Later: the states' symbols and backgrounds, on the stage and on the
    backstage (through a figure's face: its marks and background patches,
-   BACKSTAGE_BEHAVIOUR §2.8 "Faces"), then steps 6–7 and 11–14.
+   BACKSTAGE_BEHAVIOUR §2.8 "Faces"), then steps 6–7, 11, 12 and 14.
    Step 14's reaction table includes a click on a picture showing only
    开心 or 认真 (once planned as states step C); until then a click on a
    picture can show any state of its set.
 
-Open suggestion (2026-12-25), not decided: steps 6–7 before step 10, so
-that sitting at a place (the table end) is visible; until step 7 a figure
-at a place would only stand. The spring question (BACKSTAGE_BEHAVIOUR §6,
-item 15) also comes before step 10.
+Decided (2026-12-25): step 10 comes next; steps 6–7 wait, since the
+chibi's look is still being designed. Until step 7 a figure at a place
+only stands. Before step 10: its decisions (BACKSTAGE_BEHAVIOUR §6, item
+8). Pictures stand on a base (§6, item 15), designed and built later;
+steps 10–12 assume every figure stands on the floor.
 
 ---
 
@@ -247,8 +255,8 @@ backstage, home, floating, avatars and reader specs pass.
 ## Step 2: Furniture as data, always present
 
 **Goal.** The screen and the table are in the room on every visit, drawn
-in depth order with the figures. Furniture becomes a table, so the stove
-and the bowl are later one entry each. (Design §2.1.)
+in depth order with the figures. Furniture becomes a table, so a new
+piece such as the bowl is later one entry. (Design §2.1.)
 
 **Changes**
 
@@ -976,9 +984,9 @@ or figure.
 
 **Decisions first.** Which places come first (for example: sitting at the
 end of the table, sitting on the veranda edge with the back turned,
-peeking behind the screen); how many figures a place holds; what happens
-when half bodies use a piece that full bodies would use (suspend the
-places on that stretch, or put places only at the ends).
+peeking behind the screen); how many figures a place holds. Every figure
+is assumed to stand on the floor (pictures on a base, BACKSTAGE_BEHAVIOUR
+§6, item 15), so places need no half- or full-body rule.
 
 **Changes**
 
@@ -1007,7 +1015,8 @@ places on that stretch, or put places only at the ends).
   (the place gone or moved away ends the activity).
 - `home/scene.ts` `tick`: before dispatching, build `Context.places`: every
   place with its occupancy. A figure claims its place when it starts
-  walking there.
+  walking there. Until pictures have their base, a figure in a half-body
+  slot is offered no places (it keeps its line behind the furniture).
 
 **Tests.** An `at` activity is never chosen without a free place; two
 figures never claim one place beyond its capacity; a figure ends the
@@ -1016,6 +1025,55 @@ under the piece.
 
 **Done when** figures use the first places on their own and never crowd
 one.
+
+---
+
+## Step 10b: Meetings by chance
+
+**Goal.** Two figures that bump into each other react: the group's
+encounter at its chance, otherwise a face or an activity
+(BACKSTAGE_BEHAVIOUR §2.11). No place, no line and no greeting activity:
+the scene notices the bump and tells each figure its part.
+
+**Changes**
+
+- `figures/meeting.ts` (pure): `MEETING` (reach, cooldown, the group's
+  chance, the outcome weights, and the faces and activities, set by
+  hand), `canMeet`, `touching`, `bumps` (a pair counts once when it starts
+  touching; cooldown; a figure bumps into one other at a time; a figure
+  checked for the first time bumps into nobody it already touches) and
+  `chooseMeeting` (nothing when neither list has anything).
+- `home/scene.ts`: after every figure's tick, `bumps` over the floor
+  figures (`free`: `canMeet`; a figure in a half-body slot never bumps
+  until pictures have their base), keeping `MeetingMemory` from frame to
+  frame. For each pair, `chooseMeeting`, with whether the two form a
+  saved group (no until groups exist), then:
+  - face: each figure shows its passing face, like a click's expression.
+    Until step 6's face map, a picture shows the state of the same name
+    when its set has it; a chibi shows nothing new.
+  - activity: each figure gets `{ type: "meet", activity }`.
+  - group: the group's encounter, with the groups work.
+- `figures/machine.ts`: the `meet` event starts the given free activity
+  at once, its length from the behaviour table (`begin`, shared with
+  `next`; the table's guards are skipped). It interrupts like `pin`: a
+  sitting figure plays a short `out` first. Ignored while busy (carried,
+  pinned, making room, waiting for another event) and for an activity
+  that needs a place.
+
+**Tests.** `meeting.spec.ts`: the table names only faces that exist and
+free activities that need no place; touching across and in depth; one
+bump per touch, then the cooldown; only free figures, one other at a time;
+a figure that has just appeared bumps into nobody it already touches; the
+outcome shares; the `meet` event (starts at once, a sitter gets up first,
+never while busy or for a place's activity). `home.spec.ts`: over a visit,
+two figures bump and both show what it led to.
+
+**Done when** two figures that bump react once, and the user agrees it
+looks right on the page.
+
+**Built (2026-12-25): `figures/meeting.ts`, the scene's part and the
+`meet` event, with their tests.** The look on the page is not yet
+approved.
 
 ---
 
@@ -1041,8 +1099,7 @@ bowl: its food drops at random; a character refills it.
   interact effects.
 - Vocabulary: `fill`, `eat`.
 
-**Decision first.** Where the bowl stands in both compositions (step 13
-may move it).
+**Decision first.** Where the bowl stands in both compositions.
 
 **Tests.** Food never below 0 or above 1; `fill` raises it; urgency rises
 as food falls; only one character refills at a time.
@@ -1079,28 +1136,6 @@ eats from the bowl and can be petted.
 it eats only with food; a character pets only a cat that is present.
 
 **Done when** the cat comes and goes, eats and is petted.
-
----
-
-## Step 13: The stove and the room layout
-
-**Goal.** Add the stove and settle where every piece stands.
-
-**Decisions first.** The layout in both compositions, sketched in the
-prototype and approved (a suggestion: the stove at the back left by the
-left door, the bowl on the floor at the front right between the table and
-the sign). What the stove is for: decoration, the source of food before
-filling the bowl, or cooking that others gather round.
-
-**Changes**
-
-- `PIECES.stove`, its drawing, its places as decided.
-- Move the bowl if the layout says so.
-- Prototype, ART_DIRECTION_V2 "Composition", UI_IMPLEMENTATION_V2 updated
-  together.
-
-**Done when** the layout is approved in both compositions and the pieces
-match it.
 
 ---
 

@@ -967,6 +967,27 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
     expect(mark).toBe(activity === "sleep" || activity === "doze" ? "zzz" : undefined);
 });
 
+test("figures that bump into each other react: a face or an activity", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.clock.install();
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
+  const met = () =>
+    figures.evaluateAll((nodes) =>
+      nodes.map((n) => (n as HTMLElement).dataset.meeting).filter(Boolean),
+    );
+  // Let the visit run until two figures bump (figures/meeting.ts).
+  let kinds: (string | undefined)[] = [];
+  for (let i = 0; i < 150 && kinds.length < 2; i++) {
+    await page.clock.runFor(4000);
+    kinds = await met();
+  }
+  // Both figures of the pair show what it led to; no saved groups yet.
+  expect(kinds.length).toBeGreaterThanOrEqual(2);
+  for (const kind of kinds) expect(["face", "activity"]).toContain(kind);
+});
+
 test("the screen and the table are always in the room, in depth order with the figures", async ({
   page,
 }) => {

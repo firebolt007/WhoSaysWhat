@@ -7,6 +7,7 @@
 // size.ts: how big a figure is drawn.
 // machine.ts: the state machine (activities, events, effects, `update`).
 // behaviour.ts: what a figure does next on its own (`BEHAVIOUR`, `choose`).
+// meeting.ts: what happens when two figures bump (`MEETING`, `bumps`).
 // motion.ts: how each activity looks (`MOTION`, `poseOf`).
 // styles.ts: overrides of the motion table per body and character.
 
@@ -14,5 +15,6 @@ export * from "./room";
 export * from "./size";
 export * from "./machine";
 export * from "./behaviour";
+export * from "./meeting";
 export * from "./motion";
 export * from "./styles";

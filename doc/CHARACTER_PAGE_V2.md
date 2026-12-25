@@ -233,7 +233,7 @@ and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
 ### Random model changes
 
-Characters walk, idle, sleep, doze, speak and hop. How each activity
+Characters walk, idle, sit, sleep, doze, spring, speak and hop. How each activity
 looks (stepping instead of sliding, hops with squash and stretch) is in
 [BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. A figure
 never crosses the scene's edges: arriving (back from the cast, newly
@@ -300,7 +300,7 @@ The cast, viewpoint, collection and guest selection stay unchanged.
 | Encounter | No saved group | Group already exists |
 | --- | --- | --- |
 | Drag and drop to overlap | Create the group and reveal its editor entry. | Reveal the same group's editor entry in either drag order. |
-| Characters meet while wandering | Continue separately without creating a group. | Reveal the editor entry whether the members merge or stay separate. |
+| Characters meet while wandering | Continue separately without creating a group; they react to each other (a face or an activity, [BACKSTAGE_BEHAVIOUR §2.11](BACKSTAGE_BEHAVIOUR.md#211-meetings-by-chance)). | At the group's chance (§2.11): reveal the editor entry whether the members merge or stay separate; otherwise they react as without a group. |
 
 **Group size.** A group has two or three members. A drop counts only the
 dragged character and the topmost body under the pointer.
@@ -341,8 +341,8 @@ Confirming 「删除小组」 removes the group, its models and its lines. Both
 individual characters and their data remain intact. A later deliberate
 overlap can create a fresh group.
 
-**Free movement.** At each natural encounter of a saved group, reveal the
-entry and randomly choose the visual outcome once. Either show a single group
+**Free movement.** At each natural encounter that hits the group's chance,
+reveal the entry and randomly choose the visual outcome once. Either show a single group
 model briefly or leave the members visible separately. Let them resume
 wandering when the encounter ends.
 
