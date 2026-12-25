@@ -27,7 +27,7 @@ import {
   halfLimit,
   halfScale,
   halfSlots,
-  markOf,
+  marksOf,
   poseOf,
   styleOf,
   pickReaction,
@@ -52,7 +52,10 @@ import {
 } from "../figures";
 import type { FaceName, Pose } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
-import { Effects, MarkView } from "./effects";
+import { Effects } from "./effects";
+import { BackgroundView } from "../image/backgrounds";
+import { setOf, type BackgroundName, type SymbolName } from "../image/states";
+import { SymbolView } from "../image/symbols";
 import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
@@ -173,8 +176,11 @@ export class BackstageScene {
   private figures: Figure[] = [];
   /** Puffs and other effects beside the figures (home/effects.ts). */
   private effects?: Effects;
-  /** The mark beside each figure's head, while it has one. */
-  private marks = new Map<string, MarkView>();
+  /**
+   * Beside each figure's head the symbol, and behind it the background, of
+   * its face (design §2.9), once it has had one.
+   */
+  private marks = new Map<string, { symbol: SymbolView; background: BackgroundView }>();
   /** Each figure's chibi body design, read when its model loads. */
   private bodies = new Map<string, Body | undefined>();
   /** The model each figure has loaded (or is loading). */
@@ -350,27 +356,36 @@ export class BackstageScene {
    * figure's container, at the top of the drawing on the side it faces;
    * kept above the model when the model is replaced.
    */
-  private drawMark(id: string, figure: Container, name: "zzz" | undefined, lift: number): void {
-    let mark = this.marks.get(id);
-    if (mark && mark.name !== name) {
-      mark.destroy();
-      this.marks.delete(id);
-      mark = undefined;
-    }
+  private drawMarks(
+    id: string,
+    figure: Container,
+    { symbol, background }: { symbol?: SymbolName; background?: BackgroundName },
+    lift: number,
+  ): void {
     const placed = this.placed.get(id);
     const drawing = this.scene?.drawing(id);
-    if (!name || !placed || !drawing) return;
-    if (!mark || mark.view.destroyed) {
-      mark = new MarkView(name);
-      this.marks.set(id, mark);
+    let marks = this.marks.get(id);
+    if (!marks && !symbol && !background) return;
+    if (!marks || marks.symbol.destroyed) {
+      marks = { symbol: new SymbolView(), background: new BackgroundView() };
+      this.marks.set(id, marks);
     }
-    if (figure.children.at(-1) !== mark.view) figure.addChild(mark.view);
+    if (!placed || !drawing) return;
+    const still = this.reducedMotion.matches;
+    // The symbol above the model, the background under everything of the
+    // figure's (kept so after a model switch); neither flips or squashes.
+    if (figure.children.at(-1) !== marks.symbol) figure.addChild(marks.symbol);
+    if (figure.children[0] !== marks.background) figure.addChildAt(marks.background, 0);
     const width = drawing.width * placed.scale;
     const height = drawing.height * placed.scale;
-    const facing = placed.state.facing;
-    const size = Math.max(8, width * 0.12);
-    mark.view.position.set(facing * width * 0.32, -height * 0.92 - lift);
-    mark.draw(performance.now(), size, facing, this.reducedMotion.matches);
+    marks.symbol.still = still;
+    marks.symbol.set(symbol ?? null);
+    marks.symbol.scale.set((Math.min(width, height) * 0.21) / 100);
+    marks.symbol.position.set(placed.state.facing * width * 0.32, -height * 0.92 - lift);
+    marks.background.still = still;
+    marks.background.set(background ?? null);
+    marks.background.size(width, height);
+    marks.background.position.set(0, -height / 2);
   }
   /** A puff at a figure's feet, as wide as it is drawn. */
   private puffAt(id: string): void {
@@ -440,7 +455,9 @@ export class BackstageScene {
     this.loaded.delete(id);
     this.placed.delete(id);
     this.bodies.delete(id);
-    this.marks.get(id)?.destroy();
+    const marks = this.marks.get(id);
+    for (const view of marks ? [marks.symbol, marks.background] : [])
+      if (!view.destroyed) view.destroy({ children: true });
     this.marks.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
@@ -602,6 +619,9 @@ export class BackstageScene {
       this.dispatch(id, { type: "tick", dt }, id === this.pinned ? undefined : avoid);
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
+      const marks = this.marks.get(id);
+      marks?.symbol.update(dt);
+      marks?.background.update(dt);
     }
     this.meet(ticker.lastTime, avoid);
     this.effects?.step(dt);
@@ -711,8 +731,7 @@ export class BackstageScene {
     this.scene!.pose(id, pose);
     const up = pose.lift;
     placed.shadow.scale.set(1 - up / 60);
-    const styles = styleOf({ body: placed.body, characterId: id });
-    this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up);
+    this.drawMarks(id, figure, marksOf(pose.face, placed.voice, setOf(id)), up);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
     if (!actor || !drawing) return;
@@ -981,15 +1000,12 @@ export class BackstageScene {
     // "group": the group's encounter comes with the groups work.
   }
   /**
-   * A passing face. Until the face map (guide step 6), a model shows the
-   * expression of the same name when it has one (a picture's 开心, 惊讶,
-   * 生气); otherwise nothing changes.
+   * A passing face word: every model that shows faces shows it its own way
+   * (a picture the state's movement, the chibi its eyes and mouth) through
+   * its pose, while the face lasts.
    */
   private showFace(id: string, face: FaceName): void {
-    const scene = this.scene;
-    if (!scene?.choices(id)?.expressions.some((expression) => expression.id === face)) return;
-    void scene.setState(id, face).catch(() => {});
-    this.dispatch(id, { type: "express" });
+    this.dispatch(id, { type: "express", face });
   }
 
   /** A speech bubble above the figure, until the voice layer hushes it. */
@@ -1032,9 +1048,13 @@ export class BackstageScene {
       actor.root.dataset.x = String(Math.round(placed.state.x));
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
-      const mark = this.marks.get(id);
-      if (mark) actor.root.dataset.mark = mark.name;
+      const marks = this.marks.get(id);
+      const symbol = marks?.symbol.shown;
+      if (symbol) actor.root.dataset.mark = symbol;
       else delete actor.root.dataset.mark;
+      const background = marks?.background.shown;
+      if (background) actor.root.dataset.background = background;
+      else delete actor.root.dataset.background;
       // For tests: the outer layer's squash and lift this frame.
       if (placed.pose) {
         actor.root.dataset.squash = placed.pose.squash.toFixed(3);

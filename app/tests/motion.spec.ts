@@ -5,7 +5,7 @@ import {
   FLOURISH_MOTION,
   INTERRUPT_OUT,
   MOTION,
-  markOf,
+  marksOf,
   RULES,
   SPRING,
   areas,
@@ -256,12 +256,23 @@ test("a puff: appearing fades and grows in, disappearing fades and sinks", () =>
   expect(at("exit", 0.5).fade).toBeCloseTo(0.5);
 });
 
-test("marks: zzz while asleep or dozing, none awake, none while its bubble shows", () => {
-  expect(markOf(standing({ activity: "sleep" }), silent())).toBe("zzz");
-  expect(markOf(standing({ activity: "doze" }), silent())).toBe("zzz");
-  for (const activity of ["idle", "walk", "stay", "carried", "enter", "exit"] as const)
-    expect(markOf(standing({ activity }), silent())).toBeUndefined();
-  expect(markOf(standing({ activity: "sleep" }), { speaking: 1000, face: 0 })).toBeUndefined();
-  // A style may change it.
-  expect(markOf(standing({ activity: "sleep" }), silent(), { styles: [{ sleep: { mark: undefined } }] })).toBeUndefined();
+test("marks: the face's symbol beside the head and its background behind; zzz asleep; no symbol while its bubble shows", () => {
+  const face = (state: FigureState, voice = silent()) => poseOf(state, voice, figure, false).face;
+  const asleep = standing({ activity: "sleep", elapsed: 3000, length: 30000 });
+  expect(marksOf(face(asleep), silent(), "usercustomed")).toEqual({ symbol: "zzz" });
+  expect(marksOf(face(standing({ activity: "doze", elapsed: 3000 })), silent(), "katsura")).toEqual({ symbol: "zzz" });
+  // Carried: surprised, so ! and the concentration lines.
+  expect(marksOf(face(standing({ activity: "carried" })), silent(), "usercustomed")).toEqual({
+    symbol: "exclaim",
+    background: "focusLines",
+  });
+  for (const activity of ["idle", "walk", "stay", "enter", "exit"] as const)
+    expect(marksOf(face(standing({ activity })), silent(), "usercustomed")).toEqual({});
+  // Its bubble shows: no symbol; the background stays.
+  const speaking = { speaking: 1000, face: 0 };
+  expect(marksOf(face(asleep, speaking), speaking, "usercustomed")).toEqual({});
+  expect(marksOf("angry", speaking, "takasugi")).toEqual({ background: "heat" });
+  // A passing face's marks, the owner's version first.
+  expect(marksOf("happy", silent(), "takasugi")).toEqual({ background: "flowers" });
+  expect(marksOf(undefined, silent(), "katsura")).toEqual({});
 });

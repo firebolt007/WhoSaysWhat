@@ -18,6 +18,7 @@ import {
   isNap,
   longRunShares,
 } from "./behaviour";
+import type { FaceName } from "../avatar/pose";
 import { FLOURISH_MOTION, MOTION } from "./motion";
 import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
@@ -100,6 +101,12 @@ export interface FigureState {
    * ended (naps need `NAP_AFTER`, ./behaviour.ts).
    */
   awake?: number;
+  /**
+   * A number from 0 to 1 drawn when the activity started: a face given by
+   * weight is picked with it (./motion.ts `pickFace`), so it stays the same
+   * until the activity ends.
+   */
+  roll?: number;
   /**
    * An event waiting for the activity's shortened `out` to end (an
    * interruption), and that `out`'s length (./motion.ts reads it).
@@ -510,7 +517,13 @@ export const RULES = {
 /** The voice and face layer: time left on a line and on an expression. */
 export interface Voice {
   speaking: number;
+  /** How long a passing face still shows (ms). */
   face: number;
+  /**
+   * The passing face's word (a bump's face), while it shows; none: the
+   * model's own expression shows instead (a click).
+   */
+  faceName?: FaceName;
 }
 export const silent = (): Voice => ({ speaking: 0, face: 0 });
 
@@ -522,8 +535,11 @@ export type FigureEvent =
   | { type: "click" }
   /** Its reaction is a line: it speaks for a while. */
   | { type: "say"; text: string }
-  /** Its reaction is an expression: it passes after a while. */
-  | { type: "express" }
+  /**
+   * A passing face: the model's own expression (a click), or a face word
+   * (a bump), which passes after a while.
+   */
+  | { type: "express"; face?: FaceName }
   /**
    * It bumped into another figure, and the meeting gives it this free
    * activity (BACKSTAGE_BEHAVIOUR.md §2.11): it starts now.
@@ -674,6 +690,8 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
   // A new activity starts afresh: no waiting event, no shortened `out`.
   if (body.activity !== before.activity && body.pending === before.pending)
     body = { ...body, pending: undefined, out: undefined };
+  // And draws the number its face is picked with, if given by weight.
+  if (body.activity !== before.activity) body = { ...body, roll: context.random() };
   // A flourish ends where the new activity does not allow it.
   if (
     body.flourish &&
@@ -695,6 +713,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = {
         speaking: Math.max(0, voice.speaking - event.dt),
         face: Math.max(0, voice.face - event.dt),
+        // The passing face's word goes with it.
+        ...(voice.face - event.dt > 0 && voice.faceName && { faceName: voice.faceName }),
       };
       // Awake time counts whenever it is not napping (the nap guard).
       if (!isNap(body.activity)) body = { ...body, awake: (body.awake ?? 0) + event.dt };
@@ -745,7 +765,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = { ...voice, speaking: speechLength(event.text) };
       break;
     case "express":
-      voice = { ...voice, face: RULES.expression };
+      voice = { ...voice, face: RULES.expression, faceName: event.face };
       break;
     case "meet":
       // Only while going about its own life, and only a free activity

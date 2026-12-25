@@ -20,6 +20,8 @@ import {
   type Pose,
   type PoseName,
 } from "../avatar/pose";
+import { faceLook } from "../avatar/faces";
+import type { BackgroundName, SetName, SymbolName } from "../image/states";
 import type { Activity, FigureState, Flourish, Species, Voice } from "./machine";
 
 const DEGREE = Math.PI / 180;
@@ -75,18 +77,16 @@ export type Outer =
   | { recipe: "fade"; way: "in" | "out"; squash: number };
 
 /**
- * A symbol beside a figure's head, the same for every model, drawn by the
- * scene (home/effects.ts), never by the model (design §2.9).
+ * A face for an activity: one word, or words by weight (`{ speechless: 4,
+ * angry: 1 }`), picked once when the activity starts (`FigureState.roll`).
  */
-export type MarkName = "zzz";
+export type FaceChoice = FaceName | Partial<Record<FaceName, number>>;
 
 /** One row of the motion table. */
 export interface MotionRow {
   pose: PoseName;
-  /** Shown beside the head while in this activity. */
-  mark?: MarkName;
   /** Overrides any passing face (the body wins). */
-  face?: FaceName;
+  face?: FaceChoice;
   /** For the inner layer: the head nods. */
   nod?: boolean;
   /** Getting into and out of it: a pose change (0: none). */
@@ -129,7 +129,6 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     sleep: {
       pose: "lie",
       face: "sleepy",
-      mark: "zzz",
       in: 400,
       out: 400,
       outer: ASLEEP,
@@ -137,7 +136,6 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     doze: {
       pose: "sit",
       face: "sleepy",
-      mark: "zzz",
       nod: true,
       in: 300,
       out: 300,
@@ -235,6 +233,18 @@ export function resolveFace(face: FaceName, caps: Capabilities = PLAIN): FaceNam
   return current ?? undefined;
 }
 
+/**
+ * The face a choice gives for this activity: the word itself, or the one
+ * `roll` (0–1, drawn when the activity started) falls on among the weights.
+ */
+export function pickFace(choice: FaceChoice | undefined, roll: number): FaceName | undefined {
+  if (choice === undefined || typeof choice === "string") return choice;
+  const options = (Object.entries(choice) as [FaceName, number][]).filter(([, weight]) => weight > 0);
+  let left = roll * options.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [face, weight] of options) if ((left -= weight) < 0) return face;
+  return options.at(-1)?.[0];
+}
+
 /** The row for this activity, with the figure's styles laid over it. */
 export function rowOf(activity: Activity, figure: Pick<Figure, "species" | "styles">): MotionRow {
   const species = figure.species ?? "character";
@@ -259,17 +269,22 @@ function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progre
 }
 
 /**
- * The mark beside a figure's head: its activity's, except while its speech
- * bubble shows (they would share the space above the head). Kept out of
- * `Pose`: the model never sees it.
+ * What a figure shows outside its model (design §2.9): beside its head the
+ * symbol, and behind it the background, of the look its face borrows
+ * (avatar/faces.ts) in its character's set; every model gets them. No
+ * symbol while its speech bubble shows (they would share the space above
+ * the head). Kept out of `Pose`: the model never sees them.
  */
-export function markOf(
-  state: FigureState,
+export function marksOf(
+  face: FaceName | undefined,
   voice: Voice,
-  figure: Pick<Figure, "species" | "styles"> = {},
-): MarkName | undefined {
-  if (voice.speaking > 0) return undefined;
-  return rowOf(state.activity, figure).mark;
+  set: SetName,
+): { symbol?: SymbolName; background?: BackgroundName } {
+  const look = face && faceLook(face, set);
+  return {
+    ...(voice.speaking <= 0 && look?.symbol && { symbol: look.symbol }),
+    ...(look?.background && { background: look.background }),
+  };
 }
 
 /** This frame's pose for a figure: the activity, the flourish and the face together. */
@@ -281,8 +296,11 @@ export function poseOf(
 ): Pose {
   const row = rowOf(state.activity, figure);
   const pose = resolvePose(row.pose, figure.caps);
-  // The body's face wins; otherwise a passing expression shows, then the row's.
-  const face = row.face && (row.face !== "neutral" || voice.face <= 0) ? row.face : undefined;
+  // The body's own face wins; otherwise a passing face shows while it lasts:
+  // its word (a bump), or none, so the model's own expression shows (a
+  // click); then the row's.
+  const own = pickFace(row.face, state.roll ?? 0);
+  const face = own && own !== "neutral" ? own : voice.face > 0 ? voice.faceName : own;
   const base: Pose = {
     lift: 0,
     lean: 0,

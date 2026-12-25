@@ -211,18 +211,22 @@ in between:
 4. Step 10, places: its decisions first.
 5. Step 10b, meetings by chance: built; the look on the page is not yet
    approved.
-6. Later: the states' symbols and backgrounds, on the stage and on the
-   backstage (through a figure's face: its marks and background patches,
-   BACKSTAGE_BEHAVIOUR §2.8 "Faces"), then steps 6–7, 11, 12 and 14.
-   Step 14's reaction table includes a click on a picture showing only
-   开心 or 认真 (once planned as states step C); until then a click on a
-   picture can show any state of its set.
+6. Built (2026-12-25), reviewed in one commit: step 6b, then 6a's
+   emoticon faces, then the states' symbols and backgrounds, on the stage
+   and on the backstage (through a figure's face: its marks and background
+   patches, BACKSTAGE_BEHAVIOUR §2.8 "Faces"). The look on the page is not
+   yet approved.
+7. Later: the chibi's walk (step 6) and step 7, with the chibi's design;
+   then steps 11, 12 and 14. Step 14's reaction table includes a click on
+   a picture showing only 开心 or 认真 (once planned as states step C);
+   until then a click on a picture can show any state of its set.
 
-Decided (2026-12-25): step 10 comes next; steps 6–7 wait, since the
-chibi's look is still being designed. Until step 7 a figure at a place
-only stands. Before step 10: its decisions (BACKSTAGE_BEHAVIOUR §6, item
-8). Pictures stand on a base (§6, item 15), designed and built later;
-steps 10–12 assume every figure stands on the floor.
+Decided (2026-12-25): step 10 comes after item 6; the chibi's walk and
+step 7 wait, since the chibi's look is still being designed. Until step 7
+a figure at a place only stands. Before step 10: its decisions
+(BACKSTAGE_BEHAVIOUR §6, item 8). Pictures stand on a base (§6, item 15),
+designed and built later; steps 10–12 assume every figure stands on the
+floor.
 
 ---
 
@@ -695,61 +699,87 @@ tests were run for this step; `chibi.spec.ts` parts test not added yet.
 
 **Goal.** The chibi moves its parts with the outer layer, and every model
 type shows the face words its own way (BACKSTAGE_BEHAVIOUR §2.8 "Faces").
-Large enough that it may split into 6a (the chibi) and 6b (the face map,
-pictures, weighted faces).
+Split (2026-12-25) into 6b (the face map, pictures, weighted faces), 6a
+(the chibi's faces, simple emoticons for now) and, later with the chibi's
+design, the walk. Built in that order, followed by the states' symbols and
+backgrounds, for one review.
 
-**Changes**
+**6b: the face map, pictures, weighted faces**
 
 - `avatar/pose.ts`: `FaceName` gains `speechless` (falls back to
-  `neutral`) and `smug` (falls back to `happy`): seven face words.
+  `neutral`), `smug` (falls back to `happy`) and `touched` (falls back to
+  `neutral`): eight face words.
 - `avatar/faces.ts` (new, pure): the face map, from §2.8's face table.
   `FACES[face]` is the state the face borrows (`happy` → `'happy'`), its
   own entry (`sleepy`: `{ motion: 'none', effect: 'droop', symbol: 'zzz' }`,
-  no background), or `null` (`neutral`). `faceLook(face, characterId)`
-  gives the look: the owner's version of the state when the character's
-  set has it (`stateIn(setOf(characterId), id)`), otherwise the designed
-  one (`STATES[id]`): its movement (motion, effect), symbol and background.
-  Read by the image adapter (the movement) and by the backstage scene (the
-  mark and the background, step 8b's redesign).
-- `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`;
-  `views: front`; `faces: all seven`). `setPose` sets parts at once: legs
-  swing and arms counter-swing by `gait`; eyes and mouth by `face`;
-  blinking pauses while `sleepy`.
-- The adapter's own ticker keeps only breathing and blinking; neither
-  writes a property `setPose` writes.
-- Breathing stays the adapter's: `setPose` only changes its parameters.
-  With face `sleepy` (asleep, dozing) the period lengthens and the amount
-  deepens, eased over a second so it does not jump; otherwise the
-  current 3.2s and 1.8%.
-- Elizabeth: the same contract with its own parts (feet by `gait`; faces
-  it can show).
+  no background), or `null` (`neutral`). `faceLook(face, set)` gives the
+  look: the owner's version of the state when the character's set has it
+  (`stateIn(set, id)`), otherwise the designed one (`STATES[id]`): its
+  movement (motion, effect), symbol and background. Read by the image
+  adapter (the movement) and by the backstage scene (the mark and the
+  background, step 8b's redesign).
 - `image/adapter.ts`: the image instance is `Poseable` for faces only
-  (`poses: stand, walk`; `views: front`; `faces: all seven`). `setPose`
-  reads only `face` and plays `faceLook`'s movement (`setMotion`,
-  `setEffect`), never its symbol or background: the scene draws those for
-  every model. A face and a passing expression (a click, a stage line)
-  combine as `poseOf` already rules: the activity's face wins; with no
-  face in the pose, the expression shows.
+  (`poses: stand, walk`, as without an inner layer; `views: front`;
+  `faces: all eight`). `setPose` reads
+  only `face` and plays `faceLook`'s movement (`setMotion`, `setEffect`)
+  when the face changes, never its symbol or background: the scene draws
+  those for every model. A face and a passing expression (a click, a
+  stage line) combine as `poseOf` already rules: the activity's face
+  wins; with no face in the pose, the expression shows.
 - Weighted faces: a motion row's or a style's `face` may be one word or
-  weights (`{ speechless: 4, angry: 1 }`). `figures/machine.ts` picks once
-  when the activity starts and keeps the pick in `FigureState`, so
-  `poseOf` stays pure and the face never flickers.
+  weights (`{ speechless: 4, angry: 1 }`). `update` draws one random
+  number when an activity starts and keeps it in `FigureState` (`roll`);
+  `poseOf` turns it into the face, so `poseOf` stays pure, the machine
+  needs no styles, and the face never flickers.
 - `figures/styles.ts` `CHARACTER_STYLES`: 高杉 carried
-  `{ speechless: 4, angry: 1 }`, 桂 carried `{ surprised: 1, smug: 1 }`
-  (BACKSTAGE_BEHAVIOUR §2.8a, Styles).
+  `{ speechless: 4, angry: 1 }`, spring `speechless`; 桂 carried and
+  spring `{ surprised: 1, smug: 1 }` (BACKSTAGE_BEHAVIOUR §2.8a, Styles).
 
-**Tests.** A chibi given `gait` 0 and 0.5 has its legs on opposite sides;
-`face: "sleepy"` closes the eyes, stops blinking and lengthens the
-breathing period, and normal breathing returns after it. `faceLook`: 高杉's
-`happy` is his own 开心 (ripple); a state his set lacks uses the designed
-one; `sleepy` is its own entry with no background; `neutral` is nothing. A
-picture given `surprised` plays 惊讶's movement and no symbol, and
-`neutral` returns it to its own motion; the activity's face wins over a
-passing expression. A weighted face stays the same through one activity,
-and over a seeded run 高杉's carried faces come out about 4 : 1.
+**6a: the chibi's faces (simple emoticons for now)**
 
-**Done when** a walking chibi steps in time with its rise and fall, faces
-change on the chibi and on pictures, and the suite passes.
+- `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`,
+  as without an inner layer, the walk itself comes later; `views: front`;
+  `faces: all eight` for the user-made chibi; Elizabeth only `neutral`
+  and `sleepy` for now, closing her eyes). `setPose` sets the eyes and mouth
+  by `face` at once, drawn as simple emoticon strokes until the chibi's
+  face is designed: `neutral` the designed eyes and mouth, `happy` ^ ^,
+  `surprised` o o, `sleepy` – –, `angry` > <, `speechless` • • with a flat
+  mouth, `smug` ¬ ¬ with a one-sided smile, `touched` ; ;. Blinking pauses
+  while `sleepy`.
+- The adapter's own ticker keeps only breathing and blinking; neither
+  writes a property `setPose` writes. Breathing stays the adapter's:
+  `setPose` only changes its parameters. With face `sleepy` (asleep,
+  dozing) the period lengthens and the amount deepens, eased over a
+  second so it does not jump; otherwise the current 3.2s and 1.8%.
+- A passing face with a name: `express` may carry a face word, kept in
+  `Voice` beside its time; `poseOf` puts it in the pose while it lasts
+  (the activity's own face still wins). A meeting's face (step 10b) goes
+  this way, so a chibi shows it too.
+
+**Later, with the chibi's design:** the walk (`poses: stand, walk`; legs
+swing and arms counter-swing by `gait`) and Elizabeth's own parts (feet
+by `gait`; the faces it can show).
+
+**Tests.** `faceLook`: 高杉's `happy` is his own 开心 (ripple); a state his
+set lacks uses the designed one; `sleepy` is its own entry with no
+background; `neutral` is nothing. A picture given `surprised` plays 惊讶's
+movement and no symbol, and `neutral` returns it to its own motion; the
+activity's face wins over a passing expression. A weighted face stays the
+same through one activity, and over a seeded run 高杉's carried faces come
+out about 4 : 1. A chibi given `face: "sleepy"` closes its eyes, stops
+blinking and lengthens the breathing period, and normal breathing returns
+after it; every face word draws something on the chibi. Later, with the
+walk: a chibi given `gait` 0 and 0.5 has its legs on opposite sides.
+
+**Done when** faces change on the chibi and on pictures, the suite passes
+and the user approves the look; the walk's part, when a walking chibi
+steps in time with its rise and fall.
+
+**6b and 6a's faces built (2026-12-25), look not yet approved.** As
+above; the emoticons live in `chibi/faces.ts` (`emoticonFaces`, drawn once
+and hidden, shown one face at a time; `BLINKING`: only `neutral`,
+`surprised` and `speechless` blink). Tests: `faces.spec.ts`,
+`chibi-faces.spec.ts`, `image-adapter.spec.ts`.
 
 ---
 
@@ -901,20 +931,28 @@ asleep, and the suite passes.
 - Test hooks: `data-mark`, and `data-lean` beside `data-squash` and
   `data-lift`.
 
-**Redesign (2026-12-25), not built.** Marks come from the face
-(BACKSTAGE_BEHAVIOUR §2.8 "Faces", §2.9):
+**Redesign (2026-12-25), built with the states' symbols and backgrounds,
+look not yet approved.** Marks come from the face (BACKSTAGE_BEHAVIOUR §2.8
+"Faces", §2.9):
 
-- `markOf` reads the figure's face word and takes the symbol of its look
-  (`faceLook`, step 6), not a `mark` on the motion row: the rows lose
-  `mark`, and `MarkName` gives way to the states' symbol names.
-- `MarkView` gives way to the shared symbol drawing, ported from the
-  states prototype's `markers.ts`: the same code the stage uses for a
-  state's symbol. Only the placement differs: beside the head, outside the
-  model.
-- The face's background is drawn as a soft patch behind the figure
-  (ported from `background.ts`), sorted with the figure by its foot line.
-- Built with the states' symbols and backgrounds step; the look is
-  approved by eye, as for the zzz.
+- `marksOf(face, voice, set)` (`figures/motion.ts`) replaces `markOf`: the
+  symbol and the background of the look the figure's face borrows
+  (`faceLook`, step 6) in its character's set; no symbol while its bubble
+  shows. The rows lose `mark`, and `MarkName` gives way to the states'
+  symbol names.
+- `MarkView` is gone: the mark is the shared symbol drawing
+  (`image/symbols.ts` `SymbolView`, ported from the states prototype's
+  `markers.ts`), the same code the stage uses for a state's symbol. Only
+  the placement differs: beside the head on the side the figure faces
+  (`facing` × 32% of the drawn width, 92% of its height up, with `lift`),
+  about 21% of the figure's smaller side, outside the model, last in the
+  figure's container.
+- The face's background is a soft patch behind the figure
+  (`image/backgrounds.ts` `BackgroundView`, ported from `background.ts`),
+  first in the figure's container, so it sorts with the figure by its foot
+  line and never flips or squashes.
+- Test hooks: `data-mark` (the symbol) and `data-background` on the
+  actor. Reduced motion: both still (a single Z).
 
 ---
 
@@ -1048,9 +1086,10 @@ the scene notices the bump and tells each figure its part.
   until pictures have their base), keeping `MeetingMemory` from frame to
   frame. For each pair, `chooseMeeting`, with whether the two form a
   saved group (no until groups exist), then:
-  - face: each figure shows its passing face, like a click's expression.
-    Until step 6's face map, a picture shows the state of the same name
-    when its set has it; a chibi shows nothing new.
+  - face: each figure gets `{ type: "express", face }`, a passing face
+    with its word (step 6a): every model that shows faces shows it its own
+    way (a picture the state's movement, the chibi its emoticon), with its
+    symbol beside the head and its background behind (step 8b).
   - activity: each figure gets `{ type: "meet", activity }`.
   - group: the group's encounter, with the groups work.
 - `figures/machine.ts`: the `meet` event starts the given free activity

@@ -12,11 +12,20 @@ export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
 export type PhaseName = "in" | "loop" | "out";
 /**
- * A feeling the face shows. Each model type chooses its look: the chibi
- * draws its eyes and mouth (`sleepy`: closed eyes), a picture plays a
- * state's movement; a model with no faces ignores them.
+ * A feeling the face shows (doc/BACKSTAGE_BEHAVIOUR.md §2.8 "Faces"). Each
+ * model type chooses its look: the chibi draws its eyes and mouth
+ * (`sleepy`: closed eyes), a picture plays the movement of the state the
+ * face borrows (avatar/faces.ts); a model with no faces ignores them.
  */
-export type FaceName = "neutral" | "happy" | "surprised" | "sleepy" | "angry";
+export type FaceName =
+  | "neutral"
+  | "happy"
+  | "surprised"
+  | "sleepy"
+  | "angry"
+  | "speechless"
+  | "smug"
+  | "touched";
 
 /** The next pose to try when a model cannot show one; `stand` is last. */
 export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
@@ -27,16 +36,22 @@ export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
 };
 /**
  * The next face to try when a model cannot show one; `neutral` is last.
- * The shared faces have no other fallback; a face only one character has
- * (later) would go here, for example `mask` → `sleepy`.
+ * `smug` falls back to `happy`, the others straight to `neutral`; a face
+ * only one character has (later) would go here, for example `mask` →
+ * `sleepy`.
  */
 export const FACE_FALLBACK: Readonly<Record<FaceName, FaceName | null>> = {
   happy: "neutral",
   surprised: "neutral",
   sleepy: "neutral",
   angry: "neutral",
+  speechless: "neutral",
+  smug: "happy",
+  touched: "neutral",
   neutral: null,
 };
+/** Every face word, for a model that can show them all. */
+export const FACE_NAMES = Object.keys(FACE_FALLBACK) as readonly FaceName[];
 
 /**
  * One frame of a model. The outer layer reads `lift` to `fade`; the inner

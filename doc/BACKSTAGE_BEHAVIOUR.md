@@ -223,7 +223,8 @@ named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 `stand`.
 
 **Faces.** `neutral`, `happy`, `surprised`, `sleepy`, `angry`,
-`speechless` (falls back to `neutral`), `smug` (falls back to `happy`). A
+`speechless` (falls back to `neutral`), `smug` (falls back to `happy`),
+`touched` (falls back to `neutral`). A
 face word names a feeling and borrows a designed state, or has its own
 entry like `sleepy` (table below). Each model type shows the face its own
 way: the chibi draws its eyes and mouth
@@ -242,6 +243,7 @@ otherwise the designed one.
 | angry | 生气 | explosion | red anger vein | pulsing dark red, rising heat |
 | speechless | 无言 | none (still) | … (dots one by one) | flat, pale |
 | smug | 得意 | breath + puff | glint | sparkles |
+| touched | 感动 | none + jelly | — | — |
 | sleepy | — (its own entry) | none + droop | Zzz | — |
 
 A click on a model still picks from its own expressions. A picture's
@@ -430,8 +432,9 @@ nothing listed is left out.
 - **A bump's activity** starts at once (a sitting figure gets up first)
   and skips the behaviour table's rules: a doze from a bump can come
   before 90 s awake.
-- **A bump's face:** until the face map (guide step 6), only a picture
-  shows one, as its state of the same name; a chibi shows nothing new.
+- **A bump's face** shows on every model that shows faces (a picture the
+  state's movement, the chibi its emoticon), with its symbol beside the
+  head and its background behind (§2.9).
 
 ## 3. What other projects do
 

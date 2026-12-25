@@ -889,15 +889,21 @@ const positions = (page: import("@playwright/test").Page) =>
 test("figures move about the veranda; reduced motion keeps them still", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.goto("/");
   await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
     "data-x",
     /\d/,
   );
   const before = await positions(page);
-  await expect
-    .poll(async () => (await positions(page)).join(" "), { timeout: 20000 })
-    .not.toBe(before.join(" "));
+  // Figures rest most of the time (the behaviour table): let the visit run
+  // until one of them walks.
+  let moved = false;
+  for (let i = 0; i < 40 && !moved; i++) {
+    await page.clock.runFor(4000);
+    moved = (await positions(page)).join(" ") !== before.join(" ");
+  }
+  expect(moved).toBe(true);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
@@ -963,8 +969,10 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
     asleep = (await states()).some((s) => s.activity === "sleep" || s.activity === "doze");
   }
   expect(asleep).toBe(true);
+  // Asleep: the Zzz; awake, never (a face may show its own symbol).
   for (const { activity, mark } of await states())
-    expect(mark).toBe(activity === "sleep" || activity === "doze" ? "zzz" : undefined);
+    if (activity === "sleep" || activity === "doze") expect(mark).toBe("zzz");
+    else expect(mark).not.toBe("zzz");
 });
 
 test("figures that bump into each other react: a face or an activity", async ({ page }) => {

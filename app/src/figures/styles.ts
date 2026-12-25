@@ -17,8 +17,21 @@ export const BODY_STYLES: Record<Body, Style> = {
   },
 };
 
-/** Per character ID: none for now (approved 2026-12-23). */
-export const CHARACTER_STYLES: Record<string, Style> = {};
+/**
+ * Per character ID (BACKSTAGE_BEHAVIOUR §2.8a, character styles): 高杉 and
+ * 桂 show their own faces when carried and on a spring; a face given by
+ * weight is picked once per activity.
+ */
+export const CHARACTER_STYLES: Record<string, Style> = {
+  "gintama:takasugi": {
+    carried: { face: { speechless: 4, angry: 1 } },
+    spring: { face: "speechless" },
+  },
+  "gintama:katsura": {
+    carried: { face: { surprised: 1, smug: 1 } },
+    spring: { face: { surprised: 1, smug: 1 } },
+  },
+};
 
 /** A figure's styles, body first, then character; models other than the chibi have no body style. */
 export function styleOf(figure: { body?: Body; characterId?: string }): (Style | undefined)[] {
