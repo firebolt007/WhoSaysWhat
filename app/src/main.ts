@@ -530,6 +530,7 @@ class ReaderApp {
                 color: c.color,
                 model,
                 models: backstageModels(c),
+                noBaseModelIds: c.noBaseModelIds,
               },
             ]
           : [];

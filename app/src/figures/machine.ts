@@ -445,8 +445,8 @@ export type FigureEvent =
   | { type: "exit" }
   /** Called back while it was leaving: it comes back where it is. */
   | { type: "recall" }
-  /** The scene changed size. */
-  | { type: "resize" }
+  /** Optional scene ratios keep a floor position and its destination in proportion. */
+  | { type: "resize"; scale?: { x: number; y: number } }
   /** Its new model has another framing: it moves to the other area. */
   | { type: "reframe" }
   /** A drag picked it up (only a figure going about its own life). */
@@ -668,6 +668,16 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         body = { ...body, activity: "enter", elapsed: Math.max(0, body.length - body.elapsed) };
       break;
     case "resize":
+      if (event.scale && body.activity !== "carried" && body.activity !== "gone") {
+        const { x, y } = event.scale;
+        body = keepInside({
+          ...body,
+          x: body.x * x,
+          y: body.y * y,
+          to: body.to && { x: body.to.x * x, y: body.to.y * y },
+        }, context.area);
+        break;
+      }
       // Figures walking in or off may be outside the area for now.
       if (!moving) body = keepInside(body, context.area);
       break;

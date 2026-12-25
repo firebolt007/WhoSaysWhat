@@ -14,6 +14,7 @@ import {
   allCharacters,
   createCharacter,
   toggleBackstage,
+  toggleImageBase,
 } from "../src/characters";
 import { gintamaShown } from "../src/cast";
 import { initialData, validateData } from "../src/store";
@@ -103,12 +104,47 @@ test("「太多人啦」: heavy checks stop at the cap; unchecking always works;
   expect(heavyChecked(data, isHeavy)).toBe(BACKSTAGE.heavyCap - 1);
 });
 
-test("deleting a model unchecks it", () => {
+test("picture bases default to on, independently of checks and the stage default", () => {
+  const data = initialData(builtins);
+  const me = createCharacter(data, "小樱", "#d94932")!.id;
+  toggleImageBase(data, katsura, "site:katsura:portrait");
+  toggleImageBase(data, me, "mine");
+  toggleImageBase(data, me, "another");
+  toggleBackstage(data, katsura, "local", isHeavy);
+  toggleBackstage(data, katsura, "local", isHeavy);
+  const saved = validateData(JSON.parse(JSON.stringify(data)));
+  const [builtin, user] = allCharacters(builtins, saved);
+  expect(builtin).toMatchObject({
+    defaultModelId: "chibi", backstageModelIds: ["chibi"], noBaseModelIds: ["site:katsura:portrait"],
+  });
+  expect(user.noBaseModelIds).toEqual(["mine", "another"]);
+  removeModelReferences(saved, "mine");
+  expect(saved.userCharacters[0].noBaseModelIds).toEqual(["another"]);
+  expect(saved.builtinOverrides[0].noBaseModelIds).toEqual(["site:katsura:portrait"]);
+  toggleImageBase(saved, me, "another");
+  toggleImageBase(saved, katsura, "site:katsura:portrait");
+  expect(saved.userCharacters[0]).not.toHaveProperty("noBaseModelIds");
+  expect(saved.builtinOverrides).toEqual([]);
+});
+
+test("invalid base preferences are rejected for both kinds of character", () => {
+  const data = initialData(builtins);
+  createCharacter(data, "小樱", "#d94932");
+  const user = { ...data.userCharacters[0], noBaseModelIds: "not-an-array" };
+  const builtin = { id: katsura, noBaseModelIds: [1] };
+  expect(() => validateData({ ...data, userCharacters: [user] })).toThrow("角色数据格式无效");
+  expect(() => validateData({ ...data, builtinOverrides: [builtin] })).toThrow("角色数据格式无效");
+});
+
+test("deleting a model unchecks it and clears its base preference", () => {
   const data = initialData(builtins);
   const me = createCharacter(data, "小樱", "#d94932")!.id;
   toggleBackstage(data, me, "m1", isHeavy);
   toggleBackstage(data, katsura, "m1", isHeavy);
+  toggleImageBase(data, me, "m1");
+  toggleImageBase(data, katsura, "m1");
   removeModelReferences(data, "m1");
+  expect(data.userCharacters[0]).not.toHaveProperty("noBaseModelIds");
   expect(data.userCharacters[0].backstageModelIds).toEqual(["chibi"]);
   expect(data.builtinOverrides).toEqual([]);
 });

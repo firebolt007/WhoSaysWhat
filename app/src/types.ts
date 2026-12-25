@@ -29,6 +29,8 @@ export interface Character {
   defaultModelId: string;
   // Models checked for the backstage, as saved ("chibi" for the chibi).
   backstageModelIds: string[];
+  /** Images whose backstage base was turned off, independent of the checks. */
+  noBaseModelIds?: string[];
   chibi?: Chibi;
   lineCount: number;
   episodes: number[];
@@ -42,6 +44,7 @@ export interface UserCharacter {
   color: string;
   defaultModelId: string; // one of its own models, or "chibi"
   backstageModelIds?: string[]; // checked for the backstage; missing: ["chibi"]
+  noBaseModelIds?: string[];
   chibi?: Chibi;
   createdAt: string; // ISO 8601
   updatedAt: string;
@@ -52,6 +55,7 @@ export interface CharacterOverride {
   color?: string;
   defaultModelId?: string;
   backstageModelIds?: string[]; // missing: ["chibi"]
+  noBaseModelIds?: string[];
 }
 // A group discovered backstage. Never a speaker or a cast member.
 export interface Group {

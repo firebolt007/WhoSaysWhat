@@ -72,6 +72,7 @@ interface Character {
   color: string                   // "#7c5cff"; assigned from a palette, avoiding colours in use
   defaultModelId: ModelId         // one of this character's own models, or "chibi" (the default)
   backstageModelIds: ModelId[]    // checked for the backstage; default ["chibi"]; [] = not on the veranda
+  noBaseModelIds?: ModelId[]      // images whose backstage base is off, omitted when empty
   chibi?: {                       // how the chibi is drawn; missing: a rounded figure with a scarf
     base: "elizabeth" | "stick"
     outfit?: string               // Elizabeth's costume, such as "katsura"; unknown or missing: plain Elizabeth
@@ -155,6 +156,7 @@ interface CharacterOverride {
   color?: string
   defaultModelId?: ModelId
   backstageModelIds?: ModelId[]   // missing: ["chibi"]
+  noBaseModelIds?: ModelId[]      // same as for a user character
   voice?: { blip?: string; pitch?: number }
 }
 ```
@@ -176,6 +178,7 @@ interface Model {
   motions: { id: string; label: string; emoji: string }[]
   source: "site" | "local"
   framing?: "full" | "half"      // backstage placement of this model
+  bottomEdge?: { centerX: number; width: number; bottomY: number } | null
   fileHash?: string               // new: SHA-256 of the imported file
   thumbnail?: Blob
 }
@@ -184,7 +187,11 @@ interface Model {
 Site models stay in `app/public/avatars/catalog.json`, without the `default` flag
 (`Character.defaultModelId` replaces it). Local model files stay in IndexedDB.
 
-Use [the framing classifier](../app/src/avatar/framing.ts) on a frame
+Images use full-body placement. Store the centre, width and bottom of the
+visible lower edge as fractions of the first frame, measured from its top
+left. A transparent frame has a null edge. Site images are measured on demand.
+
+For Live2D and PNGTuber use [the framing classifier](../app/src/avatar/framing.ts) on a frame
 of the default pose. A continuous opaque run at least 35% of the drawn
 width in the bottom 3% of the frame indicates a half body. Alpha values
 above 32 count as opaque. Padding below the drawing can affect the result.
@@ -412,7 +419,8 @@ belong to individual lines. Resolve inheritance in reading order for each
 speaker, even when playback starts in the middle.
 
 If a default model is deleted, `defaultModelId` falls back to `"chibi"`, and the
-model is removed from `backstageModelIds`.
+model is removed from `backstageModelIds`. Remove any deleted model from
+`noBaseModelIds` as well. A new picture starts with its base enabled.
 
 ## Storage
 

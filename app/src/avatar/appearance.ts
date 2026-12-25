@@ -154,6 +154,11 @@ export function selectLineMotion(
  * falls back to the chibi.
  */
 export function removeModelReferences(data: ReaderData, modelId: string): void {
+  for (const owner of [...data.builtinOverrides, ...data.userCharacters]) {
+    if (!owner.noBaseModelIds) continue
+    owner.noBaseModelIds = owner.noBaseModelIds.filter((id) => id !== modelId)
+    if (!owner.noBaseModelIds.length) delete owner.noBaseModelIds
+  }
   for (const override of data.builtinOverrides) {
     if (override.defaultModelId === modelId) delete override.defaultModelId
     override.backstageModelIds = override.backstageModelIds?.filter(
@@ -168,7 +173,8 @@ export function removeModelReferences(data: ReaderData, modelId: string): void {
     (o) =>
       o.color !== undefined ||
       o.defaultModelId !== undefined ||
-      o.backstageModelIds !== undefined,
+      o.backstageModelIds !== undefined ||
+      o.noBaseModelIds !== undefined,
   )
   for (const character of data.userCharacters) {
     if (character.defaultModelId === modelId) character.defaultModelId = 'chibi'

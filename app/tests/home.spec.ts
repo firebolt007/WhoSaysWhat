@@ -1002,48 +1002,88 @@ test("the screen and the table are always in the room, in depth order with the f
   }
 });
 
-test("a half-body model stands behind the folding screen, under the whole bodies", async ({
+test("a cropped image stands on a marshmallow on the floor and loses it on switching to the chibi", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  // A picture with its own background: cut off at the bottom, so half body.
+  await castMenu(page, "让高杉下场");
+  const actor = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  // A wide, off-centre cut that used to put the figure behind the screen.
   const png = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(120, 140);
     const context = canvas.getContext("2d")!;
     context.fillStyle = "#4a6fa5";
-    context.fillRect(0, 0, 120, 140);
+    context.fillRect(8, 0, 80, 140);
     return Array.from(
       new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
     );
   });
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开坂本的角色卡" }).click();
+  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "bust.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  await page.getByRole("button", { name: "bust在后台出现" }).click();
-  await page.getByRole("button", { name: "Q版在后台出现" }).click();
-  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(sakamoto).toHaveAttribute("data-framing", "half");
-  await expect(okita).toHaveAttribute("data-framing", "full");
-  // The first half body goes behind the screen, within its walk.
-  await expect(sakamoto).toHaveAttribute("data-piece", "screen");
-  const width = page.viewportSize()!.width;
-  const screen = { from: (-0.046 + 0.35 * 0.26) * width, to: (-0.046 + 0.35 * 0.96) * width };
-  const x = async () => Number(await sakamoto.getAttribute("data-x"));
-  for (let i = 0; i < 3; i++) {
-    expect(await x()).toBeGreaterThan(screen.from);
-    expect(await x()).toBeLessThan(screen.to);
-    await page.waitForTimeout(700);
-  }
-  // Drawn under the whole bodies (and under the furniture).
-  const depth = async (item: typeof okita) =>
-    Number(await item.evaluate((n) => (n as HTMLElement).style.zIndex));
-  expect(await depth(sakamoto)).toBeLessThan(await depth(okita));
-  await expect(okita).not.toHaveAttribute("data-piece");
+  const picture = page.getByRole("button", { name: "bust在后台出现" });
+  const chibi = page.getByRole("button", { name: "Q版在后台出现" });
+  await picture.click();
+  await chibi.click();
+  await expect(actor).toHaveAttribute("data-model-kind", "image");
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await expect(actor).toHaveAttribute("data-framing", "full");
+  await expect(actor).not.toHaveAttribute("data-piece");
+
+  // Read the rendered floor strip so a detached base or a stale layer fails too.
+  const creamPixels = () => actor.evaluate((node) => {
+    const stage = document.querySelector<HTMLCanvasElement>(".backstage-layer canvas")!;
+    const scene = stage.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const strip = new OffscreenCanvas(100, 10);
+    const ctx = strip.getContext("2d")!;
+    const sx = stage.width / scene.width, sy = stage.height / scene.height;
+    ctx.drawImage(stage, (box.left - scene.left) * sx, (box.bottom - scene.top - 10) * sy,
+      box.width * sx, 10 * sy, 0, 0, 100, 10);
+    const pixels = ctx.getImageData(0, 0, 100, 10).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i]! > 250 && Math.abs(pixels[i + 1]! - 240) < 4 &&
+          Math.abs(pixels[i + 2]! - 234) < 4 && pixels[i + 3]! > 245) count++;
+    }
+    return count;
+  });
+  await expect.poll(creamPixels).toBeGreaterThan(100);
+  const tile = page.getByRole("button", { name: "bust（图片）" });
+  const cloud = tile.locator(".card-model-cloud");
+  await expect(cloud).toBeVisible();
+  await page.getByRole("button", { name: "关闭底座" }).click();
+  await expect(cloud).toHaveCount(0);
+  await expect.poll(creamPixels).toBeLessThan(10);
+  await expect(actor).toHaveAttribute("data-framing", "full");
+  await expect(actor).not.toHaveAttribute("data-piece");
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  await expect(picture).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "开启底座" }).press("Enter");
+  await expect(cloud).toBeVisible();
+  await expect.poll(creamPixels).toBeGreaterThan(100);
+  const width = (await actor.boundingBox())!.width;
+  await page.setViewportSize({ width: 980, height: 720 });
+  await expect.poll(async () => (await actor.boundingBox())!.width).toBeLessThan(width);
+  await expect.poll(creamPixels).toBeGreaterThan(100);
+  await chibi.click();
+  await picture.click();
+  await expect(actor).toHaveAttribute("data-model-kind", "chibi");
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await expect.poll(creamPixels).toBeLessThan(10);
+
+  // The built-in image has no stored edge. It gets measured when first shown.
+  await page.getByRole("button", { name: "立绘0在后台出现" }).click();
+  await chibi.click();
+  await expect(actor).toHaveAttribute("data-model-kind", "image");
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await expect.poll(creamPixels).toBeGreaterThan(10);
 });
 
 test("over the visit a figure switches among its checked models, but not while its card is open", async ({
@@ -1269,4 +1309,47 @@ test("a new character drops onto the spot beside its card", async ({ page }) => 
   const card = await page.locator(".character-card").boundingBox();
   const scene = await page.locator(".home-scene").boundingBox();
   expect(scene!.x + Number(await sakura.getAttribute("data-x"))).toBeLessThan(card!.x);
+});
+
+test("the card remembers which images have clouds, even when unchecked or no longer selected", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const open = async () => {
+    await click("人物栏");
+    await click("打开桂的角色卡");
+  };
+  await open();
+  const site = page.getByRole("button", { name: "立绘0（图片）" });
+  const local = page.getByRole("button", { name: "layer2（图片）" });
+  const toggle = page.locator(".card-base-toggle");
+  await expect(site.locator(".card-model-cloud")).toBeVisible();
+  await click("关闭底座");
+  await click("添加模型");
+  await page.getByLabel("模型文件", { exact: true }).setInputFiles("app/public/avatars/takasugi/layer2.png");
+  await click("导入并使用");
+  await expect(local.locator(".card-model-cloud")).toBeVisible();
+  await expect(site.locator(".card-model-cloud")).toHaveCount(0);
+  await click("关闭底座");
+  await site.click();
+  await click("开启底座");
+  await click("Q版（Q版）");
+  await expect(toggle).toHaveCount(0);
+  await click("pngtuber0（PNGTuber）");
+  await expect(toggle).toHaveCount(0);
+  await expect(site.locator(".card-model-cloud")).toBeVisible();
+  await local.click();
+  await page.reload();
+  await open();
+  await expect(toggle).toHaveText("开启底座");
+  await expect(local).toHaveAttribute("aria-pressed", "true");
+  await expect(local.locator(".card-model-cloud")).toHaveCount(0);
+  await expect(site.locator(".card-model-cloud")).toBeVisible();
+  await expect(page.getByRole("button", { name: "layer2在后台出现" })).toHaveAttribute("aria-pressed", "false");
+  await click("删除模型 layer2");
+  await click("删除模型");
+  await expect(local).toHaveCount(0);
+  await expect(toggle).toHaveText("关闭底座");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
+  expect(saved.builtinOverrides.find((o: { id: string }) => o.id === "gintama:katsura")?.noBaseModelIds).toBeUndefined();
 });

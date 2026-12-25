@@ -1,4 +1,4 @@
-import type { Framing } from './framing'
+import type { BottomEdge, Framing } from './framing'
 import type {
   ImportOptions,
   ModelKind,
@@ -35,6 +35,8 @@ export interface ModelInfo {
   // Whole body or cut off at the bottom (framing.ts); drawn with the
   // thumbnail. Missing: not drawn yet.
   framing?: Framing
+  // Image only. Missing until measured, null for a fully transparent frame.
+  bottomEdge?: BottomEdge | null
 }
 export interface Appearance {
   key: string

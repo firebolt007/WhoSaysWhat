@@ -204,6 +204,13 @@ the on-screen instructions so it can be discovered through play.
 Use the framing of the **model currently on display**. A character can have
 both full-body and half-body models checked. Apply the same rule to a
 combined group's own model. The chibi and default stack are full-body.
+Images, both imported and supplied with the site, also walk on the floor.
+Each image has an optional marshmallow base, on by default. It follows
+the visible lower edge of the first frame and turns, lifts and fades with
+the image. Its height is 12% of the frame height, with a 2% overlap.
+With the base off the same edge rests on the floor with a contact shadow,
+even for a cropped portrait. Live2D and PNGTuber models still use their
+measured framing.
 The screen and the table are always in the room, whatever the framings.
 
 - **Full body.** Walk on the open floor with a contact shadow. Pass behind
@@ -409,6 +416,12 @@ Scroll model tiles horizontally in a single row. Dragging the row leaves
 both the default and backstage checks unchanged. Click a model tile to save it as that character's stage default, which the
 reader uses. Highlight the default tile with a border. There is no separate
 model star. The cast star still controls the main character.
+
+When the selected tile is an image, show 「关闭底座」 or 「开启底座」 beside
+「模型」. The button changes only that image's backstage base. Show a small
+cream-pink cloud under each enabled image thumbnail, including unselected
+images. The setting is independent of the backstage check and survives
+switching models. Chibi, Live2D and PNGTuber tiles have no base control.
 
 A small check mark at the bottom right of each tile turns that model on or off
 for the backstage, independently of the default. A character may have several

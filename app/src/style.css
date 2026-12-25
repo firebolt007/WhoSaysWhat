@@ -1323,7 +1323,26 @@ input.card-name:is(:hover, :focus) {
 }
 /* Model tiles travel in one row; a tile is the stage default, its own
    check at the lower right puts it backstage. */
+.card-heading.card-model-heading {
+  min-height: 26px;
+  margin-bottom: 0;
+}
+.card-base-toggle {
+  padding: 3px 9px;
+  min-height: 26px;
+  border: 1px solid #426f715c;
+  border-radius: 5px;
+  background: var(--float);
+  color: var(--primary);
+  font-size: var(--size-control);
+}
+.card-base-toggle:hover,
+.card-base-toggle:active {
+  background: var(--veil);
+  border-color: var(--primary);
+}
 .card-models {
+  position: relative;
   display: flex;
   gap: 10px;
   padding: 12px 5px 3px 1px;
@@ -1351,6 +1370,23 @@ input.card-name:is(:hover, :focus) {
   border-color: var(--character);
   box-shadow: inset 0 -2px var(--character);
   background: color-mix(in srgb, var(--character) 13%, #fffcfa);
+}
+.card-model-portrait {
+  position: relative;
+  display: flex;
+}
+.card-model-cloud {
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 100%;
+  fill: #fff0ea;
+  filter: drop-shadow(0 1px 0 #ecc9bf) drop-shadow(0 1px 1px #71392432);
+  pointer-events: none;
+}
+.card-model-portrait:has(.card-model-cloud) img {
+  height: 85%;
+  align-self: flex-start;
 }
 .card-model-tile .avatar-thumbnail {
   width: 39px;

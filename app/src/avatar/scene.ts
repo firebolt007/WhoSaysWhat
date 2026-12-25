@@ -429,16 +429,25 @@ export class AvatarScene {
   speak(id: string, speaking: boolean): void {
     this.instances.get(id)?.avatar.setSpeaking?.(speaking)
   }
-  /** Scale the model so its drawing's bottom centre stands on the figure's origin. */
-  fit(id: string, scale: number): void {
+  /** Fit to the floor. Optional layers share the model's pose and lifetime. */
+  fit(
+    id: string,
+    scale: number,
+    height: number,
+    base?: { back: Container; front: Container },
+  ): void {
     const instance = this.instances.get(id)
     if (!instance) return
-    const { drawing } = instance
+    const { drawing, root } = instance
     const view = instance.avatar.view
+    if (base && base.back.parent !== root) {
+      root.addChildAt(base.back, 0)
+      root.addChild(base.front)
+    }
     view.scale.set(scale)
     view.position.set(
       -(drawing.x + drawing.width / 2) * scale,
-      -(drawing.y + drawing.height) * scale,
+      -drawing.y * scale - height,
     )
     instance.root.visible = true
   }

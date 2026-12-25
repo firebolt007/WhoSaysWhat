@@ -36,6 +36,7 @@ export function allCharacters(builtins: Character[], data: Saved): Character[] {
             color: override.color ?? c.color,
             defaultModelId: override.defaultModelId ?? c.defaultModelId,
             backstageModelIds: backstageModels(override),
+            noBaseModelIds: override.noBaseModelIds,
           }
         : c;
     }),
@@ -108,9 +109,26 @@ function pruneOverride(
   if (
     override.color === undefined &&
     override.defaultModelId === undefined &&
-    override.backstageModelIds === undefined
+    override.backstageModelIds === undefined &&
+    override.noBaseModelIds === undefined
   )
     data.builtinOverrides = data.builtinOverrides.filter((o) => o !== override);
+}
+/** Store only the pictures whose owners chose to hide the base. */
+export function toggleImageBase(
+  data: Pick<ReaderData, "userCharacters" | "builtinOverrides">,
+  id: CharacterId,
+  modelId: string,
+): void {
+  const user = data.userCharacters.find((c) => c.id === id);
+  let target = user ?? data.builtinOverrides.find((o) => o.id === id);
+  if (!target) data.builtinOverrides.push((target = { id }));
+  const off = new Set(target.noBaseModelIds);
+  if (!off.delete(modelId)) off.add(modelId);
+  if (off.size) target.noBaseModelIds = [...off];
+  else delete target.noBaseModelIds;
+  if (user) user.updatedAt = new Date().toISOString();
+  else pruneOverride(data, target);
 }
 /**
  * The card's backstage check mark: check or uncheck a model (as saved, the

@@ -395,6 +395,14 @@ test("a resize keeps standing figures inside; a new framing moves the figure to 
   expect(moved.body).toMatchObject({ y: 650, activity: "idle" });
 });
 
+test("resizing a picture to a narrow screen keeps its position and destination proportional", () => {
+  const body = standing({ x: 600, y: 450, activity: "walk", to: { x: 800, y: 500 } });
+  const event = { type: "resize", scale: { x: 0.4, y: 1.2 } } as const;
+  const area = { left: 40, right: 360, top: 500, bottom: 590 };
+  const moved = update({ body, voice: silent() }, event, context({ area }));
+  expect(moved.body).toMatchObject({ x: 240, y: 540, to: { x: 320, y: 590 } });
+});
+
 test("carrying: picked up, follows the pointer, put down inside its area or returned", () => {
   const floor = zones.floor;
   const tick = { type: "tick", dt: 1000 } as const;

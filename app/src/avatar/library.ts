@@ -10,7 +10,11 @@ import type { Character, CharacterId } from '../types'
 import { AvatarRepository } from './repository'
 import { CHIBI_KIND, chibiPackage } from '../chibi/adapter'
 import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId } from '../chibi/id'
-import { classifyFraming, type Framing } from './framing'
+import {
+  measureBottomEdge,
+  type BottomEdge,
+  type Framing,
+} from './framing'
 
 /** What the library needs to know about a model owner. */
 export type ModelOwner = Pick<
@@ -37,6 +41,7 @@ export interface AvatarModel {
   thumbnail?: string
   /** Whole body or cut off at the bottom; missing until drawn. */
   framing?: Framing
+  bottomEdge?: BottomEdge | null
   warnings: string[]
 }
 export interface SiteAvatar {
@@ -77,10 +82,14 @@ function optionEmoji(option: object): string | undefined {
     : undefined
 }
 
-/** An image model's picture, drawn from its file without Pixi. */
-async function imagePicture(
-  data: ModelPackage,
-): Promise<{ thumbnail: Blob; framing: Framing }> {
+interface Picture {
+  thumbnail: Blob
+  framing: Framing
+  bottomEdge?: BottomEdge | null
+}
+
+/** Sample an image's first frame without Pixi, also for site images without a thumbnail record. */
+async function sampleImage(data: ModelPackage) {
   const blob = data.files.find((file) => file.path === data.entry)?.blob
   if (!blob) throw new Error('图片文件缺失')
   const image = await createImageBitmap(blob)
@@ -108,10 +117,7 @@ async function imagePicture(
       canvas.height,
     )
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    return {
-      thumbnail: await canvas.convertToBlob({ type: 'image/png' }),
-      framing: classifyFraming(pixels),
-    }
+    return { canvas, bottomEdge: measureBottomEdge(pixels) }
   } finally {
     image.close()
   }
@@ -120,11 +126,16 @@ async function imagePicture(
  * A model's thumbnail and framing, drawn once: images from their file, other
  * models off screen in their default pose. Undefined when it cannot be drawn.
  */
-async function picture(
-  data: ModelPackage,
-): Promise<{ thumbnail: Blob; framing: Framing } | undefined> {
+async function picture(data: ModelPackage): Promise<Picture | undefined> {
   try {
-    if (data.kind === 'image') return await imagePicture(data)
+    if (data.kind === 'image') {
+      const { canvas, bottomEdge } = await sampleImage(data)
+      return {
+        thumbnail: await canvas.convertToBlob({ type: 'image/png' }),
+        framing: 'full', // The base covers the cut, so every picture uses the floor.
+        bottomEdge,
+      }
+    }
     const { drawModel } = await import('./picture')
     return await drawModel(data)
   } catch (error) {
@@ -143,6 +154,7 @@ export class AvatarLibrary {
   private pictures = new Map<string, string | null>()
   // Site models' framing, drawn when first asked for (they have no record).
   private siteFraming = new Map<string, Promise<Framing>>()
+  private siteEdges = new Map<string, BottomEdge | null>()
   // Owners come from the character catalog: names, colours, chibis, defaults.
   private owners: (id: string) => ModelOwner | undefined = () => undefined
   private listeners = new Set<
@@ -238,6 +250,7 @@ export class AvatarLibrary {
     const site: AvatarModel[] = [...this.site.values()].map((model) => ({
       ...model,
       source: 'site',
+      ...(model.kind === 'image' && { framing: 'full' as const }),
       states: model.states ?? [],
       motions: (model.kind === 'image'
         ? imageMotionOptions
@@ -264,7 +277,8 @@ export class AvatarLibrary {
         name: model.name,
         kind: model.kind,
         source: 'local',
-        framing: model.framing,
+        framing: model.kind === 'image' ? 'full' : model.framing,
+        bottomEdge: model.bottomEdge,
         warnings: model.warnings,
         thumbnail: this.urls.get(model.id),
         states: model.emotions.map((state) => ({
@@ -443,19 +457,34 @@ export class AvatarLibrary {
    */
   async fillPictures(): Promise<void> {
     for (const model of [...this.local.values()]) {
-      if (model.thumbnail && model.framing) continue
+      const needsEdge = model.kind === 'image' && model.bottomEdge === undefined
+      if (model.thumbnail && model.framing && !needsEdge) continue
       const drawn = await picture(await this.repository.package(model.id))
       const current = this.local.get(model.id)
       if (!drawn || !current) continue
       const updated = {
         ...current,
+        ...drawn,
         thumbnail: current.thumbnail ?? drawn.thumbnail,
-        framing: drawn.framing,
       }
       await this.repository.updateMetadata(updated)
       if (!this.local.has(model.id)) continue
       this.local.set(model.id, updated)
       this.emit('thumbnail')
+    }
+  }
+  /** Imported images already have an edge. Sample a site's picture once per visit. */
+  async bottomEdgeOf(model: AvatarModel, data: ModelPackage): Promise<BottomEdge | null> {
+    if (model.bottomEdge !== undefined) return model.bottomEdge
+    const cached = this.siteEdges.get(model.id)
+    if (cached !== undefined) return cached
+    try {
+      const { bottomEdge } = await sampleImage(data)
+      if (model.source === 'site') this.siteEdges.set(model.id, bottomEdge)
+      return bottomEdge
+    } catch (error) {
+      console.warn(`图片下缘未能测量：${String(error)}`)
+      return null
     }
   }
   /**

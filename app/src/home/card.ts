@@ -10,10 +10,11 @@ import {
   setColor,
   setDefaultModel,
   toggleBackstage,
+  toggleImageBase,
 } from "../characters";
 import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
-import { button, element, icon, iconButton, tool } from "../ui/dom";
+import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, notify, openModal } from "../ui/overlay";
 import { composing, inlineField } from "../ui/text-field";
@@ -173,11 +174,28 @@ function models(app: HomeContext, character: Character): HTMLElement {
   // A tile sets the stage default; its own check puts it backstage.
   const heading = element("h3", "", "模型");
   heading.title = "点一下设为默认（舞台用它）· 勾选的在后台出现";
-  section.append(heading);
+  const row = element("div", "card-heading card-model-heading");
+  row.append(heading);
+  section.append(row);
   const library = app.avatarLibrary;
   // The chibi's tile comes first; it is the default when the saved one is
   // gone. Without a library, only the chibi's tile shows.
-  const current = library?.defaultFor(character.id)?.id;
+  const current = library?.defaultFor(character.id);
+  const hasBase = (model: AvatarModel) => !character.noBaseModelIds?.includes(model.id);
+  if (current?.kind === "image") {
+    const action = hasBase(current) ? "关闭底座" : "开启底座";
+    const toggle = button(
+      action,
+      () => {
+        toggleImageBase(app.data, character.id, current.id);
+        app.changed();
+        document.querySelector<HTMLButtonElement>(".card-base-toggle")?.focus({ preventScroll: true });
+      },
+      "card-base-toggle",
+    );
+    toggle.title = `为「${current.name}」${action}，仅在后台显示`;
+    row.append(toggle);
+  }
   const choose = (modelId: string) => {
     setDefaultModel(app.data, character.id, modelId);
     app.changed();
@@ -197,11 +215,32 @@ function models(app: HomeContext, character: Character): HTMLElement {
       "card-model-tile",
       `${label}（${KINDS[model?.kind ?? "chibi"] ?? model?.kind}）`,
     );
-    const isDefault = model ? id === current : true;
+    const isDefault = model ? id === current?.id : true;
     pick.setAttribute("aria-pressed", String(isDefault));
-    pick.append(thumbnail(model, character.name[0]), element("small", "", label));
+    const portrait = element("span", "card-model-portrait");
+    portrait.append(thumbnail(model, character.name[0]));
+    if (model?.kind === "image") {
+      const enabled = hasBase(model);
+      pick.setAttribute("aria-description", enabled ? "后台底座已开启" : "后台底座已关闭");
+      if (enabled)
+        portrait.append(
+          svgPath(
+            "M5 10C-1 10 0 3 6 4Q9 0 14 3C17 -1 24 -1 27 3Q32 0 35 4C41 3 41 10 35 10Q31 12 27 10Q20 12 13 10Q9 12 5 10Z",
+            "card-model-cloud",
+            "0 0 40 12",
+          ),
+        );
+    }
+    pick.append(portrait, element("small", "", label));
     wrap.append(pick);
-    if (isDefault) wrap.append(element("span", "card-default", "默认"));
+    if (isDefault) {
+      wrap.append(element("span", "card-default", "默认"));
+      // Keep the selected picture in view when changing its base redraws the card.
+      requestAnimationFrame(() => {
+        if (wrap.isConnected && wrap.offsetLeft + wrap.offsetWidth > tiles.clientWidth)
+          tiles.scrollLeft = wrap.offsetLeft + wrap.offsetWidth - tiles.clientWidth;
+      });
+    }
     // The backstage check mark, independent of the default.
     const saved = storedModelId(id);
     const checked = backstageModels(character).includes(saved);

@@ -229,6 +229,7 @@ function validateCharacters(value: Record<string, unknown>) {
         typeof c.color === "string" &&
         typeof c.defaultModelId === "string" &&
         (c.backstageModelIds === undefined || strings(c.backstageModelIds)) &&
+        (c.noBaseModelIds === undefined || strings(c.noBaseModelIds)) &&
         (c.chibi === undefined || safeRecord(c.chibi)) &&
         typeof c.createdAt === "string" &&
         typeof c.updatedAt === "string",
@@ -240,7 +241,8 @@ function validateCharacters(value: Record<string, unknown>) {
         fresh(o.id, "") &&
         optionalString(o.color) &&
         optionalString(o.defaultModelId) &&
-        (o.backstageModelIds === undefined || strings(o.backstageModelIds)),
+        (o.backstageModelIds === undefined || strings(o.backstageModelIds)) &&
+        (o.noBaseModelIds === undefined || strings(o.noBaseModelIds)),
     ) ||
     !strings(value.hiddenBuiltins) ||
     !Array.isArray(value.groups) ||

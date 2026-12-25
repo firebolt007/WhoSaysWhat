@@ -1,7 +1,5 @@
-// Whether a model shows a whole body or is cut off at the bottom (a bust or
-// a picture), read from one frame of its default pose. Backstage, a half
-// body keeps behind an obstacle that hides the cut (CHARACTER_PAGE_V2 §3).
-// A wrong guess only changes where the figure walks.
+// Backstage measurements from one frame: the model's framing and, for
+// pictures, where the base meets the drawing.
 
 export type Framing = 'full' | 'half'
 
@@ -17,6 +15,59 @@ const OPAQUE = 32
 const BAND = 0.35
 /** Rows at the bottom that count as touching the edge. */
 const EDGE = 0.03
+
+/** Fractions of the original frame, measured from its top left, before fitting. */
+export interface BottomEdge {
+  centerX: number
+  width: number
+  bottomY: number
+}
+
+/**
+ * Where to support a picture. A sleeve can end a little below the hem, and
+ * the gap between two shoes belongs inside the support. Measure substantial
+ * opaque runs in a shallow band above the last one, ignoring narrow tips.
+ */
+export function measureBottomEdge({ data, width, height }: Pixels): BottomEdge | null {
+  const runs: { left: number; right: number; y: number }[] = []
+  let widest = 0
+  for (let y = height - 1; y >= 0; y--) {
+    let length = 0
+    for (let x = 0; x <= width; x++) {
+      if (x < width && data[(y * width + x) * 4 + 3]! > OPAQUE) {
+        length++
+      } else if (length) {
+        runs.push({ left: x - length, right: x, y })
+        widest = Math.max(widest, length)
+        length = 0
+      }
+    }
+  }
+  if (!widest) return null
+
+  // Skip isolated pixels and fine trailing lines, even below the feet.
+  const minimum = Math.min(widest, Math.max(2, Math.ceil(widest * 0.08)))
+  const lowest = runs.find(run => run.right - run.left >= minimum)!
+  const top = lowest.y + 1 - Math.max(1, Math.round(height * EDGE))
+  const band = runs.filter(run => run.y >= top && run.y <= lowest.y)
+  // A thin sword beside a broad torso should not pull the base sideways.
+  const longest = band.reduce((max, run) => Math.max(max, run.right - run.left), 0)
+  const minSupport = Math.max(minimum, longest * 0.2)
+  let left = width,
+    right = 0,
+    bottom = 0
+  for (const run of band) {
+    if (run.right - run.left < minSupport) continue
+    left = Math.min(left, run.left)
+    right = Math.max(right, run.right)
+    bottom = Math.max(bottom, run.y + 1)
+  }
+  return {
+    centerX: (left + right) / (2 * width),
+    width: (right - left) / width,
+    bottomY: bottom / height,
+  }
+}
 
 /**
  * Half body: the drawing reaches the bottom edge of its frame and ends there

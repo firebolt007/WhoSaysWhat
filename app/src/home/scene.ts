@@ -1,5 +1,5 @@
 import { Graphics, Sprite, Texture, type Container, type Ticker } from "pixi.js";
-import type { Framing } from "../avatar/framing";
+import type { BottomEdge, Framing } from "../avatar/framing";
 import type { AvatarLibrary, AvatarModel } from "../avatar/library";
 import { AvatarScene } from "../avatar/scene";
 import {
@@ -44,6 +44,7 @@ import {
 import type { Pose } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
+import { Marshmallow } from "./marshmallow";
 import { joinBreaks } from "../text";
 import type { CharacterId } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
@@ -87,6 +88,8 @@ export interface Figure {
   model: AvatarModel;
   /** Its checked models, as saved: what it may switch to. */
   models: string[];
+  /** Images have a base by default, independently of the backstage checks. */
+  noBaseModelIds?: readonly string[];
 }
 
 /** What a visit remembers across redraws (backstage.ts decides with it). */
@@ -123,7 +126,11 @@ interface Placed {
   /** The voice and face layer. */
   voice: Voice;
   framing: Framing;
-  scale: number;
+  /** Fitted size including the base, from the top of the frame to the floor. */
+  width: number;
+  height: number;
+  image?: { id: string; edge: BottomEdge | null; base?: Marshmallow };
+  shadowX: number;
   shadow: Graphics;
   /** The chibi's body design (its body style); none for other models. */
   body?: Body;
@@ -237,9 +244,11 @@ export class BackstageScene {
       if (this.begun && !this.loaded.has(figure.id))
         this.arriving.add(figure.id);
       if (this.loaded.get(figure.id) !== figure.model.id) this.load(figure);
+      else if (figure.model.kind === "image") this.updateBase(figure);
       this.actorFor(figure);
     }
-    if (figures.length) this.begun = true;
+    // Even an empty veranda has opened. Its first later arrival gets a puff.
+    this.begun = true;
     // A heavy look given on entering counts as just having had its turn.
     for (const figure of figures) {
       const look = this.visit.looks.get(figure.id);
@@ -338,15 +347,13 @@ export class BackstageScene {
       mark = undefined;
     }
     const placed = this.placed.get(id);
-    const drawing = this.scene?.drawing(id);
-    if (!name || !placed || !drawing) return;
+    if (!name || !placed) return;
     if (!mark || mark.view.destroyed) {
       mark = new MarkView(name);
       this.marks.set(id, mark);
     }
     if (figure.children.at(-1) !== mark.view) figure.addChild(mark.view);
-    const width = drawing.width * placed.scale;
-    const height = drawing.height * placed.scale;
+    const { width, height } = placed;
     const facing = placed.state.facing;
     const size = Math.max(8, width * 0.12);
     mark.view.position.set(facing * width * 0.32, -height * 0.92 - lift);
@@ -356,11 +363,9 @@ export class BackstageScene {
   private puffAt(id: string): void {
     const scene = this.scene;
     const placed = this.placed.get(id);
-    const drawing = scene?.drawing(id);
-    if (!scene || !placed || !drawing) return;
+    if (!scene || !placed) return;
     this.effects ??= new Effects(scene.stage);
-    const width = drawing.width * placed.scale;
-    this.effects.puff(placed.state.x, placed.state.y, width * 1.1);
+    this.effects.puff(placed.state.x, placed.state.y, placed.width * 1.1);
     // For tests: how many puffs this visit.
     this.host.dataset.puffs = String(Number(this.host.dataset.puffs ?? 0) + 1);
   }
@@ -390,16 +395,11 @@ export class BackstageScene {
     const stage = this.stage();
     if (placed.framing === "half")
       return this.slotOf(id)?.area ?? areas(stage).floor;
-    const drawing = this.scene?.drawing(id);
-    return areas(stage, drawing ? drawing.height * placed.scale : 0).floor;
-  }
-  private scaleOf(id: string, placed: Placed): number {
-    const drawing = this.scene?.drawing(id);
-    if (!drawing) return placed.scale;
-    const stage = this.stage();
-    return placed.framing === "half"
-      ? halfScale(drawing, stage, this.slotOf(id)?.width ?? halfLimit(stage).width)
-      : figureScale(drawing, stage);
+    const floor = areas(stage, placed.height).floor;
+    if (!placed.image) return floor;
+    // On phones a picture can extend beyond the room's usual side margin.
+    const side = Math.min(stage.width / 2, Math.max(floor.left, placed.width / 2));
+    return { ...floor, left: side, right: stage.width - side };
   }
 
   /** A figure no longer listed: disappear in a puff, or go at once if not standing. */
@@ -446,15 +446,17 @@ export class BackstageScene {
       try {
         const scene = await this.getScene();
         const data = await this.library.package(model.id);
-        if (this.revisions.get(id) !== revision) return;
-        await scene.setModel(id, data);
+        const image = model.kind === "image"
+          ? { id: model.id, edge: await this.library.bottomEdgeOf(model, data) }
+          : undefined;
         const body =
           model.kind === CHIBI_KIND ? (await chibiLookOf(data)).base : undefined;
         if (this.revisions.get(id) !== revision) return;
+        await scene.setModel(id, data);
+        if (this.revisions.get(id) !== revision) return;
         this.bodies.set(id, body);
-        // Stored models and the chibi know their framing; a site model's is
-        // drawn in the background, and the figure moves if it is a half body.
-        this.stand(scene, id, model.framing ?? "full");
+        // Only a site's Live2D or PNGTuber might still need to move behind furniture.
+        this.stand(scene, id, model.framing ?? "full", image);
         this.state(id, "ready");
         if (!model.framing)
           void this.library.framingOf(model.id).then((framing) => {
@@ -470,8 +472,20 @@ export class BackstageScene {
     });
   }
 
+  /** A change of base keeps the loaded picture, its expression and its place. */
+  private updateBase(figure: Figure): void {
+    const { id, model } = figure;
+    const placed = this.placed.get(id);
+    const image = placed?.image;
+    if (!this.scene || !placed || !image?.edge || image.id !== model.id) return;
+    if (!syncBase(image, figure)) return;
+    this.fit(this.scene, id, placed);
+    this.dispatch(id, { type: "resize" });
+    this.apply(id);
+  }
+
   /** Size a newly loaded model and give its figure a place (or keep it). */
-  private stand(scene: AvatarScene, id: string, framing: Framing): void {
+  private stand(scene: AvatarScene, id: string, framing: Framing, image?: Placed["image"]): void {
     const drawing = scene.drawing(id);
     const figure = scene.figure(id);
     if (!drawing || !figure) return;
@@ -484,20 +498,23 @@ export class BackstageScene {
     }
     const still = this.reducedMotion.matches;
     const body = this.bodies.get(id);
+    // The setting might have changed while the model was loading.
+    if (image) syncBase(image, this.figures.find((f) => f.id === id));
     const placed: Placed = previous
-      ? { ...previous, framing, shadow, body }
+      ? { ...previous, framing, shadow, body, image }
       : {
           body,
+          image,
           state: placeFigure(areas(stage).floor, Math.random),
           voice: silent(),
           framing,
-          scale: 1,
+          width: drawing.width,
+          height: drawing.height,
           shadow,
+          shadowX: 0,
         };
     this.placed.set(id, placed);
-    placed.scale = this.scaleOf(id, placed);
-    scene.fit(id, placed.scale);
-    this.drawShadow(id, placed);
+    this.fit(scene, id, placed);
     const area = this.areaOf(id, placed);
     if (previous) {
       // A model switch keeps the figure; a new framing moves it.
@@ -524,20 +541,31 @@ export class BackstageScene {
     this.apply(id);
   }
 
-  /**
-   * A whole body's shadows: a short contact shadow and a softer one set off
-   * to the side. A half body has none (its cut is behind the furniture).
-   */
-  private drawShadow(id: string, placed: Placed): void {
-    const drawing = this.scene?.drawing(id);
+  /** Fit the model, its optional base and the contact shadow in scene pixels. */
+  private fit(scene: AvatarScene, id: string, placed: Placed): void {
+    const drawing = scene.drawing(id);
     if (!drawing) return;
-    const width = drawing.width * placed.scale;
-    placed.shadow.clear();
+    const stage = scene.size;
+    const scale = placed.framing === "half"
+      ? halfScale(drawing, stage, this.slotOf(id)?.width ?? halfLimit(stage).width)
+      : figureScale(drawing, stage);
+    const width = drawing.width * scale;
+    const height = drawing.height * scale;
+    const { image, shadow } = placed;
+    const edge = image?.edge;
+    const support = edge && image.base?.fit(edge, width, height, shadow);
+    placed.width = support?.width ?? width;
+    placed.height = support?.height ?? height * (edge?.bottomY ?? 1);
+    placed.shadowX = edge ? (edge.centerX - 0.5) * width : 0;
+    scene.fit(id, scale, placed.height, image?.base);
+    if (support) return;
+    shadow.clear();
     if (placed.framing === "half") return;
-    placed.shadow
-      .ellipse(width * 0.08, 2, width / 2.1, 6)
+    const span = width * (edge?.width ?? 1);
+    shadow
+      .ellipse(span * 0.08, 2, span / 2.1, 6)
       .fill({ color: 0x385570, alpha: 0.08 })
-      .ellipse(0, 0, width / 2.8, 4)
+      .ellipse(0, 0, span / 2.8, 4)
       .fill({ color: 0x3a2f4a, alpha: 0.16 });
   }
 
@@ -594,14 +622,16 @@ export class BackstageScene {
     const key = `${stage.width}x${stage.height}:${halves.join(",")}`;
     if (key === this.laidOut) return;
     this.laidOut = key;
+    const previous = this.size;
     this.size = stage;
     this.furnish(scene, furniture(stage));
     for (const [id, placed] of this.placed) {
       if (!scene.drawing(id)) continue;
-      placed.scale = this.scaleOf(id, placed);
-      scene.fit(id, placed.scale);
-      this.drawShadow(id, placed);
-      this.dispatch(id, { type: "resize" });
+      this.fit(scene, id, placed);
+      const scale = placed.image && previous.width && previous.height
+        ? { x: stage.width / previous.width, y: stage.height / previous.height }
+        : undefined;
+      this.dispatch(id, { type: "resize", scale });
     }
     // The spot beside the card moved with the scene.
     if (this.pinned && this.placed.get(this.pinned)?.state.pinned)
@@ -659,14 +689,10 @@ export class BackstageScene {
     const placed = this.placed.get(id);
     const figure: Container | undefined = this.scene?.figure(id);
     if (!placed || !figure) return;
-    const { state } = placed;
-    const drawing = this.scene!.drawing(id);
+    const { state, width, height, image } = placed;
     // A half body stands on the cut its piece hides at this x.
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
-    const y =
-      slot && drawing
-        ? cutAt(slot.piece, state.x, drawing.width * placed.scale)
-        : state.y;
+    const y = slot ? cutAt(slot.piece, state.x, width) : state.y;
     figure.position.set(state.x, y);
     const carried = state.activity === "carried";
     figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
@@ -674,8 +700,8 @@ export class BackstageScene {
       state,
       placed.voice,
       {
-        stride: (drawing?.width ?? 1) * placed.scale * STRIDE,
-        height: (drawing?.height ?? 1) * placed.scale,
+        stride: width * STRIDE,
+        height,
         caps: this.scene!.capabilities(id),
         styles: styleOf({ body: placed.body, characterId: id }),
       },
@@ -683,15 +709,20 @@ export class BackstageScene {
     );
     placed.pose = pose;
     this.scene!.pose(id, pose);
+    if (image?.base) {
+      const face = pose.face;
+      image.base.setFace(
+        face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
+      );
+    }
+    placed.shadow.x = placed.shadowX * pose.flip;
     const up = pose.lift;
     placed.shadow.scale.set(1 - up / 60);
     const styles = styleOf({ body: placed.body, characterId: id });
     this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
-    if (!actor || !drawing) return;
-    const width = drawing.width * placed.scale;
-    const height = drawing.height * placed.scale;
+    if (!actor) return;
     const root = actor.root;
     root.hidden = false;
     root.style.width = `${width}px`;
@@ -1013,6 +1044,15 @@ export class BackstageScene {
       this.actorFor(figure);
     }
   }
+}
+
+/** Apply the same preference on first load, automatic model switches and card edits. */
+function syncBase(image: NonNullable<Placed["image"]>, figure?: Figure): boolean {
+  const enabled = !!image.edge && !figure?.noBaseModelIds?.includes(image.id);
+  if (enabled === !!image.base) return false;
+  image.base?.destroy();
+  image.base = enabled ? new Marshmallow() : undefined;
+  return true;
 }
 
 /** An SVG drawn at this size (its own aspect stretched), for a texture. */
