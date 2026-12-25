@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
-import { PLACES, SETS, STATES, setOf, stateIn, statesIn, type SetName, type StateId } from "../src/avatar/states";
+import { PLACES, SETS, STATES, setOf, stateIn, statesIn, type SetName, type StateId } from "../src/image/states";
 
-// The picture's expressions (avatar/states.ts): the designed list and the
+// An image's expressions (image/states.ts): the designed list and the
 // complete sets that pick from it. Which states a set has is edited by hand,
 // so these tests check rules, not the lists themselves.
 

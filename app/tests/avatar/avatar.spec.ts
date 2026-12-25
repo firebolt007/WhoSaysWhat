@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { statesIn } from '../../src/image/states'
 import type {
   AvatarContext,
   AvatarService,
@@ -117,10 +118,18 @@ test('one Pixi canvas renders PNGTuber and image; snapshots are scoped to collec
   ])
   expect(await page.locator('canvas').count()).toBe(1)
   await expect.poll(() => alpha(page)).toBeGreaterThan(1000)
+  // An image's expressions are its owner's states; a demo character gets
+  // the usercustomed set.
   expect(
     (await snapshot(page)).models.find((item) => item.id === still.id)!
       .emotions,
-  ).toEqual([])
+  ).toEqual(
+    statesIn('usercustomed').map(([id, state]) => ({
+      id,
+      label: state.label,
+      emoji: state.icon,
+    })),
+  )
   await useContext(page, 'other', 'A')
   expect((await snapshot(page)).avatars[0]!.modelId).toBeNull()
   await select(page, second.id)
@@ -445,12 +454,13 @@ test('preview explains expressions and saving, and restores the active context a
     'data-state',
     'ready',
   )
-  await expect(page.locator('#emotions')).toBeDisabled()
-  await expect(page.locator('#emotion-help')).toHaveText(
-    'Static images do not have expressions.',
-  )
+  // An image offers its owner's states; a demo character gets usercustomed.
+  await expect(page.locator('#emotions')).toBeEnabled()
+  await page.locator('#emotions').selectOption('happy')
+  await expect(page.locator('#save-status')).toHaveText('Saved in this browser')
   await page.locator('#verify-save').click()
   await expect(page.locator('#active')).toHaveValue('B')
+  await expect(page.locator('#emotions')).toHaveValue('happy')
   await expect(page.locator('#save-status')).toHaveText(
     'Restored from this browser',
   )

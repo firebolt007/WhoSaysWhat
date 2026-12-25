@@ -56,7 +56,6 @@ function option(value: string, label: string): HTMLOptionElement {
   return element
 }
 function emotionLabel(model: ModelInfo | undefined, id: string | null): string {
-  if (model?.kind === 'image') return 'No expressions'
   if (!id)
     return model?.kind === 'pngtuber' ? 'Default / state 1' : 'Default / reset'
   const label = model?.emotions.find((item) => item.id === id)?.label ?? id
@@ -98,20 +97,16 @@ function update(snapshot: AvatarSnapshot): void {
   emotions.disabled = !ready || !model?.emotions.length || saving
   query('emotion-help').textContent = !model
     ? 'Select or import a model first.'
-    : model.kind === 'image'
-      ? 'Static images do not have expressions.'
-      : model.emotions.length
-        ? 'Choose a source expression or state. Numbered states are kept as numbered states; their emotion is not guessed.'
-        : model.kind === 'pngtuber'
-          ? 'This model contains one source state. There are no additional expressions to choose.'
-          : 'This model declares no selectable expressions.'
+    : model.emotions.length
+      ? 'Choose a source expression or state. Numbered states are kept as numbered states; their emotion is not guessed.'
+      : model.kind === 'pngtuber'
+        ? 'This model contains one source state. There are no additional expressions to choose.'
+        : 'This model declares no selectable expressions.'
   query('movement-info').textContent = !ready
     ? ''
-    : model?.kind === 'image'
-      ? 'This is a static image; it does not follow the mouse.'
-      : avatar.supportsMouseTracking
-        ? 'This character supports mouse movement. Move inside the scene with Mouse tracking enabled.'
-        : 'This model’s current state defines no supported mouse movement. Automatic animation can still play.'
+    : avatar.supportsMouseTracking
+      ? 'This character supports mouse movement. Move inside the scene with Mouse tracking enabled.'
+      : 'This model’s current state defines no supported mouse movement. Automatic animation can still play.'
   remove.disabled = !model || saving
   query<HTMLButtonElement>('verify-save').disabled = !avatar?.saved || saving
   save.dataset.state = saving ? 'saving' : avatar?.saved ? 'saved' : 'empty'

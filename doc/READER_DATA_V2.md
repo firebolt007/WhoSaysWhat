@@ -257,6 +257,11 @@ interface Collection {
 needs its own look. This is the shape of the current `CollectionAvatars` in
 `appearance.ts`, without `defaults`.
 
+For an image, `stateByModel` holds one of its owner's psychological states
+(`app/src/image/states.ts`), saved per model like any expression: it does not
+follow the character to another picture. An image offers no motions, so it writes
+no `motionByModel`; entries saved for images by older versions are ignored.
+
 A pool is found by `type: "pool"` and its `owner`, never by building its ID.
 Creating a character or discovering a group creates its pool. On load, create
 a missing pool and merge any duplicate pools for one owner into the first.

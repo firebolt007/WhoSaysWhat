@@ -225,9 +225,13 @@ named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 
 **Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
 Other models ignore faces; a click on them still picks from their own
-expressions. Faces fall back like poses, ending at `neutral`. A face only
-one character has (later) is added here with its fallback, for example
-`mask` → `closed`.
+expressions. A picture's expressions are its character's psychological
+states (the engine's `WhoSaysWhatDoc` states doc; `app/src/image/states.ts`),
+and on the backstage each situation allows only some of them: a click
+allows only 开心 (`happy`) and 认真 (`serious`), of those the character's
+set has (§6, item 13). Faces fall back like poses, ending at `neutral`. A
+face only one character has (later) is added here with its fallback, for
+example `mask` → `closed`.
 
 **Precedence.** The body overrides the face: `sleep` shows `closed`,
 `carried` shows `surprised`; otherwise a passing face shows for its time,
@@ -378,8 +382,16 @@ steps ordered by dependency, each about the size of v2 step 1a.
     hide it; a name.
 11. **Dropping onto furniture.** Whether a dragged figure dropped at a
     place starts its activity.
-12. **Image inner layer.** It would change the engine package (the image
-    model's mesh); approve before it is planned.
+12. **Image inner layer.** A full one (lean with the walk, squash on each
+    footfall) would change the engine package (the image model's 25×25
+    mesh); approve before it is planned. Part of it needs no engine
+    change: the engine's `setEffect` already moves a picture (`droop`
+    could show a nap).
+13. **Picture states on the backstage.** Which situations allow which
+    states (today only a click: 开心 and 认真); whether their symbols and
+    backgrounds appear on the backstage; whether the states' symbols and
+    the `zzz` mark become one system. Until then a state's symbol is drawn
+    as part of the picture, as in the states prototype.
 
 Starting values to tune once the table exists (provisional, from the
 discussion): resting (idle, sit, lie, sleep) 60–70% of the time, walking

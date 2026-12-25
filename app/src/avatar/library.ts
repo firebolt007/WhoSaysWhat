@@ -67,6 +67,12 @@ export function stateEmoji(modelId: string, stateId: string): string {
     hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0
   return icons[hash % icons.length]!
 }
+/** An option's own icon, when its format gives one (an image's states do). */
+function optionEmoji(option: object): string | undefined {
+  return 'emoji' in option && typeof option.emoji === 'string'
+    ? option.emoji
+    : undefined
+}
 
 /** An image model's picture, drawn from its file without Pixi. */
 async function imagePicture(
@@ -253,7 +259,9 @@ export class AvatarLibrary {
         states: model.emotions.map((state) => ({
           ...state,
           emoji:
-            model.stateEmojis?.[state.id] ?? stateEmoji(model.id, state.id),
+            optionEmoji(state) ??
+            model.stateEmojis?.[state.id] ??
+            stateEmoji(model.id, state.id),
         })),
         motions: (model.motions ?? []).map((motion) => ({
           ...motion,
@@ -294,7 +302,9 @@ export class AvatarLibrary {
     const data = await avatarFormats.importModel(file, options ?? {}, () =>
       this.importer.importModel(file, options),
     )
-    const choices = await avatarFormats.choices(data)
+    // Whose model it is (avatar/types.ts): an image offers its owner's states.
+    const owned: ModelPackage = { ...data, characterId }
+    const choices = await avatarFormats.choices(owned)
     const id = crypto.randomUUID()
     const baseName = file.name.replace(
       /\.(zip|rar|model3?\.json|json|pngremix|save|png|jpe?g|webp|gif)$/i,
@@ -316,7 +326,7 @@ export class AvatarLibrary {
       stateEmojis: Object.fromEntries(
         choices.expressions.map((state) => [
           state.id,
-          stateEmoji(id, state.id),
+          optionEmoji(state) ?? stateEmoji(id, state.id),
         ]),
       ),
     }
@@ -350,6 +360,12 @@ export class AvatarLibrary {
           if (data.kind !== site.kind)
             throw new Error('网站目录声明的模型类型与文件不一致')
         } else data = await this.repository.package(id)
+        // Whose model it is, for every format that offers choices by owner
+        // (an image offers its owner's states). Handed on, never stored.
+        data = {
+          ...data,
+          characterId: site?.characterId ?? this.local.get(id)?.characterId,
+        }
         const choices = await avatarFormats.choices(data)
         if (site) {
           const decorate = (
@@ -359,6 +375,7 @@ export class AvatarLibrary {
             options.map((option) => ({
               ...option,
               emoji:
+                optionEmoji(option) ??
                 previous.find((item) => item.id === option.id)?.emoji ??
                 stateEmoji(id, option.id),
             }))

@@ -194,14 +194,11 @@ export function openAvatarPicker(
         element(
           'small',
           'muted',
-          model?.kind === 'image'
-            ? '图片没有表情；可在动作中选择精灵动画'
-            : model
-              ? '此模型没有额外可选状态'
-              : '先选择或上传模型',
+          model ? '此模型没有额外可选状态' : '先选择或上传模型',
         ),
       )
-    if (model?.motions.length)
+    // Both 表情 and 动作 preview on hover.
+    if (model?.states.length || model?.motions.length)
       content.append(
         element('small', 'muted', '悬停预览，点击保存；默认恢复模型设置。'),
       )

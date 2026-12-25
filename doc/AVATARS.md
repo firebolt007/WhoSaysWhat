@@ -30,12 +30,17 @@ State names come from the model. There is no happy/sad/angry/calm classification
 or automatic emotion mapping in the new controls. Arbitrary emoji labels are
 stable per imported model/state and stored with model metadata. They are visual
 identifiers, not inferred meanings. Their customization is reserved for later.
+An image's states are the exception: they are designed states with their own
+icons (below).
 The engine calls these options `emotions`; the reader's library exposes `states`.
 Live2D states are declared expressions, not motion animations. PNGTuber states use
-source IDs such as `state:1`. An image has no expression selector, but offers
-mesh-animation motion presets. **默认** restores the baseline expression or the
-model's imported motion behavior; an image defaults to Puppet unless configured
-otherwise. Models without extra expressions can still offer motion choices.
+source IDs such as `state:1`. An image's expressions are its owner's
+psychological states (`app/src/image/states.ts`: the `usercustomed`, `katsura` or
+`takasugi` set), each played as a base motion plus an effect; an image offers no
+motions. **默认** restores the baseline expression or the model's imported motion
+behavior; for an image that is its own motion, the engine's breath unless
+configured otherwise. Models without extra expressions can still offer motion
+choices.
 
 ## Resolution and storage
 

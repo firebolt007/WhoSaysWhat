@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from "./fixtures";
 import { readFile } from "node:fs/promises";
+import { setOf, statesIn } from "../src/image/states";
 
 const saved = (page: Page) =>
   page.evaluate(() =>
@@ -77,44 +78,45 @@ test("reader imports native model states, remembers each model state, and shows 
     "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png",
   );
   await linePicker(first);
-  await expect(page.locator(".avatar-picker")).toContainText(
-    "图片没有表情；可在动作中选择精灵动画",
-  );
   // Every model has a picture from its import (the PNGTuber and the image),
   // and the chibi (Q版) has its own.
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
   ).toHaveCount(3);
+  // An image offers its owner's states (image/states.ts), and no 动作.
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),
-  ).toHaveCount(0);
+  ).toHaveCount(statesIn(setOf(character)).length + 1);
   await expect(
     page.locator(".avatar-motion-options .avatar-choice"),
-  ).toHaveCount(6);
-  const float = page
-    .locator(".avatar-motion-options")
-    .getByRole("button", { name: /Float/ });
-  await float.hover();
-  expect(
-    (await saved(page)).collections[0].avatars.lines[uuid][character]
-      .motionByModel,
-  ).toBeUndefined();
-  await float.click();
+  ).toHaveCount(0);
+  await expect(page.locator(".avatar-picker")).toContainText(
+    "悬停预览，点击保存",
+  );
   const imageId = (await saved(page)).collections[0].avatars.lines[uuid][
     character
   ].modelId;
+  const happy = page
+    .locator(".avatar-state-options")
+    .getByRole("button", { name: /开心/ });
+  await happy.hover();
   expect(
     (await saved(page)).collections[0].avatars.lines[uuid][character]
-      .motionByModel[imageId],
-  ).toBe("float");
+      .stateByModel[imageId],
+  ).toBeUndefined();
+  await happy.click();
+  expect(
+    (await saved(page)).collections[0].avatars.lines[uuid][character]
+      .stateByModel[imageId],
+  ).toBe("happy");
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(first).toBeVisible();
   await linePicker(first);
   await expect(
     page
-      .locator(".avatar-motion-options")
-      .getByRole("button", { name: /Float/ }),
+      .locator(".avatar-state-options")
+      .getByRole("button", { name: /开心/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await page
     .locator(".avatar-model-options")
@@ -168,7 +170,7 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
   });
   await portrait.click();
   const before = await saved(page);
-  // The uploaded model: 桂's site models come first and have no expressions.
+  // The uploaded model (桂's site models come first) and one of its states.
   await page
     .locator('.avatar-ring-item.model[aria-label="layered-package"]')
     .hover();

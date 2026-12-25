@@ -30,6 +30,7 @@ interface AvatarInstance {
   readonly supportsMouseTracking?: boolean;
   setExpression?(id: string | null): void | Promise<void>;
   setMotion?(id: string | null): void | Promise<void>;
+  setEffect?(id: string | null, options?: AvatarEffectOptions): void;
   setSpeaking?(speaking: boolean): void;
   setReducedMotion?(reduced: boolean): void;
   focus?(x: number, y: number): void;
@@ -50,12 +51,21 @@ is added by registry imports; packages without a version remain accepted.
 The old `emotions` field means source expressions/states, not emotion categories.
 Additional adapters use their own stable `kind` string. Keep package contents
 structured-cloneable; parse format-specific configuration from the entry file.
+When the library hands a package on, it also writes the model's owner into it
+(`characterId`; the app's `ModelPackage` in `avatar/types.ts`), never stored, so
+a format can offer choices by owner: an image offers its owner's states.
 
 Register developer-provided code in `app/src/avatar/formats.ts`:
 
 ```ts
 avatarFormats.register(myFormatAdapter);
 ```
+
+`formats.ts` builds the registry from the engine's `live2dAdapter` and
+`pngtuberAdapter`, the site's own `imageAdapter` (`app/src/image/adapter.ts`,
+which wraps the engine's) and the chibi. It does not use the engine's
+`createAvatarRegistry()`, which already registers the engine's image adapter: a
+format can be registered only once.
 
 The library, scene and upload file filter all use this registry. Custom adapters
 can provide `importModel` for a dedicated extension; the existing shared importer
@@ -76,13 +86,17 @@ new scene or picker branches. No GIF adapter is added in this change.
 | --- | --- | --- |
 | Live2D | Manifest expression names | Manifest motion groups and indexes |
 | PNGTuber | Imported source states (`state:1`, etc.) | None currently; normal physics, blink and speaking continue |
-| Image | None for a single picture | Puppet, Breath, Float, Jelly, No deformation |
+| Image | Its owner's psychological states (`usercustomed`, `katsura` or `takasugi`; `app/src/image/states.ts`) | None |
 
-Images now use the existing `ImageAvatarModel` implementation, not a plain Sprite.
-Its motion preset changes mesh vertices; it does not invent a character rig or
-facial expressions. `null` restores the imported preset (Puppet unless configured).
-`none` disables mesh deformation. If a spritesheet was supplied via
-`ImportOptions.imageAnimation.spritesheet`, frame playback remains independent of
+Images use the engine's `ImageAvatarModel`, not a plain Sprite, through the site's
+own `imageAdapter`. A state is played as an engine motion preset (its base motion,
+which changes mesh vertices) plus an optional effect on top (`setEffect`: hop,
+swell, sink and so on); neither invents a character rig or facial expressions.
+`null` (默认) restores the imported preset (breath unless configured) and removes
+the effect. Stored packages that still name Puppet, Float or Jelly read as breath.
+An image no longer reacts to speaking or follows the pointer. If a spritesheet
+was supplied via `ImportOptions.imageAnimation.spritesheet`, frame playback
+remains independent of
 mesh presets; `none` is not a frame-pause button. The upload UI does not yet expose
 spritesheet grid configuration. `setReducedMotion(true)` resets and pauses both.
 
@@ -97,7 +111,8 @@ source assets combine visually. Motion audio is not enabled by this interface.
 
 The normal picker lists **状态 / 表情** and **动作** separately when available.
 The stage's existing outer ring switches between the two lists when both exist;
-image models use that ring for motions. Emoji icons remain arbitrary stable IDs.
+image models use it for their states. Emoji icons remain arbitrary stable IDs,
+except an image's states, which carry their own icons.
 Hover/focus previews; click saves. Leaving or closing restores the saved selection.
 
 Each `collection.avatars.lines[uuid][characterId]` stores `stateByModel` and optional
@@ -108,9 +123,12 @@ change resets inherited expression/motion values unless that line has its own
 saved choices. Missing map entries inherit; explicit `null` entries restore the
 model default and propagate that reset. Older string-only backups and backups
 without motion preferences remain valid. Deletion clears both maps.
+An image writes no `motionByModel`; entries older versions saved for images are
+ignored.
 The library lazily discovers missing choices in old stored models when selected.
-The standalone developer preview retains its legacy expression-only controls;
-the new motion UI is in the reader, as requested.
+The standalone developer preview retains its legacy expression-only controls,
+which now list an image's states too (a demo character gets `usercustomed`); the
+motion UI is in the reader.
 
 ## Files
 
@@ -127,6 +145,9 @@ app/src/
     library.ts     imported/site model catalog, files and discovered choices
     appearance.ts  pure per-collection/line selection and resolution
     repository.ts  IndexedDB storage
+  image/
+    adapter.ts     the site's image format: the owner's states as expressions
+    states.ts      the designed states and the sets that pick from them
   avatar-ui/
     picker.ts      model, expression and motion controls
     stage.ts       persistent reader scene and temporary previews

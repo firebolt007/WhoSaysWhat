@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "./fixtures";
 import { readFile, writeFile } from "node:fs/promises";
 import { castKatsuraTakasugi } from "./cast";
+import { setOf, stateIn } from "../src/image/states";
 
 // These tests read with 桂 and 高杉 in the cast.
 test.beforeEach(({ page }) => castKatsuraTakasugi(page));
@@ -142,13 +143,18 @@ test("drag floats one character independently; native close restores current rea
     ).documentPictureInPicture.window;
     (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
   });
-  await expect.poll(async () => (await pipState(page))?.motion).not.toBe("");
-  // Use an animated preset so the minimized-window check measures actual rendered changes.
+  // An image's click picks one of its owner's states (image/states.ts).
+  await expect.poll(async () => (await pipState(page))?.state).not.toBe("");
+  // A state whose base motion is none leaves the picture still: pick one that
+  // moves, so the minimized-window check measures actual rendered changes.
+  const still = (id = "") =>
+    stateIn(setOf("gintama:katsura"), id)?.motion === "none";
   for (
     let attempt = 0;
-    (await pipState(page))?.motion === "none" && attempt < 10;
+    still((await pipState(page))?.state) && attempt < 20;
     attempt++
   ) {
+    const previous = (await pipState(page))?.state;
     await page.evaluate(() => {
       const pip = (
         window as Window & { documentPictureInPicture: { window: Window } }
@@ -156,8 +162,8 @@ test("drag floats one character independently; native close restores current rea
       (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
     });
     await expect
-      .poll(async () => (await pipState(page))?.motion)
-      .not.toBe("none");
+      .poll(async () => (await pipState(page))?.state)
+      .not.toBe(previous);
   }
   const pixelHash = () =>
     page.evaluate(() => {

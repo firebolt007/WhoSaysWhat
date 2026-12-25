@@ -58,16 +58,20 @@ app.stage
   hang under the same figure, one at a time; a random model change replaces
   `root` and `view` and keeps the figure, its place and its state.
 - **Adapter.** One per model format, shared by everyone: `chibiAdapter`
-  (ours, `app/src/chibi/adapter.ts`) and `live2dAdapter`,
-  `pngtuberAdapter`, `imageAdapter` (engine package). Registered in
-  `app/src/avatar/formats.ts`. `adapter.create(data)` makes an **instance**:
-  the model in `view`, with optional `setExpression`, `setMotion`,
-  `setSpeaking`, `focus`.
+  (`app/src/chibi/adapter.ts`) and `imageAdapter` (`app/src/image/adapter.ts`,
+  which wraps the engine's image adapter: an image's expressions are its
+  owner's states) are ours; `live2dAdapter` and `pngtuberAdapter` come from
+  the engine package. Registered in `app/src/avatar/formats.ts`.
+  `adapter.create(data)` makes an **instance**: the model in `view`, with
+  optional `setExpression`, `setMotion`, `setEffect`, `setSpeaking`,
+  `focus`.
 - **Self-timed animation.** Every instance also animates itself from the
   shared ticker, whatever the figure does: chibi breathing, blinking and the
-  speaking bounce; the image model's mesh breathing, sway and speaking
-  squash; PNGTuber blinking and mouth layers; Live2D physics, breathing and
-  motions. These run on the reader's stage too.
+  speaking bounce; the image model's mesh breathing (its `breath` preset)
+  and the motion and effect of its current state; PNGTuber blinking and
+  mouth layers; Live2D physics, breathing and motions. An image no longer
+  reacts to speaking or follows the pointer. These run on the reader's
+  stage too.
 - **State.** `FigureState`: everything about one figure at one moment
   (x, y, facing, activity, elapsed, length, target, flags), plus `Voice`
   (time left on a line and a passing face). `home/scene.ts` keeps one per
@@ -127,13 +131,14 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
   bend for lean, Live2D's body angle) may take that property over; the
   outer layer then skips it. Not built until such an inner layer exists.
 - **Breathing belongs to the model.** The chibi, Live2D (its built-in
-  breath) and pictures with the `puppet`, `breath` or `jelly` preset
-  already breathe on their own; the outer layer never adds breathing (it
-  would breathe twice). At rest the outer layer is still: `lift 0`,
-  `lean 0`, `squash 1`. A model that owns its breathing may change it
-  through its inner layer (the chibi breathes slower asleep); the others
-  keep theirs as it is, since it lives in the engine package. Models that
-  do not breathe (PNGTuber, a picture with preset `none`) get none.
+  breath) and pictures (the engine's `breath` preset; `puppet` and `jelly`
+  no longer exist) already breathe on their own; the outer layer never
+  adds breathing (it would breathe twice). At rest the outer layer is
+  still: `lift 0`, `lean 0`, `squash 1`. A model that owns its breathing
+  may change it through its inner layer (the chibi breathes slower
+  asleep); the others keep theirs as it is, since it lives in the engine
+  package. Models that do not breathe (PNGTuber, a picture with preset
+  `none`) get none.
 - **Outside both.** Marks and the puff are drawn by the scene beside the
   model (`home/effects.ts`), never inside `root`: they follow the figure
   but do not flip, squash or fade with the body.
@@ -185,6 +190,20 @@ code that uses them; the outer layer early, because it stops sliding on
 every model at once; the inner layer after the chibi exists in parts; the
 behaviour table before places, because places plug into it; the world and
 the cat on top of places; reactions last.
+
+**Current order (2026-12-25).** The psychological states for pictures (the
+engine's `WhoSaysWhatDoc`, "Psychological states for image avatars") come
+in between:
+
+1. States step A: the designed list and the complete sets
+   (`app/src/image/states.ts`). Done.
+2. States step B: pictures offer their owner's states as 表情 and no 动作
+   (`app/src/image/adapter.ts`). Built.
+3. States step C: a backstage click on a picture shows only 开心 or 认真.
+   It comes before step 14, whose reaction table takes the rule over.
+4. Step 9, the behaviour table: the draft table waits for approval.
+5. Step 10, places: its decisions first.
+6. Later: the states' symbols and backgrounds, then steps 6–7 and 11–14.
 
 ---
 
@@ -1046,6 +1065,10 @@ the exact weights live only in code. How `carried` looks (dangling, face
   mark; a line, a motion or another model as effects for the scene, as
   today (`react` carries the chosen parts).
 - A count of recent clicks in `FigureState`, for repeated clicks.
+- For a picture, "an expression" is one of the states its situation
+  allows (a click: 开心, 认真), kept only if the character's set has it.
+  States step C builds the click's list first; the reaction table takes it
+  over.
 - Put down at a place, if decided: the place under the pointer offering a
   free activity to the figure's species (step 10) starts it.
 
@@ -1080,11 +1103,13 @@ Not in the order above; each fits without changing the structure.
   weights. Clicks count as attention.
 - **Persistence.** Nothing is saved now. Options: saved state worked
   forward from a timestamp, or the real clock (sleepier at night).
-- **Image inner layer.** `ImageAvatarModel` already bends a 9×9 mesh. A
-  `setPose` could lean the mesh towards the walk, pulse its squash on each
-  footfall, lower its base to sit, droop it to sleep, and claim `lean` from
-  the outer layer. It lives in the engine package, so it needs that change
-  approved first. Further off: depth-map parallax, user-assisted rigging.
+- **Image inner layer.** `ImageAvatarModel` already bends a 25×25 mesh,
+  and its `setEffect` already moves it without an engine change (`droop`
+  could show a nap). A `setPose` could lean the mesh towards the walk,
+  pulse its squash on each footfall, lower its base to sit, droop it to
+  sleep, and claim `lean` from the outer layer. That part lives in the
+  engine package, so it needs that change approved first. Further off:
+  depth-map parallax, user-assisted rigging.
 - **Live2D inner layer.** Standard parameters such as `ParamBodyAngleX`
   when the model has them.
 - **Turning.** A card-like flip through zero width (~150ms) instead of an

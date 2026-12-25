@@ -1,7 +1,9 @@
-// Register mesh rendering before Application.init; model adapters are loaded lazily.
+// Register mesh and graphics rendering before Application.init (an image's
+// effects need both); model adapters are loaded lazily.
 // backstage canvas place avatar in 'free' placement
 // stage mode place avatar in 'slots' placement
 import 'pixi.js/mesh'
+import 'pixi.js/graphics'
 import {
   Application,
   ColorMatrixFilter,
