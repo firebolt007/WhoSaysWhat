@@ -1,5 +1,7 @@
 import type {
   Character,
+  CharacterId,
+  SiteCharacter,
   Episode,
   FrontendManifest,
   Line,
@@ -11,9 +13,9 @@ import type {
 import { resolveReading } from "./reading";
 
 const root = new URL("./data/", document.baseURI);
-const colors = ["#b55335", "#467264", "#2f556b", "#775584"];
-async function json<T>(path: string): Promise<T> {
-  const response = await fetch(new URL(path, root));
+const site = new URL("./", document.baseURI);
+async function json<T>(path: string, base = root): Promise<T> {
+  const response = await fetch(new URL(path, base));
   if (!response.ok)
     throw new Error(`数据加载失败 (${response.status}): ${path}`);
   return response.json();
@@ -29,17 +31,31 @@ export class Archive {
     { uuid: string; episode: number; start: number }[]
   >();
   counts = new Map<number, Record<string, number>>();
+  // Original line → speakers, from the character index: known without
+  // loading the line's episode.
+  lineSpeakers = new Map<string, CharacterId[]>();
   locations: Record<string, number> = {};
   reading = new Map<number, ReadingUnit[]>();
   private frontend!: FrontendManifest;
+  // Speaker names and aliases from the dataset → built-in character IDs.
+  private ids = new Map<string, CharacterId>();
 
   async init() {
-    const [manifest, catalog] = await Promise.all([
+    const [manifest, stats, catalog] = await Promise.all([
       json<Manifest>("manifest.json"),
       json<{
         characters: { name: string; line_count: number; episodes: number[] }[];
       }>("characters.json"),
+      json<{ schema: string; characters: SiteCharacter[] }>(
+        "characters.json",
+        site,
+      ),
     ]);
+    if (
+      catalog.schema !== "site-characters/1" ||
+      !Array.isArray(catalog.characters)
+    )
+      throw new Error("网站角色目录格式无效");
     if (manifest.schema !== "web/1" || manifest.identity?.field !== "uuid")
       throw new Error("需要 web/1 数据与持久 UUID");
     this.manifest = manifest;
@@ -48,13 +64,34 @@ export class Archive {
     );
     if (this.frontend.schema !== "frontend/2")
       throw new Error("需要 frontend/2 阅读视图");
-    this.characters = catalog.characters.map((c, i) => ({
-      id: c.name,
-      name: c.name,
-      color: colors[i % colors.length],
-      lineCount: c.line_count,
-      episodes: c.episodes,
-    }));
+    for (const c of catalog.characters) {
+      if (!c.id?.includes(":") || !c.name || !c.color)
+        throw new Error("网站角色目录包含无效角色");
+      for (const name of [c.name, ...(c.aliases ?? [])]) {
+        if (this.ids.has(name) || this.ids.has(c.id))
+          throw new Error(`网站角色目录重复：${name}`);
+        this.ids.set(name, c.id as CharacterId); // validated above
+      }
+    }
+    this.characters = catalog.characters.map((c) => {
+      const rows = stats.characters.filter(
+        (row) => this.ids.get(row.name) === c.id,
+      );
+      return {
+        id: c.id as CharacterId,
+        origin: "builtin" as const,
+        name: c.name,
+        aliases: c.aliases ?? [],
+        color: c.color,
+        defaultModelId: c.defaultModelId ?? "chibi",
+        backstageModelIds: ["chibi"],
+        chibi: c.chibi,
+        lineCount: rows.reduce((sum, row) => sum + row.line_count, 0),
+        episodes: [...new Set(rows.flatMap((row) => row.episodes))].sort(
+          (a, b) => a - b,
+        ),
+      };
+    });
     if (!this.characters.length) throw new Error("角色表为空");
     const index = await fetch(new URL("character_index.jsonl", root));
     if (!index.ok) throw new Error("角色索引加载失败");
@@ -65,18 +102,22 @@ export class Archive {
         episode: number;
         start_ms: number;
       } = JSON.parse(row);
-      if (!this.character(entry.character)) continue;
+      const id = this.ids.get(entry.character);
+      if (!id) continue;
       const counts = this.counts.get(entry.episode) ?? {};
-      counts[entry.character] = (counts[entry.character] ?? 0) + 1;
+      counts[id] = (counts[id] ?? 0) + 1;
       this.counts.set(entry.episode, counts);
       this.locations[entry.uuid] = entry.episode;
-      const lines = this.characterLines.get(entry.character) ?? [];
+      const speakers = this.lineSpeakers.get(entry.uuid) ?? [];
+      if (!speakers.includes(id)) speakers.push(id);
+      this.lineSpeakers.set(entry.uuid, speakers);
+      const lines = this.characterLines.get(id) ?? [];
       lines.push({
         uuid: entry.uuid,
         episode: entry.episode,
         start: entry.start_ms,
       });
-      this.characterLines.set(entry.character, lines);
+      this.characterLines.set(id, lines);
     }
     this.characterLines.forEach((lines) =>
       lines.sort((a, b) => a.episode - b.episode || a.start - b.start),
@@ -87,6 +128,10 @@ export class Archive {
   }
   character(id?: string) {
     return this.characters.find((c) => c.id === id);
+  }
+  /** The built-in character ID for a dataset speaker name or alias. */
+  characterId(name: string): CharacterId | undefined {
+    return this.ids.get(name);
   }
   load(episode: number): Promise<Line[]> {
     const cached = this.cache.get(episode);
@@ -124,9 +169,14 @@ export class Archive {
         if (previousEnd && row.start_ms - previousEnd > 20000) scene++;
         previousEnd = row.end_ms;
       }
-      const speakers = row.speakers.filter((name) => this.character(name));
+      const speakers = [
+        ...new Set(
+          row.speakers.flatMap((name) => this.ids.get(name) ?? []),
+        ),
+      ];
       if (row.kind === "dialogue")
-        for (const name of speakers) counts[name] = (counts[name] ?? 0) + 1;
+        for (const id of speakers) counts[id] = (counts[id] ?? 0) + 1;
+      const otherSpeakers = otherNames(row, speakers, this.ids);
       const t = row.translations?.zh;
       const line: Line = {
         id: row.uuid,
@@ -138,7 +188,7 @@ export class Archive {
         ja: row.text,
         zh: t?.text ?? "",
         speakers,
-        rawLabels: row.speaker_labels,
+        ...(otherSpeakers.length ? { otherSpeakers } : {}),
         speakerSource: row.speaker_source,
         // A parent alignment can contain independent or separately shared
         // translations. Only members of the same shared assignment collapse.
@@ -184,10 +234,19 @@ export class Archive {
     await Promise.all(episodes.map((episode) => this.load(episode)));
   }
 }
-export function time(ms: number) {
-  const seconds = Math.floor(ms / 1000);
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
-export function plainJapanese(text: string) {
-  return text.replace(/([一-龯々〆ヵヶ]+)[(（]([ぁ-ゖァ-ヺー\s]+)[)）]/g, "$1");
+
+/**
+ * A row's display names that are not one of its site characters, without a
+ * reading: 「銀時(ぎんとき)」 shows as 「銀時」.
+ */
+function otherNames(
+  row: Pick<WebLine, "display_speakers">,
+  speakers: CharacterId[],
+  ids: Map<string, CharacterId>,
+): string[] {
+  const names = (row.display_speakers ?? [])
+    .filter((name) => !speakers.includes(ids.get(name) as CharacterId))
+    .map((name) => name.replace(/[(（][^()（）]*[)）]$/, "").trim())
+    .filter(Boolean);
+  return [...new Set(names)];
 }

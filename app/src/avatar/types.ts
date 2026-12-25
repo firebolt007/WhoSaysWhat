@@ -1,10 +1,17 @@
+import type { Framing } from './framing'
 import type {
   ImportOptions,
   ModelKind,
-  ModelPackage,
+  ModelPackage as EnginePackage,
   EmotionOption,
 } from 'untitled-pixi-live2d-engine/import'
-export type { ImportOptions, ModelKind, ModelPackage, EmotionOption }
+export type { ImportOptions, ModelKind, EmotionOption }
+/**
+ * A model's package. The library also writes the model's owner into it when
+ * it hands a package on (never stored), since an image offers its owner's
+ * states (image/adapter.ts).
+ */
+export type ModelPackage = EnginePackage & { characterId?: string }
 export interface AvatarLine {
   uuid: string
   characterId: string
@@ -25,6 +32,9 @@ export interface ModelInfo {
   warnings: string[]
   stateEmojis?: Record<string, string>
   thumbnail?: Blob
+  // Whole body or cut off at the bottom (framing.ts); drawn with the
+  // thumbnail. Missing: not drawn yet.
+  framing?: Framing
 }
 export interface Appearance {
   key: string

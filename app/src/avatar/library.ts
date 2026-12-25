@@ -6,32 +6,46 @@ import { avatarFormats } from './formats'
 import { ModelImporter } from 'untitled-pixi-live2d-engine/import'
 import type { ImportOptions, ModelKind, ModelPackage } from './types'
 import type { Appearance, ModelInfo } from './types'
+import type { Character, CharacterId } from '../types'
 import { AvatarRepository } from './repository'
+import { CHIBI_KIND, chibiPackage } from '../chibi/adapter'
+import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId } from '../chibi/id'
+import { classifyFraming, type Framing } from './framing'
+
+/** What the library needs to know about a model owner. */
+export type ModelOwner = Pick<
+  Character,
+  'id' | 'name' | 'color' | 'chibi' | 'defaultModelId'
+>
 
 export interface ModelState {
   id: string
   label: string
   emoji: string
 }
+// A model's owner is a typed ID: set only when importing a model and when
+// reading the site catalog or the stored records. Lookups take any string.
 export interface AvatarModel {
   id: string
-  characterId: string
+  characterId: CharacterId
   name: string
   kind: ModelKind
   states: ModelState[]
   motions: ModelState[]
-  source: 'site' | 'local'
+  // 'chibi': drawn by the site's code; every character has one (chibi/).
+  source: 'site' | 'local' | 'chibi'
   thumbnail?: string
+  /** Whole body or cut off at the bottom; missing until drawn. */
+  framing?: Framing
   warnings: string[]
 }
 export interface SiteAvatar {
   id: string
-  characterId: string
+  characterId: CharacterId
   name: string
   kind: ModelKind
   file: string
   thumbnail?: string
-  default?: boolean
   states?: ModelState[]
   motions?: ModelState[]
 }
@@ -56,9 +70,17 @@ export function stateEmoji(modelId: string, stateId: string): string {
     hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0
   return icons[hash % icons.length]!
 }
+/** An option's own icon, when its format gives one (an image's states do). */
+function optionEmoji(option: object): string | undefined {
+  return 'emoji' in option && typeof option.emoji === 'string'
+    ? option.emoji
+    : undefined
+}
 
-async function imageThumbnail(data: ModelPackage): Promise<Blob | undefined> {
-  if (data.kind !== 'image') return undefined
+/** An image model's picture, drawn from its file without Pixi. */
+async function imagePicture(
+  data: ModelPackage,
+): Promise<{ thumbnail: Blob; framing: Framing }> {
   const blob = data.files.find((file) => file.path === data.entry)?.blob
   if (!blob) throw new Error('图片文件缺失')
   const image = await createImageBitmap(blob)
@@ -85,9 +107,29 @@ async function imageThumbnail(data: ModelPackage): Promise<Blob | undefined> {
       canvas.width,
       canvas.height,
     )
-    return await canvas.convertToBlob({ type: 'image/png' })
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+    return {
+      thumbnail: await canvas.convertToBlob({ type: 'image/png' }),
+      framing: classifyFraming(pixels),
+    }
   } finally {
     image.close()
+  }
+}
+/**
+ * A model's thumbnail and framing, drawn once: images from their file, other
+ * models off screen in their default pose. Undefined when it cannot be drawn.
+ */
+async function picture(
+  data: ModelPackage,
+): Promise<{ thumbnail: Blob; framing: Framing } | undefined> {
+  try {
+    if (data.kind === 'image') return await imagePicture(data)
+    const { drawModel } = await import('./picture')
+    return await drawModel(data)
+  } catch (error) {
+    console.warn(`模型缩略图未能生成：${String(error)}`)
+    return undefined
   }
 }
 
@@ -97,6 +139,12 @@ export class AvatarLibrary {
   private site = new Map<string, SiteAvatar>()
   private urls = new Map<string, string>()
   private packages = new Map<string, Promise<ModelPackage>>()
+  // Chibi pictures by chibi ID: a data URL, or null while drawing or failed.
+  private pictures = new Map<string, string | null>()
+  // Site models' framing, drawn when first asked for (they have no record).
+  private siteFraming = new Map<string, Promise<Framing>>()
+  // Owners come from the character catalog: names, colours, chibis, defaults.
+  private owners: (id: string) => ModelOwner | undefined = () => undefined
   private listeners = new Set<
     (change: 'models' | 'states' | 'thumbnail') => void
   >()
@@ -148,7 +196,45 @@ export class AvatarLibrary {
       throw error
     }
   }
+  /** Where model owners are read from (main.ts). */
+  useCharacters(lookup: (id: string) => ModelOwner | undefined): void {
+    this.owners = lookup
+  }
+  /** A character's chibi, its ID made for its current look (chibi/id.ts). */
+  private chibi(ownerId: string): AvatarModel | undefined {
+    const owner = this.owners(ownerId)
+    if (!owner) return undefined
+    const look = chibiLook(owner)
+    const id = chibiId(owner.id, look)
+    if (!this.pictures.has(id)) {
+      this.pictures.set(id, null)
+      void import('../chibi/thumbnail')
+        .then(({ chibiPicture }) => chibiPicture(look))
+        .then((url) => {
+          this.pictures.set(id, url)
+          this.emit('thumbnail')
+        })
+        .catch(() => {})
+    }
+    return {
+      id,
+      characterId: owner.id,
+      name: 'Q版',
+      kind: CHIBI_KIND,
+      framing: 'full',
+      states: [],
+      motions: [],
+      source: 'chibi',
+      thumbnail: this.pictures.get(id) ?? undefined,
+      warnings: [],
+    }
+  }
+  /**
+   * A character's models, its chibi last (pickers page three at a time; the
+   * models to switch between come first); without one, every stored model.
+   */
   list(characterId?: string): AvatarModel[] {
+    const chibi = characterId ? this.chibi(characterId) : undefined
     const site: AvatarModel[] = [...this.site.values()].map((model) => ({
       ...model,
       source: 'site',
@@ -174,16 +260,19 @@ export class AvatarLibrary {
         this.urls.set(model.id, URL.createObjectURL(model.thumbnail))
       return {
         id: model.id,
-        characterId: model.characterId,
+        characterId: model.characterId as CharacterId, // a stored record
         name: model.name,
         kind: model.kind,
         source: 'local',
+        framing: model.framing,
         warnings: model.warnings,
         thumbnail: this.urls.get(model.id),
         states: model.emotions.map((state) => ({
           ...state,
           emoji:
-            model.stateEmojis?.[state.id] ?? stateEmoji(model.id, state.id),
+            optionEmoji(state) ??
+            model.stateEmojis?.[state.id] ??
+            stateEmoji(model.id, state.id),
         })),
         motions: (model.kind === 'image'
           ? imageMotionOptions
@@ -194,31 +283,42 @@ export class AvatarLibrary {
         })),
       }
     })
-    return [...site, ...local].filter(
-      (model) => !characterId || model.characterId === characterId,
-    )
+    return [
+      ...[...site, ...local].filter(
+        (model) => !characterId || model.characterId === characterId,
+      ),
+      ...(chibi ? [chibi] : []),
+    ]
   }
-  get(id: string | undefined | null): AvatarModel | undefined {
-    return id ? this.list().find((model) => model.id === id) : undefined
+  /**
+   * A model by ID. Saved data's "chibi" needs its owner; an in-memory chibi
+   * ID gives the owner's chibi as it looks now.
+   */
+  get(id: string | undefined | null, owner?: string): AvatarModel | undefined {
+    if (!id) return undefined
+    if (id === CHIBI) return owner ? this.chibi(owner) : undefined
+    if (isChibiId(id)) {
+      const from = chibiOwner(id)
+      return from ? this.chibi(from) : undefined
+    }
+    return this.list().find((model) => model.id === id)
   }
+  /** The character's default model; the chibi when the saved one is gone. */
   defaultFor(characterId: string): AvatarModel | undefined {
-    const site = [...this.site.values()].find(
-      (model) =>
-        model.characterId === characterId &&
-        model.default &&
-        model.kind === 'image',
-    )
-    return site ? this.get(site.id) : undefined
+    const model = this.get(this.owners(characterId)?.defaultModelId, characterId)
+    return model?.characterId === characterId ? model : this.chibi(characterId)
   }
   async import(
-    characterId: string,
+    characterId: CharacterId,
     file: File,
     options?: ImportOptions,
   ): Promise<AvatarModel> {
     const data = await avatarFormats.importModel(file, options ?? {}, () =>
       this.importer.importModel(file, options),
     )
-    const choices = await avatarFormats.choices(data)
+    // Whose model it is (avatar/types.ts): an image offers its owner's states.
+    const owned: ModelPackage = { ...data, characterId }
+    const choices = await avatarFormats.choices(owned)
     const id = crypto.randomUUID()
     const baseName = file.name.replace(
       /\.(zip|rar|model3?\.json|json|pngremix|save|png|jpe?g|webp|gif)$/i,
@@ -236,11 +336,11 @@ export class AvatarLibrary {
       emotions: choices.expressions,
       motions: choices.motions,
       warnings: data.warnings,
-      thumbnail: await imageThumbnail(data),
+      ...(await picture(data)),
       stateEmojis: Object.fromEntries(
         choices.expressions.map((state) => [
           state.id,
-          stateEmoji(id, state.id),
+          optionEmoji(state) ?? stateEmoji(id, state.id),
         ]),
       ),
     }
@@ -250,6 +350,12 @@ export class AvatarLibrary {
     return this.get(id)!
   }
   package(id: string): Promise<ModelPackage> {
+    if (isChibiId(id)) {
+      const owner = this.owners(chibiOwner(id) ?? '')
+      return owner
+        ? Promise.resolve(chibiPackage(chibiLook(owner)))
+        : Promise.reject(new Error('Q版的角色不存在'))
+    }
     let pending = this.packages.get(id)
     if (!pending) {
       pending = (async () => {
@@ -268,6 +374,12 @@ export class AvatarLibrary {
           if (data.kind !== site.kind)
             throw new Error('网站目录声明的模型类型与文件不一致')
         } else data = await this.repository.package(id)
+        // Whose model it is, for every format that offers choices by owner
+        // (an image offers its owner's states). Handed on, never stored.
+        data = {
+          ...data,
+          characterId: site?.characterId ?? this.local.get(id)?.characterId,
+        }
         const choices = await avatarFormats.choices(data)
         if (site) {
           const decorate = (
@@ -277,6 +389,7 @@ export class AvatarLibrary {
             options.map((option) => ({
               ...option,
               emoji:
+                optionEmoji(option) ??
                 previous.find((item) => item.id === option.id)?.emoji ??
                 stateEmoji(id, option.id),
             }))
@@ -323,15 +436,50 @@ export class AvatarLibrary {
     }
     return pending
   }
-  async saveThumbnail(id: string, blob: Blob): Promise<void> {
-    const model = this.local.get(id)
-    if (!model || model.thumbnail) return
-    const updated = { ...model, thumbnail: blob }
-    await this.repository.updateMetadata(updated)
-    this.local.set(id, updated)
-    this.emit('thumbnail')
+  /**
+   * Draw the pictures stored models are missing (imported before models were
+   * drawn at import, or whose drawing failed): one at a time, in the
+   * background. Emits 'thumbnail' after each.
+   */
+  async fillPictures(): Promise<void> {
+    for (const model of [...this.local.values()]) {
+      if (model.thumbnail && model.framing) continue
+      const drawn = await picture(await this.repository.package(model.id))
+      const current = this.local.get(model.id)
+      if (!drawn || !current) continue
+      const updated = {
+        ...current,
+        thumbnail: current.thumbnail ?? drawn.thumbnail,
+        framing: drawn.framing,
+      }
+      await this.repository.updateMetadata(updated)
+      if (!this.local.has(model.id)) continue
+      this.local.set(model.id, updated)
+      this.emit('thumbnail')
+    }
+  }
+  /**
+   * A model's framing: the chibi is a whole body, a stored model has it on
+   * its record, a site model is drawn the first time (kept for the visit).
+   * A model that cannot be drawn counts as a whole body.
+   */
+  async framingOf(id: string): Promise<Framing> {
+    const model = this.get(id)
+    if (!model) return 'full'
+    if (model.framing) return model.framing
+    if (model.source !== 'site') return 'full'
+    let pending = this.siteFraming.get(id)
+    if (!pending) {
+      pending = this.package(id).then(
+        async (data) => (await picture(data))?.framing ?? 'full',
+        () => 'full' as const,
+      )
+      this.siteFraming.set(id, pending)
+    }
+    return pending
   }
   async delete(id: string): Promise<void> {
+    if (isChibiId(id)) throw new Error('Q版不能删除')
     if (this.site.has(id)) throw new Error('网站提供的模型不能删除')
     if (!this.local.has(id)) throw new Error('模型不存在')
     // Also remove references used by the standalone legacy preview.
@@ -354,14 +502,12 @@ export class AvatarLibrary {
     this.urls.delete(id)
     this.emit('models')
   }
-  async legacyAppearances(): Promise<Appearance[]> {
-    return (await this.repository.read()).appearances
-  }
   dispose(): void {
     this.listeners.clear()
     this.urls.forEach((url) => URL.revokeObjectURL(url))
     this.urls.clear()
     this.packages.clear()
+    this.pictures.clear()
     this.importer.dispose()
     this.repository.close()
   }

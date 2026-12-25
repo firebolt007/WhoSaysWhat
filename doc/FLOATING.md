@@ -15,8 +15,17 @@ The implementation uses the existing Pixi adapters for Live2D, PNGTuber and imag
    upload control. Click the character (or press Enter/Space while focused) for
    a random native expression/state or supported motion. PNGTuber baseline is
    included so a model with one additional state can return to baseline.
-5. Close using the native ×. The reader resolves the current line again; floating
-   choices never overwrite the reader's model, expression or motion settings.
+5. Close using the window's × (or the native close). The reader resolves the
+   current line again; floating choices never overwrite the reader's model,
+   expression or motion settings.
+6. 「透明」 in the toolbar makes the window's background the desktop behind it.
+   It first explains that this shares the whole screen (the page can see the
+   entire monitor, used only on this computer to draw the background, never
+   uploaded or kept), then 「共享屏幕」 opens the browser's picker. While the
+   screen is shared, 「停止共享」 stays visible in the window. The browser has
+   to leave the floating window out of the shared screen; when it doesn't (the
+   usual case on macOS), or with several monitors, the window keeps its solid
+   background and says why.
 
 The compact PiP uploader accepts self-contained model archives and source files.
 For a JSON model needing a companion folder, use the website's full import form
@@ -37,18 +46,31 @@ limit across windows.
 ## Ownership and code
 
 ```text
+vendor/pipthrough-0.0.0.tgz   PipThrough (source: ~/PipThrough): the window, its
+                              background and screen sharing ("file:" dependency)
 app/src/
-  main.ts                 bindAvatarDrag(), reader exclusion and close restoration
-  floating/
-    types.ts              FloatingAvatarState and AvatarSelection
-    controller.ts         window lifecycle, independent selection and reactions
-    view.ts               DOM created in the PiP document, no reader overlays
-    style.css             compact PiP layout
-  avatar/scene.ts          shared renderer implementation, target-window frame clock
+  main.ts                     bindAvatarDrag(), reader exclusion and close restoration
+  avatar-ui/floating.ts       FloatingAvatarController: the content, its independent
+                              selection and reactions, 「透明」
+  avatar-ui/floating.css      compact layout, brought inside the content
+  avatar/scene.ts             shared renderer implementation, target-window frame clock
 ```
 
-`FloatingAvatarController.open(character, selection)` requests the native window
-before awaiting any model work. `isFloating(characterId)` derives location from
+PipThrough opens and closes the Document PiP window, moves our content element
+into it and back, draws the window's background (a solid lavender, or the
+desktop behind it while the screen is shared) and adds its own close button. It
+copies no stylesheets, so the content carries its own `<style>`. Its phases
+drive the window's state: idle (after either window closes or the page is left)
+ends the floating session; requesting, checking and running show 「停止共享」;
+plain after a failed check shows the reason.
+
+`FloatingAvatarController.open(character, selection)` calls PipThrough's
+`open()`, which requests the native window before awaiting anything, inside the
+drag's activation. The Pixi scene is created after the content has moved into
+the window, so it runs on the window's own animation frames. A click inside the
+window (「共享屏幕」) counts as the page's user action for `startCapture()`:
+Chrome passes activation from the PiP window to its opener, and the request
+stays with the main page's frame, which owns the window. `isFloating(characterId)` derives location from
 that controller's state; no extra flags are added to character data or model
 packages. `selectModel()` validates ownership. `getState()` returns a copy.
 The controller holds actual Window/GPU handles privately, and subscribes to model
@@ -68,11 +90,9 @@ extra automatic loop after loading and continues with the PiP-owned frame loop.
 Pixi global pools remain available when either scene closes; destroying one
 renderer must not invalidate another renderer's global pooled resources.
 
-The lavender background, bottom-aligned proportional model and hover/focus toolbar
-borrow layout ideas from `feat/floating-window`. Old waifu controllers, toolbars,
-iframe messages and model-specific Pio/Hiyori configuration are not reintroduced.
-There is no custom return button. Floating controls use their own document and
-never mount the website's global overlays inside PiP.
+The toolbar stays clear of PipThrough's close button in the top-right corner.
+There is no custom return button. Floating controls live in their own content
+and never mount the website's global overlays inside PiP.
 
 ## Browser limits
 
@@ -83,8 +103,11 @@ expire activation; a rejected request leaves the reader avatar intact.
 The browser determines initial window position and may clamp its size. This is a
 web detach gesture, not a native desktop-window drag following the cursor outside
 the browser. Native title-bar dragging moves the opened window. Closing the
-originating page ends the floating session. The native window is opaque even
-though the character canvas has transparent pixels.
+originating page ends the floating session. The window is opaque: 「透明」
+only copies the shared screen behind it into the background (no click-through,
+a slight lag, one monitor at 100% zoom). It works only where the browser
+leaves PiP windows out of screen capture: seen on Windows Chrome, and on macOS
+Chrome only with two flags changed (see PipThrough's README).
 
 ## Checks
 
@@ -97,7 +120,10 @@ AVATAR_LIVE2D=/path/to/model.zip npm run test:frontend -- app/tests/floating.spe
 Floating tests use headed installed Chrome so native PiP and actual opener-window
 minimization can be checked. These desktop-specific tests are skipped when `CI`
 is set; the normal reader/rendering checks remain available for headless CI. They cover independent model/state changes, preserved
-reader preferences, native closing, restoration, cancellation, rejected opening
-and changing rendered pixels while the main Chrome window is minimized. The
+reader preferences, native closing, restoration, cancellation, rejected opening,
+changing rendered pixels while the main Chrome window is minimized, and
+「透明」 (the explanation first; a refused share keeps the solid background).
+A live transparent background needs a person and a supporting setup: check it
+by hand. The
 optional real Live2D check imports a local archive into PiP and verifies pixels,
 expression controls and reader restoration. No private model artwork is committed.

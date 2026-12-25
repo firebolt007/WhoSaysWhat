@@ -1,17 +1,32 @@
-// Register image rendering pipes before Application.init; model adapters load lazily.
+// Register mesh and graphics rendering before Application.init (an image's
+// effects need both); model adapters are loaded lazily.
+// backstage canvas place avatar in 'free' placement
+// stage mode place avatar in 'slots' placement
 import 'pixi.js/mesh'
 import 'pixi.js/graphics'
-import { Application, Container, extensions } from 'pixi.js'
+import {
+  Application,
+  ColorMatrixFilter,
+  Container,
+  extensions,
+  type Ticker,
+} from 'pixi.js'
 import type {
   AvatarChoices,
   AvatarInstance,
 } from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
 import { avatarFormats } from './formats'
+import { isPoseable, type Capabilities, type Pose } from './pose'
+
+/** How far a listener is dimmed: to brightness .63 and saturation .7. */
+const DIM = { brightness: 0.37, saturation: 0.3 } as const
 
 interface Instance {
   avatar: AvatarInstance
   root: Container
+  /** The visible drawing at scale 1, measured when the model was created. */
+  drawing: Drawing
   stateId: string | null
   motionId: string | null
   choices: AvatarChoices
@@ -27,7 +42,7 @@ export interface Transform {
 }
 let enginePromise:
   Promise<typeof import('untitled-pixi-live2d-engine')> | undefined
-async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
+export async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
   return (enginePromise ??= (async () => {
     const base = new URL('./avatar-runtime/cubism/', document.baseURI)
     for (const name of ['live2d.min.js', 'live2dcubismcore.js']) {
@@ -47,6 +62,27 @@ async function engine(): Promise<typeof import('untitled-pixi-live2d-engine')> {
     enginePromise = undefined
     throw error
   }))
+}
+
+export interface SceneOptions {
+  /** Models shown at once: two on the reader's stage, more backstage. */
+  capacity: number
+  /** Darken a slot that is not speaking (the reader's listener). */
+  dimListeners: boolean
+  /**
+   * 'slots': the scene fits each model into its slot (the reader's stage).
+   * 'free': the owner places each figure (backstage): a figure layer that
+   * survives model switches holds the model layer, which `fit` and `pose`
+   * size and move.
+   */
+  placement: 'slots' | 'free'
+}
+/** A model's visible drawing, in its own coordinates at scale 1. */
+export interface Drawing {
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /** Pixi scene only. Collection/line identities belong to its owner (AvatarStage, FloatingAvatarController or the preview's AvatarController). */
@@ -101,23 +137,6 @@ export class AvatarScene {
     this.layout(this.order)
     this.instances.get(id)?.avatar.setSpeaking?.(slot.speaking)
   }
-  async snapshot(id: string): Promise<Blob> {
-    const instance = this.instances.get(id)
-    if (!instance) throw new Error('Avatar is not displayed')
-    const bounds = instance.root.getLocalBounds()
-    instance.root.visible = true
-    let data: string
-    try {
-      data = await this.app.renderer.extract.base64({
-        target: instance.root,
-        resolution: Math.min(1, 128 / Math.max(bounds.width, bounds.height, 1)),
-      })
-    } finally {
-      const slot = this.slots.get(id)
-      instance.root.visible = !slot || slot.speaking
-    }
-    return (await fetch(data)).blob()
-  }
   private frame: number | undefined
   private get viewWindow(): Window {
     return this.host.ownerDocument.defaultView!
@@ -141,20 +160,62 @@ export class AvatarScene {
       this.frame = this.viewWindow.requestAnimationFrame(this.tick)
     }
   }
+  // Listener dimming (FRONTEND_DESIGN_V2 §3.6, UI_IMPLEMENTATION_V2 "Playback
+  // controls"): both portraits stay on stage at full opacity; one that does
+  // not speak is set to brightness(.63) saturate(.7), easing over a few frames.
+  private dimming = new Map<string, number>()
+  private dimFilters = new Map<string, ColorMatrixFilter>()
+  private ease = (): void => {
+    for (const [id, instance] of this.instances) {
+      const slot = this.slots.get(id)
+      const target = this.options.dimListeners && slot && !slot.speaking ? 1 : 0
+      const now = this.dimming.get(id) ?? target
+      const next =
+        this.reducedMotion.matches || Math.abs(target - now) < 0.01
+          ? target
+          : now + (target - now) * 0.18
+      if (next === now && this.dimming.has(id)) continue
+      this.dimming.set(id, next)
+      if (next === 0) {
+        instance.root.filters = null
+        continue
+      }
+      let filter = this.dimFilters.get(id)
+      if (!filter) {
+        filter = new ColorMatrixFilter()
+        this.dimFilters.set(id, filter)
+      }
+      filter.reset()
+      filter.brightness(1 - DIM.brightness * next, false)
+      filter.saturate(-DIM.saturation * next, true)
+      instance.root.filters = [filter]
+    }
+  }
   private reducedMotion: MediaQueryList
   private onReducedMotion = (): void => {
     for (const { avatar } of this.instances.values())
       avatar.setReducedMotion?.(this.reducedMotion.matches)
   }
-  private constructor(private host: HTMLElement) {
+  private constructor(
+    private host: HTMLElement,
+    private options: SceneOptions,
+  ) {
     this.reducedMotion = host.ownerDocument.defaultView!.matchMedia(
       '(prefers-reduced-motion: reduce)',
     )
     this.reducedMotion.addEventListener('change', this.onReducedMotion)
     this.observer = new ResizeObserver(() => this.resize())
   }
-  static async create(host: HTMLElement): Promise<AvatarScene> {
-    const scene = new AvatarScene(host)
+  static async create(
+    host: HTMLElement,
+    options: Partial<SceneOptions> = {},
+  ): Promise<AvatarScene> {
+    const scene = new AvatarScene(host, {
+      capacity: 2,
+      dimListeners: true,
+      placement: 'slots',
+      ...options,
+    })
     await scene.app.init({
       autoStart: false,
       width: Math.max(1, host.clientWidth),
@@ -170,6 +231,7 @@ export class AvatarScene {
       ),
     })
     scene.app.stage.sortableChildren = true
+    scene.app.ticker.add(scene.ease)
     if (scene.viewWindow !== window) scene.app.stage.eventMode = 'none'
     host.append(scene.app.canvas)
     scene.observer.observe(host)
@@ -189,6 +251,7 @@ export class AvatarScene {
   }
   layout(ids: readonly string[]): void {
     this.order = [...ids]
+    if (this.options.placement === 'free') return
     const count = Math.max(1, this.order.length || this.instances.size)
     for (const [id, instance] of this.instances) {
       const { view: model, width, height } = instance.avatar
@@ -211,7 +274,7 @@ export class AvatarScene {
           slotWidth / Math.max(1, width),
           slotHeight / Math.max(1, height),
         ) * (slot ? 0.96 : 0.9)
-      instance.root.visible = !slot || slot.speaking
+      instance.root.visible = true
       instance.root.scale.set(1)
       model.scale.set(factor)
       model.position.set((-width * factor) / 2, -height * factor)
@@ -220,8 +283,8 @@ export class AvatarScene {
 
   async setModel(id: string, modelPackage: ModelPackage): Promise<void> {
     if (this.disposed) throw new Error('Scene has been disposed')
-    if (!this.instances.has(id) && this.instances.size >= 2)
-      throw new Error('At most two avatars can be displayed')
+    if (!this.instances.has(id) && this.instances.size >= this.options.capacity)
+      throw new Error(`At most ${this.options.capacity} avatars can be displayed`)
     const revision = (this.revisions.get(id) ?? 0) + 1
     this.revisions.set(id, revision)
     const choices = await avatarFormats.choices(modelPackage)
@@ -239,13 +302,33 @@ export class AvatarScene {
       release()
       return
     }
+    const bounds = model.getLocalBounds()
+    const drawing = {
+      x: bounds.x,
+      y: bounds.y,
+      width: Math.max(1, bounds.width),
+      height: Math.max(1, bounds.height),
+    }
     const root = new Container()
     root.addChild(model)
     this.instances.get(id)?.dispose()
-    this.app.stage.addChild(root)
+    if (this.options.placement === 'free') {
+      // Hidden until the owner fits it, so it never flashes at full size.
+      root.visible = false
+      let figure = this.figures.get(id)
+      if (!figure) {
+        figure = new Container()
+        this.figures.set(id, figure)
+        this.app.stage.addChild(figure)
+      }
+      figure.addChild(root)
+    } else this.app.stage.addChild(root)
+    // A new root starts undimmed; the next frame dims it if it listens.
+    this.dimming.delete(id)
     this.instances.set(id, {
       avatar,
       root,
+      drawing,
       stateId: null,
       motionId: null,
       choices,
@@ -312,6 +395,74 @@ export class AvatarScene {
     this.instances.get(id)?.dispose()
     this.instances.delete(id)
     this.slots.delete(id)
+    this.dimming.delete(id)
+    this.dimFilters.get(id)?.destroy()
+    this.dimFilters.delete(id)
+    this.figures.get(id)?.destroy({ children: true })
+    this.figures.delete(id)
+  }
+
+  // Free placement (backstage): the owner sizes and moves each figure.
+  private figures = new Map<string, Container>()
+  /** The scene's root, for things drawn around the figures. */
+  get stage(): Container {
+    return this.app.stage
+  }
+  get ticker(): Ticker {
+    return this.app.ticker
+  }
+  get size(): { width: number; height: number } {
+    return { width: this.app.screen.width, height: this.app.screen.height }
+  }
+  /** A figure's outer layer: position and depth, shadow; kept across switches. */
+  figure(id: string): Container | undefined {
+    return this.figures.get(id)
+  }
+  drawing(id: string): Drawing | undefined {
+    return this.instances.get(id)?.drawing
+  }
+  /** The expressions and motions a figure's model offers. */
+  choices(id: string): AvatarChoices | undefined {
+    return this.instances.get(id)?.choices
+  }
+  /** Mouth and bounce while a figure says a line. */
+  speak(id: string, speaking: boolean): void {
+    this.instances.get(id)?.avatar.setSpeaking?.(speaking)
+  }
+  /** Scale the model so its drawing's bottom centre stands on the figure's origin. */
+  fit(id: string, scale: number): void {
+    const instance = this.instances.get(id)
+    if (!instance) return
+    const { drawing } = instance
+    const view = instance.avatar.view
+    view.scale.set(scale)
+    view.position.set(
+      -(drawing.x + drawing.width / 2) * scale,
+      -(drawing.y + drawing.height) * scale,
+    )
+    instance.root.visible = true
+  }
+  /**
+   * A figure's pose this frame (avatar/pose.ts). The outer layer, the same
+   * for every model, moves the model layer as one piece about the feet:
+   * lift, lean, squash (the width keeps the volume), facing, fade. A model
+   * with an inner layer then moves its own parts.
+   */
+  pose(id: string, pose: Pose): void {
+    const instance = this.instances.get(id)
+    if (!instance) return
+    const { root, avatar } = instance
+    root.y = -pose.lift
+    root.rotation = pose.lean
+    root.scale.set(pose.flip * (2 - pose.squash), pose.squash)
+    root.alpha = pose.fade
+    if (isPoseable(avatar)) avatar.setPose(pose)
+  }
+  /** What a figure's model can show (its inner layer); none without one. */
+  capabilities(id: string): Capabilities | undefined {
+    const avatar = this.instances.get(id)?.avatar
+    if (!avatar || !isPoseable(avatar)) return undefined
+    return { poses: avatar.poses, views: avatar.views, faces: avatar.faces }
   }
   has(id: string): boolean {
     return this.instances.has(id)

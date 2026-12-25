@@ -82,13 +82,6 @@ def save_speaker_labels(path: Path | None, labels: dict[str, dict]) -> None:
         write_json(path, {"schema_version": 1, "labels": [labels[key] for key in sorted(labels)]})
 
 
-def character_website(row: dict) -> str:
-    value = row.get("website", "on")
-    if value not in ("on", "off"):
-        raise ValueError(f"{row.get('name')}: website must be on or off")
-    return value
-
-
 def load_speaker_labels(path: Path, *, missing_ok: bool = False) -> dict[str, dict]:
     if not path.exists() and missing_ok:
         return {}
@@ -229,8 +222,9 @@ def refresh_characters(sources: dict[int, tuple[str, Path]], labels: dict[str, d
         for row in old["characters"]:
             if not isinstance(row, dict) or not isinstance(row.get("name"), str) or row["name"] in previous:
                 raise ValueError(f"{path}: invalid or duplicate character")
-            character_website(row)
-            previous[row["name"]] = row
+            # "website" was the old publication flag; the site's own catalog
+            # (app/public/characters.json) now decides, so refresh drops it.
+            previous[row["name"]] = {key: value for key, value in row.items() if key != "website"}
             if saved_tracks:
                 # A partial saved dataset cannot replace presence evidence for
                 # episodes that have not been built in this output directory.
@@ -245,8 +239,7 @@ def refresh_characters(sources: dict[int, tuple[str, Path]], labels: dict[str, d
                                       if values - sources.keys()}} if saved_tracks else {}),
         }),
         "characters": [
-            {**previous.get(name, {}), "name": name, "website": character_website(previous.get(name, {})),
-             "episodes": sorted(episodes.get(name, set()))}
+            {**previous.get(name, {}), "name": name, "episodes": sorted(episodes.get(name, set()))}
             for name in sorted(set(episodes) | set(previous))
         ],
     }

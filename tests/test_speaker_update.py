@@ -252,9 +252,9 @@ class SpeakerUpdateTests(unittest.TestCase):
         self.assertEqual([["桂小太郎"], ["高杉"]], [unit["speakers"] for unit in utterances])
         catalog = {row["name"]: row for row in json.loads(self.characters.read_text())["characters"]}
         self.assertEqual([9, 10], catalog["高杉"]["episodes"])
-        self.assertEqual("on", catalog["桂小太郎"]["website"])
+        self.assertNotIn("website", catalog["桂小太郎"])
         self.assertEqual([9, 10], catalog["坂本"]["episodes"])
-        self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata", "website": "on"}, catalog["外部"])
+        self.assertEqual({"name": "外部", "episodes": [99], "description": "keep manual metadata"}, catalog["外部"])
         self.assertNotIn(override["line_id"], {row["line_id"] for row in read_jsonl(self.web / "speaker_review.jsonl")})
         validate(self.output, self.web, self.ids)
         self.assertEqual(0, self.update("--episode", "9"))

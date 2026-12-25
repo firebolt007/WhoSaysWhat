@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" preserveAspectRatio="none">
+<!-- The two hems repeat the same sag. The shorter slit clears the second row on phones. -->
+<style>
+ .short-split{display:none}
+ @media(max-aspect-ratio:2/1){
+  .short-split{display:inline}
+  .long-split{display:none}
+ }
+</style>
+<defs>
+ <path id="loop" d="M0 0H34L36 24H-1Z"/>
+ <path id="selvedge" d="M0 0Q195 16 402 0" fill="none" stroke="#fffdf3" stroke-width="2.5"/>
+</defs>
+<path fill="#94aca9" d="M4 8H836V12H4Z"/>
+<g fill="#b9d8d6">
+ <use href="#loop" x="30"/><use href="#loop" x="178"/><use href="#loop" x="353"/>
+ <use href="#loop" x="453"/><use href="#loop" x="628"/><use href="#loop" x="776"/>
+</g>
+<g fill="#c6e2de" opacity=".8">
+ <path class="long-split" d="M14 18Q220 25 420 18Q620 25 826 18L832 238Q625 254 430 238L422 146Q420 134 418 146L410 238Q203 254 8 238Z"/>
+ <path class="short-split" d="M14 18Q220 25 420 18Q620 25 826 18L832 238Q625 254 430 238L422 217Q420 212 418 217L410 238Q203 254 8 238Z"/>
+</g>
+<path fill="#84b4b1" opacity=".24" d="M14 18L29 19 18 239 8 238ZM826 18L832 238 821 239 811 19Z"/>
+<path fill="#84b4b1" opacity=".22" class="long-split" d="M410 238L400 239 419 142Z"/>
+<path stroke="#f6faf1" stroke-width="2" fill="none" d="M14 18Q220 25 420 18Q620 25 826 18"/>
+<use href="#selvedge" x="8" y="224"/>
+<use href="#selvedge" x="430" y="224"/>
+</svg>

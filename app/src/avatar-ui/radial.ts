@@ -1,13 +1,15 @@
-import { button, element } from '../dom'
+import { button, element } from '../ui/dom'
 import {
   closeOverlay,
   notify,
   openPopover,
   refreshPopoverAnchor,
-} from '../overlay'
+} from '../ui/overlay'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
 import type { AvatarPickerContext, AvatarChoice } from './picker'
+import { inheritLabel } from './picker'
 import { thumbnail } from './thumbnails'
+import { hoverIntent } from '../ui/gestures'
 
 /** A transient radial view; hovering never writes collection data. */
 export function openAvatarRing(
@@ -32,7 +34,9 @@ export function openAvatarRing(
     centerY = 0,
     radius = 140
   let closeTimer: ReturnType<typeof setTimeout> | undefined
-  let exploreTimer: ReturnType<typeof setTimeout> | undefined
+  // Pending hover previews of a model (cancelled by a click or by closing).
+  const pending = new Set<() => void>()
+  const stopExploring = () => pending.forEach((cancel) => cancel())
   let keyboard = false
   const pages = { state: 0, motion: 0 }
   const position = () => {
@@ -40,7 +44,9 @@ export function openAvatarRing(
     if (!trigger || !content.parentElement) return
     const rect = trigger.getBoundingClientRect()
     const width = Math.min(420, innerWidth - 16)
-    radius = Math.min(150, (width - 72) / 2, (innerHeight - 88) / 2)
+    // Outer arc 149px, inner 96px (UI_IMPLEMENTATION_V2 "Model and
+    // expression arcs"), smaller when the window is.
+    radius = Math.min(149, (width - 72) / 2, (innerHeight - 88) / 2)
     const height = radius * 2 + 72
     const left = Math.max(
       8,
@@ -69,7 +75,7 @@ export function openAvatarRing(
     })
     content.style.setProperty('--ring-x', `${centerX}px`)
     content.style.setProperty('--ring-y', `${centerY}px`)
-    content.style.setProperty('--inner-radius', `${radius * 0.55}px`)
+    content.style.setProperty('--inner-radius', `${(radius * 96) / 149}px`)
     content.style.setProperty('--outer-radius', `${radius}px`)
   }
   const place = (pick: HTMLElement, angle: number, outer: boolean) => {
@@ -91,6 +97,14 @@ export function openAvatarRing(
   }
   const markSelections = () => {
     const saved = context.read()
+    // 「沿用」 is marked, and names the model, when the line has none of its own.
+    const inherit = content.querySelector<HTMLButtonElement>('button[data-inherit]')
+    if (inherit) {
+      const label = inheritLabel(saved)
+      inherit.setAttribute('aria-label', label)
+      inherit.querySelector('small')!.textContent = label
+      inherit.setAttribute('aria-pressed', String(saved.source !== 'line'))
+    }
     for (const pick of content.querySelectorAll<HTMLButtonElement>(
       'button[data-model-id]',
     )) {
@@ -98,6 +112,7 @@ export function openAvatarRing(
       const kind = pick.dataset.channel
       const selected =
         model &&
+        (kind ? true : saved.source === 'line') &&
         (!kind ||
           (kind === 'state' ? saved.stateId : saved.motionId) ===
             (pick.dataset.choiceId || null))
@@ -165,7 +180,7 @@ export function openAvatarRing(
     markSelections()
   }
   const explore = async (model: AvatarModel) => {
-    clearTimeout(exploreTimer)
+    stopExploring()
     if (explored !== model.id) {
       explored = model.id
       pages.state = pages.motion = 0
@@ -185,13 +200,20 @@ export function openAvatarRing(
     const entries = library.list(context.characterId)
     const total = Math.max(1, Math.ceil(entries.length / 3))
     page %= total
-    const picks = [
-      bubble('沿用', element('span', 'avatar-state-icon', '↶'), () => {
+    const inherit = bubble(
+      inheritLabel(context.read()),
+      element('span', 'avatar-state-icon', '↶'),
+      () => {
         save(null)
         explored = undefined
         drawOptions()
-      }),
-    ]
+      },
+    )
+    inherit.dataset.inherit = 'true'
+    // Old orbs are gone: forget their pending previews.
+    stopExploring()
+    pending.clear()
+    const picks = [inherit]
     for (const model of entries.slice(page * 3, page * 3 + 3)) {
       const pick = bubble(
         model.name,
@@ -203,11 +225,12 @@ export function openAvatarRing(
       )
       pick.classList.add('model')
       pick.dataset.modelId = model.id
-      pick.onpointerenter = () => {
-        clearTimeout(exploreTimer)
-        exploreTimer = setTimeout(() => void explore(model), 140)
-      }
-      pick.onpointerleave = () => clearTimeout(exploreTimer)
+      // Resting on a model for 140ms previews its expressions and motions.
+      pending.add(
+        hoverIntent(pick, 140, () => {
+          if (!disposed) void explore(model)
+        }),
+      )
       pick.onfocus = () => {
         if (keyboard) void explore(model)
       }
@@ -284,7 +307,7 @@ export function openAvatarRing(
   openPopover(anchor, content, () => {
     disposed = true
     cancelClose()
-    clearTimeout(exploreTimer)
+    stopExploring()
     unsubscribe()
     document.removeEventListener('pointermove', move)
     document.removeEventListener('pointerleave', leaveDocument)

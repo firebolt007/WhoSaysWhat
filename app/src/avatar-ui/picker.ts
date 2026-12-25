@@ -1,12 +1,13 @@
-import { button, element } from '../dom'
+import { button, element } from '../ui/dom'
 import {
   closeOverlay,
   notify,
   openPopover,
   refreshPopoverAnchor,
-} from '../overlay'
+} from '../ui/overlay'
 import type { AvatarLibrary } from '../avatar/library'
 import type { ResolvedAppearance } from '../avatar/appearance'
+import type { CharacterId } from '../types'
 import { thumbnail } from './thumbnails'
 import { openAvatarImport } from './import'
 import { openAvatarRing } from './radial'
@@ -17,7 +18,7 @@ export interface AvatarChoice {
 }
 export interface AvatarPickerContext {
   name: string
-  characterId: string
+  characterId: CharacterId
   side?: 'left' | 'right'
   read(): ResolvedAppearance
   select(modelId: string | null, choice?: AvatarChoice): void
@@ -25,15 +26,22 @@ export interface AvatarPickerContext {
   clearPreview(): void
   bulk(scope: 'episode' | 'collection', modelId: string): Promise<void>
   remove(modelId: string): Promise<void>
-  defaultModel?: boolean
   original?: boolean
 }
 const sources = {
   line: '本句设置',
   previous: '沿用上一句',
-  collection: '台词集默认',
-  site: '网站默认',
+  character: '角色默认',
   initial: '姓名首字',
+}
+/**
+ * 「沿用」 names the model a line carries on when it has none of its own, for
+ * example 「沿用 · 立绘0」 (FRONTEND_DESIGN_V2 §3.5).
+ */
+export function inheritLabel(appearance: ResolvedAppearance): string {
+  return appearance.source === 'line'
+    ? '沿用'
+    : `沿用 · ${appearance.model?.name ?? '姓名首字'}`
 }
 export function appearanceLabel(appearance: ResolvedAppearance): string {
   return `${appearance.model?.name ?? '姓名首字'} · ${sources[appearance.source]}${appearance.missingModel ? '（部分模型不可用）' : ''}`
@@ -82,18 +90,14 @@ export function openAvatarPicker(
       })
     }
     content.replaceChildren()
-    hint.textContent = context.defaultModel
-      ? `${context.name} 的头像 · 也是逐句模式的默认模型`
-      : `模型：${appearanceLabel(appearance)}`
+    hint.textContent = `模型：${appearanceLabel(appearance)}`
     content.append(hint)
     const modelItems: HTMLElement[] = []
     modelItems.push(
       item(
-        context.defaultModel ? '网站默认' : '沿用',
+        inheritLabel(appearance),
         element('span', 'avatar-thumbnail', '↶'),
-        context.defaultModel
-          ? appearance.source !== 'collection'
-          : appearance.source !== 'line',
+        appearance.source !== 'line',
         () => change(() => context.select(null)),
       ),
     )
@@ -102,7 +106,8 @@ export function openAvatarPicker(
         item(
           entry.name,
           thumbnail(entry, context.name[0]!),
-          model?.id === entry.id,
+          // An inherited model is shown by 「沿用」, not by its tile.
+          model?.id === entry.id && appearance.source === 'line',
           () => {
             change(() => context.select(entry.id))
           },
@@ -120,7 +125,7 @@ export function openAvatarPicker(
     )
     modelItems.push(upload)
     const options = (kind: 'state' | 'motion'): HTMLElement[] => {
-      if (context.defaultModel || !model) return []
+      if (!model) return []
       const available = kind === 'state' ? model.states : model.motions
       if (!available.length) return []
       return [{ id: null, label: '默认', emoji: '◌' }, ...available].map(
@@ -153,57 +158,47 @@ export function openAvatarPicker(
     const list = element('div', 'avatar-model-options')
     list.append(...modelItems)
     content.append(list)
-    if (!context.defaultModel) {
-      if (stateItems.length) {
-        content.append(element('small', 'muted', '状态 / 表情'))
-        const states = element('div', 'avatar-state-options')
-        states.append(...stateItems)
-        content.append(states)
-      }
-      if (motionItems.length) {
-        content.append(element('small', 'muted', '动作'))
-        const motions = element('div', 'avatar-motion-options')
-        motions.append(...motionItems)
-        content.append(motions)
-      }
+    if (stateItems.length) {
+      content.append(element('small', 'muted', '状态 / 表情'))
+      const states = element('div', 'avatar-state-options')
+      states.append(...stateItems)
+      content.append(states)
     }
-    if (!context.defaultModel) {
-      const bulk = element('div', 'avatar-bulk')
-      for (const [scope, label] of [
-        ['episode', '应用到本集'],
-        [
-          'collection',
-          context.original ? '应用到整部原作' : '应用到整个台词集',
-        ],
-      ] as const) {
-        const apply = button(
-          label,
-          () => {
-            if (model)
-              void context
-                .bulk(scope, model.id)
-                .catch((error) => notify(String(error)))
-          },
-          'outlined',
-        )
-        apply.disabled = !model
-        bulk.append(apply)
-      }
-      content.append(bulk)
+    if (motionItems.length) {
+      content.append(element('small', 'muted', '动作'))
+      const motions = element('div', 'avatar-motion-options')
+      motions.append(...motionItems)
+      content.append(motions)
     }
-    if (!context.defaultModel && !model?.states.length)
+    const bulk = element('div', 'avatar-bulk')
+    for (const [scope, label] of [
+      ['episode', '应用到本集'],
+      ['collection', context.original ? '应用到整部原作' : '应用到整个台词集'],
+    ] as const) {
+      const apply = button(
+        label,
+        () => {
+          if (model)
+            void context
+              .bulk(scope, model.id)
+              .catch((error) => notify(String(error)))
+        },
+        'outlined',
+      )
+      apply.disabled = !model
+      bulk.append(apply)
+    }
+    content.append(bulk)
+    if (!model?.states.length)
       content.append(
         element(
           'small',
           'muted',
-          model?.kind === 'image'
-            ? '图片没有表情；可在动作中选择精灵动画'
-            : model
-              ? '此模型没有额外可选状态'
-              : '先选择或上传模型',
+          model ? '此模型没有额外可选状态' : '先选择或上传模型',
         ),
       )
-    if (!context.defaultModel && model?.motions.length)
+    // Both 表情 and 动作 preview on hover.
+    if (model?.states.length || model?.motions.length)
       content.append(
         element('small', 'muted', '悬停预览，点击保存；默认恢复模型设置。'),
       )

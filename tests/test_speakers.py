@@ -150,7 +150,7 @@ class SpeakerRegistryTests(unittest.TestCase):
                     for index, names in enumerate(names_by_line)
                 ])
             counts = rebuild_indexes(output / "dataset", output, entries, {"characters": [
-                {"name": "坂本", "website": "on", "episodes": [9]},
+                {"name": "坂本", "episodes": [9]},
                 {"name": "坂田銀時", "episodes": []}, {"name": "志村妙", "episodes": []},
             ]})
             catalog = json.loads((output / "characters.json").read_text())
@@ -175,9 +175,9 @@ class SpeakerRegistryTests(unittest.TestCase):
             ]})
             labels = load_speaker_labels(labels_path)
             characters_path = root / "characters.json"
-            write_json(characters_path, {"schema_version": 1, "characters": [{"name": "桂", "note": "keep this", "episodes": []}]})
+            write_json(characters_path, {"schema_version": 1, "characters": [{"name": "桂", "note": "keep this", "website": "off", "episodes": []}]})
             catalog = refresh_characters({9: ("S01E09", source)}, labels, {}, characters_path)
-            self.assertEqual([{"name": "桂", "note": "keep this", "website": "on", "episodes": [9]}], catalog["characters"])
+            self.assertEqual([{"name": "桂", "note": "keep this", "episodes": [9]}], catalog["characters"])
             track = Track("ja-cc", "ja", "reference", "srt", "ja_cc", interpret_ja_cc(read_srt(source, "E0009:ja-cc")))
             self.assertEqual([], speaker_decisions(track, {}, labels)[0]["speakers"])
             exported = web_lines(9, track, (), [], speaker_decisions(track, {}, labels))

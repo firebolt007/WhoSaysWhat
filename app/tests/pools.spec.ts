@@ -1,14 +1,18 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { castKatsuraTakasugi } from "./cast";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 const read = (page: import("@playwright/test").Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!),
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
   );
 
-test("discard legacy raw pools, retain canonical contents and hide pools only from the editor list", async ({
+test("discard legacy raw pools, retain canonical contents and keep pools out of the collection picker", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   const uuid = (await page
     .locator(".reading-line")
@@ -22,8 +26,8 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
   canonical.notes[uuid] = "保留人物的台下台词";
   const raw = {
     ...structuredClone(canonical),
-    id: "pool_RAW_LABEL",
-    character: "RAW_LABEL",
+    id: "c_RAW_LABEL",
+    owner: "RAW_LABEL",
     name: "RAW_LABEL的台下台词",
     lines: ["discarded-raw-uuid"],
     notes: { [uuid]: "discarded" },
@@ -35,12 +39,11 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
     name: "RAW_LABEL的笔记",
     lines: [uuid],
     notes: {},
-    emotions: {},
     display: { ja: true, zh: true, note: true },
   });
   await page.evaluate(
     (data) =>
-      localStorage.setItem("whosayswhat.reader.v1", JSON.stringify(data)),
+      localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data)),
     saved,
   );
   await page.reload();
@@ -61,11 +64,8 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
       (collection: { id: string }) => collection.id === "keep-user",
     ),
   ).toBe(true);
-  await expect(
-    page.getByRole("button", { name: "我的台词集 2", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "我的台词集 2", exact: true }).click();
-  await page.getByRole("button", { name: "切换台词集", exact: true }).click();
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await page.getByRole("button", { name: "选择台词集" }).click();
   await expect(page.locator(".collection-menu")).not.toContainText("台下台词");
   await expect(page.locator(".collection-menu")).toContainText(
     "RAW_LABEL的笔记",
@@ -95,8 +95,9 @@ test("discard legacy raw pools, retain canonical contents and hide pools only fr
       (collection: { id: string }) => collection.id === canonical.id,
     ),
   ).toMatchObject({ lines: [uuid], notes: { [uuid]: "保留人物的台下台词" } });
-  await page.getByRole("button", { name: "阅读", exact: true }).click();
-  await page.locator(".collection-title").click();
-  await expect(page.locator(".collection-menu")).toContainText(canonical.name);
-  await expect(page.locator(".collection-menu")).not.toContainText(raw.name);
+  const names = imported.collections.map(
+    (collection: { name: string }) => collection.name,
+  );
+  expect(names).toContain(canonical.name);
+  expect(names).not.toContain(raw.name);
 });

@@ -92,22 +92,6 @@ class SpeakerWorkflowTests(unittest.TestCase):
         self.assertEqual(before,json.loads((self.output/'episodes/0009/align/ja-cc__zh-fansub.json').read_text())['timing'])
         self.assertEqual([r['uuid'] for r in original],[r['uuid'] for r in self.rows()])
 
-    def test_website_off_filters_catalog_and_index_only_and_rejects_bad_values(self):
-        write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['B(alias)']}]);self.command('update')
-        before={p:p.read_bytes() for p in self.output.rglob('*.json')};rows=self.rows()
-        reading=(self.web/'frontend/episodes/0009/reading.json').read_bytes()
-        chars=json.loads(self.characters.read_text());chars['characters'][0]['website']='off';write_json(self.characters,chars)
-        self.command('export')
-        self.assertEqual(before,{p:p.read_bytes() for p in before});self.assertEqual(rows,self.rows())
-        self.assertEqual(reading,(self.web/'frontend/episodes/0009/reading.json').read_bytes())
-        self.assertEqual(['Bob'],[r['name'] for r in json.loads((self.web/'characters.json').read_text())['characters']])
-        self.assertEqual({'Bob'},{r['character'] for r in read_jsonl(self.web/'character_index.jsonl')})
-        self.command('update');self.assertEqual('off',json.loads(self.characters.read_text())['characters'][0]['website'])
-        web_before={p:p.read_bytes() for p in self.web.rglob('*') if p.is_file()}
-        chars['characters'][0]['website']='invalid';write_json(self.characters,chars)
-        with self.assertRaisesRegex(ValueError,'website must be on or off'):self.command('export')
-        self.assertEqual(web_before,{p:p.read_bytes() for p in web_before})
-
     def test_manual_translation_survives_speaker_dependent_refinement(self):
         write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['B(alias)']}]);self.command('update')
         episode=self.output/'episodes/0009';path=episode/'align/ja-cc__zh-fansub.json'
@@ -150,10 +134,6 @@ class SpeakerWorkflowTests(unittest.TestCase):
         options=json.loads((self.web/'speaker_index.json').read_text())['options']
         self.assertEqual({'Alice'},{r['text'] for r in options})
         self.assertIn(self.b,{r['line_id'] for r in read_jsonl(self.web/'speaker_review.jsonl')})
-        chars=json.loads(self.characters.read_text());next(r for r in chars['characters'] if r['name']=='Alice')['website']='off';write_json(self.characters,chars)
-        self.command('export')
-        self.assertEqual([],[r['text'] for r in json.loads((self.web/'speaker_index.json').read_text())['options']])
-        self.assertEqual(['Alice','银时'],self.rows()[1]['display_speakers'])
 
     def test_canonical_and_unreviewed_same_text_group_without_promoting_identity(self):
         write_jsonl(self.overrides,[{'line_id':self.b,'speakers':['Alice']}]);self.command('update')

@@ -1,4 +1,5 @@
 import { ModelImporter } from 'untitled-pixi-live2d-engine/import'
+import { avatarFormats } from './formats'
 import { AvatarScene } from './scene'
 import { AvatarRepository } from './repository'
 import { appearanceKey } from './types'
@@ -123,7 +124,9 @@ export class AvatarController implements AvatarService {
         '',
       ),
       kind: data.kind,
-      emotions: data.emotions,
+      // What the format offers: an image's are its owner's states, which a
+      // demo character gets from the usercustomed set (image/states.ts).
+      emotions: (await avatarFormats.choices(data)).expressions,
       warnings: data.warnings,
     }
     await this.command(async () => {
@@ -181,8 +184,7 @@ export class AvatarController implements AvatarService {
       const model = current.selectedModelId
         ? this.models.get(current.selectedModelId)
         : undefined
-      if (!model || model.kind === 'image')
-        throw new Error('This selection has no emotion control')
+      if (!model) throw new Error('This selection has no emotion control')
       if (
         emotionId !== null &&
         !model.emotions.some((option) => option.id === emotionId)

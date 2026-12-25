@@ -30,13 +30,25 @@ State names come from the model. There is no happy/sad/angry/calm classification
 or automatic emotion mapping in the new controls. Arbitrary emoji labels are
 stable per imported model/state and stored with model metadata. They are visual
 identifiers, not inferred meanings. Their customization is reserved for later.
+An image's states are the exception: they are designed states with their own
+icons (below).
 The engine calls these options `emotions`; the reader's library exposes `states`.
 Live2D states are declared expressions, not motion animations. PNGTuber states use
+<<<<<<< HEAD
 source IDs such as `state:1`. An image has no expression selector, but offers
 motion presets in this order: **breath, inflate, elastic, shock wave, explosion, shatter**
 (and **No deformation** to turn effects off). Reactions play once and return to breathing. **默认** restores the baseline expression or the
 model's imported motion behavior; an image defaults to Breath unless configured
 otherwise. Models without extra expressions can still offer motion choices.
+=======
+source IDs such as `state:1`. An image's expressions are its owner's
+psychological states (`app/src/image/states.ts`: the `usercustomed`, `katsura` or
+`takasugi` set), each played as a base motion plus an effect; an image offers no
+motions. **默认** restores the baseline expression or the model's imported motion
+behavior; for an image that is its own motion, the engine's breath unless
+configured otherwise. Models without extra expressions can still offer motion
+choices.
+>>>>>>> v2
 
 ## Resolution and storage
 
@@ -174,19 +186,19 @@ source-state selection, not the old four reader emotion categories.
 ## Developer-provided models
 
 Add entries to `app/public/avatars/catalog.json`; paths are relative to that
-folder. Use stable `site:` IDs and actual character IDs from `characters.json`.
-Current catalog IDs are canonical names; do not derive identity from filenames.
+folder. Use stable `site:` IDs and the built-in character IDs from
+`app/public/characters.json`, such as `gintama:katsura`. Do not derive identity
+from names or filenames.
 
 ```json
 {
   "models": [
     {
       "id": "site:character:portrait",
-      "characterId": "桂",
+      "characterId": "gintama:katsura",
       "name": "默认立绘",
       "kind": "image",
-      "file": "katsura/portrait.png",
-      "default": true
+      "file": "katsura/portrait.png"
     }
   ]
 }
@@ -198,8 +210,8 @@ or private user uploads were added. Declare animated site models with kind
 `pngtuber` or `live2d`, a self-contained ZIP/RAR `file`, a thumbnail, and optional
 `states: [{id, label, emoji}]` matching its source expression/state IDs. Source
 states are discovered from the package on first render; supplied emojis are kept
-for matching IDs. Only `default: true` static images act as the site's final fallback. Keep one such
-entry per character. Site assets and imported models use the same Pixi renderer.
+for matching IDs. A character's default model is its `defaultModelId` in
+`app/public/characters.json`, not a flag in this catalog. Site assets and imported models use the same Pixi renderer.
 
 ## Import and runtime assets
 

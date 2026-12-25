@@ -1,0 +1,369 @@
+// How each activity looks (doc/BACKSTAGE_BEHAVIOUR.md §2.8a, the approved
+// motion table): `MOTION` per species and activity, and `poseOf`, which
+// turns a figure's state into this frame's `Pose`. Pure: it never changes
+// the state, and the `Pose` is never stored. Distances in scene pixels,
+// times in milliseconds, angles in radians. The numbers may be tuned.
+//
+// The outer layer (every model) gets the numbers: lift, lean, squash, flip,
+// fade. The inner layer (models that can: the chibi from guide step 6) gets
+// the names: pose, face, breath, nod. Breathing belongs to each model, so
+// no outer recipe breathes (BACKSTAGE_IMPLEMENTATION.md, "Outer layer and
+// inner layer").
+
+import {
+  FACE_FALLBACK,
+  POSE_FALLBACK,
+  type Capabilities,
+  type FaceName,
+  type PhaseName,
+  type Pose,
+  type PoseName,
+} from "../avatar/pose";
+import type { Activity, FigureState, Flourish, Species, Voice } from "./machine";
+
+const DEGREE = Math.PI / 180;
+
+/** The whole model's movement for an activity. None of them breathes. */
+export type Outer =
+  /** At rest: nothing. */
+  | { recipe: "still" }
+  /**
+   * Walking, by distance: each step rises `rise` × the drawn height and
+   * squashes by `squash` as the foot lands; each stride rocks ±`rock`. A
+   * lean forward of `start` over the first share `ease` of a stride, a
+   * settle over the last.
+   */
+  | {
+      recipe: "step";
+      rise: number;
+      rock: number;
+      squash: number;
+      start: number;
+      settle: number;
+      ease: number;
+    }
+  /**
+   * A fixed tilt towards the facing side, eased over the phases; only when
+   * the pose fell back (`onlyStanding`): a model that lies down does not
+   * also lean.
+   */
+  | { recipe: "lean"; angle: number; onlyStanding: boolean }
+  /** Carried: a slight swing, ±`angle` every `period` ms. */
+  | { recipe: "sway"; angle: number; period: number }
+  /**
+   * Appearing (`in`) or disappearing (`out`) in a puff, over the whole
+   * activity: fades, and grows from (or sinks to) `squash`. With reduced
+   * motion, the fade only.
+   */
+  | { recipe: "fade"; way: "in" | "out"; squash: number };
+
+/**
+ * A symbol beside a figure's head, the same for every model, drawn by the
+ * scene (home/effects.ts), never by the model (design §2.9).
+ */
+export type MarkName = "zzz";
+
+/** One row of the motion table. */
+export interface MotionRow {
+  pose: PoseName;
+  /** Shown beside the head while in this activity. */
+  mark?: MarkName;
+  /** Overrides any passing face (the body wins). */
+  face?: FaceName;
+  /** For the inner layer: slow the model's own breathing. */
+  breath?: "slow";
+  /** For the inner layer: the head nods. */
+  nod?: boolean;
+  /** Getting into and out of it: a pose change (0: none). */
+  in: number;
+  out: number;
+  outer: Outer;
+}
+
+const STILL: Outer = { recipe: "still" };
+const WALK: Outer = {
+  recipe: "step",
+  rise: 0.04,
+  rock: 3 * DEGREE,
+  squash: 0.03,
+  start: 4 * DEGREE,
+  settle: 0.03,
+  ease: 0.2,
+};
+const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
+
+/** The motion table (BACKSTAGE_BEHAVIOUR.md §2.8a). */
+export const MOTION: { character: Record<Activity, MotionRow> } = {
+  character: {
+    idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
+    sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
+    lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
+    sleep: {
+      pose: "lie",
+      face: "closed",
+      mark: "zzz",
+      breath: "slow",
+      in: 400,
+      out: 400,
+      outer: ASLEEP,
+    },
+    doze: {
+      pose: "sit",
+      face: "closed",
+      mark: "zzz",
+      breath: "slow",
+      nod: true,
+      in: 300,
+      out: 300,
+      outer: ASLEEP,
+    },
+    stay: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    carried: {
+      pose: "stand",
+      face: "surprised",
+      in: 0,
+      out: 0,
+      outer: { recipe: "sway", angle: 3 * DEGREE, period: 1600 },
+    },
+    // In a puff, in place (design §2.2); the length is the activity's.
+    enter: {
+      pose: "stand",
+      face: "neutral",
+      in: 0,
+      out: 0,
+      outer: { recipe: "fade", way: "in", squash: 0.7 },
+    },
+    exit: {
+      pose: "stand",
+      face: "neutral",
+      in: 0,
+      out: 0,
+      outer: { recipe: "fade", way: "out", squash: 0.7 },
+    },
+    gone: { pose: "stand", in: 0, out: 0, outer: STILL },
+  },
+};
+
+/** A flourish's movement, added on top of the activity's. */
+export interface FlourishMotion {
+  length: number;
+  /** Crouch and land: squash to this; in the air: stretch to this. */
+  squash: number;
+  stretch: number;
+  /** How high, in scene pixels. */
+  height: number;
+}
+export const FLOURISH_MOTION: Record<Flourish, FlourishMotion> = {
+  hop: { length: 480, squash: 0.85, stretch: 1.15, height: 18 },
+};
+
+/** A row's fields a style may change; the outer recipe's numbers too. */
+export type RowStyle = Partial<Omit<MotionRow, "outer">> & {
+  outer?: Partial<Record<string, number | boolean>>;
+};
+/** Overrides of motion rows, per activity (figures/styles.ts). */
+export type Style = Partial<Record<Activity, RowStyle>>;
+
+/** A row with styles laid over it in order: the later one wins, field by field. */
+export function styled(row: MotionRow, ...styles: (RowStyle | undefined)[]): MotionRow {
+  let result = row;
+  for (const style of styles) {
+    if (!style) continue;
+    const { outer, ...fields } = style;
+    result = {
+      ...result,
+      ...fields,
+      outer: outer ? ({ ...result.outer, ...outer } as Outer) : result.outer,
+    };
+  }
+  return result;
+}
+
+/** What `poseOf` needs to know about the figure itself. */
+export interface Figure {
+  species?: Species;
+  /** Two steps, in scene pixels (a share of the drawn width). */
+  stride: number;
+  /** The drawn height, in scene pixels. */
+  height: number;
+  /** What the model can show; none: `stand`, `walk`, `front` only. */
+  caps?: Capabilities;
+  /** The figure's styles, body first, then character. */
+  styles?: readonly (Style | undefined)[];
+}
+
+/** Without an inner layer a model shows only these. */
+const PLAIN: Capabilities = { poses: ["stand", "walk"], views: ["front"], faces: [] };
+
+/** The first pose down the chain that the model can show. */
+export function resolvePose(pose: PoseName, caps: Capabilities = PLAIN): PoseName {
+  let current: PoseName | null = pose;
+  while (current && !caps.poses.includes(current)) current = POSE_FALLBACK[current];
+  return current ?? "stand";
+}
+/** The first face down the chain that the model can show; none if it shows no faces. */
+export function resolveFace(face: FaceName, caps: Capabilities = PLAIN): FaceName | undefined {
+  if (!caps.faces.length) return face;
+  let current: FaceName | null = face;
+  while (current && !caps.faces.includes(current)) current = FACE_FALLBACK[current];
+  return current ?? undefined;
+}
+
+/** The row for this activity, with the figure's styles laid over it. */
+export function rowOf(activity: Activity, figure: Pick<Figure, "species" | "styles">): MotionRow {
+  const species = figure.species ?? "character";
+  const row = MOTION[species === "cat" ? "character" : species][activity];
+  return styled(row, ...(figure.styles ?? []).map((style) => style?.[activity]));
+}
+
+/**
+ * Where an activity is: `in` for its first `in` ms, `out` for its last `out`
+ * ms (or the shortened `out` of an interruption), `loop` between. Walks and
+ * activities without a length are always `loop`.
+ */
+function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progress: number } {
+  if (state.length > 0) {
+    const out = state.out ?? row.out;
+    const left = state.length - state.elapsed;
+    if (out > 0 && left <= out) return { phase: "out", progress: clamp01(1 - left / out) };
+    if (row.in > 0 && state.elapsed < row.in)
+      return { phase: "in", progress: clamp01(state.elapsed / row.in) };
+  }
+  return { phase: "loop", progress: 0 };
+}
+
+/**
+ * The mark beside a figure's head: its activity's, except while its speech
+ * bubble shows (they would share the space above the head). Kept out of
+ * `Pose`: the model never sees it.
+ */
+export function markOf(
+  state: FigureState,
+  voice: Voice,
+  figure: Pick<Figure, "species" | "styles"> = {},
+): MarkName | undefined {
+  if (voice.speaking > 0) return undefined;
+  return rowOf(state.activity, figure).mark;
+}
+
+/** This frame's pose for a figure: the activity, the flourish and the face together. */
+export function poseOf(
+  state: FigureState,
+  voice: Voice,
+  figure: Figure,
+  still: boolean,
+): Pose {
+  const row = rowOf(state.activity, figure);
+  const pose = resolvePose(row.pose, figure.caps);
+  // The body's face wins; otherwise a passing expression shows, then the row's.
+  const face = row.face && (row.face !== "neutral" || voice.face <= 0) ? row.face : undefined;
+  const base: Pose = {
+    lift: 0,
+    lean: 0,
+    squash: 1,
+    flip: state.facing,
+    fade: 1,
+    view: "front",
+    pose,
+    phase: "loop",
+    progress: 0,
+    ...(face && { face: resolveFace(face, figure.caps) }),
+    ...(row.breath && { breath: row.breath }),
+    ...(row.nod && { nod: true }),
+  };
+  // Reduced motion: a neutral pose; nothing moves, appearing only fades.
+  if (still) {
+    if (row.outer.recipe === "fade") base.fade = faded(state, row.outer.way);
+    return base;
+  }
+  const { phase, progress } = phaseOf(state, row);
+  const result: Pose = { ...base, phase, progress };
+  outer(result, state, row, figure, pose);
+  if (state.flourish) flourish(result, state.flourish);
+  return result;
+}
+
+/** The activity's outer numbers. */
+function outer(
+  pose: Pose,
+  state: FigureState,
+  row: MotionRow,
+  figure: Figure,
+  shown: PoseName,
+): void {
+  const recipe = row.outer;
+  switch (recipe.recipe) {
+    case "still":
+      return;
+    case "step": {
+      const travelled = state.travelled ?? 0;
+      const gait = (((travelled / figure.stride) % 1) + 1) % 1;
+      pose.gait = gait;
+      // Two steps per stride; each rises and lands.
+      const step = (gait * 2) % 1;
+      pose.lift = Math.sin(step * Math.PI) * recipe.rise * figure.height;
+      pose.lean = Math.sin(gait * Math.PI * 2) * recipe.rock;
+      const landing = Math.max(0, 1 - step / 0.25);
+      pose.squash = 1 - recipe.squash * landing;
+      // A lean forward to start; a settle on arriving.
+      const ease = figure.stride * recipe.ease;
+      if (travelled < ease) {
+        pose.phase = "in";
+        pose.progress = clamp01(travelled / ease);
+        pose.lean += Math.sin(pose.progress * Math.PI) * recipe.start * state.facing;
+      }
+      const left = state.to ? Math.hypot(state.to.x - state.x, state.to.y - state.y) : Infinity;
+      if (left < ease) {
+        pose.phase = "out";
+        pose.progress = clamp01(1 - left / ease);
+        pose.squash *= 1 - Math.sin(pose.progress * Math.PI) * recipe.settle;
+      }
+      return;
+    }
+    case "lean": {
+      if (recipe.onlyStanding && shown === row.pose) return;
+      const amount =
+        pose.phase === "in" ? ease(pose.progress) : pose.phase === "out" ? ease(1 - pose.progress) : 1;
+      pose.lean = recipe.angle * amount * state.facing;
+      return;
+    }
+    case "sway":
+      pose.lean = Math.sin((state.elapsed / recipe.period) * Math.PI * 2) * recipe.angle;
+      return;
+    case "fade": {
+      pose.fade = faded(state, recipe.way);
+      pose.squash = recipe.squash + (1 - recipe.squash) * ease(pose.fade);
+      return;
+    }
+  }
+}
+
+/** A flourish on top: a hop crouches, jumps with a stretch, lands with a squash. */
+function flourish(pose: Pose, { kind, elapsed }: { kind: Flourish; elapsed: number }): void {
+  const motion = FLOURISH_MOTION[kind];
+  const t = clamp01(elapsed / motion.length);
+  const crouch = 0.2,
+    land = 0.8;
+  if (t < crouch) {
+    pose.squash *= 1 - (1 - motion.squash) * Math.sin((t / crouch) * Math.PI);
+    return;
+  }
+  if (t < land) {
+    const air = (t - crouch) / (land - crouch);
+    pose.lift += Math.sin(air * Math.PI) * motion.height;
+    // Stretched as it leaves the ground, round again at the top.
+    pose.squash *= 1 + (motion.stretch - 1) * Math.max(0, 1 - air * 2);
+    return;
+  }
+  pose.squash *= 1 - (1 - motion.squash) * Math.sin(((t - land) / (1 - land)) * Math.PI);
+}
+
+/** How much is shown while appearing or disappearing, 0–1. */
+function faded(state: FigureState, way: "in" | "out"): number {
+  const t = state.length > 0 ? clamp01(state.elapsed / state.length) : 1;
+  return way === "in" ? t : 1 - t;
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const ease = (t: number) => 0.5 - Math.cos(clamp01(t) * Math.PI) / 2;

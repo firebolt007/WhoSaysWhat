@@ -15,7 +15,7 @@ from .export import display_speakers, header_bindings, reading_items, reading_so
 from .io import file_digest, read_jsonl
 from .models import Track
 from .identities import canonical_uuid, load_entry_registry
-from .speakers import speaker_is_resolved, character_website, curated_annotation, speaker_decisions, speaker_label_keys
+from .speakers import speaker_is_resolved, curated_annotation, speaker_decisions, speaker_label_keys
 from .translation_overrides import validate_translation_overrides
 
 
@@ -347,15 +347,15 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         stats["parse_issues"] += len(summary["parse_issues"])
     characters = read_jsonl(web_output / "character_index.jsonl")
     require(all(row.get("uuid") == public_ids.get(row["line_id"]) for row in characters), "character-index UUID drift")
-    enabled = {row["name"] for row in manifest["character_presence"]["characters"] if character_website(row) == "on"}
-    expected_characters = {(name, key) for name, key in expected_characters if name in enabled}
+    registered = {row["name"] for row in manifest["character_presence"]["characters"]}
+    expected_characters = {(name, key) for name, key in expected_characters if name in registered}
     actual_characters = {(row["character"], row["line_id"]) for row in characters}
     require(len(characters) == len(actual_characters) and actual_characters == expected_characters, "character index drift")
     require(manifest["exports"].get("character_catalog") == "characters.json", "missing character catalog reference")
     catalog = json.loads((web_output / "characters.json").read_text(encoding="utf-8"))
     presence = {row["name"]: sorted(set(row["episodes"]) & set(web_episodes))
                 for row in manifest["character_presence"]["characters"]}
-    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) & enabled
+    names = (set(character_counts) | {name for name, episodes in presence.items() if episodes}) & registered
     require(catalog == {
         "count": len(names),
         "characters": [
@@ -365,7 +365,7 @@ def validate(output: Path, web_output: Path, entry_registry: Path | None = None)
         ],
     }, "character catalog drift")
     options = json.loads((web_output / "speaker_index.json").read_text(encoding="utf-8"))
-    option_counts = Counter({name: count for name, count in option_counts.items() if name in enabled})
+    option_counts = Counter({name: count for name, count in option_counts.items() if name in registered})
     option_names = sorted(set(option_counts) | names)
     require(options == {"count": len(option_names), "options": [
         {"text": name, "line_count": option_counts[name], "episodes": sorted(option_episodes.get(name, set()))}

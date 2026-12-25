@@ -1,5 +1,10 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { readFile, writeFile } from "node:fs/promises";
+import { castKatsuraTakasugi } from "./cast";
+import { setOf, stateIn } from "../src/image/states";
+
+// These tests read with 桂 and 高杉 in the cast.
+test.beforeEach(({ page }) => castKatsuraTakasugi(page));
 
 test.use({ headless: false });
 test.skip(
@@ -11,32 +16,41 @@ const image =
 async function open(page: Page) {
   const png = await readFile(image);
   const layered = await readFile("untitled-pixi-live2d-engine/pngtuber/tests/fixtures/layered-package.zip");
+  // Built-in defaults now come from the site character catalog.
+  await page.route(
+    (url) => url.pathname === "/characters.json",
+    async (route) => {
+      const json = await (await route.fetch()).json();
+      const defaults: Record<string, string> = { "桂": "site:k-image", "高杉": "site:t-image" };
+      for (const c of json.characters)
+        c.defaultModelId = defaults[c.name] ?? "chibi";
+      await route.fulfill({ json });
+    },
+  );
   await page.route("**/avatars/catalog.json", (route) =>
     route.fulfill({
       json: {
         models: [
           {
             id: "site:k-image",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "桂图片",
             kind: "image",
             file: "image.png",
-            default: true,
           },
           {
             id: "site:k-png",
-            characterId: "桂",
+            characterId: "gintama:katsura",
             name: "桂分层模型",
             kind: "pngtuber",
             file: "layered.zip",
           },
           {
             id: "site:t-image",
-            characterId: "高杉",
+            characterId: "gintama:takasugi",
             name: "高杉图片",
             kind: "image",
             file: "image.png",
-            default: true,
           },
         ],
       },
@@ -48,7 +62,7 @@ async function open(page: Page) {
   await page.route("**/avatars/layered.zip", (route) =>
     route.fulfill({ contentType: "application/zip", body: layered }),
   );
-  await page.goto("/");
+  await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
@@ -58,7 +72,7 @@ async function open(page: Page) {
 }
 const readerPreferences = (page: Page) =>
   page.evaluate(() =>
-    JSON.parse(localStorage.getItem("whosayswhat.reader.v1")!).collections.map(
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!).collections.map(
       (item: { avatars?: unknown }) => item.avatars ?? null,
     ),
   );
@@ -83,7 +97,7 @@ function pipState(page: Page) {
     if (!pip || pip.closed) return null;
     const root = pip.document.querySelector<HTMLElement>(".floating-avatar");
     return {
-      canvas: pip.document.querySelectorAll("canvas").length,
+      canvas: pip.document.querySelectorAll(".floating-viewport canvas").length,
       model: pip.document.querySelector<HTMLSelectElement>("select")?.value,
       state: root?.dataset.stateId,
       motion: root?.dataset.motionId,
@@ -106,9 +120,10 @@ test("drag floats one character independently; native close restores current rea
   await drag(page);
   await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
   await expect(page.locator(".stage-slot.left")).toHaveClass(/avatar-detached/);
-  await expect(page.locator(".stage-slot.right .stage-portrait")).toBeHidden();
+  // The floating character's slot draws nothing; the listener stays (dimmed).
+  await expect(page.locator(".stage-slot.right .stage-portrait")).toBeVisible();
   await expect(
-    page.locator('.stage-portrait[data-render-state="ready"]:visible'),
+    page.locator('.stage-slot.left .stage-portrait[data-render-state="ready"]:visible'),
   ).toHaveCount(0);
   expect(await page.locator("canvas").count()).toBe(1);
   expect((await pipState(page))?.model).toBe("site:k-image");
@@ -128,13 +143,18 @@ test("drag floats one character independently; native close restores current rea
     ).documentPictureInPicture.window;
     (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
   });
-  await expect.poll(async () => (await pipState(page))?.motion).not.toBe("");
-  // Use an animated preset so the minimized-window check measures actual rendered changes.
+  // An image's click picks one of its owner's states (image/states.ts).
+  await expect.poll(async () => (await pipState(page))?.state).not.toBe("");
+  // A state whose base motion is none leaves the picture still: pick one that
+  // moves, so the minimized-window check measures actual rendered changes.
+  const still = (id = "") =>
+    stateIn(setOf("gintama:katsura"), id)?.motion === "none";
   for (
     let attempt = 0;
-    (await pipState(page))?.motion === "none" && attempt < 10;
+    still((await pipState(page))?.state) && attempt < 20;
     attempt++
   ) {
+    const previous = (await pipState(page))?.state;
     await page.evaluate(() => {
       const pip = (
         window as Window & { documentPictureInPicture: { window: Window } }
@@ -142,15 +162,15 @@ test("drag floats one character independently; native close restores current rea
       (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
     });
     await expect
-      .poll(async () => (await pipState(page))?.motion)
-      .not.toBe("none");
+      .poll(async () => (await pipState(page))?.state)
+      .not.toBe(previous);
   }
   const pixelHash = () =>
     page.evaluate(() => {
       const pip = (
         window as Window & { documentPictureInPicture: { window: Window } }
       ).documentPictureInPicture.window;
-      const canvas = pip.document.querySelector("canvas")!;
+      const canvas = pip.document.querySelector(".floating-viewport canvas")!;
       const gl = canvas.getContext("webgl2")!;
       const pixels = new Uint8Array(canvas.width * canvas.height * 4);
       gl.readPixels(
@@ -289,10 +309,10 @@ test("floating window imports a real Live2D model without changing the reader mo
   await expect
     .poll(async () => (await pipState(page))?.model, { timeout: 90000 })
     .toMatch(/^[a-f0-9-]{36}$/);
-  await expect(pip.locator("canvas")).toHaveCount(1);
+  await expect(pip.locator(".floating-viewport canvas")).toHaveCount(1);
   await expect
     .poll(() =>
-      pip.locator("canvas").evaluate((canvas) => {
+      pip.locator(".floating-viewport canvas").evaluate((canvas) => {
         const gl = canvas.getContext("webgl2")!;
         const pixels = new Uint8Array(canvas.width * canvas.height * 4);
         gl.readPixels(
@@ -325,3 +345,91 @@ test("floating window imports a real Live2D model without changing the reader mo
   expect(await readerPreferences(page)).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+test("「透明」 explains screen sharing first; a refused share keeps the solid background", async ({
+  page,
+}) => {
+  // A refused share, without a real picker waiting for a person.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getDisplayMedia = () =>
+      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  await open(page);
+  await drag(page);
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  const pip = page
+    .context()
+    .pages()
+    .find((candidate) => candidate !== page)!;
+  await pip.locator(".floating-viewport").hover();
+  await pip.getByRole("button", { name: "透明", exact: true }).click();
+  const explain = pip.getByRole("dialog", { name: "透明背景" });
+  await expect(explain).toContainText("共享整个屏幕");
+  await pip.screenshot({ path: "/private/tmp/floating-transparent.png" });
+  await explain.getByRole("button", { name: "取消" }).click();
+  await expect(explain).toBeHidden();
+  await pip.locator(".floating-viewport").hover();
+  await pip.getByRole("button", { name: "透明", exact: true }).click();
+  await explain.getByRole("button", { name: "共享屏幕" }).click();
+  await expect(pip.locator(".floating-status")).toHaveText("没有共享屏幕");
+  await expect(pip.getByRole("button", { name: "停止共享" })).toBeHidden();
+  // The window stays open on its solid background.
+  expect((await pipState(page))?.canvas).toBe(1);
+});
+
+test("a backstage figure dropped on the lantern floats; the veranda and roster show it; closing brings it back", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  // Figures stand where they were placed at random and may overlap: press
+  // on a point of 冲田 that no other figure covers.
+  const grab = await okita.evaluate((root) => {
+    const body = root.querySelector(".backstage-body")!;
+    const r = body.getBoundingClientRect();
+    for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === body) return { x, y };
+      }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  const lamp = await page.evaluate(() => {
+    const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 20, grab.y, { steps: 2 });
+  // While carried, the lantern has its ring; over it, 「松开以悬浮」.
+  const ring = page.locator(".lamp-target");
+  await expect(ring).toBeVisible();
+  await expect(ring).not.toHaveClass(/ready/);
+  await page.mouse.move(lamp.x, lamp.y, { steps: 8 });
+  await expect(ring).toHaveClass(/ready/);
+  await expect(ring).toContainText("松开以悬浮");
+  await page.mouse.up();
+  await expect(ring).toBeHidden();
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  // Floating: gone from the veranda at once, marked in the roster.
+  await expect(okita).toHaveCount(0);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await expect(
+    page.locator(".roster-row").filter({ hasText: "冲田" }),
+  ).toContainText("浮窗中");
+  // Closing the window brings 冲田 back to the veranda.
+  await page.evaluate(() =>
+    (
+      window as Window & { documentPictureInPicture: { window: Window | null } }
+    ).documentPictureInPicture.window?.close(),
+  );
+  await expect(okita).toHaveCount(1);
+  await expect(
+    page.locator(".roster-row").filter({ hasText: "冲田" }),
+  ).not.toContainText("浮窗中");
+});
+

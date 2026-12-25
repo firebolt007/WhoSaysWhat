@@ -1,0 +1,1127 @@
+# Backstage behaviour: implementation guide
+
+How to build what [BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) decides:
+where each piece of code goes, in which order, and when a step is done. The
+design doc says what and why; where the two disagree, the design doc wins
+and this guide is fixed.
+
+The steps follow dependencies, not the order of the discussion. Read
+[How it works](#how-it-works) first: it explains the pieces every step
+touches.
+
+## Working rules
+
+- **One step at a time**, each about the size of v2 step 1a. Do not start
+  the next step inside the current one.
+- **Track progress.** After each step, update its entry under 7b in
+  `local/implement_progress.md` (what changed, tests run, results).
+- **Commits need approval** (`AGENTS.md`): prepare the change and its
+  checks, summarise them, commit only when asked. An agent's commit
+  subject ends with " (vibed)".
+- **Rules stay pure.** Nothing under `app/src/figures/` imports Pixi or
+  touches the page. Randomness comes in as a function; times in
+  milliseconds, distances in scene pixels.
+- **Respect the roles** (below). `update` is the only place a state
+  changes.
+- **Seen on the canvas, used on the page** (design §2.10). Effects and
+  anything only seen are drawn with Pixi; anything clicked, focused or read
+  stays a page element.
+- **Leave the engine package alone.** `untitled-pixi-live2d-engine` is not
+  changed by any step here. Extensions are app-side, optional interfaces.
+- **Reduced motion.** Every movement has a still version: nothing walks or
+  bounces; arrivals and departures are short fades.
+- **Tests.** `npm run test:frontend`. Pure rules in `app/tests/figures.spec.ts`
+  and new spec files beside it; the page in `app/tests/home.spec.ts` and
+  `app/tests/backstage.spec.ts`.
+- **Names come from the [vocabulary](BACKSTAGE_BEHAVIOUR.md#28-vocabulary).** A new activity, pose,
+  face, place or species is added there first, never invented inside a
+  step.
+
+---
+
+## How it works
+
+### Today
+
+```
+app.stage
+ ├─ furniture Sprites (screen, table)     home/scene.ts furnish(); zIndex −10000
+ ├─ figure (one per characterId)          home/scene.ts apply(): x, y, zIndex = feet y
+ │    ├─ shadow Graphics                  home/scene.ts drawShadow()
+ │    └─ root                             avatar/scene.ts pose(): lift, facing, lean
+ │         └─ view                        avatar/scene.ts fit(): size, feet at origin
+ │              └─ the model itself       made by an adapter
+ └─ …
+```
+
+- **Figure.** One per character on the veranda. Its checked models all
+  hang under the same figure, one at a time; a random model change replaces
+  `root` and `view` and keeps the figure, its place and its state.
+- **Adapter.** One per model format, shared by everyone: `chibiAdapter`
+  (`app/src/chibi/adapter.ts`) and `imageAdapter` (`app/src/image/adapter.ts`,
+  which wraps the engine's image adapter: an image's expressions are its
+  owner's states) are ours; `live2dAdapter` and `pngtuberAdapter` come from
+  the engine package. Registered in `app/src/avatar/formats.ts`.
+  `adapter.create(data)` makes an **instance**: the model in `view`, with
+  optional `setExpression`, `setMotion`, `setEffect`, `setSpeaking`,
+  `focus`.
+- **Self-timed animation.** Every instance also animates itself from the
+  shared ticker, whatever the figure does: chibi breathing, blinking and the
+  speaking bounce; the image model's mesh breathing (its `breath` preset)
+  and the motion and effect of its current state; PNGTuber blinking and
+  mouth layers; Live2D physics, breathing and motions. An image no longer
+  reacts to speaking or follows the pointer. These run on the reader's
+  stage too.
+- **State.** `FigureState`: everything about one figure at one moment
+  (x, y, facing, activity, elapsed, length, target, flags), plus `Voice`
+  (time left on a line and a passing face). `home/scene.ts` keeps one per
+  figure in `placed`.
+- **Rules.** One state machine for all: `update(figure, event, context) →
+  { body, voice, effects }`. The first argument is the current state; the
+  result is the next. `update` keeps nothing itself.
+- **Each frame** (`home/scene.ts` `tick`), for every figure:
+  1. `dispatch(id, { type: "tick", dt })` → `update` → the new state is
+     stored. Inside, `stepFigure` advances time or the walk; when an
+     activity ends, `next()` rolls `FIGURE.chances` for the next one.
+  2. `apply(id)` positions the figure and calls `avatarScene.pose(id,
+     { lift, facing, lean })` from `lift(state)` and `lean(state)`.
+
+  Clicks, the card, the cast and drags go through the same `dispatch`.
+
+### After these steps
+
+The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
+(draw). Three things are added.
+
+1. **The behaviour table** (`figures/behaviour.ts`), one per species. When
+   an activity ends, `next()` looks up the current activity's row instead
+   of one global roll: where it happens (`at`), how long, what may follow
+   with weights, and guards.
+2. **Motion** (`figures/motion.ts`). `apply` calls `poseOf(state, voice,
+   …)`, a pure function that translates the state into this frame's `Pose`; the phase
+   (`in`, `loop`, `out`) and the step are worked out from `elapsed` and
+   the distance walked.
+3. **Places and the world.** Furniture and figures offer activities at
+   places; a small room state (`world`) holds things like the bowl's food.
+   The scene collects them each frame and passes them to `update` in the
+   context; effects from one figure reach another through the scene.
+
+### Outer layer and inner layer
+
+`avatarScene.pose(id, pose)` applies a `Pose` in two layers, which add up:
+
+| | Outer layer | Inner layer |
+| --- | --- | --- |
+| Where | `root`, in `avatar/scene.ts`; one implementation | Inside the model: `instance.setPose(pose)`, optional, per adapter |
+| What | The whole model as one rigid piece: lift, lean, squash, flip, fade; a silhouette | Parts relative to the body: legs, arms, head, eyes, mouth; back view |
+| Who has it | Every model | Models whose instance implements `setPose` (first: the chibi) |
+| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` (for the silhouette) | `pose`, `gait`, `face`, `phase`, `progress`, `view`, `breath` |
+
+- **Additive by default.** Both layers always run. The outer layer gives
+  every model the same body rhythm; the inner layer adds detail where the
+  model can. Adding an inner layer to a model never changes its outer
+  movement.
+- **One owner per property.** The outer layer moves only `root`; the inner
+  layer only parts; an instance's self-timed animation only what
+  `setPose` does not touch. Two writers on one property, or two layers
+  expressing the same movement (a double bob), is a bug.
+- **Fallback where both can.** A back view is drawn by the inner layer if
+  the instance declares it; otherwise the outer layer shows a mirrored
+  silhouette. Later, an inner layer that does a property better (a mesh
+  bend for lean, Live2D's body angle) may take that property over; the
+  outer layer then skips it. Not built until such an inner layer exists.
+- **Breathing belongs to the model.** The chibi, Live2D (its built-in
+  breath) and pictures (the engine's `breath` preset; `puppet` and `jelly`
+  no longer exist) already breathe on their own; the outer layer never
+  adds breathing (it would breathe twice). At rest the outer layer is
+  still: `lift 0`, `lean 0`, `squash 1`. A model that owns its breathing
+  may change it through its inner layer (the chibi breathes slower
+  asleep); the others keep theirs as it is, since it lives in the engine
+  package. Models that do not breathe (PNGTuber, a picture with preset
+  `none`) get none.
+- **Outside both.** Marks and the puff are drawn by the scene beside the
+  model (`home/effects.ts`), never inside `root`: they follow the figure
+  but do not flip, squash or fade with the body.
+- **Same frame.** `setPose` sets the parts at once when called; the
+  instance's own ticker keeps only self-timed things (blinking,
+  breathing), so the two layers are never a frame apart.
+
+---
+
+## Vocabulary
+
+Approved on 2026-12-23. It lives in
+[BACKSTAGE_BEHAVIOUR.md §2.8](BACKSTAGE_BEHAVIOUR.md#28-vocabulary): species,
+activities (character and cat), flourish, pose, view, phase, face, mark,
+voice, way, place, world, behaviour table, motion table, foot line, footprint;
+the pose fallback chain, the face precedence and what half bodies do. Add
+a name there before any code uses it.
+
+---
+
+## Order
+
+| # | Step | Needs | Decisions waiting |
+| --- | --- | --- | --- |
+| 1 | [Split figures.ts](#step-1-split-figurests) | — | — |
+| 2 | [Furniture as data, always present](#step-2-furniture-as-data-always-present) | 1 | — |
+| 3 | [Vocabulary into the types](#step-3-vocabulary-into-the-types) | 1 | — (approved 2026-12-23) |
+| 4 | [Pose and the outer layer](#step-4-pose-and-the-outer-layer) | 3 | approve the motion table |
+| 5 | [Chibi standing figure in parts](#step-5-chibi-standing-figure-in-parts) | — | scarf; look approval |
+| 6 | [Inner layer: walk and faces](#step-6-inner-layer-walk-and-faces) | 4, 5 | — |
+| 7 | [Inner layer: sit, lie, back view; silhouette](#step-7-inner-layer-sit-lie-back-view-silhouette) | 6 | silhouette colour |
+| 8 | [Arrivals and departures](#step-8-arrivals-and-departures) | 4 | — |
+| 8b | [Marks](#step-8b-marks) | 8 | look approval |
+| 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | approve the behaviour table |
+| 10 | [Places](#step-10-places) | 2, 9 | first places; capacity; half/full conflict |
+| 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
+| 12 | [The cat](#step-12-the-cat) | 11 | cat details |
+| 13 | [The stove and the room layout](#step-13-the-stove-and-the-room-layout) | 10 | layout; stove's use |
+| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | approve the reaction table (waking, repeated clicks, onto furniture) |
+
+Step 5 is independent and can run beside 1–4 (it has a review loop with
+screenshots). Step 8 can come right after 4. Personality, needs,
+persistence and an image inner layer are [later](#later), outside this
+order.
+
+Why this order: the split first, so every later step lands in its own
+file; the room as data before anything uses furniture; names before the
+code that uses them; the outer layer early, because it stops sliding on
+every model at once; the inner layer after the chibi exists in parts; the
+behaviour table before places, because places plug into it; the world and
+the cat on top of places; reactions last.
+
+**Current order (2026-12-25).** The psychological states for pictures (the
+engine's `WhoSaysWhatDoc`, "Psychological states for image avatars") come
+in between:
+
+1. States step A: the designed list and the complete sets
+   (`app/src/image/states.ts`). Done.
+2. States step B: pictures offer their owner's states as 表情 and no 动作
+   (`app/src/image/adapter.ts`). Built.
+3. States step C: a backstage click on a picture shows only 开心 or 认真.
+   It comes before step 14, whose reaction table takes the rule over.
+4. Step 9, the behaviour table: the draft table waits for approval.
+5. Step 10, places: its decisions first.
+6. Later: the states' symbols and backgrounds, then steps 6–7 and 11–14.
+
+---
+
+## Step 1: Split figures.ts
+
+**Goal.** Move `app/src/figures.ts` (784 lines) into a folder. Behaviour
+unchanged.
+
+| File | Takes |
+| --- | --- |
+| `figures/room.ts` | `ROOM`, `Stage`, `Area`, `isPortrait`, `areas`, `Piece`, `furniture`, `HalfSlot`, `halfSlots`, `halfLimit`, `cutAt` |
+| `figures/size.ts` | `FIGURE_SIZE` (`width`, `height`), `figureScale`, `halfScale`, `sharedWidth` |
+| `figures/machine.ts` | `Activity`, `FigureState`, `FIGURE` (spreads `FIGURE_SIZE`, so `FIGURE.width` still works), `cardWidth`, `spotFor`, `Avoid`, `avoidAround`, `RULES`, `Voice`, `silent`, events, effects, `Context`, `update`, `stepFigure`, `next`, placement and pin helpers, `pickReaction`, `speechLength`, `lift`, `lean` |
+| `figures/index.ts` | Re-exports everything, so `../figures` imports keep working |
+
+**Tests.** None change except import paths if needed.
+
+**Done when** the diff is moves and imports only, and the suite passes.
+
+**Done (2026-12-23).** `cardWidth` and `spotFor` went to `machine.ts`, not
+`room.ts`: they need `FIGURE.card` and `sharedWidth`, and `room.ts` imports
+nothing, so there is no import cycle. Suite: 158 passed, 24 failed, 1
+skipped; the 24 fail the same way before step 1. Commit 5192081 took 冲田
+and 坂本 out of `app/public/characters.json`, and those tests use them.
+With the old list (`characters.json.old`) put back for the run, the
+backstage, home, floating, avatars and reader specs pass.
+
+---
+
+## Step 2: Furniture as data, always present
+
+**Goal.** The screen and the table are in the room on every visit, drawn
+in depth order with the figures. Furniture becomes a table, so the stove
+and the bowl are later one entry each. (Design §2.1.)
+
+**Changes**
+
+- `figures/room.ts`
+  - `PIECES`: one entry per piece: `rect` (wide, portrait, as shares),
+    `walk` (for cover pieces), `cover` (`"half"` if it hides half bodies:
+    screen, table), `places` (empty for now).
+  - `furniture(stage)` returns every piece, without the `halves` count.
+    `halfSlots` takes only the cover pieces; slot assignment (screen,
+    table, alternating) is unchanged.
+  - `Piece` gains `foot` (`top + height`) and `footprint` (an `Area`: its
+    x span, feet from its top to its foot; the screen's bounding box).
+  - `Avoid` becomes a list of places kept clear: the pinned spot (centre
+    and radius, as now) and the footprints. `pointIn` picks outside all of
+    them when there is room, as now otherwise. Walks may pass through.
+- `home/scene.ts`
+  - `layout` calls `furnish(scene, furniture(stage))`; the halves stay in
+    the layout key (slots depend on them).
+  - `furnish` draws every piece from `PIECES`; drawings are looked up by
+    kind (today `DRAWINGS`); no visibility toggling.
+  - A piece's `zIndex` is its `foot`, replacing `DEPTH.furniture`. Floor
+    figures keep `y`; half bodies `DEPTH.half + y`; carried on top. DOM
+    actors use the same numbers.
+  - Pass the footprints with the pinned spot wherever `avoid` goes today.
+- `prototype/controls/controls.js` `furniture()`: drop
+  `.slice(0, this.halfBodies.length)`; check both pieces show with no half
+  bodies and the depth order looks right.
+
+**Known limit.** A figure standing behind a piece can still be clicked
+through it (its DOM actor covers the hidden part). Leave it.
+
+**Tests**
+
+- `furniture(stage)` returns both pieces in both compositions; `halfSlots`
+  unchanged for 1–4 half bodies; seeded walk targets never inside a
+  footprint.
+- `home.spec.ts`: with only full bodies both pieces are drawn; a figure
+  behind the table's foot line is under the table, one in front is over
+  it. Update "a half-body model stands behind the folding screen…" if it
+  assumes the furniture comes with the half body.
+
+**Docs.** UI_IMPLEMENTATION_V2 "Half-body models" (both pieces always;
+order by foot line; keep the alternating slots); the `DEPTH` comment and
+the top comment of `home/scene.ts`; `prototype/README.md` if it implies
+otherwise.
+
+**Done when** both pieces show on every visit, depth looks right, no
+figure comes to rest with hidden feet, and the suite passes.
+
+**Done (2026-12-23).** As built, differing from the plan above:
+
+- `PIECES` entries are `kind`, `rect`, `cover`, `walk`; no `places` field
+  yet (step 10 adds it with its type). The table's cut is `TABLE_CUT`.
+- `Avoid` stays the pinned spot only. The footprints travel beside it: an
+  optional `footprints` argument on `placeFigure`, `enterFigure`,
+  `stepFigure`, `clearOf`, and `Context.footprints` (empty for half
+  bodies). `footprints(stage)` lists them.
+- `pointIn`: outside the pinned spot and the footprints at the chosen
+  depth; when that row has no room, outside the footprints only (hidden
+  feet are worse than crowding), then the pinned spot only, then anywhere.
+- `halfSlots` alternates over the cover pieces (`i % n`; n is 2 today).
+- Test hook: `.backstage-layer[data-furniture]` lists each piece's kind,
+  footprint (left top right foot) and depth.
+- The prototype (git-ignored, local only): `furniture()` no longer slices;
+  each piece's `z-index` is 100 × its foot share.
+
+---
+
+## Step 3: Vocabulary into the types
+
+**Goal.** Fix the names before code uses them.
+
+**Changes**
+
+- Approve the [vocabulary](BACKSTAGE_BEHAVIOUR.md#28-vocabulary) draft; record it in
+  BACKSTAGE_BEHAVIOUR.md.
+- `figures/machine.ts`: `Species`; the `Activity` union with the new names
+  (`sit`, `lie`, `enter`, `exit`; `fill`, `pet`, cat activities can wait
+  for their steps); `drop` and `leave` stay as aliases until step 8, `hop`
+  until step 4.
+- `avatar/pose.ts` (new, generic, no import from `figures`): the `Pose`
+  type and the pose, view and face name types.
+
+**Done when** the lists are approved, recorded, typed, and the suite
+passes.
+
+**Done (2026-12-23).** The vocabulary moved to BACKSTAGE_BEHAVIOUR §2.8.
+`figures/machine.ts`: `Species`; `Activity` gains `sit`, `lie`, `enter`,
+`exit` (unused until their steps). `avatar/pose.ts`: `PoseName`,
+`ViewName`, `PhaseName`, `FaceName`, `POSE_FALLBACK`, `Pose` (types only;
+`Poseable` comes with step 4). Test: `app/tests/pose.spec.ts`.
+
+---
+
+## Step 4: Pose and the outer layer
+
+**Goal.** No figure slides. Every model, of every kind, gets body language
+from the outer layer. (Design §2.3.)
+
+**Approve the table first.** Before any code, draft the motion table
+with the user and get it approved: for each activity that exists at this
+step (idle, walk, sleep, stay, carried, leave; `drop` keeps today's fall
+untouched until step 8 removes it), its pose, face, mark
+(used from step 8b), `in` / `out` lengths and body rhythm, plus the
+fallback for models that cannot show the pose (for example: does a
+standing sleeper lean). Body styles (Elizabeth's waddle) are part of it,
+and so is whether any character differs now (a character style, for
+example another face while asleep) or everyone starts the same.
+Record the approved choices in BACKSTAGE_BEHAVIOUR.md beside the
+vocabulary; the exact numbers live only in `figures/motion.ts`.
+The rhythm numbers below are starting values: build them, then tune them
+with the user on recordings of each model kind (walk, hop, sleep)
+before the step is done.
+
+**Decided.** When an event interrupts an activity (sent on stage while
+sitting), its `out` plays first, shortened to at most ~150ms (design
+§2.3).
+
+**Changes**
+
+- `avatar/pose.ts`
+
+  ```ts
+  export interface Pose {
+    lift: number; lean: number;
+    squash: number;            // 1 at rest
+    flip: number;              // 1 or −1 (facing); a turn animation is later
+    fade: number;              // 1 fully shown
+    view: "front" | "back";
+    pose: PoseName; phase: "in" | "loop" | "out"; progress: number;
+    gait?: number;             // 0–1 step phase
+    face?: FaceName;
+    breath?: "slow";           // inner layer: slow the model's own breathing
+  }
+  export interface Poseable {
+    poses: readonly PoseName[];
+    views: readonly ("front" | "back")[];
+    faces: readonly FaceName[];
+    setPose(pose: Pose): void;
+  }
+  ```
+
+- `avatar/scene.ts` `pose(id, pose)`: on `root`, `y = −lift`,
+  `rotation = lean`, `scale.x = flip × (2 − squash)`, `scale.y = squash`,
+  `alpha = fade`. If the instance is `Poseable` (`'setPose' in avatar`),
+  call `setPose`. The reader's stage never calls `pose`, so it is
+  unchanged.
+- `figures/motion.ts` (new, pure)
+  - `MOTION[species][activity]`: `pose`, `in` and `out` lengths, an outer
+    recipe with its numbers, an optional face override, an optional
+    `breath` for the inner layer.
+    - Outer recipes: `still` (at rest: nothing), `step` (the walk's rise,
+      rock and squash), `lean` (a fixed tilt, eased in and out), `sway`
+      (carried), `fade` (arriving, leaving). None of them breathes.
+    - `lean` can be marked "only when the pose fell back": a sleeper that
+      lies down does not also lean; one shown standing does.
+    - `breath: "slow"` (sleep): passed in `Pose.breath` to the inner layer,
+      which slows the model's own breathing. Models without an inner layer
+      ignore it.
+  - `FLOURISH_MOTION[kind]`: each flourish's length and outer numbers
+    (`hop`: squash, rise, stretch, land), added on top of the activity's.
+  - `poseOf(state, voice, figure: { stride, caps? }, still) → Pose`:
+    phase and progress from `elapsed` and `length` (walks: the first `in`
+    ms and the last stretch before the target); `gait = (travelled /
+    stride) % 1`; `flip` from `facing`, an instant mirror (no turn
+    animation for now); the face by precedence; the pose
+    and view down their fallbacks against `caps` (the instance's
+    `Poseable` lists; none means `stand`, `walk`, `front` only).
+  - `lift` and `lean` move here, inside `poseOf`.
+  - Still: a neutral pose, fades only.
+- `figures/machine.ts`: `FigureState` gains `travelled` (added while
+  moving), `flourish?`
+  (`{ kind, elapsed }`).
+- **Interruptions.** One rule in `update`, the same for every activity:
+  - An event that ends the current activity early (a directed one:
+    `pin`, `leave` / `exit`, `grab`) does not switch at once if the
+    activity has an `out` in `MOTION`. The figure enters its `out`,
+    shortened to `min(out, 150ms)`, and keeps the event as `pending` in
+    `FigureState`; when the `out` ends, `update` applies the pending
+    event.
+  - Activities with `out: 0` (idle, walk, and every activity until sit
+    and lie are drawn in step 7) switch at once, as today.
+  - A second event during the `out` replaces the pending one. `grab`
+    never waits: a drag picks the figure up at once.
+  - Still (reduced motion): no `out`; switch at once.
+  - Nothing is designed per activity. `out` is a length in the motion
+    row; its look is the outer numbers easing back to rest and, for an
+    inner layer, the `in` blend played backwards.
+- **`hop` becomes a flourish.**
+  - It is no longer an activity: `"hop"` leaves `Activity`, and its 12%
+    leaves `FIGURE.chances`, the rest scaled up to the same proportions
+    (walk ≈ 0.62, idle ≈ 0.31, sleep ≈ 0.07). `next()` chooses activities
+    only.
+  - It can start at any moment of an activity that allows it, not only
+    when one ends: on each `tick`, a small chance per second, `1 −
+    e^(−rate·dt)`, so the frame rate does not change how often.
+  - `FLOURISHES` in `machine.ts` (moves into the behaviour table in step
+    9): per activity, which flourishes it allows and at what rate. Step 4
+    has `hop` only: `idle` and `walk` allow it; `sleep`, `sit`, `lie`
+    and every directed activity (`stay`, `carried`, arriving, leaving)
+    do not. Starting rate: about one hop per 40–60s of idling, fewer
+    while walking.
+  - One flourish at a time per figure: none starts while one is playing.
+    It runs to its end over the activity, which keeps its own timer and
+    position (a walk keeps walking). If an event moves the figure into an
+    activity that does not allow it (carried, sent on stage), the
+    flourish is cleared at once.
+  - Not while still (reduced motion), not while held or speaking, as for
+    free activities today.
+  - A click starting a hop is a reaction: step 14.
+- `figures/styles.ts` (new, small): **styles**, overrides of motion rows,
+  stacked `MOTION` row ← body style ← character style; the later one wins,
+  field by field.
+  - A style may override any field of a row: its numbers, `pose`, `face`,
+    `mark`, `in` / `out`. Only fields it names change.
+  - Body styles: `stick`, `elizabeth` (Elizabeth waddles: more rock, less
+    rise), chosen by the chibi's `base`; other models have none.
+  - Character styles: keyed by character ID, for example
+    `{ "gintama:okita": { sleep: { face: "happy" } } }`. Empty unless the
+    motion table approval adds one. Built-ins would name theirs in
+    `app/public/characters.json` (a `style` field) only once there is
+    one; user characters have none.
+  - `styleOf(figure)` gives the merged rows; `poseOf` reads those, never
+    `MOTION` directly.
+- `avatar/pose.ts`: faces fall back like poses. `FACE_FALLBACK` maps a
+  face to the next one to try, ending at `neutral`; a face an instance
+  does not list in `Poseable.faces` goes down its chain in `poseOf`. With
+  only the shared faces it changes nothing; it is there for faces only
+  one character has (later).
+- `home/scene.ts` `apply`: `this.scene.pose(id, poseOf(…))`; the shadow
+  follows `lift`; stride is a share of the figure's drawn width.
+
+**Starting numbers** (tune by eye): a step every 0.4–0.5s; rise 3–5% of
+the height; rock ±2–4°; squash 3% per footfall; hop squash
+0.85, stretch 1.15.
+
+**Tests** (`motion.spec.ts`)
+
+- Every activity of every species has a motion entry; every pose reaches
+  `stand`.
+- The same distance gives the same gait at any speed.
+- `flip` follows `facing` at once.
+- No outer recipe breathes: idle and stay give exactly `lift 0`, `lean 0`,
+  `squash 1` on the outer layer.
+- Sleep: `lean` when the pose fell back to `stand`, none when the model
+  lies down; `breath` is `slow`.
+- A hop squashes before lifting and on landing; `pose` and `phase` stay
+  the activity's during it.
+- A hop starts during an idle or a walk without changing the activity, its
+  `elapsed`, or the walk's target; never during sleep or a directed
+  activity; never while still; never two at once.
+- Seeded: the hop rate is the same at 30 and at 120 frames a second.
+- Carried mid-hop: the flourish is gone.
+- Interrupted with an `out` (a test row with `out: 400`): the event waits
+  ~150ms in `out`, then applies; a second event replaces it; `grab` does
+  not wait; with `out: 0`, or still, it switches at once.
+- `next()` never returns `hop`.
+- Asleep shows `closed`; a passing face does not override it.
+- Without `caps`, `sit` and `lie` fall back to `stand`.
+- Styles: a character style changes only the fields it names; a
+  character style wins over a body style, which wins over the row; a
+  figure without styles gets the row unchanged.
+- A face the instance does not list falls back down `FACE_FALLBACK`.
+- Still: neutral for every activity.
+- `home.spec.ts`: a walking figure's `root` changes scale over a footfall
+  (expose it through a test hook or a data attribute on the actor).
+
+**Docs.** CHARACTER_PAGE_V2 §3 "Random model changes", first paragraph:
+point to the design doc for movement.
+
+**Done when** the motion table is approved and recorded; every model kind
+walks without sliding, hops with squash and stretch
+while idling or walking, without the hop ending what it was doing; the
+rhythm is tuned with the user; reduced motion is still; the suite passes.
+
+**Done (2026-12-23).** As built:
+
+- The motion table was approved with `doze` (sitting, head nodding) as a
+  second sleep; recorded in BACKSTAGE_BEHAVIOUR §2.8a. The user accepted
+  the starting numbers; tuning is left for later.
+- `figures/motion.ts`: `MOTION`, `FLOURISH_MOTION`, `poseOf`, `rowOf`,
+  `styled`, `resolvePose`, `resolveFace`. Outer recipes `still`, `step`,
+  `lean` (only when shown standing), `sway`, and `fall` (the drop's,
+  until step 8). A walk's start and settle are by distance (the first and
+  last 20% of a stride), like its steps, not by time. The leave walk
+  steps like a walk until step 8.
+- `figures/styles.ts`: `BODY_STYLES` (Elizabeth: rock 5°, rise 2%),
+  `CHARACTER_STYLES` (empty), `styleOf`. The scene reads the chibi's
+  `base` from its package when it loads (`chibiLookOf`).
+- `figures/machine.ts`: `hop` is a flourish (`FLOURISHES`: idle 1/50 s,
+  walk 1/120 s); chances walk 0.62, idle 0.31, sleep 0.04, doze 0.03;
+  `travelled`, `flourish`, `pending`, `out`. Interruptions: `pin`,
+  `leave` and `clear` wait for the `out` (at most 150ms); `unpin` and
+  `recall` drop a waiting `pin` or `leave`. The wait uses the base row's
+  `out`, not a styled one. A carried figure's clock runs (its sway).
+- `avatar/pose.ts`: `Poseable`, `Capabilities`, `isPoseable`,
+  `FACE_FALLBACK`, `Pose.breath`, `Pose.nod`. `Pose.face` missing means
+  the model's own current expression shows (a passing expression).
+- `avatar/scene.ts` `pose(id, pose)` applies the outer layer and calls
+  `setPose`; `capabilities(id)`.
+- Test hook: `data-squash` and `data-lift` on the actor. Tests:
+  `app/tests/motion.spec.ts`; `home.spec.ts` "a walking figure steps".
+
+---
+
+## Step 5: Chibi standing figure in parts
+
+**Goal.** Redraw the user-made chibi (`base: "stick"`) after the two
+reference pictures (design §2.4), standing only, as separate parts.
+Elizabeth unchanged.
+
+**Changes**
+
+- `chibi/draw.ts`: `RIG.stick` by part: `coat` (A-line, the character's
+  colour), `hair` (back layer behind the face, front layer with bangs; one
+  default style, ink), `face` (white), `eyes` (dots), `cheeks` (solid
+  round), `mouth`, `sleeves` and `hands`, `legs` (short, dark). Head about
+  45% of the height; even ink outline. Ask whether the scarf stays.
+- `ChibiParts` gains `legs`, `arms`, `hair`, `mouth`; keeps `view`,
+  `head`, `eyes`, `body`. Each part is a `Container` at its pivot (hips,
+  shoulders, neck) for step 6.
+- `chibi/adapter.ts`: breathing, blinking and the speaking bounce move the
+  new parts. Nothing else.
+- No data change: `Chibi` keeps `base` and `outfit`.
+
+**Review loop.** Screenshots at roster, card and scene size, in three or
+four colours, on the veranda; tune `RIG` until approved. Readable at the
+smallest roster size.
+
+**Tests.** `chibi.spec.ts`: the named parts exist; a new colour is a new
+picture. Picture-count tests change only if the thumbnail size does.
+
+**Docs.** ART_DIRECTION_V2 "Chibi poses": the user-made chibi's look.
+
+**Done when** the look is approved and the suite passes.
+
+**Built (2026-12-24), look not yet approved.** `chibi/draw.ts` `RIG.stick`
+and `stick()`, reshaped after the user's first review (longer neck, taller
+triangle body after Monument Valley, softer arms, shorter legs, rounder
+head, cuter): a round bob (back layer) with a short sheen, a round face
+whose chin shows below it, a shaded side, dot eyes with a shine, solid
+cheeks, a smile, bangs with a sagging cut and two strands (front layer); a
+slim neck; a tall cone coat with a vertical `FillGradient` wash, a deeper
+plane on the right and a pale edge on the left, two buttons; soft sleeves
+that swell to the wrist, with round hands, over the coat; short dark legs
+with shoes. Second review: a short neck; a bigger head (about 45%), eyes
+low and wide-set, cheeks beside them, a tiny smile (baby schema; Miffy,
+Molang, Sumikko Gurashi); the cone's flanks swell slightly. Third review:
+the head a little smaller (about 42%); the hem waves in four soft
+scallops (`coat.waves`, `coat.depth`). Fourth review: the hem is one
+soft curve with rounded corners (`coat.corner`, `coat.depth`); the face is
+mochi-shaped, wider in its lower half (`head.top`, `head.wide`,
+`head.chin`, `head.width`, drawn by `faceOutline`), and the bob follows it
+with rounded ends (`bob.scale`, `bob.cut`); the face's outline is open
+where the neck joins, and the neck has no top line; the legs taper from
+the hem to the ankle (`legs.width`, `legs.ankle`). Fifth review: the
+coat is a bell drawn in cubic curves (right half, mirrored): rounded
+collar, soft shoulders (`coat.shoulder`), a fitted top, flanks flaring out
+(`coat.flare`) to `coat.hemWidth`, and the hem rolling round from the
+corners into one curve (`coat.depth`); the darker plane and the pale strip
+follow the flanks. Elizabeth (2026-12-24), after anime pictures, in the
+same manner: a bean of curves (`body.crown`, `body.belly`, `body.tuck`,
+`body.hem`) with the feet half under the hem (`legs`, white), a vertical
+wash and a deeper plane on the right, the scene's ink line; tall oval eyes
+with dot pupils and three lashes; a lens-shaped bill split by a line, its
+lower half in `mouth`, with a soft shadow; the sash between two points
+(`sash.from`, `sash.to`). Costumes are not drawn yet. The curve helpers (`Curve`, `trace`,
+`mirror`, `backwards`) are shared by both figures. Sixth review (both
+figures, after the furniture's manner and the curve rule of few anchors at
+the extremes): the line 2 units; no gradients, flat fills with light and
+shade as flat planes at low opacity (`stick.lit`, `stick.shade`,
+`elizabeth.shade`); the coat colour lifted a tenth. Seventh review (Elizabeth, after full-length pictures): a robe, its
+right half four curves (crown to `body.shoulder`, side to `body.flare`,
+corner to `body.corner`, hem sagging `body.sag`) flattened for the planes
+(`flatten`, `crossings`); a vertical shade plane at `body.split`, a pale
+strip inside the left side, the sash's corners from the outline; yellow
+webbed duck feet (`feet`: three round toes on a fan, turned out by
+`splay`, heels under the hem, in `legs`); the eyes rounder and higher, the bill just under them, its shadow a flat
+crescent. Eighth review (after cute fan art): the outline convex all the
+way, a circle's arc (`body.arch`) that the sides leave at `body.depart`
+still heading out, bulging to `body.widest` low near the hem, a rounded
+base to `body.corner`; two flippers (`arms`, `length` 0 for none) in `ChibiParts.arms`. Ninth
+review (both figures): arms stroked only along their free edges (`edge`
+open, the fill closed and reaching 2 units into the body), so no line crosses the shoulder. Tenth review: the chibi's sleeves hang
+from the shoulder points nearly straight down (`arms.angle` 0.16, from
+0.44); Elizabeth's flippers moved out to her sides and behind the body
+(drawn before the torso), drooping out (`arms.angle` 0.35). Eleventh review (after twelve
+standing-chibi references): the sleeves rebuilt as soft tubes in the
+coat's colour from an origin on the shoulder curve (`arms.at` along
+`half[1]`, `pointOn`), hanging at `arms.angle` 0.16, `width` 11 flaring
+to a rounded cuff, drawn for the right side and mirrored (`scale.x`); the
+hand under the cuff; the far sleeve takes the shade plane, the near one a pale edge. Twelfth
+review: the pose itself changed, not just the construction: the coat is
+fitted down to `coat.waist` (168) and flares below it (`coat.flare` 11),
+and the sleeves hang splayed (`arms.angle` 0.27, `length` 38) so they
+form the silhouette beside the fitted top with the hands out at the
+coat's sides, after the red-coat chibi reference. Thirteenth review (the
+twelfth was invisible at screen size: the hands moved about 2 px): the
+coat is loose again, its side one convex curve from the collar to the
+hem's corner (`half` is now collar, side, hem; no `shoulder`, `waist` or
+`flare`); the arms are out to the sides along a curved spine (`arms.out`
+1.0 at the shoulder, `arms.hang` 0.6 at the cuff, `width` 10 widening to
+`cuff` 14, the outer line starting on the coat's outline at `arms.at`
+along the side, `directionOn`), the hands about 23 units (10 px on
+screen) further out than before. Fourteenth review (Elizabeth, after
+pictures of Katsura and Takasugi and of Elizabeth in their looks): the
+sash is gone; `ChibiLook.outfit` picks a wig (`wigs.katsura`: long
+straight blue-black hair, fringe tips just above the eyes, locks to
+`lock.end`; `wigs.takasugi`: short purple hair, ends at the cheeks, a lock
+over the right eye to `lock`), drawn in the head container as
+`hair.front` (`katsuraWig`, `takasugiWig`, `wigShape`, `path`); any other
+outfit is plain Elizabeth. Fifteenth review (Takasugi, after cropping his
+chibi pictures): sharp hair, an outline of straight segments between
+tips (`wigs.takasugi.left`, `right`, `bangs`) with `spikes` on the crown
+and dark lines parting the strands; a linen bandage (`bandage`: a band
+along a curve, `wraps` lines, masked by her outline) drawn under the bill
+in the head container, the hair over it. Sixteenth review: no crown
+spikes (the crown a smooth arc from `sides` to `sides`); short sideburns
+rising diagonally to it (`left`, `right`); hair sections as soft curves
+from the fringe's notches (`pieces`). Seventeenth review: the side hair's
+slope was backwards; it is now short by the face and longer towards the
+back (`left`, `right`: inner edge high, outer edge low), and the crown is
+a smooth arc from side to side with two soft curved `locks` lifting out
+of it. Known:
+mirroring a figure (facing left) mirrors its light side too. Line: `#264b5b`,
+3.4 units, round caps. `ChibiParts` gains optional `legs`, `arms` (each a
+container at hip or shoulder), `hair` (`back`, `front`) and `mouth`;
+Elizabeth has none. The scarf is gone from the user-made chibi (the coat
+carries the colour). The adapter is unchanged: breathing, blinking and
+the speaking bounce still move `body`, `eyes` and `head`. Per the user, no
+tests were run for this step; `chibi.spec.ts` parts test not added yet.
+
+---
+
+## Step 6: Inner layer: walk and faces
+
+**Goal.** The chibi moves its parts with the outer layer.
+
+**Changes**
+
+- `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`;
+  `views: front`; `faces: all five`). `setPose` sets parts at once: legs
+  swing and arms counter-swing by `gait`; eyes and mouth by `face`;
+  blinking pauses while `closed`.
+- The adapter's own ticker keeps only breathing and blinking; neither
+  writes a property `setPose` writes.
+- Breathing stays the adapter's: `setPose` only changes its parameters.
+  With `breath: "slow"` (asleep) the period lengthens and the amount
+  deepens, eased over a second so it does not jump; otherwise the
+  current 3.2s and 1.8%.
+- Elizabeth: the same contract with its own parts (feet by `gait`; faces
+  it can show).
+
+**Tests.** A chibi given `gait` 0 and 0.5 has its legs on opposite sides;
+`face: "closed"` closes the eyes and stops blinking; `breath: "slow"`
+lengthens the breathing period, and normal breathing returns after it.
+
+**Done when** a walking chibi steps in time with its rise and fall, and
+faces change; the suite passes.
+
+---
+
+## Step 7: Inner layer: sit, lie, back view; silhouette
+
+**Goal.** Sitting, lying and back views exist; models without them still
+read correctly.
+
+**Decision first.** The silhouette's colour: ink, the character's colour
+darkened (recommended), or ink half transparent.
+
+**Changes**
+
+- `chibi/draw.ts`, `chibi/poses.ts` (new): part offsets and angles per pose
+  (`sit`, `lie`) and a back view (back hair, coat back, no face), as
+  numbers. `setPose` eases between them by `progress`. `Poseable` lists
+  `sit`, `lie`, `back`.
+- `avatar/scene.ts`: when `pose.view` is `back` and the instance does not
+  list `back`, put a `ColorMatrixFilter` silhouette on `root` (the same
+  mechanism as the listener dimming) and mirror it. Switch the moment the
+  view changes (no turn animation for now).
+- `figures/motion.ts`: the view fallback (inner back view, else
+  silhouette) is decided in `poseOf`, as the pose fallback is.
+
+**Tests.** `poseOf` asks a chibi for `lie` and a picture for `stand`; a
+back view on a picture sets the silhouette, on a chibi does not; the
+switch happens in the frame the view changes.
+
+**Docs.** ART_DIRECTION_V2 "Chibi poses": sit and back view (lying is
+already described).
+
+**Done when** a chibi sits, lies and turns its back; a picture turns into
+a mirrored silhouette; the suite passes.
+
+---
+
+## Step 8: Arrivals and departures
+
+**Goal.** No figure crosses the scene's edges. Every arrival and departure
+is a puff in place, a new character's included. (Design §2.2.)
+
+**Changes**
+
+- `figures/machine.ts`
+  - `enter` with way `poof` (appears where it will stand: `fade` and
+    `squash` grow in during `in`). The only way for now.
+  - `exit` with way `poof` (squash and fade out during `out`, in place);
+    then `gone`.
+  - `enterFigure` and `leaveFigure` replaced; the `leave` event becomes
+    `exit`; `recall` during an `exit` plays the puff in again where it
+    stands. The `drop` and `leave` activity names go, with `dropFigure`
+    and the fall in `lift`; a new character appears in a puff on the spot
+    beside its card.
+  - Effect `poof`, for the scene to draw the smoke. Still: a 150ms fade
+    in place, no smoke.
+- `home/scene.ts`
+  - Arriving during the visit (back from the cast, newly checked) and
+    back from the floating window (by the lantern), and a new character
+    (beside its card): `enter` / `poof`. Every departure (sent on stage, unchecked,
+    hidden, 「属性关闭」): `exit` / `poof`.
+  - Carries out `poof`: `puff(...)` at the figure's feet, sized to it.
+- `home/effects.ts` (new): `puff(stage, x, y, size)`, a few soft circles
+  drawn with Pixi `Graphics` that grow and fade over ~400ms, then remove
+  themselves.
+
+**Tests.** Pure: `enter` and `exit` by `poof` stay where they are; their
+fade and squash over `in` and `out`; `recall` during `exit`; still fades
+with no `poof` effect. Page: sent on stage, unchecked, or back from the
+cast, the figure never crosses the scene's edges and disappears or
+appears where it stands; a new character appears in a puff beside its
+card. Replace "arriving figures walk in from a side…", "one sent on stage
+walks off" and "a new character falls onto the spot with a bounce".
+
+**Docs.** CHARACTER_PAGE_V2 §3 (arrivals and departures); the top comment
+of `home/scene.ts`.
+
+**Done when** no figure crosses the edges, every model kind puffs in and
+out, and the suite passes.
+
+**Done (2026-12-23).** As built:
+
+- `machine.ts`: `enterFigure(state, still)` and `exitFigure(state,
+  still)` (400ms, or a 150ms fade with reduced motion); the `exit` event
+  replaces `leave`, with effect `poof`; `drop`, `leave`, `dropFigure`,
+  `leaveFigure`, `FIGURE.offstage` and `FIGURE.drop` are gone;
+  `leaveSpeed` is now `brisk`. A pin while a figure is still appearing
+  waits for the arrival (the `pending` of step 4). With reduced motion
+  only `enter` and `exit` advance.
+- `motion.ts`: outer recipe `fade` (`way` in or out; fades and grows
+  from, or sinks to, squash 0.7); with reduced motion, the fade only.
+- `home/effects.ts`: `Effects` with `puff(x, y, size)`, stepped by the
+  scene's frame, sorted by the feet (zIndex `y + 1`).
+- Back from the floating window: a puff where it will stand, not yet by
+  the lantern.
+- Test hook: `.backstage-layer[data-puffs]`, puffs this visit.
+
+---
+
+## Step 8b: Marks
+
+**Goal.** A sleeping figure shows a "zzz" beside its head, whatever its
+model. (Design §2.9, §2.10.)
+
+**Changes**
+
+- Vocabulary: `mark`, first value `zzz` (already in design §2.8).
+- `figures/motion.ts`: a `mark?` field in the motion row
+  (`MOTION.character.sleep.mark = "zzz"`); `markOf(state, voice, still)
+  → MarkName | undefined`, pure: the row's mark, none while speaking.
+  Kept out of `Pose`: the model never sees it.
+- `home/effects.ts`
+  - `Mark`: a small Pixi `Container` with a few "z" shapes drawn with
+    `Graphics` (no font needed), each floating up and fading, staggered,
+    in a loop. Still: one static "z".
+  - Added as a child of the figure's container, beside the shadow and
+    `root`, at the top of the drawn figure and to the side it faces; so it
+    follows the figure and sorts with it, without flipping or squashing.
+  - Shown, swapped or removed when `markOf` changes; destroyed with the
+    figure.
+- `home/scene.ts` `apply`: `markOf(…)` each frame; the mark's place
+  follows the drawn height and `lift`. A half body dozing behind its piece
+  shows it too.
+- The body button's label: none yet (decide with step 14 whether
+  「睡着了」 is added).
+
+**Tests.** Pure: `markOf` gives `zzz` while asleep, none otherwise and
+none while speaking; still the same. Page: a sleeping figure has a mark
+(test hook: `data-mark` on the actor), none after it wakes; reduced
+motion: the mark does not move.
+
+**Review.** Screenshots of the mark beside a chibi, a picture and a half
+body, wide and portrait, for approval of the look before the step is
+done.
+
+**Done when** the look is approved, every model kind shows the mark while
+asleep, and the suite passes.
+
+**Built (2026-12-23), look not yet approved.**
+
+- `motion.ts`: `MarkName` (`zzz`), `mark` on the `sleep` and `doze` rows,
+  `markOf(state, voice, figure)`.
+- `home/effects.ts`: `MarkView`, three "z"s drawn as `Graphics` strokes
+  (ink `#3d4a5c`), each floating up and to the side it faces over 2.4s,
+  0.8s apart, fading in and out; still: one "z". Size: 12% of the drawn
+  width (at least 8px), at 92% of the drawn height, 32% of the width to
+  the facing side.
+- `home/scene.ts`: one `MarkView` per figure while it has a mark, in the
+  figure's container and kept last (above the model after a switch).
+- Test hooks: `data-mark`, and `data-lean` beside `data-squash` and
+  `data-lift`.
+
+---
+
+## Step 9: Behaviour table
+
+**Goal.** What a figure does next depends on what it is doing.
+
+**Approve the table first.** Before any code, draft the behaviour table
+with the user and get it approved: for each free activity, how long it
+lasts, what may follow it and how likely, its guards (sleep only after a
+while awake), which flourishes it allows and how often, and the target
+shares of time (resting, walking, flourishes, naps). Record the approved
+choices in BACKSTAGE_BEHAVIOUR.md beside the vocabulary, with the
+generated diagram; the exact numbers live only in `figures/behaviour.ts`.
+
+**Changes**
+
+- `figures/behaviour.ts`: `BEHAVIOUR[species][activity]` with
+  `duration: [min, max]`, `next: { activity: weight }`, `flourishes: {
+  kind: rate per second }` (from step 4's `FLOURISHES`), `guard?` (pure:
+  sleep only after a while awake). `at` is reserved for step 10. Directed
+  activities stay event-driven in `machine.ts` and override free ones.
+- `next()` looks up the row: candidates from `next`, filtered by guards,
+  chosen by weight, duration drawn from the range. Replaces
+  `FIGURE.chances`.
+- `placeFigure`: the starting activity from the table's long-run shares,
+  at a random point of its duration (some are already asleep on
+  arrival).
+- `Context` gains a scene-wide flourish allowance (at most one or two at
+  once).
+- Base weights only. Personality and needs plug in [later](#later) as
+  weight factors without changing this structure.
+
+**Starting shares** (provisional): resting 60–70%, walking 20–25%,
+flourishes 5–10%; naps 20–60s after a minute or two awake.
+
+**Tests.** Every free activity reachable, with a way out and positive
+weights; a seeded ~100k-tick run within the target shares; never outside
+its area unless exiting; a Mermaid diagram generated from the table into
+the design doc.
+
+**Done when** the table is approved and recorded, the shares hold in the
+simulation, and the user agrees they look right on the page.
+
+---
+
+## Step 10: Places
+
+**Goal.** Some activities happen only at a particular piece of furniture
+or figure.
+
+**Decisions first.** Which places come first (for example: sitting at the
+end of the table, sitting on the veranda edge with the back turned,
+peeking behind the screen); how many figures a place holds; what happens
+when half bodies use a piece that full bodies would use (suspend the
+places on that stretch, or put places only at the ends).
+
+**Changes**
+
+- `figures/room.ts`
+
+  ```ts
+  interface Place {
+    id: string;
+    host: { piece: string } | { figure: string };
+    spot(): { x: number; y: number };   // fixed on a piece; follows a figure
+    facing: 1 | -1; view: "front" | "back";
+    offers: { activity: Activity; for: Species[] }[];
+    capacity: number;
+    urgency?(world: World): number;     // step 11
+  }
+  ```
+
+  Pieces list their places in `PIECES`.
+- `figures/behaviour.ts`: a row may have `at: "<activity offered>"`. In
+  `next()`, an activity with `at` needs a free place offering it to the
+  figure's species; none means weight 0; found means weight × the place's
+  urgency (1 by default). Chosen: walk to `spot()`, remembering
+  `{ place, then }`; on arrival enter `then` with the place's facing and
+  view; on end release the place.
+- `figures/machine.ts`: `FigureState.place?`; a guard re-check each tick
+  (the place gone or moved away ends the activity).
+- `home/scene.ts` `tick`: before dispatching, build `Context.places`: every
+  place with its occupancy. A figure claims its place when it starts
+  walking there.
+
+**Tests.** An `at` activity is never chosen without a free place; two
+figures never claim one place beyond its capacity; a figure ends the
+activity when its place disappears; depth at a place behind a piece is
+under the piece.
+
+**Done when** figures use the first places on their own and never crowd
+one.
+
+---
+
+## Step 11: World, interactions between figures, the bowl
+
+**Goal.** Room state and figure-to-figure interaction exist, shown by the
+bowl: its food drops at random; a character refills it.
+
+**Changes**
+
+- `figures/world.ts` (new, pure): `World = { bowl: { food } }`;
+  `stepWorld(world, dt, random)` lowers the food at random moments;
+  `applyEffect(world, effect)`.
+- `PIECES.bowl`: a small prop, no cover; drawn full, half or empty by
+  `food`; places `bowl-fill` (offers `fill` to characters, `urgency` grows
+  as the food drops) and `bowl-eat` (offers `eat` to cats, only with
+  food).
+- Interactions through the scene: `update` returns
+  `{ type: "interact", kind, place }`. The scene updates the world, or
+  sends the place's host figure an event (for example `petted`). `update`
+  still sees one figure only.
+- `home/scene.ts`: keeps `world`; `stepWorld` each tick; carries out
+  interact effects.
+- Vocabulary: `fill`, `eat`.
+
+**Decision first.** Where the bowl stands in both compositions (step 13
+may move it).
+
+**Tests.** Food never below 0 or above 1; `fill` raises it; urgency rises
+as food falls; only one character refills at a time.
+
+**Done when** the bowl empties now and then and someone refills it.
+
+---
+
+## Step 12: The cat
+
+**Goal.** A system cat that appears at random, lives by its own table,
+eats from the bowl and can be petted.
+
+**Decisions first.** Can it be dragged; can it be turned off; does
+「属性关闭」 hide it; does it have a name.
+
+**Changes**
+
+- A figure of species `cat`, with no character: not in the roster, cast,
+  groups, floating window or capacity; no card, nameplate or lines. Its
+  id is fixed (for example `cat`).
+- Its model: drawn in Pixi with parts, like the chibi (`chibi/` or a new
+  `cat/`), `Poseable` with its own poses.
+- `BEHAVIOUR.cat`, `MOTION.cat`: `idle` (sitting), `walk`, `loaf`,
+  `sleep`, `eat` (`at` the bowl).
+- A place on the cat, `cat-pet`, offering `pet` to characters while it is
+  idle, loafing or asleep. On `interact`, the scene sends the cat
+  `petted`; it reacts (sits, a purr).
+- The scene brings the cat in and out at random, with `enter` and `exit`
+  (step 8).
+- A click on the cat: a 「喵」 bubble.
+
+**Tests.** The cat never appears in the roster or counts toward capacity;
+it eats only with food; a character pets only a cat that is present.
+
+**Done when** the cat comes and goes, eats and is petted.
+
+---
+
+## Step 13: The stove and the room layout
+
+**Goal.** Add the stove and settle where every piece stands.
+
+**Decisions first.** The layout in both compositions, sketched in the
+prototype and approved (a suggestion: the stove at the back left by the
+left door, the bowl on the floor at the front right between the table and
+the sign). What the stove is for: decoration, the source of food before
+filling the bowl, or cooking that others gather round.
+
+**Changes**
+
+- `PIECES.stove`, its drawing, its places as decided.
+- Move the bowl if the layout says so.
+- Prototype, ART_DIRECTION_V2 "Composition", UI_IMPLEMENTATION_V2 updated
+  together.
+
+**Done when** the layout is approved in both compositions and the pieces
+match it.
+
+---
+
+## Step 14: Reactions to the user
+
+**Goal.** Figures answer handling, by one table instead of scattered
+switches.
+
+**Approve the table first.** Before any code, draft the reaction table
+with the user and get it approved. Each row: when the user does something
+(click, quick repeated clicks, pick up, put down, put down at a place,
+hover or focus) while the figure is in an activity (or any free one), it
+reacts with one or more of: an activity, a flourish, a face, a line, a
+mark, the model's own motion, another model; with weights where there is a
+choice. A reaction never adds a new kind of state: each lands in a part
+that already exists. Decisions inside it:
+
+- Does a click wake a sleeper, or does it start and keep sleeping?
+- Quick repeated clicks: how many, and what follows (for example
+  `surprised`, then `cross`, then it walks away)?
+- Can a figure be put down onto furniture (put down at the table end, it
+  sits)? Today a drop only targets another figure (groups) or the lantern.
+
+Record the approved rows in BACKSTAGE_BEHAVIOUR.md beside the vocabulary;
+the exact weights live only in code. How `carried` looks (dangling, face
+`surprised`) is not here: it is the motion table's `carried` row (step 4).
+
+**Changes**
+
+- `figures/reactions.ts` (new, pure): `REACTIONS[species][event]`, rows
+  with `while` (activities), the reaction parts and weights.
+  `reactionTo(event, state, can, random)` picks a row and returns the
+  parts. It replaces `pickReaction` and the click switches in `RULES`
+  (`deaf`, `clickWakes`); `stillWhileSpeaking` and `held` stay as they
+  are.
+- `figures/machine.ts`: `update` applies the parts: an activity through
+  the usual change (with the interruption rule), a flourish, a face, a
+  mark; a line, a motion or another model as effects for the scene, as
+  today (`react` carries the chosen parts).
+- A count of recent clicks in `FigureState`, for repeated clicks.
+- For a picture, "an expression" is one of the states its situation
+  allows (a click: 开心, 认真), kept only if the character's set has it.
+  States step C builds the click's list first; the reaction table takes it
+  over.
+- Put down at a place, if decided: the place under the pointer offering a
+  free activity to the figure's species (step 10) starts it.
+
+**Tests.** Pure: every row's activities and parts exist in the
+vocabulary; a click in a `while` activity always reacts, outside never;
+the weights hold over a seeded run; repeated clicks follow their order;
+a sleeper reacts as decided. Page: a click still gets a line, an
+expression, a motion or a switch as today; a put-down squashes.
+
+**Done when** the table is approved and recorded, handling reads clearly
+to the user, and the suite passes.
+
+---
+
+## Later
+
+Not in the order above; each fits without changing the structure.
+
+- **Personality.** A bundle per character: behaviour weight factors and a
+  character style (the motion overrides, structure built in step 4). New
+  activities are never per character: they join the vocabulary; the table
+  decides who uses them.
+- **Character styles in use.** Which characters get which overrides (a
+  different face, mark or rhythm for an activity). Faces only one
+  character has (Okita's sleep mask, a nose bubble): the name joins the
+  vocabulary with its fallback (`mask` → `closed`), only that character's
+  chibi draws it and lists it in `Poseable.faces`, every other model falls
+  back. Choosing a style on the card for user characters. Mapping an
+  activity to a model's own expression (a Live2D "sleepy") goes with
+  "capabilities read from files".
+- **Needs.** Hidden drives on a third layer beside body and voice, scaling
+  weights. Clicks count as attention.
+- **Persistence.** Nothing is saved now. Options: saved state worked
+  forward from a timestamp, or the real clock (sleepier at night).
+- **Image inner layer.** `ImageAvatarModel` already bends a 25×25 mesh,
+  and its `setEffect` already moves it without an engine change (`droop`
+  could show a nap). A `setPose` could lean the mesh towards the walk,
+  pulse its squash on each footfall, lower its base to sit, droop it to
+  sleep, and claim `lean` from the outer layer. That part lives in the
+  engine package, so it needs that change approved first. Further off:
+  depth-map parallax, user-assisted rigging.
+- **Live2D inner layer.** Standard parameters such as `ParamBodyAngleX`
+  when the model has them.
+- **Turning.** A card-like flip through zero width (~150ms) instead of an
+  instant mirror: `FigureState.turning`, `flip` passing 0, the silhouette
+  switching at `flip = 0`.
+- **Drop.** A new character falls onto its spot with a squash and a
+  bounce: `enter` with way `drop` (today's `dropFigure`, removed in step
+  8).
+- **The screen as the room's wing.** A door place on the screen where
+  figures come out and leave: walk there, turn their back (inner back
+  view or silhouette, step 7), fade behind the screen. Ways `screen` (and
+  `stage` for 上场, perhaps with a hop first). Needs steps 7 and 10.
+- **Capabilities read from files.** PNGTuber talk, blink, states and
+  wiggle; Live2D standard parameters, motions and expressions; the image
+  preset. Feeds `caps` and `pickReaction`.
