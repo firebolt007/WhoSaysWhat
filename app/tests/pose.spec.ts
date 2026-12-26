@@ -1,5 +1,9 @@
 import { expect, test } from "./fixtures";
-import { POSE_FALLBACK, type PoseName } from "../src/avatar/pose";
+import { FACE_FALLBACK, POSE_FALLBACK, type PoseName } from "../src/avatar/pose";
+
+test("the new expressions have a neutral fallback", () => {
+  expect(FACE_FALLBACK).toMatchObject({ serious: "neutral", touched: "neutral", smug: "neutral" });
+});
 
 test("every pose falls back to stand: lie → sit → stand, walk → stand", () => {
   const chain = (pose: PoseName): PoseName[] => {

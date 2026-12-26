@@ -160,7 +160,8 @@ paper or solid tabletop at both ends of its walk.
 
 ## Chibi poses
 
-Draw both designs with Pixi Graphics in a 200 × 240 frame. Let neighbouring
+Draw both designs with Pixi Graphics. The standing frame is 200 × 240,
+the seated frame 200 × 180 and the prone frame 320 × 120. Let neighbouring
 shapes and the light from the upper left define the edges. Keep dark marks
 for features such as eyes and mouths. Check each silhouette at the size
 of the roster thumbnail and at about 100 px tall on the veranda.
@@ -195,8 +196,12 @@ The three sample colours share one standing pose.
 
 - **Standing.** Anchor the feet to the contact shadow. Let the eyes and
   costume provide the strongest contrast.
-- **Lying.** Turn the same parts into a low belly-down pose, facing the
-  viewer with hands in front and short feet visible behind.
+- **Sitting.** Hug both knees to the chest, with the shoes or webbed feet
+  peeking out below. Share the standing face and hair. Elizabeth gathers
+  the white robe into two rounded knees and curls both flippers inward.
+- **Lying.** Show the figure from the side, belly down, cheek or bill
+  against the floor, feet sticking out behind. The one visible eye stays
+  open at rest and closes for sleep. Leave a low, broad back for stacking.
 - **Group.** Build 「趴趴叠叠乐」 from the members’ lying poses. Each upper
   figure rests on the back of the one below. Preserve individual colours,
   accessories and visible faces. Use the blended colour for group identity.

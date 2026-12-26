@@ -68,6 +68,57 @@ test("the three Elizabeth looks and the robe fit the frame and keep their moving
   }
 });
 
+test("the standing and knee-hug drawings share eight faces and return to neutral", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const samples = await page.evaluate(async () => {
+    const drawing = "/src/chibi/draw.ts";
+    const picture = "/src/avatar/picture.ts";
+    const { drawChibi } = await import(drawing);
+    const renderer = await (await import(picture)).pictureRenderer();
+    const results = [];
+    for (const outfit of ["stick", "plain", "katsura", "takasugi"]) {
+      const base = outfit === "stick" ? "stick" : "elizabeth";
+      for (const pose of ["stand", "sit", "lie"]) {
+        const parts = drawChibi({ base, outfit, color: "#2f8f83" }, pose);
+        const { frame, view, eyes, back } = parts;
+        const region = renderer.screen.clone();
+        region.width = frame.width;
+        region.height = frame.height;
+        const render = (face: string) => {
+          parts.setFace(face);
+          const b = view.getLocalBounds();
+          if (b.x < 0 || b.y < 0 || b.x + b.width > frame.width || b.y + b.height > frame.height)
+            throw new Error(`${outfit} ${pose} ${face} exceeds its frame`);
+          return renderer.extract.canvas({ target: view, frame: region }).toDataURL();
+        };
+        const first = render("neutral");
+        const images = ["neutral", "happy", "surprised", "closed", "cross", "serious", "touched", "smug"].map(render);
+        const restored = render("neutral") === first;
+        let support = false;
+        if (back) {
+          const { pixels, width } = renderer.extract.pixels({ target: view, frame: region });
+          const alpha = (y: number) => pixels[4 * (y * width + back.x) + 3];
+          support = alpha(back.y - 2) === 0 && alpha(back.y + 2) > 0;
+        }
+        results.push({
+          outfit, pose, restored, support, eyes: eyes.children.length,
+          faces: new Set(images).size, gap: frame.height - view.getLocalBounds().maxY,
+        });
+        view.destroy({ children: true });
+      }
+    }
+    return results;
+  });
+  for (const sample of samples) {
+    const profile = sample.pose === "lie";
+    expect(sample).toMatchObject({
+      faces: profile ? 2 : 8, eyes: profile || sample.outfit === "takasugi" ? 1 : 2,
+      restored: true, support: profile,
+    });
+    expect(sample.gap).toBeLessThan(3);
+  }
+});
+
 test("one colour dyes the robe from light to shade without changing the face or Elizabeth", async ({ page }) => {
   await page.goto("/data/manifest.json");
   const samples = await page.evaluate(async () => {

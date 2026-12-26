@@ -242,7 +242,9 @@ flourish.
 named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 `stand`.
 
-**Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`.
+**Faces (chibi).** `neutral`, `happy`, `surprised`, `closed`, `cross`,
+`serious`, `touched`, `smug`. The standing and seated drawings share
+the same expressions. The prone profile shows one open or closed eye.
 Other models ignore faces; a click on them still picks from their own
 expressions. A picture's expressions are its character's psychological
 states (the engine's `WhoSaysWhatDoc` states doc; `app/src/image/states.ts`),

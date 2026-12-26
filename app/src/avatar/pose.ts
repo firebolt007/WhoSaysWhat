@@ -12,7 +12,9 @@ export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
 export type PhaseName = "in" | "loop" | "out";
 /** The chibi's eye and mouth shapes; other models ignore them. */
-export type FaceName = "neutral" | "happy" | "surprised" | "closed" | "cross";
+export type FaceName =
+  | "neutral" | "happy" | "surprised" | "closed" | "cross"
+  | "serious" | "touched" | "smug";
 
 /** The next pose to try when a model cannot show one; `stand` is last. */
 export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
@@ -31,6 +33,9 @@ export const FACE_FALLBACK: Readonly<Record<FaceName, FaceName | null>> = {
   surprised: "neutral",
   closed: "neutral",
   cross: "neutral",
+  serious: "neutral",
+  touched: "neutral",
+  smug: "neutral",
   neutral: null,
 };
 
