@@ -982,6 +982,61 @@ test("figures that bump into each other react: a face or an activity", async ({ 
   for (const kind of kinds) expect(["face", "activity"]).toContain(kind);
 });
 
+test("a figure put down beside another meets it once the pointer leaves it", async ({ page }) => {
+  // Standing still, so only the drags move them.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  const feet = async (figure: Locator) => ({
+    x: Number(await figure.getAttribute("data-x")),
+    y: Number(await figure.getAttribute("data-y")),
+  });
+  // Standing on the canvas: their feet are known.
+  for (const figure of [okita, sakamoto])
+    await expect.poll(async () => (await feet(figure)).x).toBeGreaterThan(0);
+  // Carry a figure so its feet land at `to`, pressing a point of it no other
+  // figure covers (they stand where placed at random and may overlap).
+  const carry = async (figure: Locator, to: { x: number; y: number }) => {
+    const from = await feet(figure);
+    const grab = await figure.evaluate((root) => {
+      const body = root.querySelector(".backstage-body")!;
+      const r = body.getBoundingClientRect();
+      for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+        for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+          const x = r.left + r.width * fx,
+            y = r.top + r.height * fy;
+          if (document.elementFromPoint(x, y) === body) return { x, y };
+        }
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const dx = to.x - from.x,
+      dy = to.y - from.y;
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + dx / 2, grab.y + dy / 2, { steps: 4 });
+    await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  // 坂本 first, away from 冲田: put down, he stands there, going about his life.
+  const width = page.viewportSize()!.width;
+  const start = await feet(okita);
+  const spot = { x: start.x < width / 2 ? width * 0.7 : width * 0.3, y: (await feet(sakamoto)).y };
+  await carry(sakamoto, spot);
+  await expect.poll(async () => Math.abs((await feet(sakamoto)).x - spot.x)).toBeLessThan(5);
+  // 冲田 put down right beside him: no meeting while the pointer is on 冲田.
+  const beside = await feet(sakamoto);
+  await carry(okita, { x: beside.x + 20, y: beside.y });
+  await page.waitForTimeout(300);
+  await expect(okita).not.toHaveAttribute("data-meeting", /./);
+  // The pointer gone: they meet, and both show what it led to.
+  await page.mouse.move(5, 5);
+  await expect(okita).toHaveAttribute("data-meeting", /^(face|activity)$/);
+  await expect(sakamoto).toHaveAttribute("data-meeting", /^(face|activity)$/);
+});
+
 test("the screen and the table are always in the room, in depth order with the figures", async ({
   page,
 }) => {

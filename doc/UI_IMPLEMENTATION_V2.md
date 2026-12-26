@@ -216,8 +216,8 @@ a long collection title before its chevron.
    collection in text mode. Keep import, backup and the browser storage
    reminder available before any choice.
 
-Show only eligible backstage figures with checked models. Exclude cast
-members, hidden characters and anyone currently floating. 「属性开启 /
+Show every character as a backstage figure except cast members, hidden
+characters and anyone currently floating. 「属性开启 /
 属性关闭」 sits beside import and export and applies to the whole site
 (CHARACTER_PAGE_V2.md §1).
 
@@ -266,9 +266,9 @@ the door is open. Use the same [creation dialog](CHARACTER_PAGE_V2.md#5-creating
 as the roster footer.
 
 Hover or focus reveals a nameplate, a separate cast button and, with two
-or more checked models, a switch button (⇄, an icon alone with its name
-in its label). The name opens the roster at that row; the switch changes
-to the next checked model. The body triggers a temporary interaction.
+or more models, a switch button (⇄, an icon alone with its name in its
+label). The name opens the roster at that row; the switch changes to the
+character's next model. The body triggers a temporary interaction.
 Scale backstage figures to 112% of their base drawing size. Anchor full-body
 figures at the feet and keep their heads below the lower rail at rest.
 During a drag, suppress the body click and mark the lantern with a dashed

@@ -71,7 +71,6 @@ interface Character {
   aliases: string[]               // matching only, never displayed: "沖田", "ヅラ", "高杉(たかすぎ)"
   color: string                   // "#7c5cff"; assigned from a palette, avoiding colours in use
   defaultModelId: ModelId         // one of this character's own models, or "chibi" (the default)
-  backstageModelIds: ModelId[]    // checked for the backstage; default ["chibi"]; [] = not on the veranda
   chibi?: {                       // how the chibi is drawn; missing: a rounded figure with a scarf
     base: "elizabeth" | "stick"
     outfit?: string               // Elizabeth's costume, such as "katsura"; unknown or missing: plain Elizabeth
@@ -125,7 +124,11 @@ showing characters and collections. Screens read the cast through
 hidden main) and the selection through `shownCollectionId` (none for the
 original); changes go to the saved settings. Data saved with the earlier,
 backstage-only `showGintamaGuests` keeps its value. Who is on the veranda
-follows `backstageModelIds` and the cast; there is no random guest draw.
+follows the cast alone (everyone off it appears); there is no random guest
+draw. Which model a figure shows is never saved: its chibi, until its switch
+button changes it for the visit. The card's backstage check marks and their
+`backstageModelIds` were removed on 2026-12-26; data saved before drops the
+field when it loads, and a built-in override left with nothing goes.
 
 Keep discovered groups in the browser. Identify a group by its set of
 distinct, stable member IDs, independent of names, position or drag order.
@@ -142,8 +145,8 @@ group colour from the members' current colours without a manual override.
 Only an intentional overlapping drop creates a group. An existing group's
 temporary editor entry appears on both deliberate and natural encounters,
 independent of the random choice to show a combined model. Changing a
-member's checked backstage models on its character card ends the encounter
-and clears the temporary entry. Keep the saved group ID, models and lines. Only explicit confirmed deletion removes the group.
+member's model (its switch button, or a model clicked on its card) ends
+the encounter and clears the temporary entry. Keep the saved group ID, models and lines. Only explicit confirmed deletion removes the group.
 Keep encounter state in memory only. See
 [character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg).
 
@@ -154,7 +157,6 @@ interface CharacterOverride {
   id: CharacterId                 // a built-in ID
   color?: string
   defaultModelId?: ModelId
-  backstageModelIds?: ModelId[]   // missing: ["chibi"]
   voice?: { blip?: string; pitch?: number }
 }
 ```
@@ -411,8 +413,7 @@ Collections have no default model of their own. Model changes in the reader
 belong to individual lines. Resolve inheritance in reading order for each
 speaker, even when playback starts in the middle.
 
-If a default model is deleted, `defaultModelId` falls back to `"chibi"`, and the
-model is removed from `backstageModelIds`.
+If a default model is deleted, `defaultModelId` falls back to `"chibi"`.
 
 ## Storage
 

@@ -434,9 +434,9 @@ brought in line. Characters only; the cat's rows come with guide step 12.
     its movement and its symbol inside the picture, not its background;
   - `motion`: one of its model's own motions (Live2D's; the chibi,
     pictures and PNGTuber have none);
-  - `switch`: another of its checked models. A click never switches: the
-    tag's switch button (⇄) does (CHARACTER_PAGE_V2 §3), so this part is
-    always left out of a click.
+  - `switch`: its next model, as the tag's switch button (⇄) gives it. A
+    click never switches: the switch button does (CHARACTER_PAGE_V2 §3),
+    so this part is always left out of a click.
 
   A part the model cannot do is left out, a reaction left with nothing is
   not picked, and a row with nothing left gets no reaction.
@@ -505,6 +505,11 @@ bump is not a place: nobody walks anywhere to meet.
 - **A bump:** the two figures' feet come close, across and in depth
   (`MEETING.reach`). It counts once, when they start touching, not for as
   long as they stand together.
+- **Put down beside another** (fixed 2026-12-26): while a figure is in the
+  user's hands (carried, or just put down with the pointer still on it),
+  its touches do not count; a figure put down next to another meets it
+  once the pointer leaves it. Hovering over a figure that already stands
+  next to another starts nothing.
 - **Who can bump:** awake figures going about their own life. Not asleep
   or dozing, carried, under the pointer or keyboard focus, pinned beside
   the card, making room, arriving or leaving, at a place or on its way to

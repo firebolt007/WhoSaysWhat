@@ -93,6 +93,7 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       who: ["gintama:katsura"],
       while: "any",
       does: [
+        { weight: 1, line: true },
         { weight: 1, line: true, flourish:"hop" },
         { weight: 0.7, face: "happy" },
         { weight: 0.2, face: "surprised" },
@@ -105,7 +106,8 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       who: ["gintama:takasugi"],
       while: "any",
       does: [
-        { weight: 1, line: true, flourish:"hop" },
+        { weight: 1, line: true },
+        { weight: 0.8, line: true, flourish:"hop" },
         { weight: 0.1, face: "happy" },
         { weight: 0.2, face: "surprised" },
         { weight: 0.3, face: "serious" },

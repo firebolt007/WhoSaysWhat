@@ -113,6 +113,21 @@ test("only free figures bump, a figure bumps into one other at most, and waking 
   ).toEqual([]);
 });
 
+test("a figure in the user's hands touches nobody yet: put down beside another, it bumps into it once let be", () => {
+  const apart = [at("a", 100), at("b", 100 + across * 3)];
+  // Carried over to b, then put down with the pointer still on it.
+  const handled = [{ ...at("a", 100, false), handled: true }, at("b", 100 + across / 2)];
+  // The pointer gone: a free, and touching b.
+  const letBe = [at("a", 100), at("b", 100 + across / 2)];
+  let memory = bumps(apart, reach, NO_MEETINGS, 0).memory;
+  for (const now of [100, 200]) {
+    const frame = bumps(handled, reach, memory, now);
+    expect(frame.pairs).toEqual([]);
+    memory = frame.memory;
+  }
+  expect(bumps(letBe, reach, memory, 300).pairs).toEqual([["a", "b"]]);
+});
+
 test("a figure that has just appeared bumps into nobody it already touches", () => {
   // The page opens with two figures touching: no bump, then or later.
   const close = [at("a", 100), at("b", 100 + across / 2)];

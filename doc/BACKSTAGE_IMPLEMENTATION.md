@@ -54,9 +54,10 @@ app.stage
  └─ …
 ```
 
-- **Figure.** One per character on the veranda. Its checked models all
-  hang under the same figure, one at a time; a random model change replaces
-  `root` and `view` and keeps the figure, its place and its state.
+- **Figure.** One per character on the veranda. Its models all hang under
+  the same figure, one at a time; a model change (the switch button, the
+  card's preview) replaces `root` and `view` and keeps the figure, its
+  place and its state.
 - **Adapter.** One per model format, shared by everyone: `chibiAdapter`
   (`app/src/chibi/adapter.ts`) and `imageAdapter` (`app/src/image/adapter.ts`,
   which wraps the engine's image adapter: an image's expressions are its
@@ -548,7 +549,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
 - `home.spec.ts`: a walking figure's `root` changes scale over a footfall
   (expose it through a test hook or a data attribute on the actor).
 
-**Docs.** CHARACTER_PAGE_V2 §3 "Random model changes", first paragraph:
+**Docs.** CHARACTER_PAGE_V2 §3 "Model changes" (then "Random model changes"), first paragraph:
 point to the design doc for movement.
 
 **Done when** the motion table is approved and recorded; every model kind
@@ -1120,12 +1121,15 @@ the scene notices the bump and tells each figure its part.
   chance, the outcome weights, and the faces and activities, set by
   hand), `canMeet`, `touching`, `bumps` (a pair counts once when it starts
   touching; cooldown; a figure bumps into one other at a time; a figure
-  checked for the first time bumps into nobody it already touches) and
-  `chooseMeeting` (nothing when neither list has anything).
+  checked for the first time bumps into nobody it already touches; the
+  touches of a figure in the user's hands, `Meeter.handled`, are not
+  remembered, so a figure put down beside another meets it once let be)
+  and `chooseMeeting` (nothing when neither list has anything).
 - `home/scene.ts`: after every figure's tick, `bumps` over the floor
-  figures (`free`: `canMeet`; a figure in a half-body slot never bumps
-  until pictures have their base), keeping `MeetingMemory` from frame to
-  frame. For each pair, `chooseMeeting`, with whether the two form a
+  figures (`free`: `canMeet`; `handled`: carried, or just put down until
+  the pointer leaves it, `justPut`; a figure in a half-body slot never
+  bumps until pictures have their base), keeping `MeetingMemory` from
+  frame to frame. For each pair, `chooseMeeting`, with whether the two form a
   saved group (no until groups exist), then:
   - face: each figure gets `{ type: "express", face }`, a passing face
     with its word (step 6a): every model that shows faces shows it its own
@@ -1143,17 +1147,22 @@ the scene notices the bump and tells each figure its part.
 **Tests.** `meeting.spec.ts`: the table names only faces that exist and
 free activities that need no place; touching across and in depth; one
 bump per touch, then the cooldown; only free figures, one other at a time;
-a figure that has just appeared bumps into nobody it already touches; the
-outcome shares; the `meet` event (starts at once, a sitter gets up first,
-never while busy or for a place's activity). `home.spec.ts`: over a visit,
-two figures bump and both show what it led to.
+a figure that has just appeared bumps into nobody it already touches; a
+figure in the user's hands touches nobody until let be; the outcome
+shares; the `meet` event (starts at once, a sitter gets up first, never
+while busy or for a place's activity). `home.spec.ts`: over a visit, two
+figures bump and both show what it led to; a figure put down beside
+another meets it once the pointer leaves it.
 
 **Done when** two figures that bump react once, and the user agrees it
 looks right on the page.
 
 **Built (2026-12-25): `figures/meeting.ts`, the scene's part and the
 `meet` event, with their tests.** The look on the page is not yet
-approved.
+approved. Fixed 2026-12-26: two figures put together by hand never met,
+because a bump needs a new touch while both are free, and the touch began
+while one was carried or under the pointer; the touches of a figure in
+the user's hands are no longer remembered.
 
 ---
 

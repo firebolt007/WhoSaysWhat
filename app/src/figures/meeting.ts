@@ -94,6 +94,12 @@ export interface Meeter extends Feet {
   id: string;
   /** It can bump now: `canMeet`, and it stands on the floor. */
   free: boolean;
+  /**
+   * In the user's hands: carried, or just put down and still under the
+   * pointer. Its touches are not remembered meanwhile, so one it is put
+   * down beside starts once the user lets it be.
+   */
+  handled?: boolean;
 }
 /** What `bumps` remembers from one frame to the next. */
 export interface MeetingMemory {
@@ -116,8 +122,9 @@ const pairOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
  * The pairs that bump this frame: touching now but not in the last frame,
  * both free, past their cooldown; a figure bumps into one other at most.
  * A figure checked for the first time (it has just appeared, or the page
- * has just opened) bumps into nobody it already touches. Also what to
- * remember for the next frame.
+ * has just opened) bumps into nobody it already touches. A figure in the
+ * user's hands touches nobody yet: put down beside another, it bumps into
+ * it once the user lets it be. Also what to remember for the next frame.
  */
 export function bumps(
   meeters: readonly Meeter[],
@@ -136,6 +143,8 @@ export function bumps(
       const a = meeters[i]!;
       const b = meeters[j]!;
       if (!touching(a, b, reach)) continue;
+      // In the user's hands: not touching yet, as far as bumps go.
+      if (a.handled || b.handled) continue;
       const pair = pairOf(a.id, b.id);
       touchingNow.add(pair);
       // Still touching from before, or met a moment ago: not a new bump.

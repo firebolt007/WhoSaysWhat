@@ -163,12 +163,11 @@ anchored at the feet with their heads below the lower door rail at rest.
 
 ### Who appears
 
-1. The veranda shows every character that has at least one model checked
-   for the backstage (§4 Models) and is **not** in 「今天上场」. Cast members
-   have gone on stage, so they never appear on the veranda, including
-   characters added by the current collection. Adding a character to the
-   cast sends it off the veranda; removing it brings it back. A character
-   with nothing checked never appears. Hidden built-ins never appear.
+1. The veranda shows every character that is **not** in 「今天上场」. Cast
+   members have gone on stage, so they never appear on the veranda,
+   including characters added by the current collection. Adding a
+   character to the cast sends it off the veranda; removing it brings it
+   back. Hidden built-ins never appear.
    A character in the floating window appears there instead of on the veranda.
 2. There is no random guest draw. A capacity remains only as a safety cap:
    above it, pick at random once per visit. The capacity will be set after
@@ -191,10 +190,10 @@ character’s nameplate, its separate cast control and its switch button.
 | --- | --- |
 | Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). Cast membership stays unchanged. |
 | Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
-| Hover over a character | Reveal their nameplate, cast control and, with two or more checked models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
+| Hover over a character | Reveal their nameplate, cast control and, with two or more models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
-| Switch button (⇄) after the cast control | Change to the next of the character's checked backstage models, in their order, going round; a heavy one only within the model pool (nothing happens when none can show). Temporary, like a random model change, and it never ends an encounter. |
+| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved and never ends an encounter. |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
@@ -203,9 +202,11 @@ the on-screen instructions so it can be discovered through play.
 ### Half-body models
 
 Use the framing of the **model currently on display**. A character can have
-both full-body and half-body models checked. Apply the same rule to a
-combined group's own model. The chibi and default stack are full-body.
-The screen and the table are always in the room, whatever the framings.
+both full-body and half-body models. Apply the same rule to a combined
+group's own model. The chibi and default stack are full-body. The screen
+and the table are always in the room, whatever the framings. Beside the
+open card a half body stands as a whole body, in front (§4 Models); it
+returns behind its piece when the card closes.
 
 - **Full body.** Walk on the open floor with a contact shadow. Pass behind
   or in front of the furniture, but never come to rest where it hides the
@@ -232,38 +233,36 @@ These rules apply only to the backstage scene. They leave the stage default,
 reader layout and cast membership unchanged. See [model framing](READER_DATA_V2.md#model)
 and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
-### Random model changes
+### Model changes
 
 Characters walk, idle, sit, sleep, doze, spring, speak and hop. How each activity
 looks (stepping instead of sliding, hops with squash and stretch) is in
 [BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. A figure
-never crosses the scene's edges: arriving (back from the cast, newly
-checked, back from the floating window, a new character beside its card)
-it appears in a puff where it stands; leaving (sent on stage, unchecked,
-hidden) it disappears in a puff where it is (§2.2). They can also
-occasionally change appearance **during the visit**. Each character switches
-at random among the models checked for the backstage (§4 Models). With one
-checked model, it keeps that model.
+never crosses the scene's edges: arriving (back from the cast, back from
+the floating window, a new character beside its card) it appears in a puff
+where it stands; leaving (sent on stage, hidden) it disappears in a puff
+where it is (§2.2).
 
-**Model pool.** The chibi and image models are light and switch freely.
-Live2D and PNGTuber models are heavy and share a pool:
+A figure shows its chibi until its switch button (⇄) changes the model; a
+model never changes on its own. The switch button goes through all the
+character's models (§4 Models) and the figure keeps the one it reaches for
+the visit. A model clicked on the open card shows on the figure beside the
+card while the card is open (§4 Models). Decided 2026-12-26: the card's
+backstage check marks and the random changes are gone.
 
-- All characters together may check at most 8 heavy models. Checking another
-  is refused with 「太多人啦」 until the user unchecks a heavy model.
-- At most 3 heavy models are loaded at once. Over time the pool rotates
-  through every checked heavy model: one active model is released and the
-  next waiting one loads, so the active set slides (a, b, c → b, c, d).
+**Model pool.** The chibi and image models are light. Live2D and PNGTuber
+models are heavy and share a pool:
+
+- At most 3 heavy models are loaded at once. The switch button skips a
+  heavy model while no slot is free.
 - The character whose card is open has priority for a slot while the card is
-  open; the others take turns.
+  open; another figure shows its chibi meanwhile if need be.
 - Load one model at a time. A character keeps its current look until the new
   model is ready.
-- A character whose checked models are all heavy and none is loaded shows its
-  chibi meanwhile, even if the chibi is unchecked.
 - These numbers are provisional.
 
-Pause random changes for the character whose card is open. Resume them when
-the card closes. Both spontaneous and switch-button changes are temporary. They
-leave the saved stage default and all line settings untouched.
+Model changes are temporary. They leave the saved stage default and all
+line settings untouched.
 
 ### Floating window
 
@@ -313,8 +312,8 @@ dragged character and the topmost body under the pointer.
 - A trio's natural encounter needs all three members together, for example
   the third member reaching the pair's stack.
 
-**Creating and editing.** Pause the dragged character's movement and random
-model changes during the drag. Suppress the normal click interaction. Cancel
+**Creating and editing.** Pause the dragged character's movement during the
+drag. Suppress the normal click interaction. Cancel
 or release away from both the lantern and other characters to end the drag
 without opening anything.
 
@@ -350,7 +349,8 @@ wandering when the encounter ends.
 **A member's own model takes priority.** During an encounter the right-hand
 roster stays available. Clicking a member there opens their character card as
 usual, and the encounter continues while the card is open. Changing that
-member's checked backstage models in the card (§4) ends the encounter:
+member's model (its switch button, or a model clicked on its card, §4)
+ends the encounter:
 
 - clear any combined display and release the members;
 - hide the temporary group entry;
@@ -407,16 +407,19 @@ There is no 「恢复默认」 (reset) or 「复制角色」 (duplicate).
 ### Models
 
 Scroll model tiles horizontally in a single row. Dragging the row leaves
-both the default and backstage checks unchanged. Click a model tile to save it as that character's stage default, which the
-reader uses. Highlight the default tile with a border. There is no separate
-model star. The cast star still controls the main character.
+the default unchanged. Click a model tile to save it as that character's
+stage default, which the reader uses. Highlight the default tile with a
+border. There is no separate model star. The cast star still controls the
+main character.
 
-A small check mark at the bottom right of each tile turns that model on or off
-for the backstage, independently of the default. A character may have several
-models checked and switches between them backstage (§3 Random model changes).
-By default only the chibi is checked. With nothing checked, the character does
-not appear on the veranda. Checking a heavy model may be refused with
-「太多人啦」 (§3 Model pool).
+A clicked tile also shows that model on the figure beside the card while
+the card is open: drawn in front of everything, a half body standing as a
+whole body. Closing the card brings back the figure's own model (its chibi,
+or what its switch button chose). Pressing the figure's switch button
+meanwhile goes on from the shown model, and that one stays. A model added
+with 「导入并使用」 shows the same way. There are no backstage check marks
+(removed 2026-12-26): on the veranda a figure changes its model only with
+its switch button (§3 Model changes).
 
 Keep the chibi available permanently. The add control supports images or frame
 sequences, PNGTuber and Live2D. If the saved default is deleted, fall back to

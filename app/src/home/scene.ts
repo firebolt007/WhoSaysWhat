@@ -200,6 +200,11 @@ export class BackstageScene {
   private laidOut = "";
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
+  /**
+   * Figures just put down, until the pointer leaves them: still in the
+   * user's hands as far as bumps go (figures/meeting.ts `bumps`).
+   */
+  private justPut = new Set<string>();
   /** Figures dropped on the lantern: they leave at once, not walking. */
   private floated = new Set<string>();
   /** The lantern's dashed ring while a figure is carried. */
@@ -266,6 +271,7 @@ export class BackstageScene {
     this.figures = [];
     this.visit = { looks: new Map() };
     this.meetings = NO_MEETINGS;
+    this.justPut.clear();
     this.begun = false;
     this.arriving.clear();
     this.effects?.clear();
@@ -475,6 +481,7 @@ export class BackstageScene {
     this.marks.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
+    this.justPut.delete(id);
     this.actors.get(id)?.root.remove();
     this.actors.delete(id);
     this.scene?.removeAvatar(id);
@@ -788,8 +795,13 @@ export class BackstageScene {
       tag.append(plate, cast, swap);
       root.append(body, tag);
       // Under the pointer or holding focus, the figure pauses.
-      const hold = (on: boolean) =>
-        on ? this.held.add(figure.id) : this.held.delete(figure.id);
+      const hold = (on: boolean) => {
+        if (on) this.held.add(figure.id);
+        else {
+          this.held.delete(figure.id);
+          this.justPut.delete(figure.id);
+        }
+      };
       body.addEventListener("pointerdown", (event) =>
         this.press(figure.id, body, event),
       );
@@ -846,6 +858,7 @@ export class BackstageScene {
       this.actors.get(id)?.root.removeAttribute("data-carried");
       if (how === "float") this.float(id);
       this.dispatch(id, { type: how === "put" ? "put" : "return" });
+      if (how === "put") this.justPut.add(id);
     };
     const end = (how: "put" | "return" | "float") => {
       gesture.abort();
@@ -1027,6 +1040,8 @@ export class BackstageScene {
           x: placed.state.x,
           y: placed.state.y,
           free: canMeet(placed.state, placed.voice) && !this.held.has(id),
+          // Carried, or just put down: its touches start once it is let be.
+          handled: placed.state.activity === "carried" || this.justPut.has(id),
         });
     const { pairs, memory } = bumps(
       meeters,
