@@ -142,11 +142,12 @@ together. The group ID is never a speaker. 「台下」 never adds to a group's
 pool. When the group speaks backstage, it may also pick a line from a
 member's pool at random. That line is read in place and never copied. Derive the
 group colour from the members' current colours without a manual override.
-Only an intentional overlapping drop creates a group. An existing group's
-temporary editor entry appears on both deliberate and natural encounters,
-independent of the random choice to show a combined model. Changing a
-member's model (its switch button, or a model clicked on its card) ends
-the encounter and clears the temporary entry. Keep the saved group ID, models and lines. Only explicit confirmed deletion removes the group.
+Only the heart shown after two characters bump creates a group
+(2026-12-26), two members for now; it gets its own off-stage list at once.
+Its name is not stored: the members' names joined with "x". The roster
+lists every group under 「小组」. Changing a member's model (its switch
+button, or a model clicked on its card) ends an encounter. Keep the saved
+group ID, models and lines. Only explicit confirmed deletion removes the group.
 Keep encounter state in memory only. See
 [character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg).
 

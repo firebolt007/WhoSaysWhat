@@ -187,6 +187,7 @@ action, reaction, reaction table.
 | 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | — (approved 2026-12-25); 9b waits for BACKSTAGE_BEHAVIOUR §6, item 14 |
 | 10 | [Places](#step-10-places) | 2, 9 | — (decided 2026-12-26) |
 | 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
+| 10c | [Groups](#step-10c-groups) | 10b | — (decided 2026-12-26) |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
 | 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | — (rows set by hand and built 2026-12-26); a landing when put down, if wanted |
@@ -234,9 +235,10 @@ in between:
    only 开心 or 认真 when a row asks for an expression (once planned as
    states step C); the rows set by hand use faces instead. Still open: a
    landing when put down, and hover rows, if wanted.
-8. Then groups, which finish step 10b's group outcome (CHARACTER_PAGE_V2
-   "Character groups"; v2 plan step 9). A new group's stacked chibis need
-   step 7's `lie` pose.
+8. Then groups, step 10c (designed 2026-12-26): a heart after a bump
+   makes a group; they finish step 10b's group outcome (CHARACTER_PAGE_V2
+   "Character groups"; v2 plan step 9). The combined figure (the stacked
+   chibis) waits: it needs step 7's `lie` pose.
 9. Last: steps 11 and 12 (the world, the bowl, the cat).
 
 The chibi's walk (step 6) and step 7 wait for the chibi's design and come
@@ -1164,6 +1166,111 @@ approved. Fixed 2026-12-26: two figures put together by hand never met,
 because a bump needs a new touch while both are free, and the touch began
 while one was carried or under the pointer; the touches of a figure in
 the user's hands are no longer remembered.
+
+---
+
+## Step 10c: Groups
+
+**Goal.** Two characters who bump into each other can become a group with
+one click on a heart. When a group's members meet again, they stay
+together for a while. The roster lists the groups, and a group opens a
+card like a character's.
+
+**Decided (user, 2026-12-26).**
+
+- A bump between two characters who form no group shows a heart button
+  above them, every time. Clicking it creates the group: saved, listed in
+  the roster, and named by its members' names joined with "x" (for
+  example 「桂x高杉」).
+- Once two characters form a group, their bumps show no heart.
+- A group's encounter lasts 10 s: the two stay together. No combined
+  figure for now: the two figures side by side, with a pink bubble above
+  them, stand in for it.
+- The roster: after all the characters, one 「小组 N」 entry; its expand
+  button lists every group, and a group opens its card, like a character
+  card.
+- This replaces CHARACTER_PAGE_V2's "only a deliberate overlapping drop
+  creates a group" and its temporary editor entry. A drop still works: a
+  figure put down next to another meets it (step 10b), and the heart
+  shows.
+
+**Details, decided (user, 2026-12-26; proposed defaults, the bubble
+changed).**
+
+1. The heart stays until the two part, or for 6 s at most.
+2. Clicking the heart also starts the group's first encounter at once.
+3. A later bump of a group's members leads to the encounter at the
+   group's chance (`MEETING.group`, now 50%); otherwise a face or an
+   activity, as now.
+4. The pink bubble shows a small heart (♡) only, not the group's name.
+5. During the encounter both stand still and a click reacts as usual.
+   Dragging one away, pinning it beside its card or sending it on stage
+   ends the encounter for both. Neither bumps anyone else meanwhile.
+6. The group card: its name (from the members, not editable), its members
+   (each opens its own card), the group's 台下台词 (edited as on a
+   character card) and 「删除小组」 (a confirmation counting its lines). No
+   colour picker (the members' colours blend); no models until a combined
+   figure exists.
+7. Groups of two for now; trios later.
+8. The name follows the roster's order of the members.
+9. While 「属性关闭」 hides a member, its groups are not listed (a hidden
+   built-in's groups stay inactive).
+
+**A group is neither an activity nor an event.** It is saved data
+(`ReaderData.groups`, like a character). Being together is an activity of
+each member, `together` (a new vocabulary word, added to
+BACKSTAGE_BEHAVIOUR §2.8 first), started by an event from the scene, as a
+bump's `meet` is. The heart's click is a user action the scene passes to
+the app.
+
+**Changes**
+
+- `app/src/groups.ts` (new, pure): `groupOf(groups, a, b)` (the group with
+  exactly these members), `createGroup(data, members)` (`group_<uuid>`,
+  members in the roster's order, with its own off-stage list),
+  `groupName(group, character)` ("桂x高杉"), `deleteGroup(data, id)` (the
+  group, its list and its lines).
+- `store.ts`: `newPool` for a group owner too (the existing code keeps a
+  group's list while the group exists).
+- Vocabulary and tables: the activity `together`. Its behaviour row: it
+  lasts 10 s, then idle or walk; nothing else ever chooses it. Its motion
+  row: `stand`, `neutral`, still. `canMeet` is false while together.
+- `figures/machine.ts`: an event `{ type: "together", length }` starts it
+  at once (like `meet`; a sitter gets up first). It is in `RULES.free`, so
+  a grab, or a click's activity, can end it.
+- `home/scene.ts`, in `carryOutMeeting`:
+  - an ungrouped pair gets the heart: a page element above the pair,
+    `actions.createGroup(a, b)` on its click, removed when they part or
+    after 6 s;
+  - a grouped pair's "group" outcome starts the encounter: `together` for
+    both, and the pink ♡ bubble above the two;
+  - the scene ends the encounter for both when either leaves `together`;
+  - `chooseMeeting(grouped, …)` gets the real answer (`actions.groupOf`).
+- `main.ts`: `createGroup` (creates and saves the group, redraws, and has
+  the scene start the first encounter) and `groupOf`.
+- `home/roster.ts`: the 「小组 N」 entry with its expand toggle, and the
+  group rows.
+- `home/card.ts`: `renderGroupCard` (name, members, lines, delete);
+  `view.card` can hold a group.
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10c-1 | `groups.ts` and a group's off-stage list, with tests | nothing |
+| 10c-2 | The heart after a bump creates the group; the roster's 「小组」 entry lists the groups | yes |
+| 10c-3 | The encounter: `together`, the pink bubble, the group outcome of later bumps | yes |
+| 10c-4 | The group card: its lines and 「删除小组」 | yes |
+
+**Tests.** `groups.spec.ts`: create, find, name and delete; one group per
+pair; its off-stage list. Rules: the `together` event, its end, and no
+bumps while together. `home.spec.ts`: a bump of an ungrouped pair shows
+the heart; clicking it lists 「桂x高杉」 under 「小组」, and the two stand
+together with the pink bubble for 10 s; a later bump shows no heart; the
+group card edits its lines and deletes the group.
+
+**Done when** the user can make a group from a bump, find it in the
+roster, open and edit it, and see its members meet as a group.
 
 ---
 

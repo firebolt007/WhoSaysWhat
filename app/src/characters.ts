@@ -204,13 +204,7 @@ export function createCharacter(
     updatedAt: now,
   };
   data.userCharacters.push(character);
-  data.collections.push(
-    newPool({
-      ...character,
-      lineCount: 0,
-      episodes: [],
-    }),
-  );
+  data.collections.push(newPool(character));
   return character;
 }
 /** What deleting a user character touches, for its confirmation. */
