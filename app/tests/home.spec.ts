@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { furniture, groundAt } from "../src/figures";
 import { SITE_NAME } from "../src/ui/brand";
 import { castKatsuraTakasugi, castMenu } from "./cast";
 
@@ -948,6 +949,7 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
   page,
 }) => {
   await page.goto("/");
+  await castMenu(page, "让高杉下场");
   await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
     "data-x",
     /\d/,
@@ -1032,6 +1034,7 @@ test("the screen and the table are always in the room, in depth order with the f
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await castMenu(page, "让高杉下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-framing", "full");
   // Only whole bodies, yet both pieces are drawn, each at its foot line.
@@ -1041,12 +1044,13 @@ test("the screen and the table are always in the room, in depth order with the f
     const [kind, left, top, right, foot, depth] = p.split(" ");
     return { kind, left: +left!, top: +top!, right: +right!, foot: +foot!, depth: +depth! };
   });
-  const height = (await layer.boundingBox())!.height;
+  const bounds = (await layer.boundingBox())!;
+  const { height } = bounds;
   expect(pieces.map((p) => p.kind)).toEqual(["screen", "table"]);
-  expect(pieces[0]!.foot).toBeCloseTo((0.795 + 0.164) * height, -1);
+  expect(pieces[0]!.foot).toBeCloseTo((0.628 + 0.27 * 238 / 252) * height, -1);
   for (const piece of pieces) expect(piece.depth).toBe(piece.foot);
-  // No figure stands where a piece hides its feet; each is over a piece
-  // whose foot line is behind it, under one in front.
+  // Figures can stop on either side. Use the actual edge at their x,
+  // allowing for rounding in the actor's integer CSS depth.
   await expect
     .poll(async () => (await figures.evaluateAll((n) => n.map((f) => f.dataset.y))).every(Boolean))
     .toBe(true);
@@ -1055,9 +1059,12 @@ test("the screen and the table are always in the room, in depth order with the f
     const x = Number(await figure.getAttribute("data-x"));
     const y = Number(await figure.getAttribute("data-y"));
     const depth = Number(await figure.evaluate((n) => (n as HTMLElement).style.zIndex));
-    for (const piece of pieces) {
-      expect(piece.left < x && x < piece.right && piece.top < y && y < piece.foot).toBe(false);
-      expect(depth > piece.depth).toBe(y > piece.foot);
+    for (const piece of furniture(bounds)) {
+      if (x <= piece.left || x >= piece.left + piece.width) continue;
+      const edge = groundAt(piece, x);
+      expect(Math.abs(y - edge)).toBeGreaterThanOrEqual(8);
+      if (y < edge) expect(depth).toBeLessThan(Math.round(piece.foot));
+      else expect(depth).toBeGreaterThanOrEqual(Math.round(piece.foot));
     }
   }
 });
@@ -1152,6 +1159,7 @@ test("over the visit a figure switches among its checked models, but not while i
 }) => {
   await page.clock.install();
   await page.goto("/");
+  await castMenu(page, "让高杉下场");
   const png = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(80, 120);
     const context = canvas.getContext("2d")!;
@@ -1161,21 +1169,21 @@ test("over the visit a figure switches among its checked models, but not while i
       new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
     );
   });
-  // 冲田 has two checked models: the chibi and a picture. 坂本 has one.
+  // 高杉 has two checked models: the chibi and a picture.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
   await page.getByRole("button", { name: "pose在后台出现" }).click();
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
-  const model = () => okita.getAttribute("data-model-id");
+  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await expect(takasugi).toHaveAttribute("data-render-state", "ready");
+  const model = () => takasugi.getAttribute("data-model-id");
   const shown = await model();
 
-  // The card is open: 冲田 is pinned, nobody else can switch.
+  // The card is open: 高杉 is pinned, nobody else can switch.
   await page.clock.fastForward(100_000);
   await page.clock.runFor(500);
   expect(await model()).toBe(shown);
@@ -1265,20 +1273,21 @@ test("opening a card brings its figure beside the card and keeps it there", asyn
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await castMenu(page, "让高杉下场");
+  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await expect(takasugi).toHaveAttribute("data-render-state", "ready");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  await expect(okita).toHaveAttribute("data-activity", "stay");
+  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
+  await expect(takasugi).toHaveAttribute("data-activity", "stay");
   // Left of the card, not under it.
   const card = await page.locator(".character-card").boundingBox();
   const scene = await page.locator(".home-scene").boundingBox();
-  const x = Number(await okita.getAttribute("data-x"));
+  const x = Number(await takasugi.getAttribute("data-x"));
   expect(scene!.x + x).toBeLessThan(card!.x);
   expect(scene!.x + x).toBeGreaterThan(card!.x - 200);
   // A cast member's card brings nobody over.
   await page.getByRole("button", { name: "关上拉门" }).click();
-  await expect(okita).not.toHaveAttribute("data-activity", "stay");
+  await expect(takasugi).not.toHaveAttribute("data-activity", "stay");
 });
 
 test("a figure can be carried: put down where released, never a body click; Escape puts it back", async ({
@@ -1286,14 +1295,15 @@ test("a figure can be carried: put down where released, never a body click; Esca
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
-  const x = async () => Number(await okita.getAttribute("data-x"));
+  await castMenu(page, "让高杉下场");
+  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await expect(takasugi).toHaveAttribute("data-render-state", "ready");
+  const x = async () => Number(await takasugi.getAttribute("data-x"));
   await expect.poll(x).toBeGreaterThan(0);
   const before = await x();
   // Figures stand where they were placed at random and may overlap: press
-  // on a point of 冲田 that no other figure covers.
-  const grab = await okita.evaluate((root) => {
+  // on a point of 高杉 that no other figure covers.
+  const grab = await takasugi.evaluate((root) => {
     const body = root.querySelector(".backstage-body")!;
     const r = body.getBoundingClientRect();
     for (let fy = 0.5; fy > 0.05; fy -= 0.1)
@@ -1310,26 +1320,26 @@ test("a figure can be carried: put down where released, never a body click; Esca
   await page.mouse.down();
   await page.mouse.move(grab.x + dx / 2, grab.y, { steps: 3 });
   await page.mouse.move(grab.x + dx, grab.y, { steps: 3 });
-  await expect(okita).toHaveAttribute("data-carried", "");
+  await expect(takasugi).toHaveAttribute("data-carried", "");
   await page.mouse.up();
-  await expect(okita).not.toHaveAttribute("data-carried");
+  await expect(takasugi).not.toHaveAttribute("data-carried");
   await expect.poll(x).toBeCloseTo(before + dx, -1);
-  await expect(okita.locator(".backstage-bubble")).toHaveCount(0);
+  await expect(takasugi.locator(".backstage-bubble")).toHaveCount(0);
 
   // Picked up again, Escape puts it back where it was.
   const moved = await x();
   await page.mouse.move(grab.x + dx, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + dx * 2, grab.y, { steps: 4 });
-  await expect(okita).toHaveAttribute("data-carried", "");
+  await expect(takasugi).toHaveAttribute("data-carried", "");
   await page.keyboard.press("Escape");
-  await expect(okita).not.toHaveAttribute("data-carried");
+  await expect(takasugi).not.toHaveAttribute("data-carried");
   // Released over the figure, back in its place: still not a click.
   await expect.poll(x).toBeCloseTo(moved, -1);
   await page.mouse.move(grab.x + dx, grab.y);
   await page.mouse.up();
   await expect.poll(x).toBeCloseTo(moved, -1);
-  await expect(okita.locator(".backstage-bubble")).toHaveCount(0);
+  await expect(takasugi.locator(".backstage-bubble")).toHaveCount(0);
 });
 
 test("a click on a figure says one of its off-stage lines; with none, 「……」", async ({
@@ -1413,4 +1423,41 @@ test("the card remembers which images have clouds, even when unchecked or no lon
   await expect(toggle).toHaveText("关闭底座");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
   expect(saved.builtinOverrides.find((o: { id: string }) => o.id === "gintama:katsura")?.noBaseModelIds).toBeUndefined();
+});
+
+
+test("a phone drop can stay behind the paper or overlap the sloping frame in front", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await castMenu(page, "让高杉下场");
+  const actor = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  // Reduced motion holds whichever free activity follows the entrance.
+  await expect(actor).toHaveAttribute("data-activity", /^(idle|walk|sleep|doze)$/);
+  const layer = page.locator(".backstage-layer");
+  const bounds = (await layer.boundingBox())!;
+  const [screen] = furniture(bounds);
+  async function drop(x: number, y: number) {
+    const body = (await actor.locator(".backstage-body").boundingBox())!;
+    const startX = body.x + body.width / 2;
+    const startY = body.y + body.height / 2;
+    const dx = x - Number(await actor.getAttribute("data-x"));
+    const dy = y - Number(await actor.getAttribute("data-y"));
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + dx, startY + dy, { steps: 6 });
+    await expect(actor).toHaveAttribute("data-carried", "");
+    await page.mouse.up();
+    await expect(actor).not.toHaveAttribute("data-carried");
+    await expect.poll(async () => Number(await actor.getAttribute("data-y"))).toBeCloseTo(y, -1);
+    return actor.evaluate(el => Number((el as HTMLElement).style.zIndex));
+  }
+  expect(await drop(78, 660)).toBeLessThan(screen!.foot);
+  // Near the far end, the figure is in front even though its feet are
+  // higher on screen than the hinge.
+  const y = groundAt(screen!, 158) + 24;
+  expect(y).toBeLessThan(screen!.foot);
+  expect(await drop(158, y)).toBeGreaterThanOrEqual(Math.round(screen!.foot));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => Number(await actor.getAttribute("data-y"))).toBeLessThanOrEqual(390);
 });

@@ -1,3 +1,4 @@
+import { gintamaShown } from "./cast";
 import type { Archive } from "./data";
 import type { CharacterId, CustomLine, Line, ReaderData, ReadingUnit } from "./types";
 
@@ -25,6 +26,12 @@ type Random = () => number;
 
 const originalSpeakers = new Set(["gintama:takasugi", "gintama:katsura"]);
 const historyLength = 5;
+
+/** The index can rule out shared subtitles before loading an episode. */
+function indexedSolo(archive: QuoteArchive, speaker: CharacterId, uuid: string): boolean {
+  const speakers = archive.lineSpeakers.get(uuid);
+  return speakers?.length === 1 && speakers[0] === speaker;
+}
 
 function pick<T>(items: readonly T[], random: Random): T {
   return items[Math.floor(random() * items.length)]!;
@@ -95,12 +102,16 @@ function collectionQuote(
   return { id: lineId, speaker, source: "collection", collectionId, ja: line.ja, zh: line.zh };
 }
 
+function poolLineIds(data: ReaderData, speaker: CharacterId) {
+  return data.collections.find((c) => c.type === "pool" && c.owner === speaker)?.lines;
+}
+
 /** Read the current pool on every draw, including after edits, undo or import. */
 function poolQuotes(data: ReaderData, speaker: CharacterId): PoolQuote[] {
-  const pool = data.collections.find((c) => c.type === "pool" && c.owner === speaker);
-  if (!pool?.lines?.length) return [];
+  const ids = poolLineIds(data, speaker);
+  if (!ids?.length) return [];
   const lines = new Map(data.userLines.map((line) => [line.id, line]));
-  return pool.lines.flatMap((id): PoolQuote[] => {
+  return ids.flatMap((id): PoolQuote[] => {
     const line = lines.get(id);
     if (!line || !hasDialogue(line)) return [];
     const { ja, zh, copiedFrom } = line;
@@ -151,14 +162,49 @@ export class QuoteLibrary {
     this.index = undefined;
   }
 
+  private collectionEntries(data: ReaderData, id: CharacterId) {
+    if (this.index?.data !== data) this.index = { data, entries: buildCollectionIndex(data) };
+    return this.index.entries.get(id);
+  }
+
+  /** Possible sources for a name slip. No random draw, preload or episode fetch. */
+  canAnswer(id: CharacterId): boolean {
+    const data = this.getData();
+    if (originalSpeakers.has(id)) {
+      if (!gintamaShown(data.settings) || data.hiddenBuiltins.includes(id)) return false;
+      if (this.archive.characterLines.get(id)?.some(({ uuid }) => indexedSolo(this.archive, id, uuid)))
+        return true;
+    } else {
+      const entries = this.collectionEntries(data, id);
+      if (!entries) return false;
+      if (entries.length) return true;
+    }
+    const ids = poolLineIds(data, id);
+    if (!ids?.length) return false;
+    const pool = new Set(ids);
+    return data.userLines.some((line) => pool.has(line.id) && hasDialogue(line));
+  }
+
+  /** Draw speakers uniformly without replacement, stopping at the first usable line. */
+  async drawAnswer(ids: readonly CharacterId[]): Promise<Quote | undefined> {
+    const visit = this.states;
+    const remaining = [...new Set(ids)];
+    while (remaining.length) {
+      const index = remaining.length === 1 ? 0 : Math.floor(this.random() * remaining.length);
+      const [id] = remaining.splice(index, 1);
+      if (!this.canAnswer(id)) continue;
+      const quote = await this.draw(id);
+      if (this.states !== visit) return; // Don't try another speaker after leaving home.
+      if (quote) return quote;
+    }
+  }
+
   private drawAutomatic(id: CharacterId, state: SpeakerState): Prepared | undefined {
     if (originalSpeakers.has(id)) {
       if (!this.archive.characterLines.get(id)?.length) return;
       return { source: "original", pending: drawOriginal(this.archive, id, this.random, state.recent) };
     }
-    const data = this.getData();
-    if (this.index?.data !== data) this.index = { data, entries: buildCollectionIndex(data) };
-    const entries = this.index.entries.get(id);
+    const entries = this.collectionEntries(this.getData(), id);
     if (!entries?.length) return;
     return { source: "collection", entry: drawCollection(entries, state.recent, this.random) };
   }
@@ -190,20 +236,16 @@ export class QuoteLibrary {
     }
   }
 
-  /** Repeated home redraws keep the same pending line. Forget departed speakers. */
+  /** Preload visible figures. Every speaker keeps their buffer until the visit ends. */
   prepare(ids: readonly CharacterId[]): void {
-    const present = new Set(ids);
-    for (const id of this.states.keys()) {
-      if (!present.has(id)) this.states.delete(id);
-    }
-    for (const id of present) {
+    for (const id of ids) {
       const state = this.state(id);
       state.next ??= this.drawAutomatic(id, state);
     }
   }
 
   clear(): void {
-    this.states.clear();
+    this.states = new Map();
     this.invalidateCollections();
   }
 
@@ -294,7 +336,7 @@ export async function drawOriginal(
   recent: readonly Quote[] = [],
 ): Promise<OriginalQuote | undefined> {
   let entries = (archive.characterLines.get(speaker) ?? []).filter(
-    ({ uuid }) => archive.lineSpeakers.get(uuid)?.length === 1,
+    ({ uuid }) => indexedSolo(archive, speaker, uuid),
   );
   // Re-roll across the index. After three episodes restrict further draws
   // to known good lines, so rejected fragments don't cause extra downloads.

@@ -10,7 +10,10 @@
 // each activity looks is in ./motion.ts.
 
 import { BOUNCE, FLOURISH_MOTION, MOTION } from "./motion";
-import { isPortrait, type Area, type Stage } from "./room";
+import {
+  findPath, freePath, isPortrait, nearestFreePoint, pointIn,
+  type Avoid, type Point, type Stage, type WalkArea,
+} from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from "./spring";
 
@@ -94,7 +97,9 @@ export interface FigureState {
   elapsed: number;
   length: number;
   /** Where a walk is heading. */
-  to?: { x: number; y: number };
+  to?: Point;
+  /** Remaining legs after reaching "to", in walking order. */
+  waypoints?: Point[];
   /** Pinned beside the open card: it walks there and stays. */
   pinned?: boolean;
   /** Making room for a pinned figure: a brisk walk. */
@@ -132,13 +137,10 @@ export const INTERRUPT_OUT = 150;
  * Where the open card's character stands: beside the card, at the front of
  * its area (on its line, for a half body).
  */
-export function spotFor(stage: Stage, area: Area): { x: number; y: number } {
+export function spotFor(stage: Stage, area: WalkArea): { x: number; y: number } {
   const x =
     stage.width - cardWidth(stage) - FIGURE.card.gap - sharedWidth(stage) / 2;
-  return {
-    x: Math.min(area.right, Math.max(area.left, x)),
-    y: area.bottom,
-  };
+  return nearestFreePoint(area, { x, y: area.bottom });
 }
 /**
  * The open card's width with the door strip, as style.css draws it: the
@@ -150,30 +152,33 @@ export function cardWidth(stage: Stage): number {
   const lip = isPortrait(stage) ? FIGURE.card.lip.portrait : FIGURE.card.lip.wide;
   return lip * cqw + Math.min(87 * cqw, Math.max(340, Math.min(27 * cqw, 430)));
 }
-/** A place kept clear around a pinned figure. */
-export interface Avoid {
-  x: number;
-  radius: number;
-}
 export function avoidAround(spot: { x: number }, stage: Stage): Avoid {
   return { x: spot.x, radius: sharedWidth(stage) * FIGURE.clearance };
 }
 
-/** Pin a figure: it walks to the spot and stays there. */
-export function pinFigure(
-  state: FigureState,
-  spot: { x: number; y: number },
-): FigureState {
+function destination(state: FigureState) {
+  return state.waypoints?.at(-1) ?? state.to;
+}
+
+function follow(state: FigureState, route: Point[] | undefined): FigureState {
+  if (!route?.length) return state.pinned ? { ...settled(state), activity: "stay" } : settled(state);
+  const [to, ...rest] = route;
   return {
     ...state,
-    pinned: true,
     activity: "walk",
     elapsed: 0,
     length: 0,
     travelled: 0,
-    to: spot,
-    facing: spot.x < state.x ? -1 : 1,
+    to,
+    waypoints: rest.length ? rest : undefined,
+    facing: to.x < state.x ? -1 : 1,
   };
+}
+
+/** Pin a figure: it walks to the spot and stays there. */
+export function pinFigure(state: FigureState, spot: Point, area: WalkArea): FigureState {
+  const route = findPath(area, state, nearestFreePoint(area, spot));
+  return follow({ ...state, pinned: true, clearing: false }, route);
 }
 /** Unpinned (the card closed): a short pause, then its usual life. */
 export function unpinFigure(state: FigureState): FigureState {
@@ -184,91 +189,33 @@ export function unpinFigure(state: FigureState): FigureState {
     elapsed: 0,
     length: 800,
     to: undefined,
+    waypoints: undefined,
   };
 }
 /** A figure too near a pinned one walks clear of it. */
 export function clearOf(
   state: FigureState,
   avoid: Avoid,
-  area: Area,
+  area: WalkArea,
   random: () => number,
-  footprints: readonly Area[] = [],
 ): FigureState {
   if (state.pinned || ["enter", "exit", "gone"].includes(state.activity))
     return state;
   const near = (x: number) => Math.abs(x - avoid.x) < avoid.radius;
-  if (!near(state.x) && !(state.to && near(state.to.x))) return state;
-  const to = pointIn(area, random, avoid, footprints);
-  return {
-    ...state,
-    activity: "walk",
-    elapsed: 0,
-    length: 0,
-    travelled: 0,
-    to,
-    clearing: true,
-    facing: to.x < state.x ? -1 : 1,
-  };
+  const goal = destination(state);
+  if (!near(state.x) && !(goal && near(goal.x))) return state;
+  return follow({ ...state, clearing: true }, freePath(area, state, random, avoid));
 }
 
 const between = (random: () => number, [low, high]: readonly [number, number]) =>
   low + random() * (high - low);
-/**
- * A random point in an area, outside the avoided place and the furniture's
- * footprints when there is room at that depth. When there is not, hidden
- * feet are worse than crowding: outside the footprints only, then outside
- * the avoided place only, then anywhere.
- */
-function pointIn(
-  area: Area,
-  random: () => number,
-  avoid?: Avoid,
-  footprints: readonly Area[] = [],
-): { x: number; y: number } {
-  const y = between(random, [area.top, area.bottom]);
-  const pinned: [number, number][] = avoid
-    ? [[avoid.x - avoid.radius, avoid.x + avoid.radius]]
-    : [];
-  const hidden = footprints
-    .filter((footprint) => footprint.top <= y && y <= footprint.bottom)
-    .map((footprint): [number, number] => [footprint.left, footprint.right]);
-  const at = random();
-  for (const blocked of [[...pinned, ...hidden], hidden, pinned]) {
-    const stretches = freeStretches([area.left, area.right], blocked);
-    const total = stretches.reduce((sum, [low, high]) => sum + high - low, 0);
-    if (!total) continue;
-    let left = at * total;
-    for (const [low, high] of stretches) {
-      if (left <= high - low) return { x: Math.min(high, low + left), y };
-      left -= high - low;
-    }
-    return { x: stretches.at(-1)![1], y };
-  }
-  return { x: area.left + at * (area.right - area.left), y };
-}
-/** What is left of a stretch once the blocked ones are taken out. */
-function freeStretches(
-  [low, high]: [number, number],
-  blocked: [number, number][],
-): [number, number][] {
-  let free: [number, number][] = [[low, high]];
-  for (const [from, to] of blocked)
-    free = free.flatMap(([a, b]): [number, number][] =>
-      [
-        [a, Math.min(b, from)],
-        [Math.max(a, to), b],
-      ].filter(([c, d]) => d! > c!) as [number, number][],
-    );
-  return free;
-}
 
 /** A new figure: somewhere in its area, idling. */
 export function placeFigure(
-  area: Area,
+  area: WalkArea,
   random: () => number,
-  footprints: readonly Area[] = [],
 ): FigureState {
-  const { x, y } = pointIn(area, random, undefined, footprints);
+  const { x, y } = nearestFreePoint(area, pointIn(area, random));
   return {
     x,
     y,
@@ -290,6 +237,7 @@ export function enterFigure(state: FigureState, still = false): FigureState {
     elapsed: 0,
     length: still ? FIGURE.puff.still : FIGURE.puff.length,
     to: undefined,
+    waypoints: undefined,
   };
 }
 
@@ -301,24 +249,18 @@ export function exitFigure(state: FigureState, still = false): FigureState {
     elapsed: 0,
     length: still ? FIGURE.puff.still : FIGURE.puff.length,
     to: undefined,
+    waypoints: undefined,
     pinned: false,
     clearing: false,
   };
 }
 
 /** Keep a figure inside its area (after a resize or a framing change). */
-export function keepInside(state: FigureState, area: Area): FigureState {
-  const clamp = (v: number, low: number, high: number) =>
-    Math.min(high, Math.max(low, v));
-  return {
-    ...state,
-    x: clamp(state.x, area.left, area.right),
-    y: clamp(state.y, area.top, area.bottom),
-    to: state.to && {
-      x: clamp(state.to.x, area.left, area.right),
-      y: clamp(state.to.y, area.top, area.bottom),
-    },
-  };
+export function keepInside(state: FigureState, area: WalkArea): FigureState {
+  const at = { ...state, ...nearestFreePoint(area, state) };
+  const goal = destination(state);
+  if (!goal) return at;
+  return follow(at, findPath(area, at, nearestFreePoint(area, goal)));
 }
 
 /** An impulse adds to any motion already in progress. */
@@ -377,16 +319,15 @@ function walkInertia(before: FigureState, after: FigureState): FigureState {
 /** What comes after an activity ends: chosen by `FIGURE.chances`. */
 function next(
   state: FigureState,
-  area: Area,
+  area: WalkArea,
   random: () => number,
   canWalk: boolean,
   canSpring: boolean,
   avoid?: Avoid,
-  footprints: readonly Area[] = [],
 ): FigureState {
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
-    return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
+    return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined, waypoints: undefined };
   const { walk, idle, sleep } = FIGURE.chances;
   // Skip the walk interval while preserving the other activities' relative weights.
   const roll = canWalk ? random() : walk + random() * (1 - walk);
@@ -394,21 +335,14 @@ function next(
     ...state,
     elapsed: 0,
     to: undefined,
+    waypoints: undefined,
     clearing: false,
     travelled: 0,
     pending: undefined,
     out: undefined,
   };
-  if (roll < walk) {
-    const to = pointIn(area, random, avoid, footprints);
-    return {
-      ...base,
-      activity: "walk",
-      length: 0,
-      to,
-      facing: to.x < state.x ? -1 : 1,
-    };
-  }
+  if (roll < walk)
+    return follow(base, freePath(area, state, random, avoid));
   if (roll < walk + idle) {
     // Split the idle interval only for pictures on a base. No consecutive bounces.
     const bounce = FIGURE.bounce;
@@ -422,43 +356,45 @@ function next(
   return { ...base, activity: "doze", length: between(random, FIGURE.doze) };
 }
 
-/**
- * Advance a figure by `dt` milliseconds. `avoid`: a place kept clear while
- * another figure is pinned there; `footprints`: where the furniture would
- * hide its feet. A walk it picks ends outside both.
- */
+/** Advance the activity by dt milliseconds, carrying unused travel over corners. */
 export function stepFigure(
   state: FigureState,
   dt: number,
-  area: Area,
+  area: WalkArea,
   random: () => number,
   avoid?: Avoid,
-  footprints: readonly Area[] = [],
   canWalk = true,
   canSpring = false,
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
   if (state.activity === "walk" && state.to) {
-    const dx = state.to.x - state.x,
-      dy = state.to.y - state.y;
-    const distance = Math.hypot(dx, dy);
-    // Coming over to the open card, or making room for it, is brisk.
-    const travel = (walkSpeed(state) * dt) / 1000;
-    if (distance <= travel)
-      return next({ ...state, ...state.to }, area, random, canWalk, canSpring, avoid, footprints);
-    return {
-      ...state,
-      x: state.x + (dx / distance) * travel,
-      y: state.y + (dy / distance) * travel,
-      elapsed: state.elapsed + dt,
-      travelled: (state.travelled ?? 0) + travel,
-    };
+    let travel = (walkSpeed(state) * dt) / 1000;
+    while (state.to) {
+      const dx = state.to.x - state.x, dy = state.to.y - state.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > travel) return {
+        ...state,
+        x: state.x + (dx / distance) * travel,
+        y: state.y + (dy / distance) * travel,
+        elapsed: state.elapsed + dt,
+        travelled: (state.travelled ?? 0) + travel,
+      };
+      const at = { ...state, ...state.to };
+      if (!state.waypoints?.length)
+        return next(at, area, random, canWalk, canSpring, avoid);
+      travel -= distance;
+      const [to, ...rest] = state.waypoints;
+      state = {
+        ...at, to, waypoints: rest, facing: to.x < at.x ? -1 : 1,
+        travelled: (state.travelled ?? 0) + distance,
+      };
+    }
   }
   const elapsed = state.elapsed + dt;
   if (elapsed >= state.length)
     return state.activity === "exit"
       ? { ...state, elapsed: state.length, activity: "gone" }
-      : next(state, area, random, canWalk, canSpring, avoid, footprints);
+      : next(state, area, random, canWalk, canSpring, avoid);
   return { ...state, elapsed };
 }
 
@@ -559,7 +495,7 @@ export type FigureEffect =
 /** What `update` needs to know about the figure's surroundings. */
 export interface Context {
   /** The figure's own area (the floor, or the line for a half body). */
-  area: Area;
+  area: WalkArea;
   random: () => number;
   /** Reduced motion: nothing walks; arrivals and departures are instant. */
   still: boolean;
@@ -569,8 +505,6 @@ export interface Context {
   canSpring: boolean;
   /** A place kept clear while another figure is pinned there. */
   avoid?: Avoid;
-  /** Where the furniture would hide its feet (none for a half body). */
-  footprints?: readonly Area[];
   /** The pointer or keyboard focus is on the figure. */
   held?: boolean;
 }
@@ -604,7 +538,10 @@ function flourishes(
 
 /** Put down after a drag: standing still for a moment. */
 function settled(body: FigureState): FigureState {
-  return { ...body, activity: "idle", elapsed: 0, length: 1200, home: undefined };
+  return {
+    ...body, activity: "idle", elapsed: 0, length: 1200, home: undefined,
+    to: undefined, waypoints: undefined, clearing: false,
+  };
 }
 
 /** How long a line stays on screen. */
@@ -687,9 +624,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
   if (!context.canWalk && body.activity === "walk" && !body.pinned && !body.clearing) {
-    body = { ...settled(body), to: undefined, travelled: 0, flourish: undefined };
+    body = { ...settled(body), travelled: 0, flourish: undefined };
   }
-  const moving = ["walk", "gone", "carried"].includes(body.activity);
   switch (event.type) {
     case "tick": {
       // Hovering and speaking pause free activities, but a push still settles.
@@ -737,7 +673,6 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           context.area,
           context.random,
           context.avoid,
-          context.footprints,
           context.canWalk,
           canSpring,
         );
@@ -765,11 +700,14 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (body.activity === "exit" || body.activity === "gone") break;
       if (context.still)
         // No walking: it is simply there.
-        body = { ...body, ...event.spot, pinned: true, activity: "stay", to: undefined };
+        body = {
+          ...settled(body), ...nearestFreePoint(context.area, event.spot),
+          pinned: true, activity: "stay",
+        };
       // Still appearing: it comes over once it has.
       else if (body.activity === "enter" && body.elapsed < body.length)
         body = { ...body, pending: event };
-      else body = pinFigure(body, event.spot);
+      else body = pinFigure(body, event.spot, context.area);
       break;
     case "unpin":
       if (body.pending?.type === "pin") body = { ...body, pending: undefined };
@@ -777,7 +715,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "clear":
       if (body.activity === "carried") break;
-      body = clearOf(body, event.avoid, context.area, context.random, context.footprints);
+      body = clearOf(body, event.avoid, context.area, context.random);
+      if (context.still && body.clearing) body = { ...settled(body), ...destination(body) };
       break;
     case "exit":
       if (body.activity === "exit" || body.activity === "gone") break;
@@ -790,22 +729,21 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (body.activity === "exit")
         body = { ...body, activity: "enter", elapsed: Math.max(0, body.length - body.elapsed) };
       break;
-    case "resize":
-      if (event.scale && body.activity !== "carried" && body.activity !== "gone") {
+    case "resize": {
+      if (body.activity === "carried" || body.activity === "gone") break;
+      if (event.scale) {
         const { x, y } = event.scale;
-        body = keepInside({
-          ...body,
-          x: body.x * x,
-          y: body.y * y,
-          to: body.to && { x: body.to.x * x, y: body.to.y * y },
-        }, context.area);
-        break;
+        const goal = destination(body);
+        body = {
+          ...body, x: body.x * x, y: body.y * y,
+          to: goal && { x: goal.x * x, y: goal.y * y }, waypoints: undefined,
+        };
       }
-      // Figures walking in or off may be outside the area for now.
-      if (!moving) body = keepInside(body, context.area);
+      body = keepInside(body, context.area);
       break;
+    }
     case "reframe":
-      body = keepInside({ ...body, to: undefined, activity: "idle" }, context.area);
+      body = keepInside(settled(body), context.area);
       break;
     case "pull": {
       if (!canSpring || body.pending || !(RULES.free.includes(body.activity) || body.activity === "stay"))
@@ -827,6 +765,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         activity: "carried",
         elapsed: 0,
         to: undefined,
+        waypoints: undefined,
         home: { x: body.x, y: body.y },
       };
       break;

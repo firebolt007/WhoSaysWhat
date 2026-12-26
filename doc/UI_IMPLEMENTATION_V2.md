@@ -297,7 +297,7 @@ All dimensions below are percentages of the room.
 
 - Use the active model's [framing](READER_DATA_V2.md#model) to choose the
   movement area. Draw cropped animated models behind the tabletop. Order
-  floor figures and furniture by ground contact. See the proposed
+  floor figures and furniture by ground contact. See the
   [walking and depth checks](ANSWER_BOOK.md#furniture-and-walking) for
   the screen's sloping base. Let pointer events pass through the screen
   and table.

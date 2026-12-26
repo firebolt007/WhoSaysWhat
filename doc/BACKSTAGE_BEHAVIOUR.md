@@ -58,15 +58,15 @@ Consequences:
   [Book of Answers layout](ANSWER_BOOK.md#the-book-on-the-floor), the
   paper lets figures behind the screen show through. The solid table
   hides the lower edge of half-framed animated models.
-- **Walking and resting.** Keep resting positions clear of the furniture.
-  A figure may pass behind a piece. The proposed
-  [ground contact checks](ANSWER_BOOK.md#furniture-and-walking) also keep
-  the path clear of its base and account for the sloping screen.
+- **Walking and resting.** Figures may appear, walk and stop on either side
+  of furniture. Automatic stops leave space for the book when possible. The
+  [ground contact checks](ANSWER_BOOK.md#furniture-and-walking) keep its
+  feet clear of the sloping frame and table legs throughout a walk.
 - **Furniture has uses.** The book in front of the screen opens
   「答案之书」. The screen itself has no action. Possible future activities
   at furniture are described in §2.6.
 - **Furniture is data.** Each piece is one entry in a table (drawing,
-  position per composition, foot line, footprint, whether it hides half
+  position per composition, ground shape, reserved space, whether it hides half
   bodies, its places), so new pieces such as the stove and the bowl are
   one entry each.
 
@@ -225,8 +225,9 @@ invented inside a step.
 | behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
 | motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
 | style | Overrides of motion rows, stacked row ← body style (`stick`, `elizabeth`) ← character style (one character) | `figures/styles.ts` |
-| foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
-| footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
+| foot line | The depth where a figure or piece touches the floor at a given x | `groundAt`, `depthAt` |
+| ground | Contact segments or polygons that block feet and determine depth | `Piece.ground` |
+| reserved space | A prop's area to avoid for automatic stops when possible | `Piece.reserve` |
 
 **Character activities.** Free: `idle`, `walk`, `bounce` (a picture on a
 marshmallow bouncing in place), `sit`, `lie`, `sleep`

@@ -364,7 +364,7 @@ test("a failed episode falls back to the current pool and the next draw can reco
   expect(await quotes.draw(katsura)).toMatchObject({ id: "a" });
 });
 
-test("only the latest request consumes a pending line, departure cancels the draw", async () => {
+test("only the latest request consumes a pending line, leaving home cancels the draw", async () => {
   const archive = archiveOf([line("a")], [line("b")]);
   const quotes = new QuoteLibrary(archive, () => initialData([]), first);
   const old = quotes.draw(katsura);
@@ -372,10 +372,129 @@ test("only the latest request consumes a pending line, departure cancels the dra
   expect(await old).toBeUndefined();
   expect(await current).toMatchObject({ id: "a" });
   const left = quotes.draw(katsura);
-  quotes.prepare([]);
+  quotes.clear();
   expect(await left).toBeUndefined();
   expect(archive.loads).toHaveLength(2);
   expect(await quotes.draw(katsura)).toMatchObject({ id: "a" });
+});
+
+test("book slips use the visible speakers' possible sources without loading or drawing", () => {
+  const { data, user, spring, summer, pool, add } = personalLines();
+  data.settings.main = katsura;
+  data.settings.collectionId = spring.id;
+  add(spring, "内置角色的自编台词", [takasugi]);
+  add(summer, "合说", [user, katsura]);
+  add(summer, "   ");
+  const archive = archiveOf([line("solo")]);
+  const quotes = new QuoteLibrary(archive, () => data, () => { throw new Error("unexpected draw"); });
+  expect(quotes.canAnswer(katsura)).toBe(true);
+  expect(quotes.canAnswer(takasugi)).toBe(false);
+  expect(quotes.canAnswer(user)).toBe(false);
+  data.hiddenBuiltins.push(katsura);
+  expect(quotes.canAnswer(katsura)).toBe(false);
+  data.hiddenBuiltins = [];
+  data.settings.showGintama = false;
+  expect(quotes.canAnswer(katsura)).toBe(false);
+  const solo = add(summer, "独白");
+  quotes.invalidateCollections();
+  expect(quotes.canAnswer(user)).toBe(true);
+  solo.zh = "";
+  quotes.invalidateCollections();
+  expect(quotes.canAnswer(user)).toBe(false);
+  const own = add(pool, "卡片");
+  expect(quotes.canAnswer(user)).toBe(true);
+  own.zh = " ";
+  expect(quotes.canAnswer(user)).toBe(false);
+  expect(archive.loads).toEqual([]);
+});
+
+test("an original needs an indexed solo candidate or a usable off-stage line", async () => {
+  const archive = archiveOf([line("both", { speakers: [katsura, takasugi] })]);
+  const data = withPool(takasugi);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  expect(quotes.canAnswer(katsura)).toBe(false);
+  expect(quotes.canAnswer(takasugi)).toBe(true);
+  expect(await quotes.drawAnswer([katsura, takasugi])).toMatchObject({
+    source: "pool", speaker: takasugi, zh: "我的台词",
+  });
+  expect(archive.loads).toEqual([]);
+});
+
+test("each selected speaker gets one equal share regardless of duplicates or line count", async () => {
+  const { data, user, summer, add } = personalLines();
+  const other = createCharacter(data, "小明", "#bc637a")!.id;
+  for (let i = 0; i < 20; i++) add(summer, String(i));
+  add(summer, "只有一句", [other]);
+  for (const roll of [0, 0.499, 0.5, 0.999]) {
+    const quotes = new QuoteLibrary(archiveOf(), () => data, () => roll);
+    const result = await quotes.drawAnswer([user, user, other]);
+    expect(result).toMatchObject({ speaker: roll < 0.5 ? user : other, source: "collection" });
+  }
+});
+
+test("a rejected original falls through to another speaker once, and an empty book stays blank", async () => {
+  const { data, user, summer, add } = personalLines();
+  const archive = archiveOf([line("ハァ…")]);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  expect(await quotes.drawAnswer([])).toBeUndefined();
+  expect(await quotes.drawAnswer([takasugi, user])).toBeUndefined();
+  expect(archive.loads).toEqual([]);
+  expect(quotes.canAnswer(katsura)).toBe(true);
+  expect(await quotes.drawAnswer([katsura, katsura])).toBeUndefined();
+  // The rejected line and its single automatic refill.
+  expect(archive.loads).toHaveLength(2);
+  add(summer, "こちら");
+  quotes.invalidateCollections();
+  expect(await quotes.drawAnswer([katsura, user])).toMatchObject({ speaker: user, zh: "こちら" });
+  expect(archive.loads).toHaveLength(3);
+});
+
+test("the book and bubbles share a buffer and recent history across veranda redraws", async () => {
+  const archive = archiveOf([line("a")], [line("b")], [line("c")]);
+  const data = initialData([]);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  quotes.prepare([katsura]);
+  const bubble = quotes.draw(katsura);
+  quotes.prepare([]);
+  expect(await bubble).toMatchObject({ id: "a" });
+  const pending = quotes.drawAnswer([katsura]);
+  quotes.prepare([]);
+  expect(await pending).toMatchObject({ id: "b" });
+  quotes.prepare([]);
+  quotes.prepare([katsura]);
+  expect(archive.loads).toHaveLength(3);
+  expect(await quotes.draw(katsura)).toMatchObject({ id: "c" });
+});
+
+test("a speaker absent from the veranda can answer, but leaving home cancels the entire draw", async () => {
+  const { data, user, spring, add } = personalLines();
+  add(spring, "保留给下一次");
+  add(spring, "下一句");
+  const archive = archiveOf([line("solo")]);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  quotes.prepare([]);
+  const pending = quotes.drawAnswer([katsura]);
+  quotes.prepare([]);
+  expect(await pending).toMatchObject({ id: "solo" });
+  const leaving = quotes.drawAnswer([katsura, user]);
+  quotes.clear();
+  expect(await leaving).toBeUndefined();
+  expect(await quotes.drawAnswer([user])).toMatchObject({ zh: "保留给下一次" });
+  quotes.prepare([]);
+  expect(await quotes.drawAnswer([user])).toMatchObject({ zh: "下一句" });
+});
+
+test("drawing for one speaker leaves another speaker's pending line alone", async () => {
+  const { data, user, summer, add } = personalLines();
+  add(summer, "第一句");
+  add(summer, "第二句");
+  const quotes = new QuoteLibrary(archiveOf([line("a")], [line("b")]), () => data, first);
+  const original = quotes.drawAnswer([katsura]);
+  const personal = quotes.drawAnswer([user]);
+  expect(await original).toMatchObject({ id: "a" });
+  expect(await personal).toMatchObject({ zh: "第一句" });
+  expect(await quotes.draw(katsura)).toMatchObject({ id: "b" });
+  expect(await quotes.draw(user)).toMatchObject({ zh: "第二句" });
 });
 
 test("backstage speaks from an unselected personal collection without loading an episode", async ({ page }) => {

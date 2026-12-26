@@ -1,7 +1,7 @@
 # The Book of Answers · 答案之书
 
-**Approved prototype. Production implementation is pending.** Open the book
-on the backstage floor, choose one or more characters and think of a question.
+**The room, screen and quote selection are implemented. The book UI is still a prototype.**
+Open the book on the backstage floor, choose one or more characters and think of a question.
 One character answers with one of their lines. The question stays in the
 reader's head. The app never asks for it, records it or uses it to pick a line.
 
@@ -35,34 +35,27 @@ directory is available. The reference images here stand on their own.
 
 ### Furniture and walking
 
-**Open issue in the prototype.** A character can cross the screen and
-its feet can appear below the wooden rail. The [room code](../app/src/figures/room.ts)
-currently uses the bottom of the entire SVG as one depth for the piece.
-The screen's lower frame slopes from the hinge at (114, 238) to the far
-end at (469, 189) in a 480 × 252 drawing. The shadow extends below it.
-At the far end of an 840 px high wide scene the two depths differ by
-about 57 px. The [movement code](../app/src/figures/machine.ts) checks
-the destination and then walks straight towards it.
+The [room](../app/src/figures/room.ts) defines each piece in `PIECES`.
+The two bottom edges of the screen run from (0, 215) through the hinge
+at (114, 238) to (469, 189) in its 480 × 252 drawing. The table occupies
+the ground between its feet. Painted shadows do not set depth.
 
-**Proposed first implementation step.** Give each piece a ground contact
-shape in room coordinates. Use the same geometry for placing, walking
-and drawing figures. Keep the existing area where figures should avoid
-resting separate from the smaller area occupied on the floor.
-
-- Use the two lower frame segments for the screen and the base on the
-  floor for the table. Exclude painted shadows. Allow clearance for the
-  feet or marshmallow base, even at the hinge and panel ends.
-- A figure may pass behind a piece or in front of it. Change sides only
-  around an open end. Check each segment of a walk, including movement
-  towards an open card. If there is no space behind a piece, use the
-  front route or choose another reachable point.
-- Keep a carried figure above the scene. When dropped, settle it on the
-  nearest clear ground. Recheck positions and destinations after a resize
-  or a model switch. Preserve the separate tabletop slots for half bodies.
-- Check the hinge, both ends and the middle of the screen on desktop and
-  phone. A figure behind it remains visible through the paper without feet,
-  base or contact shadow extending below the rail. A figure in front draws
-  over the frame. The open space between the table legs stays visible.
+- `walkArea` allows clearance for the model's feet, base and contact
+  shadow. The ground shapes block both stops and paths. Figures may appear,
+  walk and stop behind furniture wherever there is space to walk out.
+  Automatic stops leave room for the book when possible. A user may still
+  place a figure there.
+- `findPath` checks the direct segment first and routes around an open
+  end when necessary. The [state machine](../app/src/figures/machine.ts)
+  follows those points for ordinary walks, movement towards a card and
+  making room for the selected character.
+- While carried, a figure draws above the furniture. On release it settles
+  on the nearest clear ground connected to the front of the room. A
+  resize or model change rechecks the position and remaining route.
+- The [scene](../app/src/home/scene.ts) uses `depthAt` to order whole
+  figures against the frame at their position. Behind the paper the feet,
+  base and shadow stay above the lower rail. In front the figure can
+  overlap the rail. Half-framed animated models share the solid tabletop.
 
 ## One opening, one answer
 
@@ -157,17 +150,18 @@ and move the close control beside the book.
 
 ## Implementation steps
 
-1. **Room, movement and artwork.** Define the ground geometry in
-   `figures/room.ts`, check routes in `figures/machine.ts` and apply the same
-   front and back decisions in `home/scene.ts`. Bring in the approved screen,
-   assign half-body slots to the table and reserve space for the cover.
-   Update `figures.spec.ts` and `home.spec.ts` for route clearance, both
-   layouts, shared table slots and static images.
-2. **Quote selection.** In `quotes.ts`, reuse the collection index, character
-   index and pool lookup for eligibility. Draw through the existing
-   `QuoteLibrary` instance. Test equal speaker weighting, fallback, missing
-   sources and shared recent history in `quotes.spec.ts`. Check that a draw
-   for an off-veranda character survives ordinary home redraws.
+1. **Room, movement and artwork (implemented).** The room owns
+   [placement, routes and depth](#furniture-and-walking). The new screen
+   is in place, the table covers half bodies and space is reserved for
+   the book.
+2. **Quote selection (implemented).** In [QuoteLibrary](../app/src/quotes.ts),
+   `canAnswer(id)` checks the character index, personal collections and
+   off-stage list without loading episodes. `drawAnswer(ids)` calls the
+   same `draw(id)` as a speech bubble, trying each selected speaker at most
+   once in random order. Each speaker keeps one buffered line and recent
+   history throughout the visit, even after leaving the veranda. Leaving
+   home clears all buffers and stops pending draws. The dialog ignores
+   results that arrive after it closes.
 3. **Book and picker.** Mount the cover from `home/index.ts`. Give
    `home/answer-book.ts` the required actions through `HomeContext`, with
    `main.ts` providing access to the existing quote and reader actions.

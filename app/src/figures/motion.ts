@@ -355,7 +355,9 @@ function outer(
         pose.progress = clamp01(travelled / ease);
         pose.lean += Math.sin(pose.progress * Math.PI) * recipe.start * state.facing;
       }
-      const left = state.to ? Math.hypot(state.to.x - state.x, state.to.y - state.y) : Infinity;
+      const left = state.to && !state.waypoints?.length
+        ? Math.hypot(state.to.x - state.x, state.to.y - state.y)
+        : Infinity;
       if (left < ease) {
         pose.phase = "out";
         pose.progress = clamp01(1 - left / ease);

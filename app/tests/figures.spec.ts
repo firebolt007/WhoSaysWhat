@@ -15,9 +15,13 @@ import {
   spotFor,
   unpinFigure,
   cardWidth,
-  cutAt,
+  canWalkBetween,
+  depthAt,
+  findPath,
+  groundAt,
+  nearestFreePoint,
+  walkArea,
   FIGURE,
-  footprints,
   furniture,
   halfScale,
   halfSlots,
@@ -63,102 +67,124 @@ test("whole bodies stand on the floor, their heads below the door's rail", () =>
   expect(placed.activity).toBe("idle");
 });
 
-test("the screen and the table are always in the room, with a foot line and a footprint", () => {
-  const room = { width: 1440, height: 840 };
-  const phone = { width: 390, height: 844 };
-  for (const stage of [room, phone])
-    expect(furniture(stage).map((p) => p.kind)).toEqual(["screen", "table"]);
-  const [screen, table] = furniture(room);
-  expect(screen).toMatchObject({ left: -0.046 * 1440, top: 0.795 * 840, cover: "half" });
-  expect(screen!.foot).toBeCloseTo((0.795 + 0.164) * 840);
-  expect(screen!.footprint).toEqual({
-    left: screen!.left,
-    right: screen!.left + screen!.width,
-    top: screen!.top,
-    bottom: screen!.foot,
-  });
-  expect(table!.left).toBeCloseTo(0.746 * 1440);
-  expect(table!.foot).toBeCloseTo((0.748 + 0.08) * 840);
-  // Portrait: the table moves in and grows.
-  expect(furniture(phone)[1]!.left).toBeCloseTo(0.64 * 390);
-  expect(footprints(room)).toEqual([screen!.footprint, table!.footprint]);
+const compositions = [{ width: 1440, height: 840 }, { width: 390, height: 844 }];
+
+test("the frame and table legs determine depth, excluding painted shadows", () => {
+  for (const stage of compositions) {
+    const pieces = furniture(stage);
+    expect(pieces.map(p => p.kind)).toEqual(["screen", "table"]);
+    const [screen, table] = pieces;
+    expect(screen!.top).toBeCloseTo(stage.height * (stage.width === 390 ? 0.67 : 0.628));
+    expect(screen!.foot).toBeCloseTo(screen!.top + screen!.height * 238 / 252);
+    expect(table!.foot).toBeCloseTo(table!.top + table!.height * 102 / 120);
+    const floor = walkArea(areas(stage).floor, pieces, 18);
+    for (const [u, v] of [[0, 215], [114, 238], [291.5, 213.5], [469, 189]]) {
+      const x = screen!.left + u * screen!.width / 480;
+      const y = screen!.top + v * screen!.height / 252;
+      expect(groundAt(screen!, x)).toBeCloseTo(y);
+      expect(depthAt(pieces, {x, y: y - 1})).toBeLessThan(screen!.foot);
+      expect(depthAt(pieces, {x, y: y + 1})).toBeGreaterThan(screen!.foot);
+      // A foot centre off to one side can still overlap the rail.
+      const touching = { x: x + 17, y: y - 8 };
+      expect(canWalkBetween(floor, touching, touching)).toBe(false);
+    }
+    const x = table!.left + table!.width / 2;
+    expect(groundAt(table!, x)).toBeCloseTo(table!.foot);
+    expect(canWalkBetween(floor, { x, y: table!.top }, { x, y: floor.bottom })).toBe(false);
+  }
 });
 
-test("a free walk never ends where the furniture would hide the feet", () => {
-  for (const stage of [
-    { width: 1440, height: 840 },
-    { width: 390, height: 844 },
-  ]) {
-    const { floor } = areas(stage);
-    const pieces = footprints(stage);
-    const hidden = ({ x, y }: { x: number; y: number }) =>
-      pieces.some((f) => f.left < x && x < f.right && f.top <= y && y <= f.bottom);
+test("initial positions and walks can end behind both pieces while leaving the book clear", () => {
+  for (const stage of compositions) {
+    const pieces = furniture(stage);
+    const floor = walkArea(areas(stage).floor, pieces, 26);
+    const book = pieces[0]!.reserve!;
+    const behind = [new Set<string>(), new Set<string>()];
     const avoid = avoidAround(spotFor(stage, floor), stage);
-    const idle: FigureState = {
-      x: stage.width / 2,
-      y: floor.bottom,
-      facing: 1,
-      activity: "idle",
-      elapsed: 0,
-      length: 10,
-    };
-    let behind = 0;
-    for (let i = 0; i <= 20; i++)
-      for (let j = 0; j <= 20; j++) {
-        const [ry, rx] = [i / 20, j / 20];
-        const placed = placeFigure(floor, sequence(ry, rx, 0.5), pieces);
-        expect(hidden(placed)).toBe(false);
-        const walk = stepFigure(idle, 20, floor, sequence(0.1, ry, rx), avoid, pieces);
+    const idle = standing({ x: stage.width / 2, y: floor.bottom, length: 10 });
+    for (let i = 0; i <= 16; i++)
+      for (let j = 0; j <= 16; j++) {
+        const [ry, rx] = [i / 16, j / 16];
+        const placed = placeFigure(floor, sequence(ry, rx, 0.5));
+        const walk = stepFigure(idle, 20, floor, sequence(0.1, ry, rx), avoid);
         expect(walk.activity).toBe("walk");
-        expect(hidden(walk.to!)).toBe(false);
-        // Some targets are behind a piece: its foot line hides nothing there.
-        if (pieces.some((f) => walk.to!.y < f.top && f.left <= walk.to!.x && walk.to!.x <= f.right))
-          behind++;
+        const stops = [placed, walk.waypoints?.at(-1) ?? walk.to!];
+        for (const [index, at] of stops.entries()) {
+          expect(canWalkBetween(floor, at, at)).toBe(true);
+          expect(book.left < at.x && at.x < book.right && book.top <= at.y && at.y <= book.bottom)
+            .toBe(false);
+          for (const piece of pieces) {
+            if (piece.left < at.x && at.x < piece.left + piece.width &&
+                piece.top < at.y && at.y < groundAt(piece, at.x))
+              behind[index]!.add(piece.kind);
+          }
+        }
       }
-    expect(behind).toBeGreaterThan(0);
+    for (const seen of behind) expect(seen).toEqual(new Set(["screen", "table"]));
   }
 });
 
-test("half bodies: the screen first, then the table, alternating; each its share", () => {
-  const room = { width: 1440, height: 840 };
-  const [screen, table] = furniture(room);
+test("a figure can stay behind the paper and must round the end to reach its card", () => {
+  for (const stage of compositions) {
+    const pieces = furniture(stage);
+    const [screen] = pieces;
+    const floor = walkArea(areas(stage, 50).floor, pieces, 24);
+    const x = stage.width * 0.15;
+    const from = standing({ x, y: floor.top });
+    const target = { x, y: floor.bottom };
+    expect(nearestFreePoint(floor, from)).toEqual({ x, y: from.y });
+    expect(canWalkBetween(floor, from, target)).toBe(false);
+    const route = findPath(floor, from, target)!;
+    expect(Math.max(...route.map(p => p.x))).toBeGreaterThanOrEqual(screen!.ground[1]![1]!.x + 24);
+    let at = from;
+    for (const to of route) {
+      expect(canWalkBetween(floor, at, to)).toBe(true);
+      at = { ...at, ...to };
+    }
+    const ctx = context({ area: floor });
+    const pinned = update({ body: from, voice: silent() }, { type: "pin", spot: target }, ctx);
+    expect(pinned.body.to).toEqual(route[0]);
+    expect(pinned.body.waypoints).toEqual(route.slice(1));
+    expect(stepFigure(pinned.body, 60000, floor, Math.random)).toMatchObject({
+      ...target, activity: "stay", waypoints: undefined,
+    });
+    const carried = standing({ x, y: groundAt(screen!, x), activity: "carried" });
+    for (const type of ["put", "resize", "reframe"] as const) {
+      const body = type === "put" ? carried : standing({ x, y: carried.y });
+      const result = update({ body, voice: silent() }, { type }, ctx).body;
+      expect(canWalkBetween(floor, result, result)).toBe(true);
+      expect(result).toMatchObject(nearestFreePoint(floor, carried));
+    }
+  }
+});
+
+test("a narrow pocket behind the hinge cannot trap a tall model", () => {
+  const stage = compositions[0]!;
+  const pieces = furniture(stage);
+  const area = walkArea(areas(stage, 155).floor, pieces, 20);
+  const pocket = { x: area.left, y: area.top };
+  const front = { x: area.left, y: area.bottom };
+  expect(canWalkBetween(area, pocket, pocket)).toBe(true);
+  expect(findPath(area, pocket, front)).toBeUndefined();
+  const free = nearestFreePoint(area, pocket);
+  expect(free.y).toBeGreaterThan(groundAt(pieces[0]!, free.x));
+  expect(findPath(area, free, front)).toBeDefined();
+});
+
+test("only solid furniture can hide half bodies, each in its own slot", () => {
+  const room = compositions[0]!;
   expect(halfSlots(room, 0)).toEqual([]);
-  expect(halfSlots(room, 2).map((s) => s.piece.kind)).toEqual(["screen", "table"]);
-  expect(halfSlots(room, 4).map((s) => s.piece.kind)).toEqual([
-    "screen",
-    "table",
-    "screen",
-    "table",
-  ]);
-
-  const one = halfSlots(room, 1);
-  expect(one[0]!.piece.kind).toBe("screen");
-  // At most 12.54% of the room's width.
-  expect(one[0]!.width).toBeCloseTo(0.1254 * 1440);
-  const three = halfSlots(room, 3);
-  expect(three.map((s) => s.piece.kind)).toEqual(["screen", "table", "screen"]);
-  // Two share the screen's walk: side by side, each within 90% of its half.
-  const [a, , c] = three;
-  expect(a!.area.right).toBeLessThanOrEqual(c!.area.left);
-  const walk = screen!.to - screen!.from;
-  expect(a!.width).toBeLessThanOrEqual((walk / 2) * 0.9 + 1e-9);
-  // Each fits its slot; the cut is behind the solid parts.
-  for (const slot of three) {
-    expect(slot.area.left - slot.width / 2).toBeGreaterThanOrEqual(slot.piece.from - 1e-9);
-    expect(slot.area.right + slot.width / 2).toBeLessThanOrEqual(slot.piece.to + 1e-9);
-    expect(slot.area.top).toBeGreaterThan(slot.piece.top);
+  expect(halfSlots(room, 1)[0]!.width).toBeCloseTo(0.1254 * 1440);
+  const slots = halfSlots(room, 3);
+  for (const [i, slot] of slots.entries()) {
+    expect(slot.piece.kind).toBe("table");
+    const {from, to} = slot.piece.cover!;
+    const share = (to - from) / slots.length;
+    expect(slot.width).toBeLessThanOrEqual(share * 0.9 + 1e-9);
+    expect(slot.area.left - slot.width / 2).toBeGreaterThanOrEqual(from + i * share - 1e-9);
+    expect(slot.area.right + slot.width / 2).toBeLessThanOrEqual(from + (i + 1) * share + 1e-9);
+    expect(slot.area.top).toBeCloseTo(slot.piece.top + slot.piece.height * 0.18);
   }
-  expect(three[1]!.area.top).toBeCloseTo(table!.top + table!.height * 0.18);
-});
-
-test("behind the screen, the cut follows the sloping leaf: lower further left", () => {
-  const [screen] = furniture({ width: 1440, height: 840 });
-  const left = cutAt(screen!, screen!.from + 100, 100);
-  const right = cutAt(screen!, screen!.to - 100, 100);
-  expect(left).toBeGreaterThan(right);
-  // 9 units under the leaf's edge, which runs from y 52 at x 94 to 0 at 394.
-  const atHinge = screen!.left + (94 / 400) * screen!.width + 50;
-  expect(cutAt(screen!, atHinge, 100)).toBeCloseTo(screen!.top + (61 / 170) * screen!.height);
   // A half body's scale: within the slot's width and the height limit.
   expect(halfScale({ width: 100, height: 100 }, { width: 1440, height: 840 }, 50)).toBe(0.5);
   expect(
@@ -226,7 +252,7 @@ test("the open card's figure walks beside the card briskly and stays; unpinned, 
   expect(spot.x).toBeLessThan(stage.width - cardWidth(stage));
   expect(spot.y).toBe(floor.bottom);
   const start = placeFigure(floor, sequence(0.1));
-  const coming = pinFigure(start, spot);
+  const coming = pinFigure(start, spot, floor);
   const step = stepFigure(coming, 1000, floor, Math.random);
   expect(Math.hypot(step.x - start.x, step.y - start.y)).toBeCloseTo(FIGURE.brisk);
   const there = stepFigure(coming, 60_000, floor, Math.random);
@@ -470,9 +496,9 @@ test("leaving disappears in a puff, or fades without motion; a recall brings it 
 test("a resize keeps standing figures inside; a new framing moves the figure to its area", () => {
   const outside = standing({ x: -500 });
   expect(update({ body: outside, voice: silent() }, { type: "resize" }, context()).body.x).toBe(zones.floor.left);
-  // Walking in from beyond the edge is left alone.
+  // Walking figures also need a safe start for their new route.
   const entering = standing({ x: -80, activity: "walk", to: { x: 300, y: 500 } });
-  expect(update({ body: entering, voice: silent() }, { type: "resize" }, context()).body.x).toBe(-80);
+  expect(update({ body: entering, voice: silent() }, { type: "resize" }, context()).body.x).toBe(zones.floor.left);
   const line = { left: 100, right: 300, top: 650, bottom: 650 };
   const moved = update({ body: standing(), voice: silent() }, { type: "reframe" }, context({ area: line }));
   expect(moved.body).toMatchObject({ y: 650, activity: "idle" });

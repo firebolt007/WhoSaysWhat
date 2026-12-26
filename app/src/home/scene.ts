@@ -15,10 +15,10 @@ import { lanternRect } from "./scenery";
 import {
   areas,
   avoidAround,
-  cutAt,
+  depthAt,
   enterFigure,
   figureScale,
-  footprints,
+  walkArea,
   furniture,
   halfLimit,
   halfScale,
@@ -31,7 +31,7 @@ import {
   silent,
   spotFor,
   update,
-  type Area,
+  type WalkArea,
   type Avoid,
   type FigureEffect,
   type FigureEvent,
@@ -60,10 +60,9 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // by figures/, and the model inside it, sized to the figure and replaced
 // on a switch. The furniture (figures/room.ts `PIECES`: the folding screen
 // and the low table) is always in the room, drawn in one depth order with
-// the whole bodies by foot line; a free walk never ends where a piece
-// would hide the feet. Whole bodies roam the floor; half bodies stand
-// behind the screen and the table (`halfSlots`), drawn under everything so
-// the furniture hides the cut. Figures going about their own life pause
+// the whole bodies by ground contact. Whole bodies roam the floor. Half
+// bodies share the solid tabletop (halfSlots), which hides the cut.
+// Figures going about their own life pause
 // while hovered, focused or speaking.
 // Over the visit, figures switch among their checked models and the heavy
 // slots rotate (backstage.ts; the card's figure is left alone).
@@ -132,6 +131,7 @@ interface Placed {
   width: number;
   height: number;
   image?: { id: string; edge: BottomEdge | null; base?: Marshmallow };
+  floor: WalkArea;
   shadowX: number;
   shadow: Graphics;
   /** The chibi's body design (its body style); none for other models. */
@@ -201,6 +201,7 @@ export class BackstageScene {
   private begun = false;
   private queue: Promise<void> = Promise.resolve();
   /** The furniture drawn, with the size it was drawn at. */
+  private furnishings: Piece[] = [];
   private pieces = new Map<Piece["kind"], { sprite: Sprite; drawn: string }>();
   /** What the last layout was for: the scene's size and the half bodies. */
   private laidOut = "";
@@ -337,7 +338,6 @@ export class BackstageScene {
       random: Math.random,
       still: this.reducedMotion.matches,
       avoid,
-      footprints: this.footprintsOf(placed),
       held: this.held.has(id),
     });
     placed.state = next.body;
@@ -405,22 +405,10 @@ export class BackstageScene {
   private slotOf(id: string): HalfSlot | undefined {
     const halves = this.halves();
     const i = halves.indexOf(id);
-    return i < 0 ? undefined : halfSlots(this.stage(), halves.length)[i];
+    return i < 0 ? undefined : halfSlots(this.stage(), halves.length, this.furnishings)[i];
   }
-  /** Where the furniture would hide a whole body's feet (a half body: none). */
-  private footprintsOf(placed: Placed): Area[] {
-    return placed.framing === "half" ? [] : footprints(this.stage());
-  }
-  /** A whole body's floor (deeper for a short one), or a half body's line. */
-  private areaOf(id: string, placed: Placed): Area {
-    const stage = this.stage();
-    if (placed.framing === "half")
-      return this.slotOf(id)?.area ?? areas(stage).floor;
-    const floor = areas(stage, placed.height).floor;
-    if (!placed.image) return floor;
-    // On phones a picture can extend beyond the room's usual side margin.
-    const side = Math.min(stage.width / 2, Math.max(floor.left, placed.width / 2));
-    return { ...floor, left: side, right: stage.width - side };
+  private areaOf(id: string, placed: Placed): WalkArea {
+    return placed.framing === "half" ? this.slotOf(id)?.area ?? placed.floor : placed.floor;
   }
 
   /** A figure no longer listed: disappear in a puff, or go at once if not standing. */
@@ -515,6 +503,7 @@ export class BackstageScene {
     const drawing = scene.drawing(id);
     const figure = scene.figure(id);
     if (!drawing || !figure) return;
+    this.layout(scene);
     const stage = scene.size;
     const previous = this.placed.get(id);
     let shadow = previous?.shadow;
@@ -531,6 +520,7 @@ export class BackstageScene {
       : {
           body,
           image,
+          floor: areas(stage).floor,
           state: placeFigure(areas(stage).floor, Math.random),
           voice: silent(),
           framing,
@@ -551,7 +541,7 @@ export class BackstageScene {
       // A new figure: it appears in a puff beside its card (just created)
       // or where it will stand (arrived during the visit), or is simply
       // there (on entering the page).
-      const at = placeFigure(area, Math.random, this.footprintsOf(placed));
+      const at = placeFigure(area, Math.random);
       placed.state =
         this.dropping === id
           ? enterFigure({ ...at, ...spotFor(stage, area), pinned: true }, still)
@@ -583,6 +573,14 @@ export class BackstageScene {
     placed.width = support?.width ?? width;
     placed.height = support?.height ?? height * (edge?.bottomY ?? 1);
     placed.shadowX = edge ? (edge.centerX - 0.5) * width : 0;
+    const { floor } = areas(stage, placed.height);
+    if (image) {
+      // A wide picture may extend beyond the usual side margin on phones.
+      floor.left = Math.min(stage.width / 2, Math.max(floor.left, placed.width / 2));
+      floor.right = stage.width - floor.left;
+    }
+    // Both the contact shadow and the marshmallow fit within this span.
+    placed.floor = walkArea(floor, this.furnishings, placed.width * 0.6);
     scene.fit(id, scale, placed.height, image?.base);
     if (support) return;
     shadow.clear();
@@ -652,7 +650,8 @@ export class BackstageScene {
     this.laidOut = key;
     const previous = this.size;
     this.size = stage;
-    this.furnish(scene, furniture(stage));
+    this.furnishings = furniture(stage);
+    this.furnish(scene, this.furnishings);
     for (const [id, placed] of this.placed) {
       if (!scene.drawing(id)) continue;
       this.fit(scene, id, placed);
@@ -718,11 +717,12 @@ export class BackstageScene {
     const figure: Container | undefined = this.scene?.figure(id);
     if (!placed || !figure) return;
     const { state, width, height, image } = placed;
-    // A half body stands on the cut its piece hides at this x.
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
-    const y = slot ? cutAt(slot.piece, state.x, width) : state.y;
+    const y = slot?.area.top ?? state.y;
     const carried = state.activity === "carried";
-    figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
+    figure.zIndex = carried ? DEPTH.carried
+      : slot ? DEPTH.half + y
+      : depthAt(this.furnishings, state, placed.floor.radius);
     const { canWalk, canSpring } = movementOf(placed);
     const styles = styleOf({ body: canSpring ? "marshmallow" : placed.body, characterId: id });
     const pose = poseOf(
@@ -780,7 +780,7 @@ export class BackstageScene {
     const headX = layout?.headX ?? 0;
     root.style.setProperty("--head-offset", `${headX}px`);
     root.style.setProperty("--head-x", `${x + headX}px`);
-    root.style.zIndex = String(carried ? DEPTH.carried : Math.round(slot ? y / 10 : y));
+    root.style.zIndex = String(Math.round(slot && !carried ? y / 10 : figure.zIndex));
   }
 
   /** A figure's page elements: the body button and the tag above its head. */
