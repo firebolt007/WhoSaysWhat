@@ -290,6 +290,8 @@ test("a click's reaction: a line always; expressions, motions or a switch when p
 const zones = areas(stage);
 const context = (over: Partial<Parameters<typeof update>[2]> = {}) => ({
   area: zones.floor,
+  canWalk: true,
+  canSpring: false,
   random: sequence(0.5),
   still: false,
   ...over,
@@ -302,6 +304,42 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
   elapsed: 0,
   length: 5000,
   ...over,
+});
+
+test("pictures without a base redistribute free walks across the other activities", () => {
+  const body = standing({ length: 1 });
+  const picks: Record<string, number> = {};
+  for (let i = 0; i < 38; i++) {
+    const ctx = context({ canWalk: false, random: sequence((i + 0.5) / 38, 0.5) });
+    const { activity } = update({ body, voice: silent() }, { type: "tick", dt: 1 }, ctx).body;
+    picks[activity] = (picks[activity] ?? 0) + 1;
+  }
+  expect(picks).toEqual({ idle: 31, sleep: 4, doze: 3 });
+});
+
+test("removing a base stops a free walk at once and restoring it allows new walks", () => {
+  const body = standing({ activity: "walk", length: 0, travelled: 65, to: { x: 700, y: 530 } });
+  const off = context({ canWalk: false, held: true });
+  const stopped = update({ body, voice: silent() }, { type: "resize" }, off);
+  expect(stopped.body).toMatchObject({ activity: "idle", travelled: 0, x: body.x, y: body.y });
+  expect(stopped.body.to).toBeUndefined();
+  const on = context({ canWalk: true, canSpring: true, random: sequence(0.1, 0.5) });
+  expect(update(stopped, { type: "tick", dt: stopped.body.length }, on).body.activity).toBe("walk");
+});
+
+test("a stationary picture still comes to its card, makes room and can be dragged", () => {
+  const ctx = context({ canWalk: false, random: sequence(0.1, 0.5) });
+  const start = { body: standing(), voice: silent() };
+  const spot = { x: 450, y: 550 };
+  const arrive = { type: "tick", dt: 20_000 } as const;
+  const pinned = update(start, { type: "pin", spot }, ctx);
+  expect(update(pinned, arrive, ctx).body).toMatchObject({ ...spot, activity: "stay" });
+  const clear = update(start, { type: "clear", avoid: { x: 300, radius: 90 } }, ctx);
+  expect(clear.body.clearing).toBe(true);
+  expect(update(clear, arrive, ctx).body).toMatchObject({ ...clear.body.to, activity: "idle" });
+  const held = update(start, { type: "grab" }, ctx);
+  const moved = update(held, { type: "carry", ...spot }, ctx);
+  expect(update(moved, { type: "put" }, ctx).body).toMatchObject({ ...spot, activity: "idle" });
 });
 
 test("a click gets a reaction, except while leaving; a sleeper reacts in its sleep", () => {

@@ -204,12 +204,14 @@ the on-screen instructions so it can be discovered through play.
 Use the framing of the **model currently on display**. A character can have
 both full-body and half-body models checked. Apply the same rule to a
 combined group's own model. The chibi and default stack are full-body.
-Images, both imported and supplied with the site, also walk on the floor.
+Images, both imported and supplied with the site, also use the floor.
 Each image has an optional marshmallow base, on by default. It follows
 the visible lower edge of the first frame and turns, lifts and fades with
 the image. Its height is 12% of the frame height, with a 2% overlap.
 With the base off the same edge rests on the floor with a contact shadow,
-even for a cropped portrait. Live2D and PNGTuber models still use their
+even for a cropped portrait. The picture stops roaming. It can still be
+dragged and glides into place when a card opens or it needs to make room.
+Live2D and PNGTuber models still use their
 measured framing.
 The screen and the table are always in the room, whatever the framings.
 

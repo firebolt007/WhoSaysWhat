@@ -99,6 +99,10 @@ keeps it simple:
 - **Walk.** A step every 0.4–0.5s: a small rise and fall, a slight rock
   from side to side, a slight squash as each foot lands. The steps follow
   the distance walked, not the time, so the feet never slide at any speed.
+  A picture on a marshmallow rises 2% with no rock, with alternating
+  little feet on the base. Removing the base stops a free walk. Pictures
+  without a base skip free walks and glide when called to the card or
+  making room. The other free activities retain their relative weights.
 - **Start and stop.** A small lean forward before the first step, a small
   settle after the last.
 - **Turn.** For now an instant mirror, as today. A card-like flip through

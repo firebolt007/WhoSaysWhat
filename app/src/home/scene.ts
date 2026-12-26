@@ -138,6 +138,12 @@ interface Placed {
   pose?: Pose;
 }
 
+/** Only pictures need a base to walk. Use the actual base, including after a switch. */
+function movementOf({ image }: Placed) {
+  const canSpring = !!image?.base;
+  return { canWalk: !image || canSpring, canSpring };
+}
+
 /** A stride (two steps) is this share of the figure's drawn width. */
 const STRIDE = 0.4;
 
@@ -315,6 +321,7 @@ export class BackstageScene {
     const placed = this.placed.get(id);
     if (!placed) return;
     const next = update({ body: placed.state, voice: placed.voice }, event, {
+      ...movementOf(placed),
       area: this.areaOf(id, placed),
       random: Math.random,
       still: this.reducedMotion.matches,
@@ -696,6 +703,8 @@ export class BackstageScene {
     figure.position.set(state.x, y);
     const carried = state.activity === "carried";
     figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
+    const { canWalk, canSpring } = movementOf(placed);
+    const styles = styleOf({ body: canSpring ? "marshmallow" : placed.body, characterId: id });
     const pose = poseOf(
       state,
       placed.voice,
@@ -703,13 +712,15 @@ export class BackstageScene {
         stride: width * STRIDE,
         height,
         caps: this.scene!.capabilities(id),
-        styles: styleOf({ body: placed.body, characterId: id }),
+        canWalk,
+        styles,
       },
       this.reducedMotion.matches,
     );
     placed.pose = pose;
     this.scene!.pose(id, pose);
     if (image?.base) {
+      image.base.setGait(pose.gait, state.flourish ? 0 : pose.lift);
       const face = pose.face;
       image.base.setFace(
         face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
@@ -718,7 +729,6 @@ export class BackstageScene {
     placed.shadow.x = placed.shadowX * pose.flip;
     const up = pose.lift;
     placed.shadow.scale.set(1 - up / 60);
-    const styles = styleOf({ body: placed.body, characterId: id });
     this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);

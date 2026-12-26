@@ -6,8 +6,8 @@ import type { Style } from "./motion";
 
 const DEGREE = Math.PI / 180;
 
-/** The chibi's body designs (`Chibi.base`). */
-export type Body = "stick" | "elizabeth";
+/** A chibi's body design or the base carrying a picture. */
+export type Body = "stick" | "elizabeth" | "marshmallow";
 
 /** Per body: the stick chibi as the table; Elizabeth waddles. */
 export const BODY_STYLES: Record<Body, Style> = {
@@ -15,12 +15,15 @@ export const BODY_STYLES: Record<Body, Style> = {
   elizabeth: {
     walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
   },
+  marshmallow: {
+    walk: { outer: { rise: 0.02, rock: 0, squash: 0.015, start: 0, settle: 0.02 } },
+  },
 };
 
 /** Per character ID: none for now (approved 2026-12-23). */
 export const CHARACTER_STYLES: Record<string, Style> = {};
 
-/** A figure's styles, body first, then character; models other than the chibi have no body style. */
+/** A figure's styles, body first, then character. */
 export function styleOf(figure: { body?: Body; characterId?: string }): (Style | undefined)[] {
   return [
     figure.body && BODY_STYLES[figure.body],

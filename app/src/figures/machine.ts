@@ -307,14 +307,16 @@ function next(
   state: FigureState,
   area: Area,
   random: () => number,
+  canWalk: boolean,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
 ): FigureState {
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
     return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
-  const roll = random();
   const { walk, idle, sleep } = FIGURE.chances;
+  // Skip the walk interval while preserving the other activities' relative weights.
+  const roll = canWalk ? random() : walk + random() * (1 - walk);
   const base = {
     ...state,
     elapsed: 0,
@@ -353,6 +355,7 @@ export function stepFigure(
   random: () => number,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
+  canWalk = true,
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
   if (state.activity === "walk" && state.to) {
@@ -363,7 +366,7 @@ export function stepFigure(
     const travel =
       ((state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed) * dt) / 1000;
     if (distance <= travel)
-      return next({ ...state, ...state.to }, area, random, avoid, footprints);
+      return next({ ...state, ...state.to }, area, random, canWalk, avoid, footprints);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -376,7 +379,7 @@ export function stepFigure(
   if (elapsed >= state.length)
     return state.activity === "exit"
       ? { ...state, elapsed: state.length, activity: "gone" }
-      : next(state, area, random, avoid, footprints);
+      : next(state, area, random, canWalk, avoid, footprints);
   return { ...state, elapsed };
 }
 
@@ -478,6 +481,10 @@ export interface Context {
   random: () => number;
   /** Reduced motion: nothing walks; arrivals and departures are instant. */
   still: boolean;
+  /** Free walks only. The card can still position the figure or move it aside. */
+  canWalk: boolean;
+  /** The current model has a spring-capable base. */
+  canSpring: boolean;
   /** A place kept clear while another figure is pinned there. */
   avoid?: Avoid;
   /** Where the furniture would hide its feet (none for a half body). */
@@ -579,6 +586,11 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
 function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
+  // A model switch or a removed base ends a free walk before its next step,
+  // even when the figure is paused under the pointer.
+  if (!context.canWalk && body.activity === "walk" && !body.pinned && !body.clearing) {
+    body = { ...settled(body), to: undefined, travelled: 0, flourish: undefined };
+  }
   const moving = ["walk", "gone", "carried"].includes(body.activity);
   switch (event.type) {
     case "tick": {
@@ -618,6 +630,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           context.random,
           context.avoid,
           context.footprints,
+          context.canWalk,
         );
       // Carried: only its clock runs (the sway).
       if (body.activity === "carried" && !context.still)

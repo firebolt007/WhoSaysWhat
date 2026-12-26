@@ -39,6 +39,8 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
 });
 const context = (over: Partial<Parameters<typeof update>[2]> = {}) => ({
   area: floor,
+  canWalk: true,
+  canSpring: false,
   random: sequence(0.5),
   still: false,
   ...over,
@@ -83,6 +85,22 @@ test("walking: the same distance gives the same step, whatever the speed", () =>
     false,
   );
   expect(arriving.phase).toBe("out");
+});
+
+test("a plain picture glides to its card, a marshmallow steps without rocking the portrait", () => {
+  const walk = standing({ activity: "walk", pinned: true, travelled: 10, length: 0 });
+  const glide = poseOf(walk, silent(), { ...figure, canWalk: false }, false);
+  expect(glide).toMatchObject({ pose: "stand", lean: 0, lift: 0, squash: 1 });
+  expect(glide.gait).toBeUndefined();
+  const base = { ...figure, styles: styleOf({ body: "marshmallow" }) };
+  const step = poseOf(walk, silent(), base, false);
+  expect(step).toMatchObject({ pose: "walk", gait: 0.25, lift: 2, lean: 0 });
+  expect(poseOf({ ...walk, travelled: 0 }, silent(), base, false).squash).toBeCloseTo(0.985);
+  expect(poseOf(walk, silent(), base, true).gait).toBeUndefined();
+  for (const activity of ["idle", "sleep", "doze", "sit", "lie"] as const) {
+    const body = standing({ activity, elapsed: 900 });
+    expect(poseOf(body, silent(), base, false)).toEqual(poseOf(body, silent(), figure, false));
+  }
 });
 
 test("facing flips at once; at rest the outer layer is still (no breathing)", () => {

@@ -183,6 +183,8 @@ export function styled(row: MotionRow, ...styles: (RowStyle | undefined)[]): Mot
 /** What `poseOf` needs to know about the figure itself. */
 export interface Figure {
   species?: Species;
+  /** When false, a directed move glides in the standing pose. */
+  canWalk?: boolean;
   /** Two steps, in scene pixels (a share of the drawn width). */
   stride: number;
   /** The drawn height, in scene pixels. */
@@ -255,7 +257,8 @@ export function poseOf(
   still: boolean,
 ): Pose {
   const row = rowOf(state.activity, figure);
-  const pose = resolvePose(row.pose, figure.caps);
+  const glide = state.activity === "walk" && figure.canWalk === false;
+  const pose = resolvePose(glide ? "stand" : row.pose, figure.caps);
   // The body's face wins; otherwise a passing expression shows, then the row's.
   const face = row.face && (row.face !== "neutral" || voice.face <= 0) ? row.face : undefined;
   const base: Pose = {
@@ -273,7 +276,7 @@ export function poseOf(
     ...(row.nod && { nod: true }),
   };
   // Reduced motion: a neutral pose; nothing moves, appearing only fades.
-  if (still) {
+  if (still || glide) {
     if (row.outer.recipe === "fade") base.fade = faded(state, row.outer.way);
     return base;
   }

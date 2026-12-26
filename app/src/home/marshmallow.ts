@@ -1,4 +1,4 @@
-import { Graphics } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 import type { BottomEdge } from "../avatar/framing";
 
 // The two layers share the floor contact point (0, 0). Put the portrait
@@ -9,7 +9,7 @@ const SUGAR = {
   overhang: 1.18,
   cream: 0xfff0ea,
   shade: 0xf0dddf,
-  paw: 0xfff3e7,
+  paw: 0xffdfca,
   cheek: 0xf6bda9,
   ink: 0x264b5b,
   shadow: 0x385570,
@@ -35,15 +35,12 @@ function cushion(g: Graphics, width: number, height: number, colour: number): vo
   g.fill(colour);
 }
 
-function drawFace(g: Graphics, width: number, height: number, face: MarshmallowFace): void {
-  // Keep the features legible on a small base, and inside a narrow one.
-  const size = Math.min(Math.max(height, 6), width / 6);
+function drawFace(g: Graphics, size: number, height: number, face: MarshmallowFace): void {
   const y = -height * 0.55;
   const pen = { color: SUGAR.ink, width: Math.max(0.8, size * 0.085), cap: "round" } as const;
   for (const side of [-1, 1]) {
     const x = side * size * 0.64;
     g.ellipse(side * size * 0.95, y + size * 0.18, size * 0.23, size * 0.11).fill(SUGAR.cheek);
-    g.ellipse(side * size * 1.45, -size * 0.12, size * 0.28, size * 0.18).fill(SUGAR.paw);
     if (face === "happy" || face === "sleeping") {
       const bend = face === "happy" ? -0.36 : 0.1;
       g.moveTo(x - size * 0.14, y)
@@ -66,9 +63,13 @@ function drawFace(g: Graphics, width: number, height: number, face: MarshmallowF
 
 export class Marshmallow {
   readonly back = new Graphics();
-  readonly front = new Graphics();
+  readonly front = new Container();
+  private readonly body = this.front.addChild(new Graphics());
+  private readonly left = this.front.addChild(new Graphics({ label: "left-foot" }));
+  private readonly right = this.front.addChild(new Graphics({ label: "right-foot" }));
   private width = 0;
   private height = 0;
+  private size = 0;
   private face?: MarshmallowFace;
 
   /** Keep the picture centred. Its hem and both layers turn together. */
@@ -85,7 +86,7 @@ export class Marshmallow {
   /** Removed separately only when the picture itself stays on screen. */
   destroy(): void {
     this.back.destroy();
-    this.front.destroy();
+    this.front.destroy({ children: true });
   }
 
   /** The floor shadow can stay behind when the picture hops. */
@@ -107,6 +108,15 @@ export class Marshmallow {
     cushion(this.back, width * 0.96, height * 1.08, SUGAR.cream);
     this.width = width;
     this.height = height;
+    // Keep the features legible on a small base, and inside a narrow one.
+    const size = Math.min(Math.max(height, 6), width / 6);
+    this.size = size;
+    for (const foot of [this.left, this.right]) {
+      foot.clear()
+        .ellipse(0, 0, size * 0.29, size * 0.19).fill(SUGAR.shade)
+        .ellipse(0, -size * 0.04, size * 0.29, size * 0.16).fill(SUGAR.paw);
+    }
+    this.setGait(undefined);
     this.face = undefined;
     this.setFace(face);
     return { width, height, imageY };
@@ -115,12 +125,32 @@ export class Marshmallow {
   setFace(face: MarshmallowFace): void {
     if (face === this.face) return;
     this.face = face;
-    const { width, height } = this;
-    this.front.clear();
-    cushion(this.front, width, height, SUGAR.shade);
-    this.front.setTransform(1, 0, 0, 1, 0, -height * 0.12);
-    cushion(this.front, width, height * 0.88, SUGAR.cream);
-    this.front.resetTransform();
-    drawFace(this.front, width, height, face);
+    const { body, width, height } = this;
+    body.clear();
+    cushion(body, width, height, SUGAR.shade);
+    body.setTransform(1, 0, 0, 1, 0, -height * 0.12);
+    cushion(body, width, height * 0.88, SUGAR.cream);
+    body.resetTransform();
+    drawFace(body, this.size, height, face);
+  }
+
+  /** One stride alternates the feet. The supporting foot offsets the body's rise. */
+  setGait(gait: number | undefined, lift = 0): void {
+    const { left, right, size } = this;
+    const rest = -0.12 * size;
+    const gap = 1.55 * size;
+    if (gait === undefined) {
+      left.position.set(-gap, rest);
+      right.position.set(gap, rest);
+      left.rotation = right.rotation = 0;
+      return;
+    }
+    const phase = gait * Math.PI * 2;
+    const swing = Math.sin(phase);
+    const reach = gap + Math.cos(phase) * 0.24 * size;
+    left.position.set(-reach, rest + (swing > 0 ? -swing * size * 0.18 : lift));
+    right.position.set(reach, rest + (swing < 0 ? swing * size * 0.18 : lift));
+    left.rotation = swing > 0 ? -swing * 0.28 : 0;
+    right.rotation = swing < 0 ? swing * 0.28 : 0;
   }
 }
