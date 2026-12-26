@@ -1141,6 +1141,61 @@ test("over the visit a figure switches among its checked models, but not while i
   await expect.poll(model).not.toBe(shown);
 });
 
+test("the tag's switch button changes to the next checked model; a click on the body never does", async ({
+  page,
+}) => {
+  // Standing still, so the pointer can stay on a figure.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(80, 120);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#b55335";
+    context.fillRect(20, 10, 40, 80);
+    return Array.from(
+      new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
+    );
+  });
+  // 冲田 gets a second checked model, a picture; 坂本 keeps only his chibi.
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await page.getByRole("button", { name: "pose在后台出现" }).click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
+
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  const model = () => okita.getAttribute("data-model-id");
+  const first = await model();
+  const body = okita.getByRole("button", { name: "冲田", exact: true });
+  const swap = okita.getByRole("button", { name: "给冲田换个模型" });
+  await expect(swap).toBeHidden();
+  await body.hover();
+  await expect(swap).toBeVisible();
+  await swap.click();
+  await expect.poll(model).not.toBe(first);
+  // Two checked models: the next one is the first again.
+  await swap.click();
+  await expect.poll(model).toBe(first);
+
+  // 坂本 has one checked model: no switch button, even on hover.
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await sakamoto.getByRole("button", { name: "坂本", exact: true }).hover();
+  await expect(sakamoto.getByRole("button", { name: "在角色列表里找到坂本" })).toBeVisible();
+  await expect(sakamoto.locator(".backstage-switch")).toBeHidden();
+
+  // A click on the body: a line, an expression or a motion, never another model.
+  for (let i = 0; i < 6; i++) {
+    await body.click();
+    await expect(okita).toHaveAttribute("data-reaction", /^(line|expression|motion)$/);
+    expect(await model()).toBe(first);
+  }
+});
+
 test("hovering a figure shows its nameplate and 上场; the nameplate finds its roster row", async ({
   page,
 }) => {

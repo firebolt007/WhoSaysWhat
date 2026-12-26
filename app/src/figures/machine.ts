@@ -525,7 +525,8 @@ export function stepFigure(
   return { ...state, elapsed };
 }
 
-export type Reaction = "line" | "expression" | "motion" | "switch";
+/** Today's click reactions; the reaction table (./reactions.ts) replaces them in guide step 14a. */
+export type ReactionKind = "line" | "expression" | "motion" | "switch";
 /**
  * What a click on a figure does: an off-stage line (always possible: 「……」
  * without lines), an expression or a motion the model offers, or a switch
@@ -534,8 +535,8 @@ export type Reaction = "line" | "expression" | "motion" | "switch";
 export function pickReaction(
   can: { expression: boolean; motion: boolean; switch: boolean },
   random: () => number,
-): Reaction {
-  const options: Reaction[] = ["line"];
+): ReactionKind {
+  const options: ReactionKind[] = ["line"];
   if (can.expression) options.push("expression");
   if (can.motion) options.push("motion");
   if (can.switch) options.push("switch");

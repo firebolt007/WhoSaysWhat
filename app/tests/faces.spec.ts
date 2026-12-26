@@ -17,15 +17,24 @@ import {
 // BACKSTAGE_BEHAVIOUR.md §2.8 "Faces"), and faces given by weight
 // (figures/motion.ts `pickFace`, figures/styles.ts).
 
-test("eight face words; each falls back to neutral, smug through happy", () => {
-  expect([...FACE_NAMES].sort()).toEqual(
-    ["angry", "happy", "neutral", "sleepy", "smug", "speechless", "surprised", "touched"],
-  );
+test("nine face words; each falls back to neutral", () => {
+  expect([...FACE_NAMES].sort()).toEqual([
+    "angry",
+    "happy",
+    "neutral",
+    "serious",
+    "sleepy",
+    "smug",
+    "speechless",
+    "surprised",
+    "touched",
+  ]);
   const chain = (face: FaceName): FaceName[] => {
     const next = FACE_FALLBACK[face];
     return next ? [face, ...chain(next)] : [face];
   };
-  expect(chain("smug")).toEqual(["smug", "happy", "neutral"]);
+  expect(chain("smug")).toEqual(["smug", "neutral"]);
+  expect(chain("serious")).toEqual(["serious", "neutral"]);
   expect(chain("touched")).toEqual(["touched", "neutral"]);
   for (const face of FACE_NAMES) expect(chain(face).at(-1)).toBe("neutral");
 });

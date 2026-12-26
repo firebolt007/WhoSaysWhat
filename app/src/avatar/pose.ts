@@ -24,6 +24,7 @@ export type FaceName =
   | "sleepy"
   | "angry"
   | "speechless"
+  | "serious"
   | "smug"
   | "touched";
 
@@ -46,8 +47,9 @@ export const FACE_FALLBACK: Readonly<Record<FaceName, FaceName | null>> = {
   sleepy: "neutral",
   angry: "neutral",
   speechless: "neutral",
-  smug: "happy",
+  smug: "neutral",
   touched: "neutral",
+  serious: "neutral",
   neutral: null,
 };
 /** Every face word, for a model that can show them all. */

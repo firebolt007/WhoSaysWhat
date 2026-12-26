@@ -172,10 +172,7 @@ export function switchLook(
   options: PoolOptions,
 ): Map<CharacterId, string> {
   const budget = options.budget ?? BACKSTAGE.heavyBudget;
-  const heavyNow = figures.filter((f) => {
-    const look = looks.get(f.id);
-    return look !== undefined && isHeavy(f.id, look);
-  }).length;
+  const heavyNow = heavyShown(figures, looks, isHeavy);
   const choices = figures.flatMap((figure) => {
     if (figure.id === options.pinned) return [];
     const current = looks.get(figure.id);
@@ -192,6 +189,46 @@ export function switchLook(
   return new Map([
     [choice.figure.id, pickFrom(choice.others, options.random)!],
   ]);
+}
+
+/** How many of these figures show a heavy model now. */
+function heavyShown(
+  figures: readonly { id: CharacterId }[],
+  looks: ReadonlyMap<string, string>,
+  isHeavy: IsHeavy,
+): number {
+  return figures.filter((f) => {
+    const look = looks.get(f.id);
+    return look !== undefined && isHeavy(f.id, look);
+  }).length;
+}
+
+/**
+ * The tag's switch button: the figure takes the next of its checked models
+ * after the one it shows, in their saved order, going round. As in
+ * `switchLook`, a light model always can; a heavy one only in place of a
+ * heavy one or into a free slot (`figures`: those shown, for the count).
+ * Returns the change, or nothing.
+ */
+export function nextLook(
+  figure: { id: CharacterId; models: readonly string[] },
+  figures: readonly { id: CharacterId }[],
+  looks: ReadonlyMap<string, string>,
+  isHeavy: IsHeavy,
+  budget: number = BACKSTAGE.heavyBudget,
+): Map<CharacterId, string> {
+  const current = looks.get(figure.id);
+  const holdsHeavy = current !== undefined && isHeavy(figure.id, current);
+  const heavyNow = heavyShown(figures, looks, isHeavy);
+  const { models } = figure;
+  // Showing a model that is not checked (the chibi stand-in): from the first.
+  const start = current === undefined ? -1 : models.indexOf(current);
+  for (let step = 1; step <= models.length; step++) {
+    const model = models[(start + step) % models.length]!;
+    if (model !== current && (!isHeavy(figure.id, model) || holdsHeavy || heavyNow < budget))
+      return new Map([[figure.id, model]]);
+  }
+  return new Map();
 }
 
 /**

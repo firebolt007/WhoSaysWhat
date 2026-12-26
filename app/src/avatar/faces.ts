@@ -18,6 +18,7 @@ export const FACES: Readonly<Record<FaceName, StateId | Look | null>> = {
   angry: "angry",
   speechless: "speechless",
   smug: "smug",
+  serious: "serious",
   touched: "touched",
   // Its own entry: still, drooping, a Zzz and no background.
   sleepy: { motion: "none", effect: "droop", symbol: "zzz" },

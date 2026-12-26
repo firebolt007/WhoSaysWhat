@@ -92,7 +92,7 @@ app.stage
 ### After these steps
 
 The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
-(draw). Four things are added.
+(draw). Five things are added.
 
 1. **The behaviour table** (`figures/behaviour.ts`), one per species. When
    an activity ends, `next()` looks up the current activity's row instead
@@ -109,6 +109,12 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
 4. **Meetings by chance** (`figures/meeting.ts`). After the ticks, the
    scene notices figures that start touching and tells each its part of
    the meeting (a face or an activity) with an event.
+5. **The reaction table** (`figures/reactions.ts`), one per species
+   (step 14). When the user clicks, picks up, puts down or hovers over a
+   figure, `update` looks up the first row that fits and picks one of its
+   reactions by weight, among those the model can do; the figure's own
+   parts (a face, an activity, a hop) change its state, the rest (a line,
+   an expression, a motion, a switch) go to the scene as an effect.
 
 ### Outer layer and inner layer
 
@@ -159,7 +165,8 @@ Approved on 2026-12-23. It lives in
 activities (character and cat), flourish, pose, view, phase, face, mark,
 voice, way, place, world, behaviour table, motion table, foot line, footprint;
 the pose fallback chain, the face precedence and what half bodies do. Add
-a name there before any code uses it.
+a name there before any code uses it. Added 2026-12-26 (step 14): user
+action, reaction, reaction table.
 
 ---
 
@@ -181,7 +188,7 @@ a name there before any code uses it.
 | 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
-| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | approve the reaction table (waking, repeated clicks, onto furniture) |
+| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | fill in and approve the reaction table, BACKSTAGE_BEHAVIOUR §2.8c (waking, repeated clicks, put down, hover) |
 
 Step 5 is independent and can run beside 1–4 (it has a review loop with
 screenshots). Step 8 can come right after 4. Personality, needs,
@@ -194,9 +201,11 @@ file; the room as data before anything uses furniture; names before the
 code that uses them; the outer layer early, because it stops sliding on
 every model at once; the inner layer after the chibi exists in parts; the
 behaviour table before places, because places plug into it; the world and
-the cat on top of places; reactions last.
+the cat on top of places; reactions last. Changed 2026-12-26: reactions
+come before the world and the cat, which come last (the current order
+below).
 
-**Current order (2026-12-25).** The psychological states for pictures (the
+**Current order (2026-12-26).** The psychological states for pictures (the
 engine's `WhoSaysWhatDoc`, "Psychological states for image avatars") come
 in between:
 
@@ -217,17 +226,27 @@ in between:
    and on the backstage (through a figure's face: its marks and background
    patches, BACKSTAGE_BEHAVIOUR §2.8 "Faces"). The look on the page is not
    yet approved.
-7. Later: the chibi's walk (step 6) and step 7, with the chibi's design;
-   then steps 11, 12 and 14. Step 14's reaction table includes a click on
-   a picture showing only 开心 or 认真 (once planned as states step C);
-   until then a click on a picture can show any state of its set.
+7. Now: step 14, reactions to the user. Its reaction table first
+   ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)),
+   drafted with today's rules as its rows and filled in by hand; then
+   pieces 14a–14e. The table includes a click on a picture showing only
+   开心 or 认真 (once planned as states step C); until 14b a click on a
+   picture can show any state of its set.
+8. Then groups, which finish step 10b's group outcome (CHARACTER_PAGE_V2
+   "Character groups"; v2 plan step 9). A new group's stacked chibis need
+   step 7's `lie` pose.
+9. Last: steps 11 and 12 (the world, the bowl, the cat).
+
+The chibi's walk (step 6) and step 7 wait for the chibi's design and come
+when it is ready.
 
 Decided (2026-12-25): step 10 comes after item 6; the chibi's walk and
 step 7 wait, since the chibi's look is still being designed. Until step 7
 a figure at a place only stands. Before step 10: its decisions
 (BACKSTAGE_BEHAVIOUR §6, item 8). Pictures stand on a base (§6, item 15),
 designed and built later; steps 10–12 assume every figure stands on the
-floor.
+floor. Decided (2026-12-26): step 14 next, designed first; groups after
+it; steps 11 and 12 last.
 
 ---
 
@@ -1203,52 +1222,87 @@ it eats only with food; a character pets only a cat that is present.
 **Goal.** Figures answer handling, by one table instead of scattered
 switches.
 
-**Approve the table first.** Before any code, draft the reaction table
-with the user and get it approved. Each row: when the user does something
-(click, quick repeated clicks, pick up, put down, put down at a place,
-hover or focus) while the figure is in an activity (or any free one), it
-reacts with one or more of: an activity, a flourish, a face, a line, a
-mark, the model's own motion, another model; with weights where there is a
-choice. A reaction never adds a new kind of state: each lands in a part
-that already exists. Decisions inside it:
+**The table first.** The reaction table is
+[BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table),
+the same rows as `REACTIONS` in `figures/reactions.ts`; the user fills it
+in by hand and approves it before it changes what figures do (from 14b).
+Each row: when the user does something (click, quick repeated clicks,
+pick up, put down, put down at a place, hover or focus) while the figure
+is in some activities (or any), one of its reactions follows, by weight.
+A reaction is one or more parts: a face, an activity, a hop, a line, the
+model's own expression or motion, another model (a mark comes with its
+face, BACKSTAGE_BEHAVIOUR §2.9). A reaction never adds a new kind of
+state: each lands in a part that already exists. Decisions inside it:
 
 - Does a click wake a sleeper, or does it start and keep sleeping?
 - Quick repeated clicks: how many, and what follows (for example
   `surprised`, then `angry`, then it walks away)?
-- Can a figure be put down onto furniture (put down at the table end, it
-  sits)? Today a drop only targets another figure (groups) or the lantern.
+- Can a figure be put down onto furniture (put down at the table, it
+  starts `table`)? Today a drop only targets the lantern; onto another
+  figure comes with groups.
+- Hover: a small reaction, or none?
 
-Record the approved rows in BACKSTAGE_BEHAVIOUR.md beside the vocabulary;
-the exact weights live only in code. How `carried` looks (dangling, face
-`surprised`) is not here: it is the motion table's `carried` row (step 4).
+How `carried` looks (dangling, face `surprised`) is not here: it is the
+motion table's `carried` row (step 4).
 
 **Changes**
 
-- `figures/reactions.ts` (new, pure): `REACTIONS[species][event]`, rows
-  with `while` (activities), the reaction parts and weights.
-  `reactionTo(event, state, can, random)` picks a row and returns the
-  parts. It replaces `pickReaction` and the click switches in `RULES`
-  (`deaf`, `clickWakes`); `stillWhileSpeaking` and `held` stay as they
-  are.
-- `figures/machine.ts`: `update` applies the parts: an activity through
-  the usual change (with the interruption rule), a flourish, a face, a
-  mark; a line, a motion or another model as effects for the scene, as
-  today (`react` carries the chosen parts).
-- A count of recent clicks in `FigureState`, for repeated clicks.
+- `figures/reactions.ts` (new, pure): `REACTIONS` per species, rows of
+  `on` (the user action), `while` (activities, or `"any"`), `clicks`
+  (from this many quick clicks in a row, `REPEAT.within` apart), `at`
+  (put down at a free place of this kind) and `does` (the reactions,
+  each a weight and its parts). `reactionTo(rows, action, situation,
+  can, random)`: the first row that fits, then a reaction by weight among
+  those the model can do (`Can`); a part it cannot do is left out. It
+  replaces `pickReaction` and the click switches in `RULES` (`deaf`,
+  `clickWakes`); `stillWhileSpeaking`, `held` and `RULES.expression` stay
+  as they are.
+- `figures/machine.ts`: the `click` event carries what the model can do
+  (`Can`), since the rules now choose. `update` applies the parts that
+  are the figure's own: an activity started as a bump's is (at once; a
+  sitter gets up first), a hop as a flourish, a face as a passing face
+  word (`express`). The others (a line, an expression, a motion, another
+  model) go to the scene in the `react` effect, which now carries the
+  chosen reaction. A count of quick clicks in `FigureState`. `grab`,
+  `put` and a new `hover` event ask the table too.
+- `home/scene.ts`: works out what the model can do before it sends a
+  click (moved out of `react`: its expressions, its motions, whether a
+  switch is possible now). `react` no longer chooses: it carries out the
+  parts it is given (the bubble, the expression, the motion, the switch).
 - For a picture, "an expression" is one of the states its situation
-  allows (a click: 开心, 认真), kept only if the character's set has it.
-  The reaction table holds that list from the start.
-- Put down at a place, if decided: the place under the pointer offering a
-  free activity to the figure's species (step 10) starts it.
+  allows (a click: 开心, 认真), kept only if the character's set has it: a
+  reaction's `expression` list.
+- Put down at a place, if decided: the free place under the figure, of
+  the row's `at` kind, starts its activity there (step 10).
 
-**Tests.** Pure: every row's activities and parts exist in the
-vocabulary; a click in a `while` activity always reacts, outside never;
-the weights hold over a seeded run; repeated clicks follow their order;
-a sleeper reacts as decided. Page: a click still gets a line, an
-expression, a motion or a switch as today; a put-down squashes.
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 14a | The changes above: the page reads the table; today's rules are its first rows | nothing changes; can come before the table is approved |
+| 14b | The approved click rows: faces, activities, hops; sleepers; a picture's click kept to 开心 and 认真 | yes |
+| 14c | Quick repeated clicks: the count and its rows | yes |
+| 14d | Put down: a landing, and put down at a place | yes |
+| 14e | Hover, if decided | yes |
+
+**Tests.** Pure (`reactions.spec.ts`): every row names activities, faces
+and states that exist, and an activity that needs a place only in a `put`
+row at its kind; today's rules as rows give what `pickReaction` gives;
+the first row that fits decides (activities, quick clicks, a place); a
+part the model cannot do is left out; a picture keeps to the listed
+states; the weights hold. The rules are tested on rows of their own, so
+the table can be changed by hand. Later: repeated clicks follow their
+order; a sleeper reacts as decided. Page: a click still gets a line, an
+expression, a motion or a switch as today (14a); then what the approved
+rows say.
 
 **Done when** the table is approved and recorded, handling reads clearly
 to the user, and the suite passes.
+
+**Built (2026-12-26): `figures/reactions.ts`, the table with today's
+click rules as its rows and `reactionTo`, with their tests.** The page
+does not read it yet (14a). Today's `Reaction` type in `machine.ts`
+became `ReactionKind` until 14a removes it.
 
 ---
 

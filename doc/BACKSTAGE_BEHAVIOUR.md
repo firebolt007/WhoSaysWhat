@@ -195,13 +195,16 @@ invented inside a step.
 | view | `front` or `back` | `Pose.view` |
 | phase | `in` → `loop` → `out` within an activity | `Pose.phase` |
 | face | A feeling the face shows; it borrows a state, and each model type shows it its own way (§2.8 "Faces") | `Pose.face` |
-| mark | The symbol of the state a figure's face borrows, beside its head, for every model (`sleepy`: Zzz; `surprised`: !) | `markOf`, `home/effects.ts` |
+| mark | The symbol of the state a figure's face borrows, beside its head, for every model (`sleepy`: Zzz; `surprised`: !) | `marksOf` (`figures/motion.ts`), `SymbolView` (`image/symbols.ts`) |
 | voice | An off-stage line being said | `Voice.speaking` |
 | way | How a figure arrives or leaves: `poof` now; `drop`, `screen` later | `enter`, `exit` |
 | place | A spot that offers activities, hosted by a piece or a figure | `Place` |
 | world | Room state that belongs to no figure (the bowl's food) | `World` |
 | behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
 | motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
+| user action | What the user does to a figure: `click` (or Enter), `grab` (a drag picks it up), `put` (the drag puts it down), `hover` (the pointer or focus comes onto it) | `UserAction` |
+| reaction | One thing a figure may do back, its parts together (a face, an activity, a hop, a line, an expression, a motion, a switch), with a weight | `Reaction` |
+| reaction table | Per species: rows of a user action, the activities it applies in (and quick clicks, or a place), and the reactions that may follow, by weight (§2.8c) | `figures/reactions.ts` |
 | style | Overrides of motion rows, stacked row ← body style (`stick`, `elizabeth`) ← character style (one character) | `figures/styles.ts` |
 | foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
 | footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
@@ -252,7 +255,8 @@ expressions are its character's psychological states (the engine's
 `WhoSaysWhatDoc` states doc; `app/src/image/states.ts`), and on the
 backstage each situation allows only some of them: a click allows only
 开心 (`happy`) and 认真 (`serious`), of those the character's set has
-(built with guide step 14; §6, item 13). Faces fall back like poses,
+(a reaction's `expression` list, §2.8c; built with guide step 14; §6,
+item 13). Faces fall back like poses,
 ending at `neutral`. A face only one character has (later) is added here
 with its fallback, for example `mask` → `sleepy`.
 
@@ -306,7 +310,8 @@ A face given with weights is picked once when the activity starts and kept until
 ### 2.8b Behaviour table
 
 Approved (2026-12-25) and built (guide step 9a). What a figure does next
-on its own (guide step 9); reactions to the user are step 14's table.
+on its own (guide step 9); reactions to the user are the reaction table
+(§2.8c).
 The numbers now live only in `app/src/figures/behaviour.ts`; this section
 keeps the rules and the diagram generated from that file.
 
@@ -379,6 +384,73 @@ it to the table), table 8%. With several figures the places are often
 taken, so each visits the table less. A nap comes about every 3 minutes;
 hops at these rates about every 1¾ minutes per figure.
 
+### 2.8c Reaction table
+
+Drafted 2026-12-26 (guide step 14), to fill in by hand and approve. What
+a figure does back when the user does something to it. The rows are the
+same as `REACTIONS` in `app/src/figures/reactions.ts`; after a change on
+one side, the other is brought in line. The page does not read the table
+yet: until guide step 14a a click still goes through today's code, which
+the rows below copy. Characters only; the cat's rows come with guide step
+12.
+
+| When you | While | Only if | It does (weights) |
+| --- | --- | --- | --- |
+| click | `exit`, `gone`, `carried` (leaving, gone, carried) | — | nothing |
+| click | `sleep` | — | wakes up: `idle` + `surprised` 1 |
+| click | any (dozing too: it keeps dozing) | — | line 1 · expression 1 · motion 1 · switch 1 |
+
+- **Top to bottom.** The first row whose "When you", "While" and "Only
+  if" fit decides. Rows that do nothing go first, and a row for more
+  quick clicks goes above one for fewer.
+- **One reaction per row, by weight,** among those the figure's model can
+  do. The number after a reaction is its weight; weights are relative. A
+  reaction can join several parts with "+", for example `angry` + line 2.
+- **Parts of a reaction:**
+  - a face word (§2.8 "Faces"), with its symbol and background (§2.9),
+    on every model that shows faces;
+  - an activity, started at once as a bump's is (§2.11): a sitting
+    figure gets up first. A free activity; one that needs a place only
+    when put down at a place of its kind;
+  - `hop`, the flourish;
+  - `line`: one of its off-stage lines, 「……」 when it has none;
+  - `expression`: one of its model's own expressions, for a while. A
+    list, for example `expression [happy, serious]`, keeps a picture to
+    those states, of those its set has; other models show any of theirs;
+  - `motion`: one of its model's own motions;
+  - `switch`: another of its checked models, within the heavy-model
+    budget.
+
+  A part the model cannot do is left out, a reaction left with nothing is
+  not picked, and a row with nothing left gets no reaction.
+- **When you:** `click` (or Enter on the focused figure); `grab` (a drag
+  picks it up); `put` (the drag puts it down); `hover` (the pointer or
+  keyboard focus comes onto it). No rows yet for grab, put and hover:
+  nothing besides today's handling.
+- **Only if:** "from the 3rd quick click": the third click in a row and
+  on, each within 1 s of the last; "put down at the table": only when put
+  down at a free place there.
+- **Outside the table:** the pause while hovered or speaking; how a
+  carried figure looks (§2.8a `carried`); a drop on the lantern (it
+  floats) and Escape (it goes back where it was picked up); after a
+  put-down it stands for 1.2 s.
+- **To fill in:**
+  - sleepers: does a click wake one (a reaction with the activity
+    `idle`)? A bump into a sleeper (§2.11; §6, item 16) can follow the
+    same answer;
+  - quick clicks: how many, and what follows (for example `surprised`,
+    then `angry`, then it walks off);
+  - put down: a landing (a squash, a face), and whether put down at the
+    table starts `table` (§6, item 11);
+  - hover: a small reaction, or none;
+  - the chibi: it has faces now but no expressions of its own, so a click
+    shows it a face only through a face part;
+  - a picture's click: only 开心 and 认真 (decided, §2.8 "Faces"):
+    `expression [happy, serious]`.
+- **When rows take effect** (guide step 14): 14a reads the table (these
+  rows: nothing changes on the page); 14b faces, activities, hops and the
+  picture's list; 14c quick clicks; 14d put; 14e hover.
+
 ### 2.9 Marks beside the head
 
 A figure shows the symbol of the state its face borrows beside its head
@@ -423,8 +495,9 @@ bump is not a place: nobody walks anywhere to meet.
   (`MEETING.reach`). It counts once, when they start touching, not for as
   long as they stand together.
 - **Who can bump:** awake figures going about their own life. Not asleep
-  or dozing, carried, pinned beside the card, making room, arriving or
-  leaving, busy at a place, or speaking. A figure that has just appeared
+  or dozing, carried, under the pointer or keyboard focus, pinned beside
+  the card, making room, arriving or leaving, at a place or on its way to
+  one, or speaking. A figure that has just appeared
   (the page opened, or it arrived) bumps into nobody it already touches.
 - **Cooldown:** the same two figures bump again only after a while
   (`MEETING.cooldown`). A figure bumps into one other at a time.
@@ -447,6 +520,8 @@ nothing listed is left out.
 - **A bump's face** shows on every model that shows faces (a picture the
   state's movement, the chibi its emoticon), with its symbol beside the
   head and its background behind (§2.9).
+- **Each carries on:** neither turns toward the other (decided
+  2026-12-26); with a face, each goes on with what it was doing.
 
 ## 3. What other projects do
 
@@ -531,7 +606,8 @@ the stove and the room layout, was dropped).
 10. **The cat.** Draggable or not; can it be turned off; does 「属性关闭」
     hide it; a name.
 11. **Dropping onto furniture.** Whether a dragged figure dropped at a
-    place starts its activity.
+    place starts its activity (a `put` row "put down at the table" in the
+    reaction table, §2.8c).
 12. **Image inner layer.** A full one (lean with the walk, squash on each
     footfall) would change the engine package (the image model's 25×25
     mesh); approve before it is planned. Part of it needs no engine

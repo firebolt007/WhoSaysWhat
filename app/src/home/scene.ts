@@ -5,11 +5,12 @@ import { AvatarScene } from "../avatar/scene";
 import {
   BACKSTAGE,
   HEAVY_KINDS,
+  nextLook,
   rotatePool,
   switchLook,
   type IsHeavy,
 } from "../backstage";
-import { button, element } from "../ui/dom";
+import { button, element, iconButton } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
 import {
@@ -165,6 +166,8 @@ interface Actor {
   body: HTMLButtonElement;
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
+  /** The tag's switch button (⇄), shown with two checked models or more. */
+  swap: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
   bubble?: HTMLElement;
 }
@@ -780,7 +783,9 @@ export class BackstageScene {
       const tag = element("div", "backstage-tag");
       const plate = button("", () => this.actions.plate(figure.id), "backstage-plate");
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
-      tag.append(plate, cast);
+      // The switch: an icon alone; its name is in its label.
+      const swap = iconButton("switch", "", () => this.switchModel(figure.id), "backstage-switch");
+      tag.append(plate, cast, swap);
       root.append(body, tag);
       // Under the pointer or holding focus, the figure pauses.
       const hold = (on: boolean) =>
@@ -794,11 +799,11 @@ export class BackstageScene {
       root.addEventListener("focusout", (event) => {
         if (!root.contains(event.relatedTarget as Node)) hold(false);
       });
-      actor = { root, body, plate, cast };
+      actor = { root, body, plate, cast, swap };
       this.actors.set(figure.id, actor);
       this.actorsLayer.append(root);
     }
-    const { root, body, plate, cast } = actor;
+    const { root, body, plate, cast, swap } = actor;
     root.removeAttribute("data-leaving");
     root.dataset.name = figure.name;
     root.dataset.modelId = figure.model.id;
@@ -808,6 +813,9 @@ export class BackstageScene {
     plate.textContent = figure.name;
     plate.setAttribute("aria-label", `在角色列表里找到${figure.name}`);
     cast.setAttribute("aria-label", `请${figure.name}上场`);
+    swap.hidden = figure.models.length < 2;
+    swap.setAttribute("aria-label", `给${figure.name}换个模型`);
+    swap.title = "换个模型";
     return actor;
   }
 
@@ -939,27 +947,21 @@ export class BackstageScene {
   }
 
   /**
-   * A click on a figure: an off-stage line, an expression or motion its
-   * model offers, or another checked model (within the heavy budget).
-   */
-  /**
-   * The "react" effect: what it looks like on the model shown now (a line,
-   * an expression or motion it offers, another checked model). Whether a
-   * click gets a reaction at all is the state machine's rule.
+   * The "react" effect: what a click looks like on the model shown now (a
+   * line, an expression or motion it offers). Whether a click gets a
+   * reaction at all is the state machine's rule. A click never switches the
+   * model: the tag's switch button does (`switchModel`).
    */
   private react(id: CharacterId): void {
     const scene = this.scene;
     const figure = this.figures.find((f) => f.id === id);
     if (!scene || !figure) return;
     const choices = scene.choices(id);
-    const change = switchLook([figure], this.visit.looks, this.isHeavy, {
-      random: Math.random,
-    });
     const reaction = pickReaction(
       {
         expression: !!choices?.expressions.length,
         motion: !!choices?.motions.length,
-        switch: change.size > 0,
+        switch: false,
       },
       Math.random,
     );
@@ -975,7 +977,21 @@ export class BackstageScene {
       this.dispatch(id, { type: "express" });
     } else if (reaction === "motion")
       void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
-    else this.change(change, this.scene!.ticker.lastTime);
+  }
+
+  /**
+   * The tag's switch button: the figure takes the next of its checked
+   * models that can show now (`nextLook`); nothing when none can (its other
+   * models heavy, and no heavy slot free).
+   */
+  private switchModel(id: CharacterId): void {
+    const figure = this.figures.find((f) => f.id === id);
+    if (!figure || !this.scene) return;
+    const shown = this.figures.filter((f) => this.placed.has(f.id));
+    this.change(
+      nextLook(figure, shown, this.visit.looks, this.isHeavy),
+      this.scene.ticker.lastTime,
+    );
   }
 
   /**

@@ -44,6 +44,14 @@ const EMOTICONS: Record<Exclude<FaceName, "neutral">, { eye: Draw; mouth: (g: Gr
     eye: () => {},
     mouth: (g) => g.moveTo(-3, 1).lineTo(3, 1),
   },
+  // \ / (eyes set, slanting in) and a firm line.
+  serious: {
+    eye: (g, x) => {
+      const inward = x < 0 ? 1 : -1;
+      g.moveTo(x - 4 * inward, -1).lineTo(x + 4 * inward, 1);
+    },
+    mouth: (g) => g.moveTo(-3.5, 1.5).lineTo(3.5, 1.5),
+  },
   // ¬ ¬ (half-lidded) and a one-sided smile.
   smug: {
     eye: (g, x) => g.moveTo(x - 5.5, -0.5).lineTo(x + 5.5, -0.5),

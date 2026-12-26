@@ -4,6 +4,7 @@ import {
   backstageModels,
   BACKSTAGE,
   heavyChecked,
+  nextLook,
   rotatePool,
   switchLook,
   whoAppears,
@@ -227,6 +228,28 @@ test("switching: another checked model; heavy only in place of heavy or into a f
   expect(
     [...switchLook([figures[0]!, figures[2]!], looks, isHeavy, { pinned: "a", random: Math.random })],
   ).toEqual([]);
+});
+
+test("the switch button: the next checked model in order, going round; heavy only in place of heavy or into a free slot", () => {
+  const id = (s: string) => s as CharacterId;
+  const a = { id: id("a"), models: ["chibi", "image-a", "heavy-a"] };
+  const b = { id: id("b"), models: ["heavy-b"] };
+  const next = (looks: Map<string, string>, budget?: number) =>
+    [...nextLook(a, [a, b], looks, isHeavy, budget)];
+  // In the saved order, then round to the first.
+  expect(next(new Map([["a", "chibi"]]))).toEqual([["a", "image-a"]]);
+  expect(next(new Map([["a", "image-a"]]))).toEqual([["a", "heavy-a"]]);
+  expect(next(new Map([["a", "heavy-a"]]))).toEqual([["a", "chibi"]]);
+  // Showing the chibi stand-in, which is not checked: the first checked one.
+  const unchecked = { id: id("a"), models: ["image-a", "image-a2"] };
+  expect([...nextLook(unchecked, [unchecked], new Map([["a", "chibi"]]), isHeavy)]).toEqual([
+    ["a", "image-a"],
+  ]);
+  // No free slot (b holds the only one): the heavy model is skipped.
+  const full = new Map([["a", "image-a"], ["b", "heavy-b"]]);
+  expect(next(full, 1)).toEqual([["a", "chibi"]]);
+  // One checked model: nothing to switch to.
+  expect([...nextLook(b, [b], new Map([["b", "heavy-b"]]), isHeavy)]).toEqual([]);
 });
 
 test("rotation: the longest waiter gets a heavy slot; the longest holder goes back to light", () => {
