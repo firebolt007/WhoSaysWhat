@@ -96,6 +96,7 @@ const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
 export const MOTION: { character: Record<Activity, MotionRow> } = {
   character: {
     idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    spring: { pose: "stand", face: "happy", in: 0, out: 0, outer: STILL },
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },

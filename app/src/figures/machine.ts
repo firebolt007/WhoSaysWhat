@@ -22,7 +22,7 @@ export type Species = "character" | "cat";
 
 /**
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
- * Free: "idle", "walk", "sit", "lie", "sleep" (lying down), "doze"
+ * Free: "idle", "walk", "spring", "sit", "lie", "sleep" (lying down), "doze"
  * (sitting, nodding).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
@@ -32,6 +32,7 @@ export type Species = "character" | "cat";
 export type Activity =
   | "idle"
   | "walk"
+  | "spring"
   | "sit"
   | "lie"
   | "sleep"
@@ -52,6 +53,8 @@ export const FIGURE = {
   brisk: 160,
   /** Initial speed of a picture's click rebound, radians and height fractions per second. */
   push: { lean: 2.4, stretch: 1.2 },
+  /** A free bounce takes part of idle's probability and pushes mostly upwards. */
+  spring: { chance: 0.08, length: 1800, lean: 1.1, stretch: 2.2 },
   /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
   puff: { length: 400, still: 150 },
   idle: [1800, 5200],
@@ -307,12 +310,22 @@ export function keepInside(state: FigureState, area: Area): FigureState {
   };
 }
 
+/** An impulse adds to any motion already in progress, once per click or activity. */
+function pushPicture(state: FigureState, push: { lean: number; stretch: number }): SpringState {
+  return updateSpring(state.spring ?? SPRING_REST, {
+    type: "impulse",
+    lean: state.facing * push.lean,
+    stretch: push.stretch,
+  });
+}
+
 /** What comes after an activity ends: chosen by `FIGURE.chances`. */
 function next(
   state: FigureState,
   area: Area,
   random: () => number,
   canWalk: boolean,
+  canSpring: boolean,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
 ): FigureState {
@@ -341,8 +354,14 @@ function next(
       facing: to.x < state.x ? -1 : 1,
     };
   }
-  if (roll < walk + idle)
+  if (roll < walk + idle) {
+    // Split the idle interval only for pictures on a base. No consecutive bounces.
+    const bounce = FIGURE.spring;
+    if (canSpring && state.activity !== "spring" && roll >= walk + idle - bounce.chance) {
+      return { ...base, activity: "spring", length: bounce.length, spring: pushPicture(state, bounce) };
+    }
     return { ...base, activity: "idle", length: between(random, FIGURE.idle) };
+  }
   if (roll < walk + idle + sleep)
     return { ...base, activity: "sleep", length: between(random, FIGURE.sleep) };
   return { ...base, activity: "doze", length: between(random, FIGURE.doze) };
@@ -361,6 +380,7 @@ export function stepFigure(
   avoid?: Avoid,
   footprints: readonly Area[] = [],
   canWalk = true,
+  canSpring = false,
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
   if (state.activity === "walk" && state.to) {
@@ -371,7 +391,7 @@ export function stepFigure(
     const travel =
       ((state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed) * dt) / 1000;
     if (distance <= travel)
-      return next({ ...state, ...state.to }, area, random, canWalk, avoid, footprints);
+      return next({ ...state, ...state.to }, area, random, canWalk, canSpring, avoid, footprints);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -384,7 +404,7 @@ export function stepFigure(
   if (elapsed >= state.length)
     return state.activity === "exit"
       ? { ...state, elapsed: state.length, activity: "gone" }
-      : next(state, area, random, canWalk, avoid, footprints);
+      : next(state, area, random, canWalk, canSpring, avoid, footprints);
   return { ...state, elapsed };
 }
 
@@ -419,7 +439,7 @@ export const RULES = {
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "sit", "lie", "sleep", "doze"] as readonly Activity[],
+  free: ["idle", "walk", "spring", "sit", "lie", "sleep", "doze"] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -594,8 +614,10 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   // A rebound belongs to one picture, even when both looks have a base.
   const canSpring = context.canSpring && !context.still;
   const switched = event.type === "reframe" || (event.type === "resize" && event.modelChanged);
-  if (body.spring && (!canSpring || switched))
-    body = { ...body, spring: undefined };
+  if (!canSpring || switched) {
+    if (body.activity === "spring") body = settled(body);
+    if (body.spring) body = { ...body, spring: undefined };
+  }
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
   if (!context.canWalk && body.activity === "walk" && !body.pinned && !body.clearing) {
@@ -646,6 +668,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           context.avoid,
           context.footprints,
           context.canWalk,
+          canSpring,
         );
       // Carried: only its clock runs (the sway).
       if (body.activity === "carried" && !context.still)
@@ -656,14 +679,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
     }
     case "click":
       if (RULES.deaf.includes(body.activity)) break;
-      if (canSpring) {
-        const spring = updateSpring(body.spring ?? SPRING_REST, {
-          type: "impulse",
-          lean: body.facing * FIGURE.push.lean,
-          stretch: FIGURE.push.stretch,
-        });
-        body = { ...body, spring };
-      }
+      if (canSpring) body = { ...body, spring: pushPicture(body, FIGURE.push) };
       if (body.activity === "sleep" && RULES.clickWakes)
         body = { ...body, activity: "idle", elapsed: 0, length: 800 };
       effects.push("react");

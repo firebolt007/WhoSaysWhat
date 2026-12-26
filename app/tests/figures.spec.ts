@@ -317,6 +317,47 @@ test("pictures without a base redistribute free walks across the other activitie
   expect(picks).toEqual({ idle: 31, sleep: 4, doze: 3 });
 });
 
+test("only pictures on a base trade part of idle for a spring activity", () => {
+  const start = { body: standing({ length: 1 }), voice: silent() };
+  const picks = (canSpring: boolean) => {
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < 100; i++) {
+      const ctx = context({ canSpring, random: sequence((i + 0.5) / 100, 0.5) });
+      const { activity } = update(start, { type: "tick", dt: 1 }, ctx).body;
+      counts[activity] = (counts[activity] ?? 0) + 1;
+    }
+    return counts;
+  };
+  expect(picks(true)).toEqual({ walk: 62, idle: 23, spring: 8, sleep: 4, doze: 3 });
+  expect(picks(false)).toEqual({ walk: 62, idle: 31, sleep: 4, doze: 3 });
+});
+
+test("a free bounce can be interrupted and ends immediately if the picture loses its spring", () => {
+  const ctx = context({ canSpring: true, random: sequence(0.9) });
+  const start = { body: standing({ length: 1 }), voice: silent() };
+  const tick = { type: "tick", dt: 1 } as const;
+  const bounce = update(start, tick, ctx);
+  expect(bounce.body.activity).toBe("spring");
+  expect(update(bounce, { type: "grab" }, ctx).body.activity).toBe("carried");
+  const pin = { type: "pin", spot: { x: 450, y: 550 } } as const;
+  const pinned = update(bounce, pin, ctx);
+  expect(pinned.body.activity).toBe("walk");
+  expect(update(pinned, { type: "tick", dt: 3000 }, ctx).body.activity).toBe("stay");
+  expect(update(bounce, { type: "exit" }, ctx).body.activity).toBe("exit");
+  for (const result of [
+    update(bounce, { type: "resize" }, context({ canWalk: false, held: true })),
+    update(bounce, { type: "resize", modelChanged: true }, ctx),
+    update(bounce, tick, { ...ctx, still: true }),
+  ]) {
+    expect(result.body.activity).toBe("idle");
+    expect(result.body.spring).toBeUndefined();
+  }
+  const entering = { ...start, body: enterFigure(start.body, true) };
+  const still = update(entering, { type: "tick", dt: FIGURE.puff.still }, { ...ctx, still: true });
+  expect(still.body.activity).toBe("idle");
+  expect(still.body.spring).toBeUndefined();
+});
+
 test("removing a base stops a free walk at once and restoring it allows new walks", () => {
   const body = standing({ activity: "walk", length: 0, travelled: 65, to: { x: 700, y: 530 } });
   const off = context({ canWalk: false, held: true });

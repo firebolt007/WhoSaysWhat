@@ -103,6 +103,29 @@ test("a plain picture glides to its card, a marshmallow steps without rocking th
   }
 });
 
+test("spring gives one upward push in place, settles and cannot immediately repeat", () => {
+  const ctx = context({ canSpring: true, random: sequence(0.9) });
+  const start = { body: standing({ length: 1, facing: -1 }), voice: silent() };
+  const bounce = update(start, { type: "tick", dt: 1 }, ctx);
+  expect(bounce.effects).toEqual([]);
+  expect(bounce.body).toMatchObject({ activity: "spring", x: 300, y: 500, elapsed: 0 });
+  const up = update(bounce, { type: "tick", dt: 80 }, ctx);
+  const pose = poseOf(up.body, up.voice, figure, false);
+  expect(pose).toMatchObject({ pose: "stand", face: "happy", lift: 0, lean: 0, squash: 1 });
+  expect(pose.gait).toBeUndefined();
+  expect(pose.spring!.stretch).toBeGreaterThan(0);
+  expect(pose.spring!.lean).toBeLessThan(0);
+  const clicked = update(up, { type: "click" }, ctx);
+  expect(clicked.effects).toEqual(["react"]);
+  expect(clicked.body).toMatchObject({ activity: "spring", elapsed: 80 });
+  expect(clicked.body.spring!.stretch.value).toBe(up.body.spring!.stretch.value);
+  const down = update(up, { type: "tick", dt: 160 }, ctx);
+  expect(down.body.spring!.stretch.value).toBeLessThan(0);
+  const end = update(down, { type: "tick", dt: FIGURE.spring.length - 240 }, ctx);
+  expect(end.body).toMatchObject({ activity: "idle", x: 300, y: 500 });
+  expect(end.body.spring).toBeUndefined();
+});
+
 test("a click springs only the picture and settles even while hovered or speaking", () => {
   const ctx = context({ canSpring: true, held: true });
   const start = { body: standing(), voice: silent() };
