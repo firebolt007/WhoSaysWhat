@@ -1,69 +1,126 @@
 import type { Archive } from "./data";
-import type { CharacterId, Line, ReaderData, ReadingUnit } from "./types";
+import type { CharacterId, CustomLine, Line, ReaderData, ReadingUnit } from "./types";
 
-/** A line ready to display. Original reading groups keep all their UUIDs. */
-export interface Quote {
+interface QuoteText {
   id: string;
   speaker: CharacterId;
-  source: "original" | "pool";
   ja: string;
   zh: string;
-  origin?: { episode: number; start: number; memberIds: string[] };
 }
+
+type OriginalQuote = QuoteText & {
+  source: "original";
+  episode: number;
+  start: number;
+  memberIds: string[];
+};
+type CollectionQuote = QuoteText & { source: "collection"; collectionId: string };
+type PoolQuote = QuoteText & { source: "pool"; copiedFrom?: string };
+export type Quote = OriginalQuote | CollectionQuote | PoolQuote;
+export type QuoteSource = Quote["source"];
 
 type QuoteArchive = Pick<Archive, "characterLines" | "lineSpeakers" | "load" | "reading">;
 type Random = () => number;
 
 const originalSpeakers = new Set(["gintama:takasugi", "gintama:katsura"]);
+const historyLength = 5;
 
 function pick<T>(items: readonly T[], random: Random): T {
   return items[Math.floor(random() * items.length)]!;
+}
+
+/** A pool copy can match its immediate source. Never follow the copy chain. */
+function quoteIds(quote: Quote): string[] {
+  if (quote.source === "original") return quote.memberIds;
+  if (quote.source === "pool" && quote.copiedFrom) return [quote.id, quote.copiedFrom];
+  return [quote.id];
 }
 
 /** Relax the oldest exclusions first for a character with very few lines. */
 function available<T>(
   items: readonly T[],
   recent: readonly Quote[],
-  key: (item: T) => string,
+  ids: (item: T) => string[],
 ): readonly T[] {
   for (let i = 0; i < recent.length; i++) {
-    const seen = new Set(recent.slice(i).flatMap((q) =>
-      q.source === "original" && q.origin ? q.origin.memberIds : [q.id],
-    ));
-    const remaining = items.filter((item) => !seen.has(key(item)));
+    const seen = new Set(recent.slice(i).flatMap(quoteIds));
+    const remaining = items.filter((item) => !ids(item).some((id) => seen.has(id)));
     if (remaining.length) return remaining;
   }
   return items;
 }
 
+interface CollectionEntry {
+  collectionId: string;
+  lineId: string;
+}
+
+function hasDialogue(line: CustomLine): boolean {
+  return line.kind === "dialogue" && !!(line.ja.trim() || line.zh.trim());
+}
+
+/** One entry per personal dialogue line, regardless of the selected collection.
+ * Only user characters participate. Original subtitle filters don't apply. */
+export function buildCollectionIndex(data: ReaderData): Map<CharacterId, CollectionEntry[]> {
+  const index = new Map<CharacterId, CollectionEntry[]>();
+  for (const user of data.userCharacters) index.set(user.id, []);
+  const lines = new Map(data.userLines.map((line) => [line.id, line]));
+  for (const collection of data.collections) {
+    if (collection.type !== "user") continue;
+    for (const lineId of collection.lines ?? []) {
+      const line = lines.get(lineId);
+      if (!line || !hasDialogue(line) || line.speakerIds.length !== 1) continue;
+      index.get(line.speakerIds[0])?.push({ collectionId: collection.id, lineId });
+    }
+  }
+  return index;
+}
+
+function drawCollection(entries: CollectionEntry[], recent: Quote[], random: Random) {
+  return pick(available(entries, recent, (entry) => [entry.lineId]), random);
+}
+
+/** Resolve the buffered IDs against today's text, owner and speaker. */
+function collectionQuote(
+  data: ReaderData, speaker: CharacterId, entry: CollectionEntry,
+): CollectionQuote | undefined {
+  const { collectionId, lineId } = entry;
+  if (!data.userCharacters.some((c) => c.id === speaker)) return;
+  const collection = data.collections.find((c) => c.id === collectionId);
+  if (collection?.type !== "user" || !collection.lines?.includes(lineId)) return;
+  const line = data.userLines.find((l) => l.id === lineId);
+  if (!line || !hasDialogue(line) || line.speakerIds.length !== 1 || line.speakerIds[0] !== speaker)
+    return;
+  return { id: lineId, speaker, source: "collection", collectionId, ja: line.ja, zh: line.zh };
+}
+
 /** Read the current pool on every draw, including after edits, undo or import. */
-function poolQuotes(data: ReaderData, speaker: CharacterId): Quote[] {
+function poolQuotes(data: ReaderData, speaker: CharacterId): PoolQuote[] {
   const pool = data.collections.find((c) => c.type === "pool" && c.owner === speaker);
   if (!pool?.lines?.length) return [];
   const lines = new Map(data.userLines.map((line) => [line.id, line]));
-  return pool.lines.flatMap((id): Quote[] => {
+  return pool.lines.flatMap((id): PoolQuote[] => {
     const line = lines.get(id);
-    if (!line || line.kind !== "dialogue" || !(line.ja.trim() || line.zh.trim())) return [];
-    const { ja, zh, origin } = line;
-    return [{
-      id, speaker, source: "pool", ja, zh,
-      origin: origin && {
-        episode: origin.episode, start: origin.start_ms, memberIds: [origin.uuid],
-      },
-    }];
+    if (!line || !hasDialogue(line)) return [];
+    const { ja, zh, copiedFrom } = line;
+    return [{ id, speaker, source: "pool", ja, zh, copiedFrom }];
   });
 }
 
+type Prepared =
+  | { source: "original"; pending: Promise<OriginalQuote | undefined> }
+  | { source: "collection"; entry: CollectionEntry };
+
 interface SpeakerState {
   recent: Quote[];
-  next?: Promise<Quote | undefined>;
+  next?: Prepared;
   request: number;
 }
 
-/** One prepared original per speaker. The archive owns the episode cache.
- * Each consumer can keep its own draw history without changing saved data. */
+/** One automatic line per speaker. The archive owns the episode cache. */
 export class QuoteLibrary {
   private states = new Map<CharacterId, SpeakerState>();
+  private index?: { data: ReaderData; entries: Map<CharacterId, CollectionEntry[]> };
 
   constructor(
     private archive: QuoteArchive,
@@ -80,6 +137,50 @@ export class QuoteLibrary {
     return state;
   }
 
+  /** Saved edits invalidate the index. Buffered IDs are rechecked at use. */
+  invalidateCollections(): void {
+    this.index = undefined;
+  }
+
+  private drawAutomatic(id: CharacterId, state: SpeakerState): Prepared | undefined {
+    if (originalSpeakers.has(id)) {
+      if (!this.archive.characterLines.get(id)?.length) return;
+      return { source: "original", pending: drawOriginal(this.archive, id, this.random, state.recent) };
+    }
+    const data = this.getData();
+    if (this.index?.data !== data) this.index = { data, entries: buildCollectionIndex(data) };
+    const entries = this.index.entries.get(id);
+    if (!entries?.length) return;
+    return { source: "collection", entry: drawCollection(entries, state.recent, this.random) };
+  }
+
+  private readCollection(id: CharacterId, state: SpeakerState, entry: CollectionEntry) {
+    const data = this.getData();
+    const quote = collectionQuote(data, id, entry);
+    if (quote) return quote;
+    // The collection, speaker or line changed while this entry was buffered.
+    this.invalidateCollections();
+    const replacement = this.drawAutomatic(id, state);
+    if (replacement?.source === "collection") return collectionQuote(data, id, replacement.entry);
+  }
+
+  private remember(state: SpeakerState, quote: Quote): void {
+    state.recent = [...state.recent, quote].slice(-historyLength);
+    const next = state.next;
+    if (quote.source !== "pool" || !quote.copiedFrom || !next) return;
+    // A copy may have been spoken since its source was buffered. If the
+    // episode is still loading, the next click must await the checked result.
+    const { speaker, copiedFrom } = quote;
+    if (next.source === "collection") {
+      if (next.entry.lineId === copiedFrom) state.next = this.drawAutomatic(speaker, state);
+    } else {
+      next.pending = next.pending.then((line) => {
+        if (this.states.get(speaker) !== state || !line?.memberIds.includes(copiedFrom)) return line;
+        return drawOriginal(this.archive, speaker, this.random, state.recent);
+      });
+    }
+  }
+
   /** Repeated home redraws keep the same pending line. Forget departed speakers. */
   prepare(ids: readonly CharacterId[]): void {
     const present = new Set(ids);
@@ -87,41 +188,43 @@ export class QuoteLibrary {
       if (!present.has(id)) this.states.delete(id);
     }
     for (const id of present) {
-      if (!originalSpeakers.has(id) || !this.archive.characterLines.get(id)?.length) continue;
       const state = this.state(id);
-      state.next ??= drawOriginal(this.archive, id, this.random, state.recent);
+      state.next ??= this.drawAutomatic(id, state);
     }
   }
 
   clear(): void {
     this.states.clear();
+    this.invalidateCollections();
   }
 
   async draw(
     id: CharacterId,
-    source: "original" | "pool" | "both" = "both",
+    source: QuoteSource | "both" = "both",
   ): Promise<Quote | undefined> {
     const state = this.state(id);
     const request = ++state.request;
-    const original = source !== "pool" && originalSpeakers.has(id) &&
-      this.archive.characterLines.get(id)?.length;
-    let pool = source === "original" ? [] : poolQuotes(this.getData(), id);
+    const automatic = originalSpeakers.has(id) ? "original" : "collection";
+    const useAutomatic = source === "both" || source === automatic;
+    const usePool = source === "both" || source === "pool";
+    let pool = usePool ? poolQuotes(this.getData(), id) : [];
+    if (useAutomatic) state.next ??= this.drawAutomatic(id, state);
     let quote: Quote | undefined;
-    // Choose a source first so a large archive never drowns out a small pool.
-    if (original && (!pool.length || this.random() < 0.5)) {
-      state.next ??= drawOriginal(this.archive, id, this.random, state.recent);
-      quote = await state.next;
-      if (this.states.get(id) !== state || state.request !== request) return;
+    // Choose a source before a line so a large collection never drowns out a small pool.
+    if (useAutomatic && state.next && (!pool.length || this.random() < 0.5)) {
+      const next = state.next;
+      if (next.source === "original") {
+        quote = await next.pending;
+        if (this.states.get(id) !== state || state.request !== request) return;
+        if (!quote && usePool) pool = poolQuotes(this.getData(), id);
+      } else {
+        quote = this.readCollection(id, state, next.entry);
+      }
       state.next = undefined;
-      if (!quote && source !== "original") pool = poolQuotes(this.getData(), id);
     }
-    if (!quote && pool.length) {
-      quote = pick(available(pool, state.recent, (q) => q.id), this.random);
-    }
-    if (quote) state.recent = [...state.recent.slice(-4), quote];
-    if (original && !state.next) {
-      state.next = drawOriginal(this.archive, id, this.random, state.recent);
-    }
+    if (!quote && pool.length) quote = pick(available(pool, state.recent, quoteIds), this.random);
+    if (quote) this.remember(state, quote);
+    if (useAutomatic) state.next ??= this.drawAutomatic(id, state);
     return quote;
   }
 }
@@ -180,7 +283,7 @@ export async function drawOriginal(
   speaker: CharacterId,
   random: Random,
   recent: readonly Quote[] = [],
-): Promise<Quote | undefined> {
+): Promise<OriginalQuote | undefined> {
   let entries = (archive.characterLines.get(speaker) ?? []).filter(
     ({ uuid }) => archive.lineSpeakers.get(uuid)?.length === 1,
   );
@@ -188,7 +291,10 @@ export async function drawOriginal(
   // to known good lines, so rejected fragments don't cause extra downloads.
   const checked = new Map<number, Map<string, ReadingUnit>>();
   while (entries.length) {
-    const { uuid, episode } = pick(available(entries, recent, (e) => e.uuid), random);
+    const choices = available(entries, recent, (e) =>
+      checked.get(e.episode)?.get(e.uuid)?.members.map((m) => m.id) ?? [e.uuid],
+    );
+    const { uuid, episode } = pick(choices, random);
     let eligible = checked.get(episode);
     if (!eligible) {
       let lines: Line[];
@@ -200,17 +306,21 @@ export async function drawOriginal(
       }
       eligible = eligibleUnits(archive.reading.get(episode) ?? [], speaker, lines);
       checked.set(episode, eligible);
+      entries = entries.filter((entry) =>
+        checked.get(entry.episode)?.has(entry.uuid) ?? (checked.size < 3),
+      );
+      // A sibling UUID can reveal a group containing a recent pool source.
+      if (eligible.get(uuid)?.members.some((m) =>
+        recent.some((q) => q.source === "pool" && q.copiedFrom === m.id),
+      )) continue;
     }
     const unit = eligible.get(uuid);
     if (unit) {
       const { id, ja, zh, start } = unit.line;
       return {
         id, speaker, source: "original", ja, zh,
-        origin: { episode, start, memberIds: unit.members.map((m) => m.id) },
+        episode, start, memberIds: unit.members.map((m) => m.id),
       };
     }
-    entries = entries.filter((entry) =>
-      checked.get(entry.episode)?.has(entry.uuid) ?? (checked.size < 3),
-    );
   }
 }

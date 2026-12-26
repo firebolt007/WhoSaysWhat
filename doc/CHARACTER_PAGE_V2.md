@@ -460,21 +460,27 @@ until the next explicit choice.
   scroll its lines vertically. Preserve text selection in the fields.
   Edit Japanese and Chinese inline, press Enter to insert the next line, use ＋ to add a line,
   and use × to remove one.
-- **Speaking backstage.** When a click triggers speech, 高杉 and 桂 can also
-  draw solo dialogue from the original, even with an empty card. When both
-  sources are available, each has an equal chance. Other characters use their
-  own list. If the original cannot load, use the list. When neither source
-  provides a line, show 「……」.
-  [QuoteLibrary](../app/src/quotes.ts) uses the character index to prepare
-  one original per visible speaker, keeping reading groups together and
-  skipping translations shared across groups. For random originals, skip
+- **Speaking backstage.** When a click triggers speech, 高杉 and 桂 draw
+  from the original and their own off-stage lists. A user character draws
+  from all personal collections and their own list. Each source has an
+  equal chance when both are available. If only one is available, use it.
+  If neither provides a line, show 「……」.
+  [QuoteLibrary](../app/src/quotes.ts) prepares one automatic line per
+  visible speaker. For user characters, each nonempty solo dialogue line
+  in any personal collection has equal weight regardless of which collection
+  is open. The buffer keeps the collection and line IDs, reads the latest
+  text when used, and redraws if the line no longer qualifies.
+  For 高杉 and 桂, use the original character index, keeping reading groups
+  together and skipping translations shared across groups. For random originals, skip
   a line if it or the previous dialogue in the episode ends in a continuation
   dash (such as 「―」 or 「-」). Ignore annotations when looking back, even
   across a speaker change. Skip pure interjections, laughs, panting and grunts.
-  Keep short replies and lines that also contain speech. These filters leave
-  the card's own list untouched. Avoid the last five draws when the selected
-  source has enough lines. Drawing never adds a copy to the card or changes
-  the reader's current episode.
+  Keep short replies and lines that also contain speech. These subtitle
+  filters apply only to the original. Avoid the last five draws when the
+  chosen source has alternatives. Count a pool copy and its direct source
+  as a repeat using `copiedFrom`, including all subtitles of a reading group.
+  A missing source never prevents a pool copy from being spoken. Drawing
+  leaves saved collections, off-stage lists and the current episode unchanged.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
   Keep the heading in place and scroll the labels horizontally on one row.
   Clicking a label does nothing. Only the top picker selects a collection.

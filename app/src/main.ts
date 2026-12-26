@@ -270,6 +270,7 @@ class ReaderApp {
   persist() {
     this.characterCache = undefined;
     this.addedCache = undefined;
+    this.quotes.invalidateCollections();
     // A character no longer offered (a built-in while 「属性关闭」, a hidden
     // or deleted one) leaves the floating window.
     const floating = this.floating?.getState();

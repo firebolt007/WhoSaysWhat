@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures";
-import { drawOriginal, QuoteLibrary } from "../src/quotes";
-import { initialData, newPool } from "../src/store";
+import { buildCollectionIndex, drawOriginal, QuoteLibrary } from "../src/quotes";
+import { initialData, newCollection, newPool } from "../src/store";
+import { createCharacter } from "../src/characters";
+import { insertCustom } from "../src/lines";
 import { resolveReading } from "../src/reading";
 import type { Character, CharacterId, Line, ReadingView } from "../src/types";
 
@@ -44,7 +46,7 @@ test("a hit on the second subtitle returns the whole reading group with its sour
   const archive = archiveOf([line("a", { zh: "合译" }), line("b", { zh: "合译" })]);
   expect(await drawOriginal(archive, katsura, () => 0.9)).toEqual({
     id: "a", speaker: katsura, source: "original", ja: "a\nb", zh: "合译",
-    origin: { episode: 1, start: 10, memberIds: ["a", "b"] },
+    episode: 1, start: 10, memberIds: ["a", "b"],
   });
   expect(archive.loads).toEqual([1]);
   expect(await drawOriginal(archive, takasugi, first)).toBeUndefined();
@@ -173,7 +175,7 @@ test("source choice is independent of list size, and a prepared line survives po
   expect(await quotes.draw(katsura, "original")).toMatchObject({ id: "b" });
 });
 
-test("a user character draws only from its own pool and handles empty or missing lines", async () => {
+test("a user character with no collections uses its pool and handles empty or missing lines", async () => {
   const user = "ch_local" as CharacterId;
   const data = withPool(user);
   const archive = archiveOf([line("a")]);
@@ -183,6 +185,158 @@ test("a user character draws only from its own pool and handles empty or missing
   data.userLines[0].zh = "";
   expect(await quotes.draw(user)).toBeUndefined();
   expect(archive.loads).toHaveLength(0);
+});
+
+function personalLines() {
+  const data = initialData([]);
+  const user = createCharacter(data, "小樱", "#bc637a")!.id;
+  const pool = data.collections.find((c) => c.owner === user)!;
+  const spring = newCollection("春天");
+  const summer = newCollection("夏天");
+  data.collections.push(spring, summer);
+  const add = (collection: typeof spring, text: string, speakers = [user]) => {
+    const line = insertCustom(data, collection, undefined, speakers);
+    line.zh = text;
+    return line;
+  };
+  return { data, user, pool, spring, summer, add };
+}
+
+test("the collection index covers every personal collection and only solo user dialogue", () => {
+  const { data, user, pool, spring, summer, add } = personalLines();
+  const a = add(spring, "第一句");
+  const b = add(summer, "第二句");
+  add(spring, "　 ");
+  add(spring, "合说", [user, katsura]);
+  add(spring, "未标注", []);
+  add(summer, "旁白").kind = "annotation";
+  add(summer, "内置角色", [katsura]);
+  add(pool, "在卡片里");
+  spring.lines!.push("missing");
+  const index = buildCollectionIndex(data);
+  expect(index.get(user)).toEqual([
+    { collectionId: spring.id, lineId: a.id },
+    { collectionId: summer.id, lineId: b.id },
+  ]);
+  expect(index.has(katsura)).toBe(false);
+});
+
+test("automatic collection draws weight lines equally and keep deliberate sounds and fragments", async () => {
+  const { data, user, spring, summer, add } = personalLines();
+  const a = add(spring, "第一句");
+  const b = add(spring, "");
+  b.ja = "ハァ…";
+  const c = add(summer, "下回分解―");
+  data.settings.collectionId = spring.id;
+  const archive = archiveOf([line("a")]);
+  for (const [roll, expected, owner] of [
+    [0, a, spring], [0.6, b, spring], [0.99, c, summer],
+  ] as const) {
+    const quotes = new QuoteLibrary(archive, () => data, () => roll);
+    quotes.prepare([user]);
+    expect(await quotes.draw(user)).toEqual({
+      source: "collection", id: expected.id, speaker: user, collectionId: owner.id,
+      ja: expected.ja, zh: expected.zh,
+    });
+    expect(await quotes.draw(user, "original")).toBeUndefined();
+  }
+  expect(archive.loads).toEqual([]);
+});
+
+test("neither built-in can draw a personal collection even when its archive is empty", async () => {
+  const { data, spring, add } = personalLines();
+  for (const id of [katsura, takasugi]) {
+    add(spring, "不应自动出现", [id]);
+    const quotes = new QuoteLibrary(archiveOf(), () => data, first);
+    quotes.prepare([id]);
+    expect(await quotes.draw(id)).toBeUndefined();
+    expect(await quotes.draw(id, "collection")).toBeUndefined();
+  }
+});
+
+test("one buffered entry survives a pool draw and re-reads edited text before speaking", async () => {
+  const { data, user, pool, spring, summer, add } = personalLines();
+  const a = add(spring, "原句");
+  const b = add(summer, "另一句");
+  add(pool, "卡片");
+  let rolls = 0;
+  let value = 0;
+  const quotes = new QuoteLibrary(archiveOf(), () => data, () => { rolls++; return value; });
+  quotes.prepare([user]);
+  quotes.prepare([user]);
+  expect(rolls).toBe(1);
+  value = 0.5;
+  expect(await quotes.draw(user)).toMatchObject({ source: "pool", zh: "卡片" });
+  expect(rolls).toBe(3);
+  a.zh = "改写";
+  quotes.invalidateCollections();
+  value = 0.49;
+  expect(await quotes.draw(user)).toMatchObject({ id: a.id, zh: "改写" });
+  expect(rolls).toBe(5);
+  expect(await quotes.draw(user, "collection")).toMatchObject({ id: b.id });
+  quotes.clear();
+  value = 0;
+  expect(await quotes.draw(user, "collection")).toMatchObject({ id: a.id });
+});
+
+test("discard a buffered entry after deletion, reassignment, import or an empty edit", async () => {
+  for (const change of ["collection", "line", "speaker", "blank", "replace"]) {
+    const { data, user, spring, summer, add } = personalLines();
+    const a = add(spring, "旧句");
+    const b = add(summer, "仍有效");
+    let current = data;
+    const quotes = new QuoteLibrary(archiveOf(), () => current, first);
+    quotes.prepare([user]);
+    if (change === "collection") data.collections = data.collections.filter((c) => c !== spring);
+    if (change === "line") spring.lines = [];
+    if (change === "speaker") a.speakerIds = [takasugi];
+    if (change === "blank") a.zh = " ";
+    if (change === "replace") {
+      current = structuredClone(data);
+      current.userLines = current.userLines.filter((l) => l.id !== a.id);
+    }
+    expect(await quotes.draw(user), change).toMatchObject({ id: b.id });
+  }
+});
+
+test("a pool copy and a buffered collection line avoid each other in both directions", async () => {
+  const { data, user, pool, spring, add } = personalLines();
+  const a = add(spring, "原句");
+  const b = add(spring, "另一句");
+  const copy = add(pool, "改过的副本");
+  copy.copiedFrom = a.id;
+  const other = add(pool, "另一条台下台词");
+  other.copiedFrom = "deleted";
+  const quotes = new QuoteLibrary(archiveOf(), () => data, first);
+  quotes.prepare([user]);
+  expect(await quotes.draw(user, "pool")).toMatchObject({ id: copy.id, copiedFrom: a.id });
+  expect(await quotes.draw(user, "collection")).toMatchObject({ id: b.id });
+  quotes.clear();
+  expect(await quotes.draw(user, "collection")).toMatchObject({ id: a.id });
+  expect(await quotes.draw(user, "pool")).toMatchObject({ id: other.id });
+  pool.lines = [copy.id];
+  expect(await quotes.draw(user, "pool")).toMatchObject({ id: copy.id });
+});
+
+test("the second UUID of a grouped original also matches its pool copy during preload", async () => {
+  const data = withPool();
+  data.userLines[0].copiedFrom = "b";
+  const archive = archiveOf([line("a"), line("b")], [line("c")]);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  quotes.prepare([katsura]);
+  const copy = quotes.draw(katsura, "pool");
+  const original = quotes.draw(katsura, "original");
+  expect(await copy).toMatchObject({ copiedFrom: "b" });
+  expect(await original).toMatchObject({ id: "c" });
+});
+
+test("a sixth distinct draw lets the oldest entry return", async () => {
+  const { data, user, spring, add } = personalLines();
+  for (const text of "1234567") add(spring, text);
+  const quotes = new QuoteLibrary(archiveOf(), () => data, first);
+  const seen = [];
+  for (let i = 0; i < 7; i++) seen.push((await quotes.draw(user))?.zh);
+  expect(seen).toEqual(["1", "2", "3", "4", "5", "6", "1"]);
 });
 
 test("a failed episode falls back to the current pool and the next draw can recover", async () => {
@@ -211,6 +365,31 @@ test("only the latest request consumes a pending line, departure cancels the dra
   expect(await left).toBeUndefined();
   expect(archive.loads).toHaveLength(2);
   expect(await quotes.draw(katsura)).toMatchObject({ id: "a" });
+});
+
+test("backstage speaks from an unselected personal collection without loading an episode", async ({ page }) => {
+  const { data, user, pool, spring, summer, add } = personalLines();
+  const original = add(summer, "夏日的问候");
+  original.ja = "こんにちは";
+  data.settings.collectionId = spring.id;
+  data.settings.showGintama = false;
+  data.settings.backstageLanguages = { ja: false, zh: true };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/data/manifest.json");
+  await page.evaluate((data) => localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data)), data);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/lines.jsonl")) requests.push(request.url());
+  });
+  await page.goto("/");
+  const actor = page.locator(`.backstage-figure[data-id="${user}"]`);
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await actor.locator(".backstage-body").dispatchEvent("click");
+  await expect(actor.locator(".backstage-bubble")).toHaveText("夏日的问候");
+  expect(requests).toEqual([]);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
+  expect(saved.settings.collectionId).toBe(spring.id);
+  expect(saved.collections.find((c: { id: string }) => c.id === pool.id).lines).toEqual([]);
 });
 
 test("backstage prepares both originals, speaks bilingual lines and leaves the pools empty", async ({ page }) => {
