@@ -168,12 +168,12 @@ test("only moving bases get inertia, with depth changes stretching the picture",
   }
 });
 
-test("spring gives one upward push in place, settles and cannot immediately repeat", () => {
+test("bounce gives one upward push in place, settles and cannot immediately repeat", () => {
   const ctx = context({ canSpring: true, random: sequence(0.9) });
   const start = { body: standing({ length: 1, facing: -1 }), voice: silent() };
   const bounce = update(start, { type: "tick", dt: 1 }, ctx);
   expect(bounce.effects).toEqual([]);
-  expect(bounce.body).toMatchObject({ activity: "spring", x: 300, y: 500, elapsed: 0 });
+  expect(bounce.body).toMatchObject({ activity: "bounce", x: 300, y: 500, elapsed: 0 });
   const up = update(bounce, { type: "tick", dt: 80 }, ctx);
   const pose = poseOf(up.body, up.voice, figure, false);
   expect(pose).toMatchObject({ pose: "stand", face: "happy", lift: 0, lean: 0, squash: 1 });
@@ -182,11 +182,11 @@ test("spring gives one upward push in place, settles and cannot immediately repe
   expect(pose.spring!.lean).toBeLessThan(0);
   const clicked = update(up, { type: "click" }, ctx);
   expect(clicked.effects).toEqual(["react"]);
-  expect(clicked.body).toMatchObject({ activity: "spring", elapsed: 80 });
+  expect(clicked.body).toMatchObject({ activity: "bounce", elapsed: 80 });
   expect(clicked.body.spring!.stretch.value).toBe(up.body.spring!.stretch.value);
   const down = update(up, { type: "tick", dt: 160 }, ctx);
   expect(down.body.spring!.stretch.value).toBeLessThan(0);
-  const end = update(down, { type: "tick", dt: FIGURE.spring.length - 240 }, ctx);
+  const end = update(down, { type: "tick", dt: FIGURE.bounce.length - 240 }, ctx);
   expect(end.body).toMatchObject({ activity: "idle", x: 300, y: 500 });
   expect(end.body.spring).toBeUndefined();
 });
@@ -306,6 +306,38 @@ test("a hop crouches, lifts with a stretch, lands with a squash; the activity's 
   expect(at(0.5).lift).toBeCloseTo(height);
   expect(at(0.9).squash).toBeLessThan(1);
   expect(at(0.5)).toMatchObject({ pose: "stand", phase: "loop" });
+});
+
+test("the jump recipe and a hop use the same curve on their own clocks", () => {
+  const hop = FLOURISH_MOTION.hop;
+  expect(hop).toMatchObject({ length: 480, height: 18, squash: 0.85, stretch: 1.15 });
+  const times = [0, 48, 96, 120, 240, 384, 432, 480, 900];
+  const samples = times.map(elapsed =>
+    poseOf(standing({ elapsed: 2000, flourish: { kind: "hop", elapsed } }), silent(), figure, false),
+  );
+  // Give an activity the identical recipe just for this comparison.
+  const idle = MOTION.character.idle;
+  try {
+    MOTION.character.idle = { ...idle, outer: hop };
+    const poses = times.map(elapsed => poseOf(standing({ elapsed }), silent(), figure, false));
+    expect(poses).toEqual(samples);
+    expect(poses.at(-1)).toMatchObject({ lift: 0, squash: 1 });
+  } finally {
+    MOTION.character.idle = idle;
+  }
+});
+
+test("a marshmallow hop adds to the walking pose and preserves the stride", () => {
+  const base = { ...figure, styles: styleOf({ body: "marshmallow" }) };
+  const walk = standing({ activity: "walk", length: 0, travelled: 2, to: { x: 900, y: 500 } });
+  const step = poseOf(walk, silent(), base, false);
+  const hopping = (elapsed: number) => poseOf(
+    { ...walk, flourish: { kind: "hop", elapsed } }, silent(), base, false,
+  );
+  expect(hopping(48).squash).toBeCloseTo(step.squash * 0.85);
+  expect(hopping(240).lift).toBeCloseTo(step.lift + 18);
+  expect(hopping(240).gait).toBe(step.gait);
+  expect(hopping(480)).toEqual(step);
 });
 
 test("a hop starts during an idle or a walk, never asleep, still or twice; it does not change the activity", () => {

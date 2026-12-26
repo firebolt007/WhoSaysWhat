@@ -391,14 +391,16 @@ sitting), its `out` plays first, shortened to at most ~150ms (design
     `breath` for the inner layer.
     - Outer recipes: `still` (at rest: nothing), `step` (the walk's rise,
       rock and squash), `lean` (a fixed tilt, eased in and out), `sway`
-      (carried), `fade` (arriving, leaving). None of them breathes.
+      (carried), `fade` (arriving, leaving) and `jump` (crouch, lift and
+      land). None of them breathes.
     - `lean` can be marked "only when the pose fell back": a sleeper that
       lies down does not also lean; one shown standing does.
     - `breath: "slow"` (sleep): passed in `Pose.breath` to the inner layer,
       which slows the model's own breathing. Models without an inner layer
       ignore it.
   - `FLOURISH_MOTION[kind]`: each flourish's length and outer numbers
-    (`hop`: squash, rise, stretch, land), added on top of the activity's.
+    added on top of the activity's. A `hop` uses the same `jump` calculation
+    with its own elapsed time, preserving the underlying gait.
   - `poseOf(state, voice, figure: { stride, caps? }, still) → Pose`:
     phase and progress from `elapsed` and `length` (walks: the first `in`
     ms and the last stretch before the target); `gait = (travelled /

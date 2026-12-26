@@ -22,7 +22,7 @@ export type Species = "character" | "cat";
 
 /**
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
- * Free: "idle", "walk", "spring", "sit", "lie", "sleep" (lying down), "doze"
+ * Free: "idle", "walk", "bounce", "sit", "lie", "sleep" (lying down), "doze"
  * (sitting, nodding).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
@@ -32,7 +32,7 @@ export type Species = "character" | "cat";
 export type Activity =
   | "idle"
   | "walk"
-  | "spring"
+  | "bounce"
   | "sit"
   | "lie"
   | "sleep"
@@ -56,7 +56,7 @@ export const FIGURE = {
   /** Initial speed of a picture's click rebound, radians and height fractions per second. */
   push: { lean: 2.4, stretch: 1.2 },
   /** A free bounce takes part of idle's probability and pushes mostly upwards. */
-  spring: { chance: 0.08, length: 1800, lean: 1.1, stretch: 2.2 },
+  bounce: { chance: 0.08, length: 1800, lean: 1.1, stretch: 2.2 },
   /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
   puff: { length: 400, still: 150 },
   idle: [1800, 5200],
@@ -387,9 +387,9 @@ function next(
   }
   if (roll < walk + idle) {
     // Split the idle interval only for pictures on a base. No consecutive bounces.
-    const bounce = FIGURE.spring;
-    if (canSpring && state.activity !== "spring" && roll >= walk + idle - bounce.chance) {
-      return { ...base, activity: "spring", length: bounce.length, spring: pushPicture(state, bounce) };
+    const bounce = FIGURE.bounce;
+    if (canSpring && state.activity !== "bounce" && roll >= walk + idle - bounce.chance) {
+      return { ...base, activity: "bounce", length: bounce.length, spring: pushPicture(state, bounce) };
     }
     return { ...base, activity: "idle", length: between(random, FIGURE.idle) };
   }
@@ -469,7 +469,7 @@ export const RULES = {
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "spring", "sit", "lie", "sleep", "doze"] as readonly Activity[],
+  free: ["idle", "walk", "bounce", "sit", "lie", "sleep", "doze"] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -657,7 +657,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   const canSpring = context.canSpring && !context.still;
   const switched = event.type === "reframe" || (event.type === "resize" && event.modelChanged);
   if (!canSpring || switched) {
-    if (body.activity === "spring") body = settled(body);
+    if (body.activity === "bounce") body = settled(body);
     if (body.spring || body.pullFrom) body = { ...body, spring: undefined, pullFrom: undefined };
   }
   // A model switch or a removed base ends a free walk before its next step,

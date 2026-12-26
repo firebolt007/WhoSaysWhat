@@ -23,10 +23,22 @@ import type { Activity, FigureState, Flourish, Species, Voice } from "./machine"
 
 const DEGREE = Math.PI / 180;
 
+/** A jump can drive an activity or be added to it as a short hop. */
+export interface JumpMotion {
+  recipe: "jump";
+  length: number;
+  /** Crouch and land: squash to this; in the air: stretch to this. */
+  squash: number;
+  stretch: number;
+  /** How high, in scene pixels. */
+  height: number;
+}
+
 /** The whole model's movement for an activity. None of them breathes. */
 export type Outer =
   /** At rest: nothing. */
   | { recipe: "still" }
+  | JumpMotion
   /**
    * Walking, by distance: each step rises `rise` × the drawn height and
    * squashes by `squash` as the foot lands; each stride rocks ±`rock`. A
@@ -96,7 +108,7 @@ const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
 export const MOTION: { character: Record<Activity, MotionRow> } = {
   character: {
     idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
-    spring: { pose: "stand", face: "happy", in: 0, out: 0, outer: STILL },
+    bounce: { pose: "stand", face: "happy", in: 0, out: 0, outer: STILL },
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
@@ -147,16 +159,9 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
 };
 
 /** A flourish's movement, added on top of the activity's. */
-export interface FlourishMotion {
-  length: number;
-  /** Crouch and land: squash to this; in the air: stretch to this. */
-  squash: number;
-  stretch: number;
-  /** How high, in scene pixels. */
-  height: number;
-}
+export type FlourishMotion = JumpMotion;
 export const FLOURISH_MOTION: Record<Flourish, FlourishMotion> = {
-  hop: { length: 480, squash: 0.85, stretch: 1.15, height: 18 },
+  hop: { recipe: "jump", length: 480, squash: 0.85, stretch: 1.15, height: 18 },
 };
 
 /** A row's fields a style may change; the outer recipe's numbers too. */
@@ -284,7 +289,10 @@ export function poseOf(
   const { phase, progress } = phaseOf(state, row);
   const result: Pose = { ...base, phase, progress };
   outer(result, state, row, figure, pose);
-  if (state.flourish) flourish(result, state.flourish);
+  if (state.flourish) {
+    const { kind, elapsed } = state.flourish;
+    jump(result, FLOURISH_MOTION[kind], elapsed);
+  }
   if (state.spring) {
     result.spring = { lean: state.spring.lean.value, stretch: state.spring.stretch.value };
   }
@@ -302,6 +310,9 @@ function outer(
   const recipe = row.outer;
   switch (recipe.recipe) {
     case "still":
+      return;
+    case "jump":
+      jump(pose, recipe, state.elapsed);
       return;
     case "step": {
       const travelled = state.travelled ?? 0;
@@ -346,9 +357,9 @@ function outer(
   }
 }
 
-/** A flourish on top: a hop crouches, jumps with a stretch, lands with a squash. */
-function flourish(pose: Pose, { kind, elapsed }: { kind: Flourish; elapsed: number }): void {
-  const motion = FLOURISH_MOTION[kind];
+/** Add lift and multiply squash so a hop preserves the underlying stride. */
+function jump(pose: Pose, motion: JumpMotion, elapsed: number): void {
+  if (elapsed >= motion.length) return;
   const t = clamp01(elapsed / motion.length);
   const crouch = 0.2,
     land = 0.8;

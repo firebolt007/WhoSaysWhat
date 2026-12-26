@@ -122,7 +122,7 @@ keeps it simple:
   figure, including to the lantern. A drag retains its original action
   when the pointer crosses the strip. With reduced motion, dragging
   anywhere on the figure carries it.
-- **Spring activity.** On a marshmallow, 8 percentage points of the usual
+- **Bounce activity.** On a marshmallow, 8 percentage points of the usual
   31% idle chance go to a bounce in place. The base smiles while the
   picture springs upwards and settles over 1.8 seconds. An immediate
   repeat becomes idle. A click can give the picture another push without
@@ -239,7 +239,7 @@ invented inside a step.
 | foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
 | footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
 
-**Character activities.** Free: `idle`, `walk`, `spring` (a picture on a
+**Character activities.** Free: `idle`, `walk`, `bounce` (a picture on a
 marshmallow bouncing in place), `sit`, `lie`, `sleep`
 (lying down), `doze` (sitting, head nodding);
 at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
@@ -290,7 +290,7 @@ and may be tuned later.
 | Activity | Pose | Face | Breathing (inner) | Outer layer | Mark | In / out |
 | --- | --- | --- | --- | --- | --- | --- |
 | idle | `stand` | `neutral` | its own | still | — | — |
-| spring | `stand` | `happy` | its own | picture rebounds once and the cushion flexes in place | — | — |
+| bounce | `stand` | `happy` | its own | picture rebounds once and the cushion flexes in place | — | — |
 | walk | `walk` (by `gait`) | `neutral` | its own | step: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop | — | ~150ms start, ~150ms settle |
 | sleep | `lie` | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 300ms / 300ms |

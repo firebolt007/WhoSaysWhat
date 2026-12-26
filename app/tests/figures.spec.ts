@@ -317,7 +317,7 @@ test("pictures without a base redistribute free walks across the other activitie
   expect(picks).toEqual({ idle: 31, sleep: 4, doze: 3 });
 });
 
-test("only pictures on a base trade part of idle for a spring activity", () => {
+test("only pictures on a base trade part of idle for a bounce", () => {
   const start = { body: standing({ length: 1 }), voice: silent() };
   const picks = (canSpring: boolean) => {
     const counts: Record<string, number> = {};
@@ -328,7 +328,7 @@ test("only pictures on a base trade part of idle for a spring activity", () => {
     }
     return counts;
   };
-  expect(picks(true)).toEqual({ walk: 62, idle: 23, spring: 8, sleep: 4, doze: 3 });
+  expect(picks(true)).toEqual({ walk: 62, idle: 23, bounce: 8, sleep: 4, doze: 3 });
   expect(picks(false)).toEqual({ walk: 62, idle: 31, sleep: 4, doze: 3 });
 });
 
@@ -337,7 +337,7 @@ test("a free bounce can be interrupted and ends immediately if the picture loses
   const start = { body: standing({ length: 1 }), voice: silent() };
   const tick = { type: "tick", dt: 1 } as const;
   const bounce = update(start, tick, ctx);
-  expect(bounce.body.activity).toBe("spring");
+  expect(bounce.body.activity).toBe("bounce");
   expect(update(bounce, { type: "grab" }, ctx).body.activity).toBe("carried");
   const pin = { type: "pin", spot: { x: 450, y: 550 } } as const;
   const pinned = update(bounce, pin, ctx);
