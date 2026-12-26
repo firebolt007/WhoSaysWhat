@@ -1187,6 +1187,35 @@ h1.collection-title {
 .roster-unhide:hover {
   color: var(--ink);
 }
+/* A group under 「小组 N」: its name, 「桂x高杉」 (its card comes with 10c-4). */
+.roster-group {
+  padding: 0.5em var(--pad);
+  color: var(--ink);
+}
+/* The heart above two characters who just met (guide step 10c). */
+.backstage-heart {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 95000;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid #fffc;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #ffe3ec, #ffc7d9);
+  box-shadow: 0 2px 8px #c0406a33;
+  color: #c0406a;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.backstage-heart:hover {
+  background: linear-gradient(140deg, #ffd3e1, #ffb3cb);
+}
 .roster-actions {
   display: flex;
   flex: none;

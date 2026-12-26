@@ -40,6 +40,7 @@ import {
   shownCollectionId,
 } from "./cast";
 import { storedModelId } from "./chibi/id";
+import { createGroup, groupOf } from "./groups";
 import { renderHome } from "./home/index";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
@@ -491,6 +492,17 @@ class ReaderApp {
           const line = this.data.userLines.find((l) => l.id === lineId);
           return line ? [{ ja: line.ja, zh: line.zh }] : [];
         });
+      },
+      // Groups (guide step 10c): the heart after a bump makes one.
+      grouped: (a, b) => !!groupOf(this.data.groups, a, b),
+      makeGroup: (a, b) => {
+        createGroup(
+          this.data,
+          [a, b],
+          this.characters().map((c) => c.id),
+          (id) => this.character(id)?.name,
+        );
+        this.changed();
       },
     }));
     backstage.mount(host);

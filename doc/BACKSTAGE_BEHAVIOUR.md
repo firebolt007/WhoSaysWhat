@@ -545,10 +545,11 @@ bump is not a place: nobody walks anywhere to meet.
 Without a saved group, or when the group's chance misses, a face or an
 activity happens (nothing, if neither list has anything). Two characters
 who form no group also get a heart button (♡) above them, until they part
-or for 6 s at most: clicking it makes them a group and starts its first
-encounter (guide step 10c). While `together`, a figure bumps into nobody. The faces and
-activities are set by hand in `meeting.ts`; a face or an activity with
-nothing listed is left out.
+(more than 1.5 figure widths across, or a quarter of the floor's depth;
+`HEART` in `home/scene.ts`) or for 6 s at most: clicking it makes them a
+group and starts its first encounter (guide step 10c). While `together`,
+a figure bumps into nobody. The faces and activities are set by hand in
+`meeting.ts`; a face or an activity with nothing listed is left out.
 
 - **A bump's activity** starts at once (a sitting figure gets up first)
   and skips the behaviour table's rules: a doze from a bump can come

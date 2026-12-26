@@ -67,6 +67,8 @@ export const view: {
   pinned: boolean;
   card: CharacterId | null;
   hiddenOpen: boolean;
+  /** 「小组 N」 expanded in the roster (guide step 10c). */
+  groupsOpen: boolean;
   /** The row reached from a backstage nameplate. */
   highlight: CharacterId | null;
   /** A character just created: it drops into the scene. */
@@ -75,6 +77,7 @@ export const view: {
   pinned: false,
   card: null,
   hiddenOpen: false,
+  groupsOpen: false,
   highlight: null,
   dropping: null,
 };

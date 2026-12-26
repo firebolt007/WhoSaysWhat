@@ -126,6 +126,10 @@ export interface Actions {
   cast(id: CharacterId): void;
   /** The character's off-stage lines (台下台词), for its bubble. */
   lines(id: CharacterId): { ja: string; zh: string }[];
+  /** Whether two characters form a group (groups.ts). */
+  grouped(a: CharacterId, b: CharacterId): boolean;
+  /** The heart: make two characters a group, saved and listed in the roster. */
+  makeGroup(a: CharacterId, b: CharacterId): void;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -155,6 +159,14 @@ const DEPTH = { half: -20000, pinned: 90000, carried: 100000 } as const;
 const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tableSvg };
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
+/**
+ * The heart after a bump of two characters who form no group (guide step
+ * 10c): it shows for `lasts` ms at most, and goes once the two are apart:
+ * more than `apart` figure widths across, or `depth` of the floor's depth.
+ * It floats `above` px over the higher head: clear of the tag (name, 上场,
+ * ⇄) that shows on the figure just put down, as high as a line's bubble.
+ */
+const HEART = { lasts: 6000, apart: 1.5, depth: 0.25, above: 34 } as const;
 
 /** A figure's page elements, over the canvas. */
 interface Actor {
@@ -214,6 +226,8 @@ export class BackstageScene {
   private disposed = false;
   /** The figure whose card is open. */
   private pinned: string | null = null;
+  /** The hearts shown above pairs who just met and form no group, by pair. */
+  private hearts = new Map<string, { pair: [CharacterId, CharacterId]; button: HTMLButtonElement; until: number }>();
   /** Who touched whom in the last frame, and the pairs cooling down (figures/meeting.ts). */
   private meetings: MeetingMemory = NO_MEETINGS;
   private isHeavy: IsHeavy = (owner, id) =>
@@ -272,6 +286,7 @@ export class BackstageScene {
     this.visit = { looks: new Map() };
     this.meetings = NO_MEETINGS;
     this.justPut.clear();
+    for (const key of [...this.hearts.keys()]) this.removeHeart(key);
     this.begun = false;
     this.arriving.clear();
     this.effects?.clear();
@@ -482,6 +497,7 @@ export class BackstageScene {
     this.arriving.delete(id);
     this.held.delete(id);
     this.justPut.delete(id);
+    for (const [key, { pair }] of this.hearts) if (pair.includes(id as CharacterId)) this.removeHeart(key);
     this.actors.get(id)?.root.remove();
     this.actors.delete(id);
     this.scene?.removeAvatar(id);
@@ -645,6 +661,7 @@ export class BackstageScene {
       marks?.background.update(dt);
     }
     this.meet(ticker.lastTime, avoid);
+    this.placeHearts(ticker.lastTime);
     this.effects?.step(dt);
     this.report(ticker.lastTime);
   };
@@ -1067,9 +1084,74 @@ export class BackstageScene {
     );
     this.meetings = memory;
     for (const pair of pairs) {
-      // No saved groups yet, so never the group's encounter.
+      // The group's encounter comes with guide step 10c-3.
       const meeting = chooseMeeting(false, Math.random);
       if (meeting) this.carryOutMeeting(pair, meeting, avoid);
+      // Two who form no group: the heart, to make them one.
+      const [a, b] = pair as [CharacterId, CharacterId];
+      if (!this.actions.grouped(a, b)) this.showHeart(a, b, now);
+    }
+  }
+  /**
+   * The heart above two characters who just met and form no group (guide
+   * step 10c): clicking it makes them a group. Named in the roster's order.
+   */
+  private showHeart(a: CharacterId, b: CharacterId, now: number): void {
+    const order = this.figures.map((figure) => figure.id as string);
+    const pair = [a, b].sort((x, y) => order.indexOf(x) - order.indexOf(y)) as [CharacterId, CharacterId];
+    const key = pair.join("|");
+    const shown = this.hearts.get(key);
+    if (shown) {
+      shown.until = now + HEART.lasts;
+      return;
+    }
+    const name = (id: string) => this.figures.find((figure) => figure.id === id)?.name ?? "";
+    const heart = button(
+      "♡",
+      () => {
+        this.removeHeart(key);
+        this.actions.makeGroup(pair[0], pair[1]);
+      },
+      "backstage-heart",
+      `让${name(pair[0])}和${name(pair[1])}结成小组`,
+    );
+    this.actorsLayer.append(heart);
+    this.hearts.set(key, { pair, button: heart, until: now + HEART.lasts });
+  }
+  private removeHeart(key: string): void {
+    this.hearts.get(key)?.button.remove();
+    this.hearts.delete(key);
+  }
+  /**
+   * Each frame: a heart floats above its pair, between their heads; it goes
+   * after its time, once the two are apart, or when either is gone.
+   */
+  private placeHearts(now: number): void {
+    if (!this.hearts.size) return;
+    const stage = this.stage();
+    const floor = areas(stage).floor;
+    const width = sharedWidth(stage);
+    for (const [key, { pair, button: heart, until }] of this.hearts) {
+      const [one, two] = pair.map((id) => this.placed.get(id));
+      const drawn = pair.map((id) => this.scene?.drawing(id));
+      if (!one || !two || !drawn[0] || !drawn[1] || now > until) {
+        this.removeHeart(key);
+        continue;
+      }
+      const apart =
+        Math.abs(one.state.x - two.state.x) > width * HEART.apart ||
+        Math.abs(one.state.y - two.state.y) > (floor.bottom - floor.top) * HEART.depth;
+      if (apart) {
+        this.removeHeart(key);
+        continue;
+      }
+      // The higher head, with its hop: where its tag would sit.
+      const top = Math.min(
+        one.state.y - drawn[0].height * one.scale - (one.pose?.lift ?? 0),
+        two.state.y - drawn[1].height * two.scale - (two.pose?.lift ?? 0),
+      );
+      const x = (one.state.x + two.state.x) / 2;
+      heart.style.transform = `translate(${x}px, ${top - HEART.above}px) translate(-50%, -100%)`;
     }
   }
   /** What a bump leads to, on each of the two figures. */

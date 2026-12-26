@@ -38,6 +38,24 @@ async function carryTo(page: Page, figure: Locator, to: { x: number; y: number }
 }
 
 /**
+ * Make two standing figures meet by hand (step 10b): `still` is put down
+ * away from `mover`, then `mover` right beside it, and the pointer leaves.
+ */
+async function meetByHand(page: Page, mover: Locator, still: Locator) {
+  for (const figure of [mover, still])
+    await expect.poll(async () => (await feetOf(figure)).x).toBeGreaterThan(0);
+  const width = page.viewportSize()!.width;
+  const start = await feetOf(mover);
+  const spot = { x: start.x < width / 2 ? width * 0.7 : width * 0.3, y: (await feetOf(still)).y };
+  await carryTo(page, still, spot);
+  await expect.poll(async () => Math.abs((await feetOf(still)).x - spot.x)).toBeLessThan(5);
+  const beside = await feetOf(still);
+  await carryTo(page, mover, { x: beside.x + 20, y: beside.y });
+  await page.mouse.move(5, 5);
+  await expect(mover).toHaveAttribute("data-meeting", /./);
+}
+
+/**
  * Press a backstage figure's switch button (⇄) until it shows a model of
  * this kind: a figure shows its chibi until switched (backstage.ts).
  */
@@ -1063,6 +1081,68 @@ test("a figure put down at the table sits there, holding the place (the reaction
   await carryTo(page, okita, { x: box.width * 0.3, y: (await feetOf(okita)).y + 120 });
   await expect(okita).toHaveAttribute("data-activity", "idle");
   await expect(okita).not.toHaveAttribute("data-place", /./);
+});
+
+test("two characters who meet and form no group get a heart; clicking it makes them a group, listed under 小组", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  // No group yet: the roster lists none.
+  await expect(page.locator(".roster-groups")).toHaveCount(0);
+  await meetByHand(page, okita, sakamoto);
+  // The heart above them, named in the roster's order.
+  const heart = page.getByRole("button", { name: "让冲田和坂本结成小组" });
+  await expect(heart).toBeVisible();
+  await heart.click();
+  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Saved, with its own off-stage list, and listed under 「小组 1」.
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+  );
+  expect(saved.groups).toHaveLength(1);
+  expect(saved.groups[0].memberIds).toEqual(["gintama:okita", "gintama:sakamoto"]);
+  expect(
+    saved.collections.filter((c: { owner?: string }) => c.owner === saved.groups[0].id),
+  ).toHaveLength(1);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  const entry = page.getByRole("button", { name: "小组 1" });
+  await expect(entry).toHaveAttribute("aria-expanded", "false");
+  await entry.click();
+  await expect(page.getByRole("button", { name: "小组 1" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".roster-group")).toHaveText(["冲田x坂本"]);
+});
+
+test("two characters who are already a group get no heart when they meet", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["gintama:okita", "gintama:sakamoto"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  await meetByHand(page, okita, sakamoto);
+  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Listed (its off-stage list made when the data loaded).
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "小组 1" }).click();
+  await expect(page.locator(".roster-group")).toHaveText(["冲田x坂本"]);
 });
 
 test("the screen and the table are always in the room, in depth order with the figures", async ({
