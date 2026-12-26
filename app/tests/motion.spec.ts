@@ -103,6 +103,41 @@ test("a plain picture glides to its card, a marshmallow steps without rocking th
   }
 });
 
+test("a click springs only the picture and settles even while hovered or speaking", () => {
+  const ctx = context({ canSpring: true, held: true });
+  const start = { body: standing(), voice: silent() };
+  const clicked = update(start, { type: "click" }, ctx);
+  expect(clicked.effects).toEqual(["react"]);
+  const speaking = update(clicked, { type: "say", text: "あ" }, ctx);
+  const up = update(speaking, { type: "tick", dt: 80 }, ctx);
+  const pose = poseOf(up.body, up.voice, figure, false);
+  expect(pose.spring!.lean).toBeGreaterThan(0);
+  expect(pose.spring!.stretch).toBeGreaterThan(0);
+  expect(pose).toMatchObject({ lift: 0, lean: 0, squash: 1, pose: "stand" });
+  expect(up.body.elapsed).toBe(0);
+  const repeat = update(up, { type: "click" }, ctx);
+  expect(poseOf(repeat.body, repeat.voice, figure, false)).toEqual(pose);
+  const back = update(repeat, { type: "tick", dt: 260 }, ctx);
+  expect(back.body.spring!.lean.value).toBeLessThan(0);
+  expect(update(back, { type: "tick", dt: 2500 }, ctx).body.spring).toBeUndefined();
+});
+
+test("spring motion stays with the current picture and respects reduced motion", () => {
+  const ctx = context({ canSpring: true });
+  const start = { body: standing({ facing: -1 }), voice: silent() };
+  const click = { type: "click" } as const;
+  const moving = update(update(start, click, ctx), { type: "tick", dt: 80 }, ctx);
+  expect(moving.body.spring!.lean.value).toBeLessThan(0);
+  expect(poseOf(moving.body, moving.voice, figure, true).spring).toBeUndefined();
+  for (const disabled of [context(), context({ canWalk: false }), { ...ctx, still: true }]) {
+    expect(update(start, click, disabled).body.spring).toBeUndefined();
+    expect(update(moving, { type: "tick", dt: 1 }, disabled).body.spring).toBeUndefined();
+  }
+  expect(update(moving, { type: "resize" }, ctx).body.spring).toBe(moving.body.spring);
+  expect(update(moving, { type: "resize", modelChanged: true }, ctx).body.spring).toBeUndefined();
+  expect(update(moving, { type: "reframe" }, ctx).body.spring).toBeUndefined();
+});
+
 test("facing flips at once; at rest the outer layer is still (no breathing)", () => {
   expect(poseOf(standing({ facing: -1 }), silent(), figure, false).flip).toBe(-1);
   for (const activity of ["idle", "stay"] as const) {

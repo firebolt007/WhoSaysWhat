@@ -25,6 +25,8 @@ const DIM = { brightness: 0.37, saturation: 0.3 } as const
 interface Instance {
   avatar: AvatarInstance
   root: Container
+  /** Only a picture on a base pivots independently of its root. */
+  hasBase?: boolean
   /** The visible drawing at scale 1, measured when the model was created. */
   drawing: Drawing
   stateId: string | null
@@ -434,7 +436,7 @@ export class AvatarScene {
     id: string,
     scale: number,
     height: number,
-    base?: { back: Container; front: Container },
+    base?: { back: Container; front: Container; imageY: number },
   ): void {
     const instance = this.instances.get(id)
     if (!instance) return
@@ -444,10 +446,17 @@ export class AvatarScene {
       root.addChildAt(base.back, 0)
       root.addChild(base.front)
     }
+    // Pivot at the visible hem, even with transparent padding below it.
+    // Removing the base restores the original view on the same frame.
+    if (base || instance.hasBase) {
+      view.pivot.y = base && scale > 0 ? drawing.y + (height + base.imageY) / scale : 0
+      view.skew.x = 0
+      instance.hasBase = !!base
+    }
     view.scale.set(scale)
     view.position.set(
       -(drawing.x + drawing.width / 2) * scale,
-      -drawing.y * scale - height,
+      base ? base.imageY : -drawing.y * scale - height,
     )
     instance.root.visible = true
   }
@@ -465,6 +474,13 @@ export class AvatarScene {
     root.rotation = pose.lean
     root.scale.set(pose.flip * (2 - pose.squash), pose.squash)
     root.alpha = pose.fade
+    if (instance.hasBase) {
+      // Skew the vertical axis only, keeping the whole hem horizontal.
+      // Undo the parent's mirror so a screen-right push always goes right.
+      const { view } = avatar
+      view.skew.x = -(pose.spring?.lean ?? 0) * pose.flip
+      view.scale.y = view.scale.x * (1 + (pose.spring?.stretch ?? 0))
+    }
     if (isPoseable(avatar)) avatar.setPose(pose)
   }
   /** What a figure's model can show (its inner layer); none without one. */

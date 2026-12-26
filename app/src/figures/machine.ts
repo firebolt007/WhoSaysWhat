@@ -12,6 +12,7 @@
 import { FLOURISH_MOTION, MOTION } from "./motion";
 import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
+import { SPRING_REST, updateSpring, type SpringState } from "./spring";
 
 /**
  * A kind of figure with its own tables (doc/BACKSTAGE_BEHAVIOUR.md §2.8):
@@ -49,6 +50,8 @@ export const FIGURE = {
   /** Walking speed; coming to the card and making room are brisk. */
   speed: 42,
   brisk: 160,
+  /** Initial speed of a picture's click rebound, radians and height fractions per second. */
+  push: { lean: 2.4, stretch: 1.2 },
   /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
   puff: { length: 400, still: 150 },
   idle: [1800, 5200],
@@ -88,6 +91,8 @@ export interface FigureState {
   home?: { x: number; y: number };
   /** How far it has walked in this activity (the steps follow it). */
   travelled?: number;
+  /** Motion of the current picture relative to its base, absent at rest. */
+  spring?: SpringState;
   /** A flourish playing over the activity, and how far through it is. */
   flourish?: { kind: Flourish; elapsed: number };
   /**
@@ -449,7 +454,7 @@ export type FigureEvent =
   /** Called back while it was leaving: it comes back where it is. */
   | { type: "recall" }
   /** Optional scene ratios keep a floor position and its destination in proportion. */
-  | { type: "resize"; scale?: { x: number; y: number } }
+  | { type: "resize"; scale?: { x: number; y: number }; modelChanged?: boolean }
   /** Its new model has another framing: it moves to the other area. */
   | { type: "reframe" }
   /** A drag picked it up (only a figure going about its own life). */
@@ -586,6 +591,11 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
 function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
+  // A rebound belongs to one picture, even when both looks have a base.
+  const canSpring = context.canSpring && !context.still;
+  const switched = event.type === "reframe" || (event.type === "resize" && event.modelChanged);
+  if (body.spring && (!canSpring || switched))
+    body = { ...body, spring: undefined };
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
   if (!context.canWalk && body.activity === "walk" && !body.pinned && !body.clearing) {
@@ -594,6 +604,11 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   const moving = ["walk", "gone", "carried"].includes(body.activity);
   switch (event.type) {
     case "tick": {
+      // Hovering and speaking pause free activities, but a push still settles.
+      if (body.spring) {
+        const spring = updateSpring(body.spring, event);
+        body = { ...body, spring: spring === SPRING_REST ? undefined : spring };
+      }
       // The voice and face count down whether or not the body moves.
       if (voice.speaking > 0 && voice.speaking - event.dt <= 0) effects.push("hush");
       if (voice.face > 0 && voice.face - event.dt <= 0) effects.push("resetFace");
@@ -641,6 +656,14 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
     }
     case "click":
       if (RULES.deaf.includes(body.activity)) break;
+      if (canSpring) {
+        const spring = updateSpring(body.spring ?? SPRING_REST, {
+          type: "impulse",
+          lean: body.facing * FIGURE.push.lean,
+          stretch: FIGURE.push.stretch,
+        });
+        body = { ...body, spring };
+      }
       if (body.activity === "sleep" && RULES.clickWakes)
         body = { ...body, activity: "idle", elapsed: 0, length: 800 };
       effects.push("react");

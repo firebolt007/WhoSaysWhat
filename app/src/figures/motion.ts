@@ -284,6 +284,9 @@ export function poseOf(
   const result: Pose = { ...base, phase, progress };
   outer(result, state, row, figure, pose);
   if (state.flourish) flourish(result, state.flourish);
+  if (state.spring) {
+    result.spring = { lean: state.spring.lean.value, stretch: state.spring.stretch.value };
+  }
   return result;
 }
 

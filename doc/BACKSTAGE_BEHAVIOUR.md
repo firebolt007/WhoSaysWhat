@@ -103,6 +103,12 @@ keeps it simple:
   little feet on the base. Removing the base stops a free walk. Pictures
   without a base skip free walks and glide when called to the card or
   making room. The other free activities retain their relative weights.
+- **Picture rebound.** Clicking a picture on a marshmallow or pressing
+  Enter gives it a small push in the direction it faces. The picture
+  tilts and stretches above its lower edge while the base stays level.
+  The usual click reaction still plays. The rebound settles even during
+  speech or hover. Changing models, removing the base or enabling reduced
+  motion clears it.
 - **Start and stop.** A small lean forward before the first step, a small
   settle after the last.
 - **Turn.** For now an instant mirror, as today. A card-like flip through

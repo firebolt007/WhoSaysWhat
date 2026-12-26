@@ -49,6 +49,8 @@ export interface Pose {
   flip: number;
   /** 1 fully shown, 0 gone. */
   fade: number;
+  /** Picture only, about its hem. Lean is in screen radians, stretch is fractional. */
+  spring?: { lean: number; stretch: number };
   view: ViewName;
   pose: PoseName;
   phase: PhaseName;

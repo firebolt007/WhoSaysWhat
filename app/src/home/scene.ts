@@ -525,9 +525,9 @@ export class BackstageScene {
     const area = this.areaOf(id, placed);
     if (previous) {
       // A model switch keeps the figure; a new framing moves it.
-      this.dispatch(id, {
-        type: previous.framing !== framing ? "reframe" : "resize",
-      });
+      this.dispatch(id, previous.framing !== framing
+        ? { type: "reframe" }
+        : { type: "resize", modelChanged: true });
     } else {
       // A new figure: it appears in a puff beside its card (just created)
       // or where it will stand (arrived during the visit), or is simply

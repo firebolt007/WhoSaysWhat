@@ -64,6 +64,8 @@ function drawFace(g: Graphics, size: number, height: number, face: MarshmallowFa
 export class Marshmallow {
   readonly back = new Graphics();
   readonly front = new Container();
+  /** The picture's visible lower edge, relative to the floor. */
+  imageY = 0;
   private readonly body = this.front.addChild(new Graphics());
   private readonly left = this.front.addChild(new Graphics({ label: "left-foot" }));
   private readonly right = this.front.addChild(new Graphics({ label: "right-foot" }));
@@ -99,6 +101,7 @@ export class Marshmallow {
     const height = imageHeight * SUGAR.height;
     const width = Math.max(edgeWidth * SUGAR.overhang, height * 3);
     const imageY = -height + imageHeight * SUGAR.overlap;
+    this.imageY = imageY;
     if (shadow !== this.back) this.back.clear();
     shadow.clear()
       .ellipse(width * 0.04, 0, width * 0.56, height * 0.23)

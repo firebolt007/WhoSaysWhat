@@ -34,3 +34,47 @@ test("the feet alternate with distance, keep contact and rest together after wal
   expect(steps.stopped).toEqual(steps.rest);
   expect(steps.removed).toBe(true);
 });
+
+test("a spring moves the picture above its visible hem, even facing left", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const result = await page.evaluate(async () => {
+    const scenePath = "/src/avatar/scene.ts";
+    const basePath = "/src/home/marshmallow.ts";
+    const { AvatarScene } = await import(scenePath);
+    const { Marshmallow } = await import(basePath);
+    const scene = await AvatarScene.create(document.body, { placement: "free" });
+    const canvas = new OffscreenCanvas(100, 100);
+    canvas.getContext("2d")!.fillRect(10, 0, 60, 80);
+    const blob = await canvas.convertToBlob();
+    await scene.setModel("a", {
+      kind: "image", entry: "a.png", files: [{ path: "a.png", blob }], emotions: [], warnings: [],
+    });
+    const base = new Marshmallow();
+    base.draw(30, 50, "neutral");
+    scene.fit("a", 0.5, 40 - base.imageY, base);
+    const picture = base.front.parent.children[1];
+    const sample = (flip: number, spring?: { lean: number; stretch: number }) => {
+      scene.pose("a", { lift: 0, lean: 0, squash: 1, fade: 1, flip, spring });
+      const { x, y } = picture.toGlobal({ x: 50, y: 0 });
+      const hem = [10, 70].map(x => picture.toGlobal({ x, y: 80 }).y);
+      return { x, y, hem, floor: base.front.destroyed ? null : base.front.toGlobal({ x: 0, y: 0 }).y };
+    };
+    const push = { lean: 0.2, stretch: 0.1 };
+    const right = sample(1, push);
+    const left = sample(-1, push);
+    const rest = sample(1);
+    sample(1, push);
+    base.destroy();
+    scene.fit("a", 0.5, 40);
+    const off = sample(1);
+    scene.dispose();
+    return { right, left, rest, off };
+  });
+  expect(result.right.x).toBeGreaterThan(0);
+  expect(result.right.y).toBeLessThan(result.rest.y);
+  expect(result.right.hem).toEqual([-5, -5]);
+  expect(result.right.floor).toBe(0);
+  expect(result.left).toEqual(result.right);
+  expect(result.rest).toMatchObject({ x: 0, y: -45 });
+  expect(result.off).toMatchObject({ x: 0, y: -40, hem: [0, 0] });
+});
