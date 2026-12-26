@@ -9,7 +9,7 @@
 // the face, remove). The rules live in `RULES` and in `update` only; how
 // each activity looks is in ./motion.ts.
 
-import { FLOURISH_MOTION, MOTION } from "./motion";
+import { BOUNCE, FLOURISH_MOTION, MOTION } from "./motion";
 import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from "./spring";
@@ -55,8 +55,15 @@ export const FIGURE = {
   inertia: { lean: 0.012, stretch: 0.006 },
   /** Initial speed of a picture's click rebound, radians and height fractions per second. */
   push: { lean: 2.4, stretch: 1.2 },
-  /** A free bounce takes part of idle's probability and pushes mostly upwards. */
-  bounce: { chance: 0.08, length: 1800, lean: 1.1, stretch: 2.2 },
+  /** The jump finishes before the picture's spring settles. */
+  bounce: {
+    chance: 0.08,
+    length: 1800,
+    impulses: [
+      { at: BOUNCE.takeoff, lean: 0.8, stretch: 2.5 },
+      { at: BOUNCE.landing, lean: 0, stretch: -1.6 },
+    ],
+  },
   /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
   puff: { length: 400, still: 150 },
   idle: [1800, 5200],
@@ -314,13 +321,30 @@ export function keepInside(state: FigureState, area: Area): FigureState {
   };
 }
 
-/** An impulse adds to any motion already in progress, once per click or activity. */
+/** An impulse adds to any motion already in progress. */
 function pushPicture(state: FigureState, push: { lean: number; stretch: number }): SpringState {
   return updateSpring(state.spring ?? SPRING_REST, {
     type: "impulse",
     lean: state.facing * push.lean,
     stretch: push.stretch,
   });
+}
+
+/** Split a long frame at takeoff and landing so each push acts at its exact time. */
+function advancePicture(body: FigureState, dt: number): SpringState | undefined {
+  let spring = body.spring ?? SPRING_REST;
+  let from = body.elapsed;
+  const end = from + dt;
+  if (body.activity === "bounce") {
+    for (const push of FIGURE.bounce.impulses) {
+      if (push.at <= from || push.at > end) continue;
+      spring = updateSpring(spring, { type: "tick", dt: push.at - from });
+      spring = pushPicture({ ...body, spring }, push);
+      from = push.at;
+    }
+  }
+  spring = updateSpring(spring, { type: "tick", dt: end - from });
+  return spring === SPRING_REST ? undefined : spring;
 }
 
 function walkSpeed(state: FigureState): number {
@@ -389,7 +413,7 @@ function next(
     // Split the idle interval only for pictures on a base. No consecutive bounces.
     const bounce = FIGURE.bounce;
     if (canSpring && state.activity !== "bounce" && roll >= walk + idle - bounce.chance) {
-      return { ...base, activity: "bounce", length: bounce.length, spring: pushPicture(state, bounce) };
+      return { ...base, activity: "bounce", length: bounce.length };
     }
     return { ...base, activity: "idle", length: between(random, FIGURE.idle) };
   }
@@ -669,10 +693,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   switch (event.type) {
     case "tick": {
       // Hovering and speaking pause free activities, but a push still settles.
-      if (body.spring && !body.pullFrom) {
-        const spring = updateSpring(body.spring, event);
-        body = { ...body, spring: spring === SPRING_REST ? undefined : spring };
-      }
+      if (!body.pullFrom && (body.spring || body.activity === "bounce"))
+        body = { ...body, spring: advancePicture(body, event.dt) };
       // The voice and face count down whether or not the body moves.
       if (voice.speaking > 0 && voice.speaking - event.dt <= 0) effects.push("hush");
       if (voice.face > 0 && voice.face - event.dt <= 0) effects.push("resetFace");
@@ -703,7 +725,11 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
-      if (!hold)
+      // Finish the bounce under a pointer or speech bubble, then wait on the floor.
+      if (paused && body.activity === "bounce") {
+        const elapsed = body.elapsed + event.dt;
+        body = elapsed >= body.length ? settled(body) : { ...body, elapsed };
+      } else if (!hold)
         body = stepFigure(
           body,
           event.dt,

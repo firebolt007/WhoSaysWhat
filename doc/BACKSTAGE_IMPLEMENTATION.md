@@ -401,6 +401,9 @@ sitting), its `out` plays first, shortened to at most ~150ms (design
   - `FLOURISH_MOTION[kind]`: each flourish's length and outer numbers
     added on top of the activity's. A `hop` uses the same `jump` calculation
     with its own elapsed time, preserving the underlying gait.
+  - The `bounce` activity uses the `BOUNCE` jump. Its takeoff and landing
+    times also determine when the state machine pushes the picture's spring.
+    Split a tick at each crossing so the impulses stay in sync with the base.
   - `poseOf(state, voice, figure: { stride, caps? }, still) → Pose`:
     phase and progress from `elapsed` and `length` (walks: the first `in`
     ms and the last stretch before the target); `gait = (travelled /

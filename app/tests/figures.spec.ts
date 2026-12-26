@@ -332,12 +332,13 @@ test("only pictures on a base trade part of idle for a bounce", () => {
   expect(picks(false)).toEqual({ walk: 62, idle: 31, sleep: 4, doze: 3 });
 });
 
-test("a free bounce can be interrupted and ends immediately if the picture loses its spring", () => {
+test("an airborne bounce can be interrupted and ends immediately if the picture loses its spring", () => {
   const ctx = context({ canSpring: true, random: sequence(0.9) });
   const start = { body: standing({ length: 1 }), voice: silent() };
   const tick = { type: "tick", dt: 1 } as const;
-  const bounce = update(start, tick, ctx);
+  const bounce = update(update(start, tick, ctx), { type: "tick", dt: 300 }, ctx);
   expect(bounce.body.activity).toBe("bounce");
+  expect(bounce.body.spring).toBeDefined();
   expect(update(bounce, { type: "grab" }, ctx).body.activity).toBe("carried");
   const pin = { type: "pin", spot: { x: 450, y: 550 } } as const;
   const pinned = update(bounce, pin, ctx);

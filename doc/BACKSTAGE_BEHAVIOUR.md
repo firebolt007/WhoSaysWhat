@@ -123,10 +123,13 @@ keeps it simple:
   when the pointer crosses the strip. With reduced motion, dragging
   anywhere on the figure carries it.
 - **Bounce activity.** On a marshmallow, 8 percentage points of the usual
-  31% idle chance go to a bounce in place. The base smiles while the
-  picture springs upwards and settles over 1.8 seconds. An immediate
-  repeat becomes idle. A click can give the picture another push without
-  starting a new activity.
+  31% idle chance go to a big jump. The smiling base crouches and takes
+  the picture with it, leaving the shadow on the floor. The picture gets
+  an upward push at takeoff and a downward push on landing. The jump takes
+  600 ms and the spring settles over the rest of the 1.8-second activity.
+  Hovering, focusing or speaking lets the bounce finish before pausing.
+  Pulling the picture still holds the pose. An immediate repeat becomes
+  idle. A click can give the picture another push without restarting the jump.
 - **Start and stop.** A small lean forward before the first step, a small
   settle after the last. On a marshmallow the base stays level. The
   picture trails the base at the start, tips ahead when it stops and
@@ -290,7 +293,7 @@ and may be tuned later.
 | Activity | Pose | Face | Breathing (inner) | Outer layer | Mark | In / out |
 | --- | --- | --- | --- | --- | --- | --- |
 | idle | `stand` | `neutral` | its own | still | — | — |
-| bounce | `stand` | `happy` | its own | picture rebounds once and the cushion flexes in place | — | — |
+| bounce | `stand` | `happy` | its own | jump with the base, up 20% of fitted height (22–32 px), squash to 0.8 before takeoff and on landing | — | — |
 | walk | `walk` (by `gait`) | `neutral` | its own | step: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop | — | ~150ms start, ~150ms settle |
 | sleep | `lie` | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 300ms / 300ms |

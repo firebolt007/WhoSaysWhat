@@ -26,12 +26,15 @@ const DEGREE = Math.PI / 180;
 /** A jump can drive an activity or be added to it as a short hop. */
 export interface JumpMotion {
   recipe: "jump";
+  /** Milliseconds from the start of the jump. */
+  takeoff: number;
+  landing: number;
   length: number;
   /** Crouch and land: squash to this; in the air: stretch to this. */
   squash: number;
   stretch: number;
-  /** How high, in scene pixels. */
-  height: number;
+  /** Scene pixels, or a fraction of the fitted height with pixel limits. */
+  height: number | { rise: number; min: number; max: number };
 }
 
 /** The whole model's movement for an activity. None of them breathes. */
@@ -93,6 +96,15 @@ export interface MotionRow {
 }
 
 const STILL: Outer = { recipe: "still" };
+export const BOUNCE: JumpMotion = {
+  recipe: "jump",
+  takeoff: 120,
+  landing: 480,
+  length: 600,
+  squash: 0.8,
+  stretch: 1.1,
+  height: { rise: 0.2, min: 22, max: 32 },
+};
 const WALK: Outer = {
   recipe: "step",
   rise: 0.04,
@@ -108,7 +120,7 @@ const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
 export const MOTION: { character: Record<Activity, MotionRow> } = {
   character: {
     idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
-    bounce: { pose: "stand", face: "happy", in: 0, out: 0, outer: STILL },
+    bounce: { pose: "stand", face: "happy", in: 0, out: 0, outer: BOUNCE },
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
@@ -160,9 +172,9 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
 
 /** A flourish's movement, added on top of the activity's. */
 export type FlourishMotion = JumpMotion;
-export const FLOURISH_MOTION: Record<Flourish, FlourishMotion> = {
-  hop: { recipe: "jump", length: 480, squash: 0.85, stretch: 1.15, height: 18 },
-};
+export const FLOURISH_MOTION = {
+  hop: { recipe: "jump", takeoff: 96, landing: 384, length: 480, squash: 0.85, stretch: 1.15, height: 18 },
+} satisfies Record<Flourish, FlourishMotion>;
 
 /** A row's fields a style may change; the outer recipe's numbers too. */
 export type RowStyle = Partial<Omit<MotionRow, "outer">> & {
@@ -291,7 +303,7 @@ export function poseOf(
   outer(result, state, row, figure, pose);
   if (state.flourish) {
     const { kind, elapsed } = state.flourish;
-    jump(result, FLOURISH_MOTION[kind], elapsed);
+    jump(result, FLOURISH_MOTION[kind], elapsed, figure.height);
   }
   if (state.spring) {
     result.spring = { lean: state.spring.lean.value, stretch: state.spring.stretch.value };
@@ -312,7 +324,7 @@ function outer(
     case "still":
       return;
     case "jump":
-      jump(pose, recipe, state.elapsed);
+      jump(pose, recipe, state.elapsed, figure.height);
       return;
     case "step": {
       const travelled = state.travelled ?? 0;
@@ -358,23 +370,21 @@ function outer(
 }
 
 /** Add lift and multiply squash so a hop preserves the underlying stride. */
-function jump(pose: Pose, motion: JumpMotion, elapsed: number): void {
-  if (elapsed >= motion.length) return;
-  const t = clamp01(elapsed / motion.length);
-  const crouch = 0.2,
-    land = 0.8;
-  if (t < crouch) {
-    pose.squash *= 1 - (1 - motion.squash) * Math.sin((t / crouch) * Math.PI);
-    return;
-  }
-  if (t < land) {
-    const air = (t - crouch) / (land - crouch);
-    pose.lift += Math.sin(air * Math.PI) * motion.height;
+function jump(pose: Pose, motion: JumpMotion, elapsed: number, figureHeight: number): void {
+  const { takeoff, landing, length, height } = motion;
+  if (elapsed >= length) return;
+  if (elapsed >= takeoff && elapsed < landing) {
+    const air = (elapsed - takeoff) / (landing - takeoff);
+    const rise = typeof height === "number"
+      ? height
+      : Math.min(height.max, Math.max(height.min, height.rise * figureHeight));
+    pose.lift += Math.sin(air * Math.PI) * rise;
     // Stretched as it leaves the ground, round again at the top.
     pose.squash *= 1 + (motion.stretch - 1) * Math.max(0, 1 - air * 2);
     return;
   }
-  pose.squash *= 1 - (1 - motion.squash) * Math.sin(((t - land) / (1 - land)) * Math.PI);
+  const compression = elapsed < takeoff ? elapsed / takeoff : (elapsed - landing) / (length - landing);
+  pose.squash *= 1 - (1 - motion.squash) * Math.sin(compression * Math.PI);
 }
 
 /** How much is shown while appearing or disappearing, 0–1. */

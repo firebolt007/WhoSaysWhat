@@ -168,27 +168,77 @@ test("only moving bases get inertia, with depth changes stretching the picture",
   }
 });
 
-test("bounce gives one upward push in place, settles and cannot immediately repeat", () => {
+test("bounce crouches, lifts the base, lands and settles without repeating", () => {
   const ctx = context({ canSpring: true, random: sequence(0.9) });
   const start = { body: standing({ length: 1, facing: -1 }), voice: silent() };
   const bounce = update(start, { type: "tick", dt: 1 }, ctx);
   expect(bounce.effects).toEqual([]);
   expect(bounce.body).toMatchObject({ activity: "bounce", x: 300, y: 500, elapsed: 0 });
-  const up = update(bounce, { type: "tick", dt: 80 }, ctx);
+  const crouch = update(bounce, { type: "tick", dt: 60 }, ctx);
+  expect(poseOf(crouch.body, crouch.voice, figure, false)).toMatchObject({
+    lift: 0, squash: 0.8, face: "happy",
+  });
+  expect(crouch.body.spring).toBeUndefined();
+  const up = update(crouch, { type: "tick", dt: 120 }, ctx);
   const pose = poseOf(up.body, up.voice, figure, false);
-  expect(pose).toMatchObject({ pose: "stand", face: "happy", lift: 0, lean: 0, squash: 1 });
+  expect(pose).toMatchObject({ pose: "stand", face: "happy", lean: 0 });
+  expect(pose.lift).toBeGreaterThan(0);
+  expect(pose.squash).toBeGreaterThan(1);
   expect(pose.gait).toBeUndefined();
   expect(pose.spring!.stretch).toBeGreaterThan(0);
   expect(pose.spring!.lean).toBeLessThan(0);
   const clicked = update(up, { type: "click" }, ctx);
   expect(clicked.effects).toEqual(["react"]);
-  expect(clicked.body).toMatchObject({ activity: "bounce", elapsed: 80 });
+  expect(clicked.body).toMatchObject({ activity: "bounce", elapsed: 180 });
   expect(clicked.body.spring!.stretch.value).toBe(up.body.spring!.stretch.value);
-  const down = update(up, { type: "tick", dt: 160 }, ctx);
+  const peak = update(up, { type: "tick", dt: 120 }, ctx);
+  for (const [height, lift] of [[80, 22], [130, 26], [200, 32]]) {
+    const top = poseOf(peak.body, peak.voice, { ...figure, height }, false);
+    expect(top).toMatchObject({ lift, squash: 1 });
+  }
+  const down = update(peak, { type: "tick", dt: 240 }, ctx);
+  expect(poseOf(down.body, down.voice, figure, false)).toMatchObject({ lift: 0, squash: 0.8 });
   expect(down.body.spring!.stretch.value).toBeLessThan(0);
-  const end = update(down, { type: "tick", dt: FIGURE.bounce.length - 240 }, ctx);
+  const end = update(down, { type: "tick", dt: FIGURE.bounce.length - 540 }, ctx);
   expect(end.body).toMatchObject({ activity: "idle", x: 300, y: 500 });
   expect(end.body.spring).toBeUndefined();
+});
+
+test("bounce impulses follow takeoff and landing even when one tick crosses both", () => {
+  const ctx = context({ canSpring: true });
+  const start = { body: standing({ activity: "bounce", length: FIGURE.bounce.length }), voice: silent() };
+  const tick = (state: typeof start, dt: number) => update(state, { type: "tick", dt }, ctx);
+  const takeoff = tick(start, 120);
+  expect(takeoff.body.spring!.stretch.velocity).toBeGreaterThan(0);
+  const landing = tick(takeoff, 360);
+  expect(landing.body.spring!.stretch.velocity).toBeLessThan(0);
+  const one = tick(start, 550).body.spring!;
+  const split = tick(landing, 70).body.spring!;
+  let many = start;
+  for (let i = 0; i < 50; i++) many = tick(many, 11);
+  for (const axis of ["lean", "stretch"] as const) {
+    expect(split[axis]).toEqual(one[axis]);
+    expect(many.body.spring![axis].value).toBeCloseTo(one[axis].value, 10);
+    expect(many.body.spring![axis].velocity).toBeCloseTo(one[axis].velocity, 10);
+  }
+});
+
+test("a bounce lands while hovered or speaking, but waits during a pull", () => {
+  const ctx = context({ canSpring: true, random: () => 0 });
+  const body = standing({ activity: "bounce", length: FIGURE.bounce.length });
+  const peak = update({ body, voice: silent() }, { type: "tick", dt: 300 }, ctx);
+  const held = update(peak, { type: "pull", dx: 10, dy: 5, height: 100 }, ctx);
+  expect(update(held, { type: "tick", dt: 800 }, ctx).body).toEqual(held.body);
+  const released = update(held, { type: "release", cancelled: true }, ctx);
+  for (const hover of [true, false]) {
+    const paused = { ...ctx, held: hover };
+    const start = hover ? released : update(peak, { type: "say", text: "hello" }, ctx);
+    const landed = update(start, { type: "tick", dt: 300 }, paused);
+    expect(landed.body.elapsed).toBe(600);
+    expect(poseOf(landed.body, landed.voice, figure, false)).toMatchObject({ lift: 0, squash: 1 });
+    const end = update(landed, { type: "tick", dt: 1200 }, paused);
+    expect(end.body.activity).toBe("idle");
+  }
 });
 
 test("a pull freezes a walk, tracks total travel, then rebounds on release", () => {
