@@ -1,7 +1,6 @@
 import { openAvatarImport } from "../avatar-ui/import";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import type { AvatarModel } from "../avatar/library";
-import { backstageModels, HEAVY_KINDS } from "../backstage";
 import { addToCast, removeFromCast } from "../cast";
 import {
   appearsIn,
@@ -9,13 +8,11 @@ import {
   renameCharacter,
   setColor,
   setDefaultModel,
-  toggleBackstage,
 } from "../characters";
-import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
-import { button, element, icon, iconButton, tool } from "../ui/dom";
+import { button, element, iconButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
-import { closeOverlay, notify, openModal } from "../ui/overlay";
+import { closeOverlay, openModal } from "../ui/overlay";
 import { composing, inlineField } from "../ui/text-field";
 import type { Character } from "../types";
 import { type HomeContext, view } from "./context";
@@ -24,8 +21,9 @@ import { confirmDeleteCharacter, swatches } from "./manage";
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
 // lines (台下台词) and 「出现在」. A model tile clicked once becomes the
-// character's default for the reader's stage; its check mark puts it on the
-// backstage (CHARACTER_PAGE_V2 §4). 上场 / 下场 changes the cast. A built-in
+// character's default for the reader's stage (CHARACTER_PAGE_V2 §4); on the
+// backstage a figure changes its model only with the switch button on its
+// tag. 上场 / 下场 changes the cast. A built-in
 // can be hidden; a user character can be deleted (manage.ts).
 
 const KINDS: Record<string, string> = {
@@ -170,21 +168,20 @@ function colours(app: HomeContext, character: Character): HTMLElement {
 
 function models(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section");
-  // A tile sets the stage default; its own check puts it backstage.
+  // A tile sets the stage default and shows the model beside the card.
   const heading = element("h3", "", "模型");
-  heading.title = "点一下设为默认（舞台用它）· 勾选的在后台出现";
+  heading.title = "点一下设为默认（舞台用它），旁边的角色也换上看看";
   section.append(heading);
   const library = app.avatarLibrary;
   // The chibi's tile comes first; it is the default when the saved one is
   // gone. Without a library, only the chibi's tile shows.
   const current = library?.defaultFor(character.id)?.id;
+  // The figure beside the card shows the model too, while the card is open.
   const choose = (modelId: string) => {
     setDefaultModel(app.data, character.id, modelId);
+    app.previewModel(character.id, modelId);
     app.changed();
   };
-  // Heavy models share the backstage pool (backstage.ts).
-  const isHeavy = (owner: string, modelId: string) =>
-    HEAVY_KINDS.has(library?.get(modelId, owner)?.kind ?? "");
   const tiles = element("div", "card-models");
   dragScroll(tiles, "x");
   const tile = (model: AvatarModel | undefined) => {
@@ -202,23 +199,6 @@ function models(app: HomeContext, character: Character): HTMLElement {
     pick.append(thumbnail(model, character.name[0]), element("small", "", label));
     wrap.append(pick);
     if (isDefault) wrap.append(element("span", "card-default", "默认"));
-    // The backstage check mark, independent of the default.
-    const saved = storedModelId(id);
-    const checked = backstageModels(character).includes(saved);
-    const check = button(
-      "",
-      () => {
-        const result = toggleBackstage(app.data, character.id, id, isHeavy);
-        if (result === "full")
-          notify("太多人啦：后台最多选 8 个 Live2D 或 PNGTuber 模型，先取消几个吧");
-        else app.changed();
-      },
-      "card-model-check",
-      `${label}在后台出现`,
-    );
-    check.setAttribute("aria-pressed", String(checked));
-    if (checked) check.append(icon("check"));
-    wrap.append(check);
     // Models the user added can be deleted; site models and the chibi stay.
     if (model?.source === "local")
       wrap.append(

@@ -228,7 +228,6 @@ function validateCharacters(value: Record<string, unknown>) {
         strings(c.aliases) &&
         typeof c.color === "string" &&
         typeof c.defaultModelId === "string" &&
-        (c.backstageModelIds === undefined || strings(c.backstageModelIds)) &&
         (c.chibi === undefined || safeRecord(c.chibi)) &&
         typeof c.createdAt === "string" &&
         typeof c.updatedAt === "string",
@@ -239,8 +238,7 @@ function validateCharacters(value: Record<string, unknown>) {
         safeRecord(o) &&
         fresh(o.id, "") &&
         optionalString(o.color) &&
-        optionalString(o.defaultModelId) &&
-        (o.backstageModelIds === undefined || strings(o.backstageModelIds)),
+        optionalString(o.defaultModelId),
     ) ||
     !strings(value.hiddenBuiltins) ||
     !Array.isArray(value.groups) ||
@@ -257,6 +255,19 @@ function validateCharacters(value: Record<string, unknown>) {
   )
     throw new Error("角色数据格式无效");
 }
+/**
+ * The card's backstage check marks are gone (2026-12-26: a figure shows its
+ * chibi until the switch button changes it): older saved data drops its
+ * `backstageModelIds`, and a built-in override left with nothing goes.
+ */
+export function dropBackstageChecks(data: ReaderData): void {
+  const old = (record: object) => delete (record as { backstageModelIds?: unknown }).backstageModelIds;
+  data.userCharacters.forEach(old);
+  data.builtinOverrides.forEach(old);
+  data.builtinOverrides = data.builtinOverrides.filter(
+    (o) => o.color !== undefined || o.defaultModelId !== undefined,
+  );
+}
 /** `builtins` are the site's characters; user characters come from saved data. */
 export function loadData(builtins: Character[]): {
   data: ReaderData;
@@ -267,6 +278,7 @@ export function loadData(builtins: Character[]): {
     const saved = localStorage.getItem(KEY);
     if (!saved) return { data: defaults };
     const data = validateData(JSON.parse(saved));
+    dropBackstageChecks(data);
     ensurePools(data, allCharacters(builtins, data));
     normalizeCast(
       data.settings,

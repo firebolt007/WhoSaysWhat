@@ -84,7 +84,6 @@ export class Archive {
         aliases: c.aliases ?? [],
         color: c.color,
         defaultModelId: c.defaultModelId ?? "chibi",
-        backstageModelIds: ["chibi"],
         chibi: c.chibi,
         lineCount: rows.reduce((sum, row) => sum + row.line_count, 0),
         episodes: [...new Set(rows.flatMap((row) => row.episodes))].sort(

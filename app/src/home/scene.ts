@@ -2,14 +2,7 @@ import { Graphics, Sprite, Texture, type Container, type Ticker } from "pixi.js"
 import type { Framing } from "../avatar/framing";
 import type { AvatarLibrary, AvatarModel } from "../avatar/library";
 import { AvatarScene } from "../avatar/scene";
-import {
-  BACKSTAGE,
-  HEAVY_KINDS,
-  nextLook,
-  rotatePool,
-  switchLook,
-  type IsHeavy,
-} from "../backstage";
+import { BACKSTAGE, HEAVY_KINDS, nextLook, type IsHeavy } from "../backstage";
 import { button, element, iconButton } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
@@ -80,29 +73,28 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // behind the screen and the table (`halfSlots`), drawn under everything so
 // the furniture hides the cut. Figures going about their own life pause
 // while hovered, focused or speaking.
-// Over the visit, figures switch among their checked models and the heavy
-// slots rotate (backstage.ts; the card's figure is left alone).
+// A figure shows its chibi until the switch button on its tag changes its
+// model (backstage.ts `nextLook`); nothing changes a model on its own.
 // Each figure is a state machine (figures/machine.ts `update`): this file
 // turns what happens (time, clicks, the card, the cast) into events, and
 // carries out the effects `update` returns. It never changes a figure's state itself.
 // Over the canvas, each figure has an actor of page elements that follows
 // it: an invisible body button (focusable) and a tag above the head with
-// the nameplate and 上场, shown on hover or keyboard focus. Figures that
+// the nameplate, 上场 and the switch (⇄), shown on hover or keyboard focus. Figures that
 // arrive during the visit appear in a puff where they will stand; figures
-// that leave (sent on stage, unchecked) disappear in a puff where they are,
+// that leave (sent on stage, hidden) disappear in a puff where they are,
 // then are removed (home/effects.ts draws the puff; reduced motion: a short
 // fade). The open card's character comes into view beside the card and
 // stays there (others keep clear); a new character appears in a puff
-// there. A click on a figure
-// gets a reaction: an off-stage line in a bubble, an expression or motion,
-// or another checked model. Nothing here is saved.
+// there. A click on a figure gets a reaction from the reaction table
+// (figures/reactions.ts). Nothing here is saved.
 
 export interface Figure {
   id: CharacterId;
   name: string;
   color: string;
   model: AvatarModel;
-  /** Its checked models, as saved: what it may switch to. */
+  /** Its character's models, as saved, in the card's order: what its switch button goes through. */
   models: string[];
 }
 
@@ -110,10 +102,13 @@ export interface Figure {
 export interface Visit {
   /** The capacity pick, when there are more figures than places. */
   pick?: CharacterId[];
-  /** Each figure's current look, as a saved model ID. */
+  /** Each figure's current look, as a saved model ID (the switch button's choice). */
   looks: Map<string, string>;
-  /** When each figure last got a heavy slot (the scene's clock). */
-  turns: Map<string, number>;
+  /**
+   * The model last clicked on the open card (saved ID): the figure beside
+   * the card shows it while the card is open, then its own look again.
+   */
+  preview?: { id: string; look: string };
 }
 
 /** What the figures' controls do (main.ts). */
@@ -156,7 +151,7 @@ const STRIDE = 0.4;
  * foot line) and whole bodies (at their feet), in one order; a carried
  * figure on top.
  */
-const DEPTH = { half: -20000, carried: 100000 } as const;
+const DEPTH = { half: -20000, pinned: 90000, carried: 100000 } as const;
 const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tableSvg };
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
@@ -167,7 +162,7 @@ interface Actor {
   body: HTMLButtonElement;
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
-  /** The tag's switch button (⇄), shown with two checked models or more. */
+  /** The tag's switch button (⇄), shown when its character has two models or more. */
   swap: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
   bubble?: HTMLElement;
@@ -212,15 +207,13 @@ export class BackstageScene {
   private size = { width: 0, height: 0 };
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private disposed = false;
-  /** The figure whose card is open: not switched or rotated. */
+  /** The figure whose card is open. */
   private pinned: string | null = null;
-  /** When the next rotation and the next switch are due (the scene's clock). */
-  private due?: { rotation: number; switching: number };
   /** Who touched whom in the last frame, and the pairs cooling down (figures/meeting.ts). */
   private meetings: MeetingMemory = NO_MEETINGS;
   private isHeavy: IsHeavy = (owner, id) =>
     HEAVY_KINDS.has(this.library.get(id, owner)?.kind ?? "");
-  visit: Visit = { looks: new Map(), turns: new Map() };
+  visit: Visit = { looks: new Map() };
 
   constructor(
     private library: AvatarLibrary,
@@ -264,16 +257,6 @@ export class BackstageScene {
       this.actorFor(figure);
     }
     if (figures.length) this.begun = true;
-    // A heavy look given on entering counts as just having had its turn.
-    for (const figure of figures) {
-      const look = this.visit.looks.get(figure.id);
-      if (
-        look &&
-        this.isHeavy(figure.id, look) &&
-        !this.visit.turns.has(figure.id)
-      )
-        this.visit.turns.set(figure.id, performance.now());
-    }
   }
 
   /** Leaving the home page: release every model and forget the visit. */
@@ -281,8 +264,7 @@ export class BackstageScene {
     for (const id of new Set([...this.loaded.keys(), ...this.placed.keys()]))
       this.remove(id);
     this.figures = [];
-    this.visit = { looks: new Map(), turns: new Map() };
-    this.due = undefined;
+    this.visit = { looks: new Map() };
     this.meetings = NO_MEETINGS;
     this.begun = false;
     this.arriving.clear();
@@ -335,7 +317,7 @@ export class BackstageScene {
       random: Math.random,
       still: this.reducedMotion.matches,
       avoid,
-      footprints: this.footprintsOf(placed),
+      footprints: this.footprintsOf(id, placed),
       held: this.held.has(id),
       flourishing: this.flourishingBesides(id),
       places: this.placesOf(id, placed),
@@ -355,8 +337,9 @@ export class BackstageScene {
       .filter(([other]) => other !== id)
       .map(([, figure]) => figure.state.place?.id);
     const all = places(this.stage());
-    const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
-    if (placed.framing === "half" && !slot) return [];
+    const half = this.framingOf(id, placed) === "half";
+    const slot = half ? this.slotOf(id) : undefined;
+    if (half && !slot) return [];
     return placesFor(slot ? placesOnLine(all, slot) : all, held, placed.state.place?.id);
   }
   /** How many other figures are playing a flourish now (one at a time in the room). */
@@ -430,7 +413,7 @@ export class BackstageScene {
   private halves(): string[] {
     const order = this.figures.map((f) => f.id as string);
     return [...this.placed]
-      .filter(([, placed]) => placed.framing === "half")
+      .filter(([id, placed]) => this.framingOf(id, placed) === "half")
       .map(([id]) => id)
       .sort((a, b) => order.indexOf(a) - order.indexOf(b));
   }
@@ -440,13 +423,21 @@ export class BackstageScene {
     return i < 0 ? undefined : halfSlots(this.stage(), halves.length)[i];
   }
   /** Where the furniture would hide a whole body's feet (a half body: none). */
-  private footprintsOf(placed: Placed): Area[] {
-    return placed.framing === "half" ? [] : footprints(this.stage());
+  private footprintsOf(id: string, placed: Placed): Area[] {
+    return this.framingOf(id, placed) === "half" ? [] : footprints(this.stage());
+  }
+  /**
+   * How a figure stands now: its model's framing, except beside the open
+   * card, where a half body stands as a whole body so that the card's model
+   * shows in front; once the card closes, it goes back behind the furniture.
+   */
+  private framingOf(id: string, placed: Placed): Framing {
+    return id === this.pinned ? "full" : placed.framing;
   }
   /** A whole body's floor (deeper for a short one), or a half body's line. */
   private areaOf(id: string, placed: Placed): Area {
     const stage = this.stage();
-    if (placed.framing === "half")
+    if (this.framingOf(id, placed) === "half")
       return this.slotOf(id)?.area ?? areas(stage).floor;
     const drawing = this.scene?.drawing(id);
     return areas(stage, drawing ? drawing.height * placed.scale : 0).floor;
@@ -455,7 +446,7 @@ export class BackstageScene {
     const drawing = this.scene?.drawing(id);
     if (!drawing) return placed.scale;
     const stage = this.stage();
-    return placed.framing === "half"
+    return this.framingOf(id, placed) === "half"
       ? halfScale(drawing, stage, this.slotOf(id)?.width ?? halfLimit(stage).width)
       : figureScale(drawing, stage);
   }
@@ -562,7 +553,7 @@ export class BackstageScene {
     if (previous) {
       // A model switch keeps the figure; a new framing moves it.
       this.dispatch(id, {
-        type: previous.framing !== framing ? "reframe" : "resize",
+        type: this.framingOf(id, previous) !== this.framingOf(id, placed) ? "reframe" : "resize",
       });
     } else {
       // A new figure: it appears in a puff beside its card (just created)
@@ -572,7 +563,7 @@ export class BackstageScene {
       const at = (appearing ? placeFigure : startFigure)(
         area,
         Math.random,
-        this.footprintsOf(placed),
+        this.footprintsOf(id, placed),
       );
       placed.state =
         this.dropping === id
@@ -598,7 +589,7 @@ export class BackstageScene {
     if (!drawing) return;
     const width = drawing.width * placed.scale;
     placed.shadow.clear();
-    if (placed.framing === "half") return;
+    if (this.framingOf(id, placed) === "half") return;
     placed.shadow
       .ellipse(width * 0.08, 2, width / 2.1, 6)
       .fill({ color: 0x385570, alpha: 0.08 })
@@ -649,7 +640,6 @@ export class BackstageScene {
     this.meet(ticker.lastTime, avoid);
     this.effects?.step(dt);
     this.report(ticker.lastTime);
-    this.schedule(ticker.lastTime);
   };
 
   /**
@@ -731,14 +721,16 @@ export class BackstageScene {
     const { state } = placed;
     const drawing = this.scene!.drawing(id);
     // A half body stands on the cut its piece hides at this x.
-    const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
+    const slot = this.framingOf(id, placed) === "half" ? this.slotOf(id) : undefined;
     const y =
       slot && drawing
         ? cutAt(slot.piece, state.x, drawing.width * placed.scale)
         : state.y;
     figure.position.set(state.x, y);
     const carried = state.activity === "carried";
-    figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
+    // Beside the open card a whole body is drawn on top, so it always shows.
+    const front = !slot && !!state.pinned && id === this.pinned;
+    figure.zIndex = carried ? DEPTH.carried : front ? DEPTH.pinned : slot ? DEPTH.half + y : y;
     const pose = poseOf(
       state,
       placed.voice,
@@ -765,7 +757,9 @@ export class BackstageScene {
     root.style.width = `${width}px`;
     root.style.height = `${height}px`;
     root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
-    root.style.zIndex = String(carried ? DEPTH.carried : Math.round(slot ? y / 10 : y));
+    root.style.zIndex = String(
+      carried ? DEPTH.carried : front ? DEPTH.pinned : Math.round(slot ? y / 10 : y),
+    );
   }
 
   /** A figure's page elements: the body button and the tag above its head. */
@@ -1001,18 +995,20 @@ export class BackstageScene {
   }
 
   /**
-   * The tag's switch button: the figure takes the next of its checked
-   * models that can show now (`nextLook`); nothing when none can (its other
+   * The tag's switch button: the figure takes the next of its models that
+   * can show now (`nextLook`); nothing when none can (its other
    * models heavy, and no heavy slot free).
    */
   private switchModel(id: CharacterId): void {
     const figure = this.figures.find((f) => f.id === id);
     if (!figure || !this.scene) return;
     const shown = this.figures.filter((f) => this.placed.has(f.id));
-    this.change(
-      nextLook(figure, shown, this.visit.looks, this.isHeavy),
-      this.scene.ticker.lastTime,
-    );
+    // Showing the card's preview: it goes on from there, and the preview ends.
+    const preview = this.visit.preview?.id === id ? this.visit.preview.look : undefined;
+    const looks = preview ? new Map(this.visit.looks).set(id, preview) : this.visit.looks;
+    const next = nextLook(figure, shown, looks, this.isHeavy);
+    if (preview && next.size) this.visit.preview = undefined;
+    this.change(next);
   }
 
   /**
@@ -1025,7 +1021,7 @@ export class BackstageScene {
     const floor = areas(stage).floor;
     const meeters: Meeter[] = [];
     for (const [id, placed] of this.placed)
-      if (placed.framing !== "half")
+      if (this.framingOf(id, placed) !== "half")
         meeters.push({
           id,
           x: placed.state.x,
@@ -1119,8 +1115,10 @@ export class BackstageScene {
         actor.root.dataset.lift = placed.pose.lift.toFixed(1);
         actor.root.dataset.lean = placed.pose.lean.toFixed(3);
       }
-      actor.root.dataset.framing = placed.framing;
-      const piece = placed.framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
+      // How it stands now (beside the open card, a half body stands as a whole).
+      const framing = this.framingOf(id, placed);
+      actor.root.dataset.framing = framing;
+      const piece = framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
       if (piece) actor.root.dataset.piece = piece;
       else delete actor.root.dataset.piece;
     }
@@ -1131,36 +1129,10 @@ export class BackstageScene {
     if (actor) actor.root.dataset.renderState = state;
   }
 
-  /** Rotate the heavy slots and switch a look when they are due. */
-  private schedule(now: number): void {
-    const between = ([low, high]: readonly [number, number]) =>
-      now + low + Math.random() * (high - low);
-    this.due ??= {
-      rotation: between(BACKSTAGE.rotation),
-      switching: between(BACKSTAGE.switching),
-    };
-    const options = { pinned: this.pinned, random: Math.random };
-    const shown = this.figures.filter((f) => this.placed.has(f.id));
-    if (now >= this.due.rotation) {
-      this.due.rotation = between(BACKSTAGE.rotation);
-      this.change(
-        rotatePool(shown, this.visit.looks, this.visit.turns, this.isHeavy, options),
-        now,
-      );
-    }
-    if (now >= this.due.switching) {
-      this.due.switching = between(BACKSTAGE.switching);
-      this.change(switchLook(shown, this.visit.looks, this.isHeavy, options), now);
-    }
-  }
-
   /** New looks: remembered for the visit and loaded through the queue. */
-  private change(changes: Map<CharacterId, string>, now: number): void {
+  private change(changes: Map<CharacterId, string>): void {
     for (const [id, look] of changes) {
-      const before = this.visit.looks.get(id);
       this.visit.looks.set(id, look);
-      if (this.isHeavy(id, look) && !(before && this.isHeavy(id, before)))
-        this.visit.turns.set(id, now);
       const figure = this.figures.find((f) => f.id === id);
       const model = this.library.get(look, id) ?? this.library.get("chibi", id);
       if (!figure || !model) continue;

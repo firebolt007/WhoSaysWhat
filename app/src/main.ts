@@ -39,12 +39,12 @@ import {
   shownCast,
   shownCollectionId,
 } from "./cast";
+import { storedModelId } from "./chibi/id";
 import { renderHome } from "./home/index";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
 import {
   assignLooks,
-  backstageModels,
   HEAVY_KINDS,
   whoAppears,
   withinCapacity,
@@ -448,7 +448,8 @@ class ReaderApp {
   /**
    * The backstage scene for this redraw (CHARACTER_PAGE_V2 §3): who is on the
    * veranda and which model each shows, decided by backstage.ts; the visit
-   * keeps its random choices across redraws.
+   * keeps its choices (the capacity pick, the switch button's looks) across
+   * redraws.
    */
   showBackstage(host: HTMLElement) {
     const library = this.avatarLibrary;
@@ -512,16 +513,34 @@ class ReaderApp {
     const picked = appearing.filter((c) => visit.pick!.includes(c.id));
     const isHeavy = (owner: string, modelId: string) =>
       HEAVY_KINDS.has(library.get(modelId, owner)?.kind ?? "");
-    visit.looks = assignLooks(
-      picked.map((c) => ({ id: c.id, models: backstageModels(c) })),
-      visit.looks,
-      isHeavy,
-      { priority: homeView.card, random: Math.random },
-    );
+    // Each character's models in the card's order (the chibi first), as
+    // saved: what its switch button goes through.
+    const modelsOf = (id: CharacterId) => {
+      const all = library.list(id);
+      return [
+        ...all.filter((m) => m.source === "chibi"),
+        ...all.filter((m) => m.source !== "chibi"),
+      ].map((m) => storedModelId(m.id));
+    };
+    const figures = picked.map((c) => ({ id: c.id, models: modelsOf(c.id) }));
+    // Each figure's own look; the open card's character claims a heavy slot first.
+    visit.looks = assignLooks(figures, visit.looks, isHeavy, {
+      priority: homeView.card,
+    });
+    // The figure beside the open card shows the model last clicked on the
+    // card (its heavy slot first, another figure's chibi standing in if
+    // need be); once the card closes, its own look again.
+    if (visit.preview && visit.preview.id !== homeView.card) visit.preview = undefined;
+    const preview = visit.preview;
+    const shown = preview
+      ? assignLooks(figures, new Map(visit.looks).set(preview.id, preview.look), isHeavy, {
+          priority: homeView.card,
+        })
+      : visit.looks;
     backstage.update(
       picked.flatMap((c) => {
         const model =
-          library.get(visit.looks.get(c.id), c.id) ?? library.get("chibi", c.id);
+          library.get(shown.get(c.id), c.id) ?? library.get("chibi", c.id);
         return model
           ? [
               {
@@ -529,7 +548,7 @@ class ReaderApp {
                 name: c.name,
                 color: c.color,
                 model,
-                models: backstageModels(c),
+                models: figures.find((f) => f.id === c.id)!.models,
               },
             ]
           : [];
@@ -538,6 +557,10 @@ class ReaderApp {
       homeView.dropping,
     );
     homeView.dropping = null;
+  }
+  /** A model clicked on the open card: the figure beside the card shows it (showBackstage). */
+  previewModel(id: CharacterId, modelId: string) {
+    if (this.backstage) this.backstage.visit.preview = { id, look: storedModelId(modelId) };
   }
   /** 「开始！」: the selected collection in text mode. */
   start() {

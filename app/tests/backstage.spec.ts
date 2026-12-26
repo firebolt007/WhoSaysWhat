@@ -1,24 +1,15 @@
 import { expect, test } from "./fixtures";
-import {
-  assignLooks,
-  backstageModels,
-  BACKSTAGE,
-  heavyChecked,
-  nextLook,
-  rotatePool,
-  switchLook,
-  whoAppears,
-  withinCapacity,
-} from "../src/backstage";
+import { assignLooks, nextLook, whoAppears, withinCapacity } from "../src/backstage";
 import { removeModelReferences } from "../src/avatar/appearance";
-import {
-  allCharacters,
-  createCharacter,
-  toggleBackstage,
-} from "../src/characters";
+import { allCharacters, createCharacter, setDefaultModel } from "../src/characters";
 import { gintamaShown } from "../src/cast";
-import { initialData, validateData } from "../src/store";
-import type { Character, CharacterId } from "../src/types";
+import { dropBackstageChecks, initialData, validateData } from "../src/store";
+import type { Character, CharacterId, ReaderData } from "../src/types";
+
+// The backstage rules (backstage.ts, CHARACTER_PAGE_V2 §3): who appears, the
+// capacity, and the model each figure shows. A figure shows its chibi until
+// the switch button on its tag changes it; nothing changes a model on its
+// own, and heavy models (Live2D, PNGTuber) share a few loaded slots.
 
 const katsura = "gintama:katsura" as CharacterId;
 const builtins: Character[] = [
@@ -29,26 +20,12 @@ const builtins: Character[] = [
     aliases: [],
     color: "#111111",
     defaultModelId: "chibi",
-    backstageModelIds: ["chibi"],
     lineCount: 3,
     episodes: [1],
   },
 ];
 // Models whose ID starts with "heavy" are Live2D or PNGTuber.
 const isHeavy = (_owner: string, id: string) => id.startsWith("heavy");
-
-test("only the chibi is checked by default, for built-ins and new characters", () => {
-  const data = initialData(builtins);
-  const made = createCharacter(data, "小樱", "#d94932")!;
-  expect(backstageModels({})).toEqual(["chibi"]);
-  expect(
-    allCharacters(builtins, data).map((c) => c.backstageModelIds),
-  ).toEqual([["chibi"], ["chibi"]]);
-  expect(made.backstageModelIds).toEqual(["chibi"]);
-  expect(validateData(data).userCharacters[0].backstageModelIds).toEqual([
-    "chibi",
-  ]);
-});
 
 test("「属性开启」 is on by default; the old 「显示银魂人物」 value carries over", () => {
   const data = initialData(builtins);
@@ -61,71 +38,43 @@ test("「属性开启」 is on by default; the old 「显示银魂人物」 valu
   expect(gintamaShown(loaded.settings)).toBe(false);
 });
 
-test("check marks: several models, none at all, and a built-in's override", () => {
+test("older saved data drops the card's backstage check marks; an override left with nothing goes", () => {
   const data = initialData(builtins);
-  const me = createCharacter(data, "小樱", "#d94932")!.id;
-  // An in-memory chibi ID is saved as "chibi".
-  expect(toggleBackstage(data, me, "image-1", isHeavy)).toBe("checked");
-  expect(toggleBackstage(data, me, `chibi:0:${me}`, isHeavy)).toBe("unchecked");
-  expect(data.userCharacters[0].backstageModelIds).toEqual(["image-1"]);
-  expect(toggleBackstage(data, me, "image-1", isHeavy)).toBe("unchecked");
-  expect(data.userCharacters[0].backstageModelIds).toEqual([]);
-
-  // A built-in keeps an override only while its checks differ from the chibi.
-  toggleBackstage(data, katsura, "image-k", isHeavy);
-  expect(data.builtinOverrides).toEqual([
-    { id: katsura, backstageModelIds: ["chibi", "image-k"] },
-  ]);
-  expect(allCharacters(builtins, data)[0].backstageModelIds).toEqual([
-    "chibi",
-    "image-k",
-  ]);
-  toggleBackstage(data, katsura, "image-k", isHeavy);
-  expect(data.builtinOverrides).toEqual([]);
-  toggleBackstage(data, katsura, "chibi", isHeavy);
-  expect(data.builtinOverrides).toEqual([
-    { id: katsura, backstageModelIds: [] },
-  ]);
+  createCharacter(data, "小樱", "#d94932");
+  // As saved before the check marks went (2026-12-26).
+  const old = JSON.parse(JSON.stringify(data)) as ReaderData;
+  Object.assign(old.userCharacters[0]!, { backstageModelIds: ["chibi", "image-1"] });
+  old.builtinOverrides = [
+    { id: katsura, backstageModelIds: ["image-k"] } as ReaderData["builtinOverrides"][number],
+    { id: "gintama:takasugi" as CharacterId, color: "#222222", backstageModelIds: [] } as ReaderData["builtinOverrides"][number],
+  ];
+  const loaded = validateData(old);
+  dropBackstageChecks(loaded);
+  expect("backstageModelIds" in loaded.userCharacters[0]!).toBe(false);
+  expect(loaded.builtinOverrides).toEqual([{ id: "gintama:takasugi", color: "#222222" }]);
+  // A new character saves no checks.
+  expect("backstageModelIds" in createCharacter(data, "小枫", "#2f556b")!).toBe(false);
+  expect(allCharacters(builtins, data).every((c) => !("backstageModelIds" in c))).toBe(true);
 });
 
-test("「太多人啦」: heavy checks stop at the cap; unchecking always works; hidden built-ins do not count", () => {
+test("deleting a model: a default on it falls back to the chibi", () => {
   const data = initialData(builtins);
   const me = createCharacter(data, "小樱", "#d94932")!.id;
-  for (let i = 0; i < BACKSTAGE.heavyCap - 1; i++)
-    expect(toggleBackstage(data, me, `heavy-${i}`, isHeavy)).toBe("checked");
-  expect(toggleBackstage(data, katsura, "heavy-k", isHeavy)).toBe("checked");
-  expect(heavyChecked(data, isHeavy)).toBe(BACKSTAGE.heavyCap);
-  expect(toggleBackstage(data, me, "heavy-extra", isHeavy)).toBe("full");
-  // Light models are never refused.
-  expect(toggleBackstage(data, me, "image-1", isHeavy)).toBe("checked");
-  expect(toggleBackstage(data, me, "heavy-0", isHeavy)).toBe("unchecked");
-  expect(toggleBackstage(data, me, "heavy-extra", isHeavy)).toBe("checked");
-  data.hiddenBuiltins.push(katsura);
-  expect(heavyChecked(data, isHeavy)).toBe(BACKSTAGE.heavyCap - 1);
-});
-
-test("deleting a model unchecks it", () => {
-  const data = initialData(builtins);
-  const me = createCharacter(data, "小樱", "#d94932")!.id;
-  toggleBackstage(data, me, "m1", isHeavy);
-  toggleBackstage(data, katsura, "m1", isHeavy);
+  setDefaultModel(data, me, "m1");
+  setDefaultModel(data, katsura, "m1");
   removeModelReferences(data, "m1");
-  expect(data.userCharacters[0].backstageModelIds).toEqual(["chibi"]);
+  expect(data.userCharacters[0]!.defaultModelId).toBe("chibi");
+  // The built-in's override changed nothing else, so it goes.
   expect(data.builtinOverrides).toEqual([]);
 });
 
-const character = (
-  id: string,
-  origin: "builtin" | "user",
-  backstageModelIds: string[] = ["chibi"],
-): Character => ({
+const character = (id: string, origin: "builtin" | "user"): Character => ({
   id: id as CharacterId,
   origin,
   name: id,
   aliases: [],
   color: "#111111",
   defaultModelId: "chibi",
-  backstageModelIds,
   lineCount: 0,
   episodes: [],
 });
@@ -135,11 +84,10 @@ const sequence = (...values: number[]) => {
   return () => values[i++ % values.length]!;
 };
 
-test("who appears: checked, off the cast, not floating; 「属性关闭」 hides built-ins only", () => {
+test("who appears: off the cast, not floating; 「属性关闭」 hides built-ins only", () => {
   const all = [
     character("gintama:katsura", "builtin"),
     character("gintama:takasugi", "builtin"),
-    character("gintama:okita", "builtin", []),
     character("ch_a", "user"),
     character("ch_b", "user"),
   ];
@@ -166,152 +114,57 @@ test("over the capacity, a random pick that keeps its members for the visit", ()
   expect(next).toHaveLength(2);
 });
 
-test("looks: the heavy budget, the card's priority, kept looks and the chibi stand-in", () => {
+test("looks: the chibi at first; a look switched to stays while it exists and, heavy, within the budget; the card's character first", () => {
   const id = (s: string) => s as CharacterId;
   const figures = [
-    { id: id("a"), models: ["heavy-a"] },
-    { id: id("b"), models: ["heavy-b", "image-b"] },
-    { id: id("c"), models: ["heavy-c"] },
+    { id: id("a"), models: ["chibi", "heavy-a"] },
+    { id: id("b"), models: ["chibi", "heavy-b", "image-b"] },
+    { id: id("c"), models: ["chibi", "heavy-c"] },
   ];
-  // Budget 1: the first figure takes the slot; b falls back to its image;
-  // c has only a heavy model and shows its chibi meanwhile.
-  const first = assignLooks(figures, new Map(), isHeavy, {
-    random: sequence(0),
-    budget: 1,
-  });
-  expect([...first]).toEqual([
+  // Nothing switched yet: every figure shows its chibi.
+  expect([...assignLooks(figures, new Map(), isHeavy)]).toEqual([
+    ["a", "chibi"],
+    ["b", "chibi"],
+    ["c", "chibi"],
+  ]);
+  // Switched looks stay; over the budget (1), a later heavy one shows the chibi.
+  const switched = new Map([
+    ["a", "heavy-a"],
+    ["b", "image-b"],
+    ["c", "heavy-c"],
+  ]);
+  expect([...assignLooks(figures, switched, isHeavy, { budget: 1 })]).toEqual([
     ["a", "heavy-a"],
     ["b", "image-b"],
     ["c", "chibi"],
   ]);
-  // The card's character goes first; the kept heavy look gives way.
-  const card = assignLooks(figures, first, isHeavy, {
-    priority: "c",
-    random: sequence(0),
-    budget: 1,
-  });
+  // The card's character claims the slot first.
+  const card = assignLooks(figures, switched, isHeavy, { priority: "c", budget: 1 });
   expect(card.get(id("c"))).toBe("heavy-c");
   expect(card.get(id("a"))).toBe("chibi");
-  // Without the card, kept looks stay as long as they are checked.
-  expect([...assignLooks(figures, first, isHeavy, { random: sequence(0.99), budget: 1 })]).toEqual([...first]);
-  const unchecked = [{ id: id("b"), models: ["image-b2"] }];
-  expect(
-    assignLooks(unchecked, first, isHeavy, { random: sequence(0) }).get(id("b")),
-  ).toBe("image-b2");
+  // A model that is gone (deleted) gives the chibi.
+  const gone = [{ id: id("b"), models: ["chibi"] }];
+  expect(assignLooks(gone, switched, isHeavy).get(id("b"))).toBe("chibi");
 });
 
-test("switching: another checked model; heavy only in place of heavy or into a free slot; never the pinned figure", () => {
-  const id = (s: string) => s as CharacterId;
-  const figures = [
-    { id: id("a"), models: ["chibi", "image-a"] },
-    { id: id("b"), models: ["heavy-b", "heavy-b2", "image-b"] },
-    { id: id("c"), models: ["chibi"] },
-  ];
-  const looks = new Map([
-    ["a", "chibi"],
-    ["b", "image-b"],
-    ["c", "chibi"],
-  ]);
-  // 0 picks the first figure with a choice (a), then its first other model.
-  expect([...switchLook(figures, looks, isHeavy, { random: sequence(0) })]).toEqual([["a", "image-a"]]);
-  // No free slot (budget 0): b's heavy models are out of reach and its light
-  // one is already shown, so only a can switch.
-  expect(
-    [...switchLook(figures, looks, isHeavy, { random: sequence(0.99), budget: 0 })],
-  ).toEqual([["a", "image-a"]]);
-  // Holding a heavy model, b may swap it for another heavy one.
-  const holding = new Map(looks).set("b", "heavy-b");
-  expect(
-    [...switchLook(figures, holding, isHeavy, { random: sequence(0.99, 0.4), budget: 1 })],
-  ).toEqual([["b", "heavy-b2"]]);
-  // c has nothing else; a pinned a leaves no one.
-  expect(
-    [...switchLook([figures[0]!, figures[2]!], looks, isHeavy, { pinned: "a", random: Math.random })],
-  ).toEqual([]);
-});
-
-test("the switch button: the next checked model in order, going round; heavy only in place of heavy or into a free slot", () => {
+test("the switch button: the next model in the card's order, going round; heavy only in place of heavy or into a free slot", () => {
   const id = (s: string) => s as CharacterId;
   const a = { id: id("a"), models: ["chibi", "image-a", "heavy-a"] };
   const b = { id: id("b"), models: ["heavy-b"] };
   const next = (looks: Map<string, string>, budget?: number) =>
     [...nextLook(a, [a, b], looks, isHeavy, budget)];
-  // In the saved order, then round to the first.
+  // In the card's order, then round to the first.
   expect(next(new Map([["a", "chibi"]]))).toEqual([["a", "image-a"]]);
   expect(next(new Map([["a", "image-a"]]))).toEqual([["a", "heavy-a"]]);
   expect(next(new Map([["a", "heavy-a"]]))).toEqual([["a", "chibi"]]);
-  // Showing the chibi stand-in, which is not checked: the first checked one.
-  const unchecked = { id: id("a"), models: ["image-a", "image-a2"] };
-  expect([...nextLook(unchecked, [unchecked], new Map([["a", "chibi"]]), isHeavy)]).toEqual([
+  // Showing a model not among them (the chibi stand-in): the first one.
+  const other = { id: id("a"), models: ["image-a", "image-a2"] };
+  expect([...nextLook(other, [other], new Map([["a", "chibi"]]), isHeavy)]).toEqual([
     ["a", "image-a"],
   ]);
   // No free slot (b holds the only one): the heavy model is skipped.
   const full = new Map([["a", "image-a"], ["b", "heavy-b"]]);
   expect(next(full, 1)).toEqual([["a", "chibi"]]);
-  // One checked model: nothing to switch to.
+  // One model: nothing to switch to.
   expect([...nextLook(b, [b], new Map([["b", "heavy-b"]]), isHeavy)]).toEqual([]);
-});
-
-test("rotation: the longest waiter gets a heavy slot; the longest holder goes back to light", () => {
-  const id = (s: string) => s as CharacterId;
-  const figures = ["a", "b", "c", "d"].map((x) => ({
-    id: id(x),
-    models: [`heavy-${x}`, `image-${x}`],
-  }));
-  let looks = new Map([
-    ["a", "heavy-a"],
-    ["b", "heavy-b"],
-    ["c", "heavy-c"],
-    ["d", "image-d"],
-  ]);
-  const turns = new Map([
-    ["a", 1],
-    ["b", 2],
-    ["c", 3],
-  ]);
-  // a, b, c → b, c, d.
-  const first = rotatePool(figures, looks, turns, isHeavy, { random: sequence(0), budget: 3 });
-  expect([...first]).toEqual([
-    ["a", "image-a"],
-    ["d", "heavy-d"],
-  ]);
-  looks = new Map([...looks, ...first]);
-  turns.set("d", 4);
-  // Next a has waited longest; b has held its slot longest.
-  expect([...rotatePool(figures, looks, turns, isHeavy, { random: sequence(0), budget: 3 })]).toEqual([
-    ["b", "image-b"],
-    ["a", "heavy-a"],
-  ]);
-  // The pinned figure keeps its slot: the next holder gives way instead.
-  expect(
-    [...rotatePool(figures, looks, turns, isHeavy, { pinned: "b", random: sequence(0), budget: 3 })],
-  ).toEqual([
-    ["c", "image-c"],
-    ["a", "heavy-a"],
-  ]);
-  // A free slot is filled without releasing anyone; nobody waiting, nothing.
-  const free = new Map(looks).set("b", "image-b");
-  expect(
-    [...rotatePool(figures.slice(0, 2), free, turns, isHeavy, { random: sequence(0), budget: 3 })],
-  ).toEqual([["a", "heavy-a"]]);
-  expect(
-    [...rotatePool(figures, new Map(figures.map((f) => [f.id, `heavy-${f.id}`])), turns, isHeavy, {
-      random: Math.random,
-      budget: 4,
-    })],
-  ).toEqual([]);
-  // With only heavy models, the released figure shows its chibi.
-  const heavyOnly = [
-    { id: id("x"), models: ["heavy-x"] },
-    { id: id("y"), models: ["heavy-y"] },
-  ];
-  expect(
-    [...rotatePool(heavyOnly, new Map([["x", "heavy-x"], ["y", "chibi"]]), new Map(), isHeavy, {
-      random: sequence(0),
-      budget: 1,
-    })],
-  ).toEqual([
-    ["x", "chibi"],
-    ["y", "heavy-y"],
-  ]);
 });

@@ -1,6 +1,18 @@
-import { expect, test } from "./fixtures";
+import { expect, test, type Locator } from "./fixtures";
 import { SITE_NAME } from "../src/ui/brand";
 import { castKatsuraTakasugi, castMenu } from "./cast";
+
+/**
+ * Press a backstage figure's switch button (⇄) until it shows a model of
+ * this kind: a figure shows its chibi until switched (backstage.ts).
+ */
+async function switchTo(figure: Locator, kind: string) {
+  await expect(async () => {
+    if ((await figure.getAttribute("data-model-kind")) !== kind)
+      await figure.locator(".backstage-switch").dispatchEvent("click");
+    await expect(figure).toHaveAttribute("data-model-kind", kind, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+}
 
 // These tests read with 桂 and 高杉 in the cast.
 test.beforeEach(({ page }) => castKatsuraTakasugi(page));
@@ -638,25 +650,16 @@ test("the card's Q版 tile shows the chibi in the character's colour", async ({
   await expect(face.locator("img")).toHaveCount(1);
 });
 
-test("the card's check marks put models on the backstage; 上场 / 下场 changes the cast", async ({
+test("the card's model tiles set the default, with no backstage check marks; 上场 / 下场 changes the cast", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
   const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
-  const check = card.getByRole("button", { name: "Q版在后台出现" });
-  await expect(check).toHaveAttribute("aria-pressed", "true");
-  await check.click();
-  await expect(check).toHaveAttribute("aria-pressed", "false");
-  const saved = () =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
-    );
-  expect((await saved()).builtinOverrides).toEqual([
-    { id: "gintama:okita", backstageModelIds: [] },
-  ]);
-  // The default is a separate setting.
+  // A figure changes its model with the switch button on its tag instead.
+  await expect(card.locator(".card-model-check")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /在后台出现/ })).toHaveCount(0);
   await expect(
     card.getByRole("button", { name: "Q版（Q版）" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -667,40 +670,7 @@ test("the card's check marks put models on the backstage; 上场 / 下场 change
   await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/]);
 });
 
-test("「太多人啦」 refuses a ninth heavy model on the backstage", async ({
-  page,
-}) => {
-  // Nine PNGTuber models for 桂 from the site catalog (not loaded here).
-  await page.route("**/avatars/catalog.json", (route) =>
-    route.fulfill({
-      json: {
-        models: Array.from({ length: 9 }, (_, i) => ({
-          id: `site:k-heavy-${i}`,
-          characterId: "gintama:katsura",
-          name: `重${i}`,
-          kind: "pngtuber",
-          file: "none.zip",
-        })),
-      },
-    }),
-  );
-  await page.goto("/");
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
-  for (let i = 0; i < 8; i++)
-    await card.getByRole("button", { name: `重${i}在后台出现` }).click();
-  const ninth = card.getByRole("button", { name: "重8在后台出现" });
-  await ninth.click();
-  await expect(page.locator("#toast")).toContainText("太多人啦");
-  await expect(ninth).toHaveAttribute("aria-pressed", "false");
-  // Unchecking one makes room.
-  await card.getByRole("button", { name: "重0在后台出现" }).click();
-  await ninth.click();
-  await expect(ninth).toHaveAttribute("aria-pressed", "true");
-});
-
-test("the veranda shows checked characters off the cast; 下场 brings one back; 「属性关闭」", async ({
+test("the veranda shows the characters off the cast; 下场 brings one back; 「属性关闭」", async ({
   page,
 }) => {
   await page.goto("/");
@@ -715,18 +685,11 @@ test("the veranda shows checked characters off the cast; 下场 brings one back;
   await castMenu(page, "让高杉下场");
   await expect.poll(names).toEqual(["冲田", "坂本", "高杉"]);
 
-  // Nothing checked: not on the veranda.
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  await page.getByRole("button", { name: "Q版在后台出现" }).click();
-  await expect.poll(names).toEqual(["坂本", "高杉"]);
-  await page.getByRole("button", { name: "关上拉门" }).click();
-
   // A user character stays when Gintama characters are hidden.
   await page.getByRole("button", { name: "＋ 新角色" }).click();
   await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
   await page.getByRole("button", { name: "放进后台" }).click();
-  await expect.poll(names).toEqual(["坂本", "高杉", "小樱"]);
+  await expect.poll(names).toEqual(["冲田", "坂本", "高杉", "小樱"]);
   await page.getByRole("button", { name: "关上拉门" }).click();
   // The switch sits beside 导入 / 导出全部; its label names the state.
   const on = page.locator(".home-utility").getByRole("switch", { name: "属性开启" });
@@ -790,20 +753,16 @@ test("「属性关闭」 hides the Gintama characters and the original everywher
   await expect(page.locator(".collection-menu .menu-item").first()).toHaveText(/原作台词/);
 });
 
-test("a checked heavy model is drawn backstage within the budget", async ({
+test("a heavy model switched to is drawn backstage within the budget", async ({
   page,
 }) => {
   test.setTimeout(60000);
   await page.goto("/");
   await castMenu(page, "让桂下场");
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
-  // Only the PNGTuber checked for 桂.
-  await card.getByRole("button", { name: "pngtuber0在后台出现" }).click();
-  await card.getByRole("button", { name: "Q版在后台出现" }).click();
+  // 桂 shows his chibi until his switch button takes him to the PNGTuber.
   const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
-  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+  await switchTo(katsura, "pngtuber");
   // Loading the site's PNGTuber package takes ~10 s alone, more in a full run.
   await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 40000 });
 });
@@ -1079,10 +1038,13 @@ test("a half-body model stands behind the folding screen, under the whole bodies
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "bust.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  await page.getByRole("button", { name: "bust在后台出现" }).click();
-  await page.getByRole("button", { name: "Q版在后台出现" }).click();
   const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  // Shown beside the card while it is open; closed, his own look (the chibi).
+  await expect(sakamoto).toHaveAttribute("data-model-kind", "image");
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(sakamoto).toHaveAttribute("data-model-kind", "chibi");
+  await switchTo(sakamoto, "image");
   await expect(sakamoto).toHaveAttribute("data-framing", "half");
   await expect(okita).toHaveAttribute("data-framing", "full");
   // The first half body goes behind the screen, within its walk.
@@ -1102,7 +1064,7 @@ test("a half-body model stands behind the folding screen, under the whole bodies
   await expect(okita).not.toHaveAttribute("data-piece");
 });
 
-test("over the visit a figure switches among its checked models, but not while its card is open", async ({
+test("over the visit a figure keeps its model: only its switch button changes it", async ({
   page,
 }) => {
   await page.clock.install();
@@ -1116,7 +1078,7 @@ test("over the visit a figure switches among its checked models, but not while i
       new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
     );
   });
-  // 冲田 has two checked models: the chibi and a picture. 坂本 has one.
+  // 冲田 gets a second model, a picture.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
@@ -1124,24 +1086,23 @@ test("over the visit a figure switches among its checked models, but not while i
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  await page.getByRole("button", { name: "pose在后台出现" }).click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
   await expect(okita).toHaveAttribute("data-render-state", "ready");
+  // His chibi, until switched: never on its own, however long the visit.
+  await expect(okita).toHaveAttribute("data-model-kind", "chibi");
   const model = () => okita.getAttribute("data-model-id");
   const shown = await model();
-
-  // The card is open: 冲田 is pinned, nobody else can switch.
-  await page.clock.fastForward(100_000);
-  await page.clock.runFor(500);
-  expect(await model()).toBe(shown);
-
-  await page.getByRole("button", { name: "关上拉门" }).click();
-  await page.clock.fastForward(100_000);
-  await page.clock.runFor(500);
-  await expect.poll(model).not.toBe(shown);
+  for (let i = 0; i < 3; i++) {
+    await page.clock.fastForward(100_000);
+    await page.clock.runFor(500);
+    expect(await model()).toBe(shown);
+  }
+  await okita.locator(".backstage-switch").dispatchEvent("click");
+  await expect(okita).toHaveAttribute("data-model-kind", "image");
 });
 
-test("the tag's switch button changes to the next checked model; a click on the body never does", async ({
+test("the tag's switch button changes to the next model; a click on the body never does", async ({
   page,
 }) => {
   // Standing still, so the pointer can stay on a figure.
@@ -1156,7 +1117,7 @@ test("the tag's switch button changes to the next checked model; a click on the 
       new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
     );
   });
-  // 冲田 gets a second checked model, a picture; 坂本 keeps only his chibi.
+  // 冲田 gets a second model, a picture; 坂本 has only his chibi.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
@@ -1164,10 +1125,11 @@ test("the tag's switch button changes to the next checked model; a click on the 
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  await page.getByRole("button", { name: "pose在后台出现" }).click();
   await page.getByRole("button", { name: "关上拉门" }).click();
 
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  // The card's preview over: his own look, the chibi.
+  await expect(okita).toHaveAttribute("data-model-kind", "chibi");
   await expect(okita).toHaveAttribute("data-render-state", "ready");
   const model = () => okita.getAttribute("data-model-id");
   const first = await model();
@@ -1186,11 +1148,11 @@ test("the tag's switch button changes to the next checked model; a click on the 
   const press = () => okita.locator(".backstage-switch").dispatchEvent("click");
   await press();
   await expect.poll(model).not.toBe(first);
-  // Two checked models: the next one is the first again.
+  // Two models: the next one is the first again.
   await press();
   await expect.poll(model).toBe(first);
 
-  // 坂本 has one checked model: no switch button, even with his tag shown.
+  // 坂本 has one model: no switch button, even with his tag shown.
   const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
   const plate = sakamoto.getByRole("button", { name: "在角色列表里找到坂本" });
   await expect(async () => {
@@ -1206,6 +1168,52 @@ test("the tag's switch button changes to the next checked model; a click on the 
     expect(await okita.getAttribute("data-reaction")).not.toContain("switch");
     expect(await model()).toBe(first);
   }
+});
+
+test("a model clicked on the card shows on the figure beside it, drawn on top; closing the card brings its own model back", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await castMenu(page, "让桂下场");
+  const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+
+  // Beside the card, 桂 is drawn on top of every other figure.
+  const depth = (figure: Locator) =>
+    figure.evaluate((node) => Number((node as HTMLElement).style.zIndex));
+  const others = page.locator('.backstage-figure:not([data-id="gintama:katsura"]):not([data-leaving])');
+  await expect(others).not.toHaveCount(0);
+  await expect.poll(() => depth(katsura)).toBeGreaterThan(10_000);
+  for (const other of await others.all())
+    expect(await depth(other)).toBeLessThan(await depth(katsura));
+
+  // A tile: the stage default, and shown on the figure while the card is
+  // open. His picture is a half body, but beside the card it stands as a
+  // whole body, in front, not behind the furniture.
+  const picture = card.getByRole("button", { name: "立绘0（图片）" });
+  await picture.click();
+  await expect(picture).toHaveAttribute("aria-pressed", "true");
+  await expect(katsura).toHaveAttribute("data-model-kind", "image");
+  await expect(katsura).toHaveAttribute("data-framing", "full");
+  await expect(katsura).not.toHaveAttribute("data-piece", /./);
+  await expect.poll(() => depth(katsura)).toBeGreaterThan(10_000);
+  // Closed: his own look again (the chibi, never switched).
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+
+  // Showing the picture again, the switch button goes on from it, and that stays.
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  await picture.click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "image");
+  await katsura.locator(".backstage-switch").dispatchEvent("click");
+  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
 });
 
 test("hovering a figure shows its nameplate and 上场; the nameplate finds its roster row", async ({

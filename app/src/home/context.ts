@@ -51,6 +51,12 @@ export interface HomeContext {
   exportAll(): void;
   /** Put the backstage scene into this redraw's page (main.ts decides who). */
   showBackstage(host: HTMLElement): void;
+  /**
+   * A model clicked on the open card: the figure beside the card shows it
+   * until the card closes (then its own look again). Takes effect with the
+   * next redraw.
+   */
+  previewModel(id: CharacterId, modelId: string): void;
 }
 
 /**

@@ -49,7 +49,7 @@ export interface Reaction {
   expression?: true | readonly StateId[];
   /** Plays one of its model's own motions. */
   motion?: true;
-  /** Changes to another of its checked models (within the heavy-model budget). */
+  /** Changes to its next model (as the switch button does; within the heavy-model budget). */
   switch?: true;
 }
 
@@ -136,7 +136,7 @@ export interface Can {
   picture: boolean;
   /** It has motions of its own. */
   motions: boolean;
-  /** It can change to another checked model now. */
+  /** It can change to another model now. */
   switch: boolean;
   /**
    * A face word shows on it. On the backstage every model does: the scene
