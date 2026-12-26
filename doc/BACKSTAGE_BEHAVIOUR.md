@@ -209,7 +209,8 @@ invented inside a step.
 **Character activities.** Free: `idle`, `walk`, `sit`, `sleep`
 (lying down), `doze` (sitting, head nodding), `spring` (the whole figure
 bounces like a spring: an outer-layer movement with a fixed length);
-at a place only: `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
+at a place only: `table` (the table's long side, facing the viewer),
+`fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
 `stay` (beside the open card), `carried`; end: `gone`. Today's `drop`
 goes (a new character arrives by `enter` with way `poof`; a drop is
 later), `leave` becomes `exit`, `hop` becomes a
@@ -265,8 +266,9 @@ then `neutral`; no blinking while `sleepy`.
 share the space above the head).
 
 **Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
-place; `sit` falls back to `idle`; places on their piece may offer
-half-body activities later (peek, chin on the table).
+place; `sit` falls back to `idle`; behind the table, `table` at its places
+(along their line); places on their piece may offer half-body activities
+later (peek, chin on the table).
 
 ### 2.8a Motion table (approved 2026-12-23)
 
@@ -289,6 +291,7 @@ and may be tuned later.
 | leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
 | hop (flourish, over idle or walk) | the activity's | the activity's | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — |
 | sit (later) | `sit` | `neutral` | still | 300ms / 300ms |
+| table (at the table, step 10) | `sit`, facing the viewer behind the table | `neutral` | still | 300ms / 300ms |
 | fill (at the bowl, step 11) | `stand` | `neutral` | still; its look comes with step 11 | — |
 
 Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
@@ -309,9 +312,10 @@ keeps the rules and the diagram generated from that file.
 
 | Activity | Lasts | What follows (weights) | Only if | Hops |
 | --- | --- | --- | --- | --- |
-| idle (standing) | 4–13 s | walk 55 · sit 22 · idle 12 · doze 8 · fill 8 · sleep 3 · spring 3 | — | 1 per 50 s |
+| idle (standing) | 4–13 s | walk 55 · sit 22 · idle 12 · doze 8 · fill 8 · table 8 · sleep 3 · spring 3 | — | 1 per 50 s |
 | walk | a stroll: 8–30% of the room's width (2–9 s on desktop) | idle 55 · sit 30 · walk 15 | — | 1 per 120 s |
 | fill (at the bowl, step 11) | 5-10 s | walk | a free place at the bowl; it walks there first | — |
+| table (step 10) | 15–30 s | idle 50 · walk 30 · doze 20 | a free place at the table; it walks there first | — |
 | sit | 8–16 s | idle 35 · walk 35 · doze 18  | — | — |
 | doze | 6–12 s | idle 55 · sit 30 · sleep 15 | awake ≥ 90 s | — |
 | sleep | 20–40 s | idle 60 · sit 40 | awake ≥ 90 s | — |
@@ -326,8 +330,9 @@ keeps the rules and the diagram generated from that file.
 - **Hops:** at most one at a time in the room, and none while an
   expression shows (开心 already hops).
 - **Half bodies** use the same table: sit shows as idle, a walk shifts
-  along their line, sleep shows the lean and the zzz (§2.8). The cat gets
-  its own table (guide step 12).
+  along their line, sleep shows the lean and the zzz (§2.8); a half body
+  behind the table may use its places, sliding along its line. The cat
+  gets its own table (guide step 12).
 - **Until guide step 7,** sit shows as standing still: the chibi cannot
   draw it yet, and pictures never can.
 
@@ -340,12 +345,16 @@ stateDiagram-v2
   idle --> idle: 12
   idle --> doze: 8
   idle --> fill: 8
+  idle --> table: 8
   idle --> sleep: 3
   idle --> spring: 3
   walk --> idle: 55
   walk --> sit: 30
   walk --> walk: 15
   fill --> walk
+  table --> idle: 50
+  table --> walk: 30
+  table --> doze: 20
   sit --> idle: 35
   sit --> walk: 35
   sit --> doze: 18
@@ -357,15 +366,18 @@ stateDiagram-v2
   spring --> idle: 80
   spring --> doze: 20
   note right of fill: only at the bowl
+  note right of table: only at the table
   note right of doze: awake ≥ 90 s
   note right of sleep: awake ≥ 90 s
 ```
 
-Simulated shares (`longRunShares`, no bowl yet): desktop (a 1200px floor)
-resting 68% (idle 38, sit 31), walking 23%, napping 8% (doze 4, sleep 4),
-spring 0.2%, a nap about every 3 minutes; phone (360px) resting 82%,
-walking 9%, napping 9%. Hops at these rates come about every 1¾ minutes
-per figure.
+Simulated shares (one figure alone, the table's places free, no bowl
+yet): desktop (1440 × 900) resting 68% (idle 35, sit 26, table 7),
+walking 25% (3 of it to the table), napping 7% (doze 4, sleep 3), spring
+0.2%, about 11 table visits an hour; phone (390 × 844) walking 14% (1 of
+it to the table), table 8%. With several figures the places are often
+taken, so each visits the table less. A nap comes about every 3 minutes;
+hops at these rates about every 1¾ minutes per figure.
 
 ### 2.9 Marks beside the head
 
@@ -509,9 +521,12 @@ the stove and the room layout, was dropped).
    shortened to at most ~150ms (§2.3).
 7. **Silhouette colour.** Ink, the character's colour darkened, or ink half
    transparent. Leaning: the character's colour darkened.
-8. **First places, capacity.** Which places come first; how many figures
-   a place holds. Places need no half- or full-body rule: every figure is
-   assumed to stand on the floor (item 15).
+8. **First places, capacity.** Decided 2026-12-26: the first places are
+   the table's long side, split into two places, one figure each; a
+   figure there stands behind the table (which hides its legs) and faces
+   the viewer. A figure goes there for its own activity, `table` (§2.8b),
+   not as a kind of `sit`. Places need no half- or full-body rule: every
+   figure is assumed to stand on the floor (item 15).
 9. **Where the bowl stands.** In both compositions (guide step 11).
 10. **The cat.** Draggable or not; can it be turned off; does 「属性关闭」
     hide it; a name.

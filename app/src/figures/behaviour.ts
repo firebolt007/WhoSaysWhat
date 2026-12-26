@@ -19,7 +19,7 @@ export interface Row {
   next: Partial<Record<Activity, number>>;
   /** It may only be chosen while this holds. */
   guard?: (state: FigureState) => boolean;
-  /** Only at a free place offering it (guide step 10); until then never chosen. */
+  /** Only at a free place of this kind (./room.ts `places`); it walks there first. */
   at?: string;
   /** The flourishes it allows, each at a rate per second. */
   flourishes?: Partial<Record<Flourish, number>>;
@@ -35,7 +35,7 @@ export const BEHAVIOUR: Record<Species, Partial<Record<Activity, Row>>> = {
   character: {
     idle: {
       lasts: [4000, 13000],
-      next: { walk: 55, sit: 22, idle: 12, doze: 8, fill: 8, sleep: 3, spring: 3 },
+      next: { walk: 55, sit: 22, idle: 12, doze: 8, fill: 8, table: 8, sleep: 3, spring: 3 },
       flourishes: { hop: 1 / 50 },
     },
     walk: {
@@ -45,6 +45,8 @@ export const BEHAVIOUR: Record<Species, Partial<Record<Activity, Row>>> = {
     },
     // At the bowl (guide step 11): never chosen before there is one.
     fill: { lasts: [5000, 10000], next: { walk: 1 }, at: "bowl" },
+    // At the table's long side (guide step 10), when a place there is free.
+    table: { lasts: [15000, 30000], next: { idle: 50, walk: 30, doze: 20 }, at: "table" },
     sit: { lasts: [8000, 16000], next: { idle: 35, walk: 35, doze: 18 } },
     doze: {
       lasts: [6000, 12000],

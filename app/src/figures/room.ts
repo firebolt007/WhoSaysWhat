@@ -32,6 +32,24 @@ export const ROOM = {
 export type PieceKind = "screen" | "table";
 /** Left, top, width, height, in shares of the scene. */
 type Rect = readonly [number, number, number, number];
+/**
+ * A spot on a piece that offers an activity (design §2.6, guide step 10):
+ * a behaviour row whose `at` is this `kind` happens only here.
+ */
+export interface PlaceSpec {
+  /** Unique: a figure claims a place by its id. */
+  id: string;
+  /** What it is for: a behaviour row's `at` (figures/behaviour.ts). */
+  kind: string;
+  /** Who may use it. */
+  for: readonly ("character" | "cat")[];
+  /** How many figures it holds at once. */
+  capacity: number;
+  /** Where the figure stands, as shares of its piece: across, and down (1: the foot line). */
+  at: readonly [number, number];
+  /** The side it shows: facing the viewer, or turned away (with step 7). */
+  view: "front" | "back";
+}
 /** One piece of furniture, as the room describes it. */
 export interface PieceSpec {
   kind: PieceKind;
@@ -41,6 +59,8 @@ export interface PieceSpec {
   cover?: "half";
   /** The stretch a half body walks along behind it (shares of its width). */
   walk?: readonly [number, number];
+  /** Its places. */
+  places?: readonly PlaceSpec[];
 }
 /**
  * The furniture, always in the room; a new piece is one more entry. The
@@ -61,6 +81,12 @@ export const PIECES: readonly PieceSpec[] = [
     rect: { wide: [0.746, 0.748, 0.216, 0.08], portrait: [0.64, 0.748, 0.337, 0.072] },
     cover: "half",
     walk: [0.105, 0.87],
+    // Its long side, in two (decided 2026-12-26): behind the table, which
+    // hides the legs, facing the viewer; one figure each.
+    places: [
+      { id: "table-left", kind: "table", for: ["character"], capacity: 1, at: [0.3, 0.55], view: "front" },
+      { id: "table-right", kind: "table", for: ["character"], capacity: 1, at: [0.7, 0.55], view: "front" },
+    ],
   },
 ];
 /** Where a half body behind the table is cut off: a share of its height down. */
@@ -153,6 +179,39 @@ export function footprints(stage: Stage): Area[] {
   return furniture(stage).map((piece) => piece.footprint);
 }
 
+/** A place in scene pixels: where a figure stands to use it. */
+export interface Place extends Omit<PlaceSpec, "at"> {
+  /** The piece it is on. */
+  piece: PieceKind;
+  x: number;
+  y: number;
+}
+/** Every place on the furniture, as drawn in this scene. */
+export function places(stage: Stage): Place[] {
+  const pieces = furniture(stage);
+  return PIECES.flatMap((spec, i) =>
+    (spec.places ?? []).map(({ at: [across, down], ...place }) => ({
+      ...place,
+      piece: spec.kind,
+      x: pieces[i]!.left + pieces[i]!.width * across,
+      y: pieces[i]!.top + pieces[i]!.height * down,
+    })),
+  );
+}
+/**
+ * The places one figure may use: those with room left by the others
+ * (`held`: the place each other figure holds), and its own (`own`).
+ */
+export function placesFor(
+  all: readonly Place[],
+  held: readonly (string | undefined)[],
+  own?: string,
+): Place[] {
+  return all.filter(
+    (place) => place.id === own || held.filter((id) => id === place.id).length < place.capacity,
+  );
+}
+
 /** How big a half body may be: a share of the room's width and height. */
 export function halfLimit(stage: Stage): { width: number; height: number } {
   const limit = isPortrait(stage) ? ROOM.half.portrait : ROOM.half.wide;
@@ -187,6 +246,24 @@ export function halfSlots(stage: Stage, count: number): HalfSlot[] {
     const y = cutAt(piece, (left + right) / 2, width);
     return { piece, area: { left, right, top: y, bottom: y }, width };
   });
+}
+
+/**
+ * The places a half body may use until pictures have their base (guide
+ * step 10): those on the piece it stands behind, in the stretch it owns
+ * there, moved onto its line: as near across as its line allows, at the
+ * line's height. It only slides along its line, and the piece keeps hiding
+ * its cut.
+ */
+export function placesOnLine(all: readonly Place[], slot: HalfSlot): Place[] {
+  const { left, right, top } = slot.area;
+  const half = slot.width / 2;
+  return all
+    .filter(
+      (place) =>
+        place.piece === slot.piece.kind && place.x >= left - half && place.x <= right + half,
+    )
+    .map((place) => ({ ...place, x: Math.min(right, Math.max(left, place.x)), y: top }));
 }
 
 /**

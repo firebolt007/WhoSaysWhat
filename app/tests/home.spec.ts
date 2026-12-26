@@ -975,6 +975,33 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
     else expect(mark).not.toBe("zzz");
 });
 
+test("figures go to the table on their own, one per place, and stay there a while", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.clock.install();
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
+  const states = () =>
+    figures.evaluateAll((nodes) =>
+      nodes.map((n) => ({ ...(n as HTMLElement).dataset })),
+    );
+  // Let the visit run until someone sits at the table (figures/room.ts places).
+  let seated: Record<string, string | undefined> | undefined;
+  for (let i = 0; i < 150 && !seated; i++) {
+    await page.clock.runFor(4000);
+    const now = await states();
+    const held = now.map((s) => s.place).filter(Boolean);
+    expect(new Set(held).size).toBe(held.length);
+    seated = now.find((s) => s.activity === "table");
+  }
+  expect(seated?.place).toMatch(/^table-(left|right)$/);
+  // It stays where the place is.
+  const at = `${seated!.x},${seated!.y}`;
+  await page.clock.runFor(3000);
+  const later = (await states()).find((s) => s.id === seated!.id)!;
+  if (later.activity === "table") expect(`${later.x},${later.y}`).toBe(at);
+});
+
 test("figures that bump into each other react: a face or an activity", async ({ page }) => {
   test.setTimeout(180000);
   await page.clock.install();

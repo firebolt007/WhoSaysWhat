@@ -53,7 +53,8 @@ export type Meeting =
 /**
  * Whether a figure can bump into another: going about its own life and
  * awake (not napping, carried, pinned, making room, arriving or leaving),
- * not busy at a place, and not speaking (the two bubbles would meet).
+ * not at a place or on its way to one, and not speaking (the two bubbles
+ * would meet).
  */
 export function canMeet(state: FigureState, voice: Voice): boolean {
   return (
@@ -63,6 +64,8 @@ export function canMeet(state: FigureState, voice: Voice): boolean {
     !state.pinned &&
     !state.clearing &&
     !state.pending &&
+    // On its way to its place it keeps going (and keeps the place).
+    !state.place &&
     voice.speaking <= 0
   );
 }

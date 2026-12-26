@@ -177,7 +177,7 @@ a name there before any code uses it.
 | 8 | [Arrivals and departures](#step-8-arrivals-and-departures) | 4 | — |
 | 8b | [Marks](#step-8b-marks) | 8 | look approval |
 | 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | — (approved 2026-12-25); 9b waits for BACKSTAGE_BEHAVIOUR §6, item 14 |
-| 10 | [Places](#step-10-places) | 2, 9 | first places; capacity |
+| 10 | [Places](#step-10-places) | 2, 9 | — (decided 2026-12-26) |
 | 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
@@ -208,7 +208,8 @@ in between:
    ([BACKSTAGE_BEHAVIOUR §2.8b](BACKSTAGE_BEHAVIOUR.md#28b-behaviour-table)):
    approved; 9a built, 9b (the walk's `poof` way) waits for
    BACKSTAGE_BEHAVIOUR §6, item 14.
-4. Step 10, places: its decisions first.
+4. Step 10, places: decided (2026-12-26): the table's long side, its own
+   `table` activity; built, the look on the page not yet approved.
 5. Step 10b, meetings by chance: built; the look on the page is not yet
    approved.
 6. Built (2026-12-25), reviewed in one commit: step 6b, then 6a's
@@ -1020,41 +1021,45 @@ item 14.
 **Goal.** Some activities happen only at a particular piece of furniture
 or figure.
 
-**Decisions first.** Which places come first (for example: sitting at the
-end of the table, sitting on the veranda edge with the back turned,
-peeking behind the screen); how many figures a place holds. Every figure
+**Decisions (2026-12-26).** The first places: the table's long side, split
+into two places, one figure each; a figure there stands behind the table
+(which hides its legs) and faces the viewer. A figure goes there for its
+own activity, `table` (BACKSTAGE_BEHAVIOUR §2.8b: 15–30 s, then idle 50 ·
+walk 30 · doze 20; idle → table 8), not as a kind of `sit`. Every figure
 is assumed to stand on the floor (pictures on a base, BACKSTAGE_BEHAVIOUR
-§6, item 15), so places need no half- or full-body rule.
+§6, item 15), so places need no half- or full-body rule. Until step 7 a
+figure at the table stands.
 
 **Changes**
 
-- `figures/room.ts`
-
-  ```ts
-  interface Place {
-    id: string;
-    host: { piece: string } | { figure: string };
-    spot(): { x: number; y: number };   // fixed on a piece; follows a figure
-    facing: 1 | -1; view: "front" | "back";
-    offers: { activity: Activity; for: Species[] }[];
-    capacity: number;
-    urgency?(world: World): number;     // step 11
-  }
-  ```
-
-  Pieces list their places in `PIECES`.
-- `figures/behaviour.ts`: a row may have `at: "<activity offered>"`. In
-  `next()`, an activity with `at` needs a free place offering it to the
-  figure's species; none means weight 0; found means weight × the place's
-  urgency (1 by default). Chosen: walk to `spot()`, remembering
-  `{ place, then }`; on arrival enter `then` with the place's facing and
-  view; on end release the place.
-- `figures/machine.ts`: `FigureState.place?`; a guard re-check each tick
-  (the place gone or moved away ends the activity).
-- `home/scene.ts` `tick`: before dispatching, build `Context.places`: every
-  place with its occupancy. A figure claims its place when it starts
-  walking there. Until pictures have their base, a figure in a half-body
-  slot is offered no places (it keeps its line behind the furniture).
+- `figures/room.ts`: `Place` (`id`, `kind`, the piece it is on, its spot
+  as shares along the piece's long side and just behind its foot line,
+  `view: "front"`, `capacity: 1`, `for: ["character"]`); the table lists
+  its two places; `places(stage)` gives every place with its spot in
+  scene pixels, in both compositions. Places on a figure, `urgency` and
+  the world come with steps 11 and 12.
+- `figures/behaviour.ts`: the `table` row, `at: "table"`. A row's `at`
+  names the kind of place it needs (as `fill`'s `"bowl"`); `choose` leaves
+  it out unless a free place of that kind is offered.
+- `figures/machine.ts`: `Activity` gains `table`. `FigureState.place`: the
+  place it holds, walking there or using it. `Context.places`: the places
+  it may use (free ones, and its own). Starting an activity whose row has
+  `at` walks to a free place of that kind first; on arrival the activity
+  starts there, facing the viewer. The place is freed when the activity
+  ends or anything else starts (carried, pinned, making room, a bump);
+  its place gone ends the activity; at its place a figure follows the
+  place's spot (after a resize).
+- `figures/motion.ts`: the `table` row (`sit`, `neutral`, still, 300ms /
+  300ms).
+- `figures/meeting.ts`: a figure walking to its place does not bump, so it
+  keeps its place.
+- `home/scene.ts`: for each figure, `Context.places` from the furniture's
+  places, without those other figures hold. Until pictures have their
+  base, a half body is offered only the places on the piece it stands
+  behind, in the stretch it owns there, moved onto its line
+  (`placesOnLine`: as near across as its line allows, at the line's
+  height); it only slides, and the piece keeps hiding its cut. The screen
+  has no places.
 
 **Tests.** An `at` activity is never chosen without a free place; two
 figures never claim one place beyond its capacity; a figure ends the
@@ -1063,6 +1068,21 @@ under the piece.
 
 **Done when** figures use the first places on their own and never crowd
 one.
+
+**Built (2026-12-26), look not yet approved.** As above: the table's two
+places at 30% and 70% across its long side, 55% down its height (behind
+its foot line, so it hides the feet); `places(stage)` and `placesFor(all,
+held, own)` and `placesOnLine(all, slot)` in `room.ts`; `keepPlace` in
+`machine.ts` (follows the spot; its place gone ends the activity, or drops
+it on the way); test hook `data-place`. A half body is wide (about 180px
+on a 1440px scene), so its line behind the table is short and the places
+come onto its line, a little inward of their spot. Tests: `places.spec.ts`
+(the two places in both compositions, one figure each, walking there and
+using it, letting go, the place gone or moved, a half body behind the
+table along its line and none behind the screen) and, in `home.spec.ts`,
+figures going to the table on their own, one per place. Until step 7 a figure at the table
+stands, so its head reaches above the floor's back edge; on opening the
+page nobody starts at the table (the long-run shares leave places out).
 
 ---
 

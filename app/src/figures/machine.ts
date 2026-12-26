@@ -20,7 +20,7 @@ import {
 } from "./behaviour";
 import type { FaceName } from "../avatar/pose";
 import { FLOURISH_MOTION, MOTION } from "./motion";
-import { isPortrait, type Area, type Stage } from "./room";
+import { isPortrait, type Area, type Place, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 
 /**
@@ -33,7 +33,8 @@ export type Species = "character" | "cat";
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8). Free, chosen by the
  * behaviour table (./behaviour.ts): "idle", "walk", "sit", "sleep" (lying
  * down), "doze" (sitting, nodding), "spring" (bouncing like a spring); at a
- * place only: "fill" (the bowl, guide step 11; never chosen before there is
+ * place only (./room.ts `places`): "table" (the table's long side, guide
+ * step 10), "fill" (the bowl, guide step 11; never chosen before there is
  * one).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
@@ -47,6 +48,7 @@ export type Activity =
   | "sleep"
   | "doze"
   | "spring"
+  | "table"
   | "fill"
   | "enter"
   | "exit"
@@ -107,6 +109,11 @@ export interface FigureState {
    * until the activity ends.
    */
   roll?: number;
+  /**
+   * The place it holds (./room.ts `places`): on its way there to start
+   * `activity`, or using it. Others see it taken.
+   */
+  place?: { id: string; activity: Activity };
   /**
    * An event waiting for the activity's shortened `out` to end (an
    * interruption), and that `out`'s length (./motion.ts reads it).
@@ -386,23 +393,47 @@ function strollTo(
   return pointIn(area, random, avoid, footprints);
 }
 
-/** What comes after an activity ends: chosen by the behaviour table. */
+/**
+ * What comes after an activity ends: chosen by the behaviour table, from
+ * what the free places offer (`places`). Arrived at its place, the activity
+ * it came for starts there.
+ */
 function next(
   state: FigureState,
   area: Area,
   random: () => number,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
+  places: readonly Place[] = [],
 ): FigureState {
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
     return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined };
-  return begin(state, choose("character", state, random), area, random, avoid, footprints);
+  if (state.place && state.activity === "walk") {
+    const { activity } = state.place;
+    const lasts = BEHAVIOUR.character[activity]?.lasts ?? BEHAVIOUR.character.idle!.lasts!;
+    return {
+      ...state,
+      activity,
+      elapsed: 0,
+      length: between(random, lasts),
+      to: undefined,
+      travelled: 0,
+      pending: undefined,
+      out: undefined,
+    };
+  }
+  const offered = new Set(
+    places.filter((place) => place.for.includes("character")).map((place) => place.kind),
+  );
+  const activity = choose("character", state, random, offered);
+  return begin(state, activity, area, random, avoid, footprints, places);
 }
 
 /**
  * A free activity starting now: a walk gets a stroll's end, the others a
- * length drawn from the behaviour table.
+ * length drawn from the behaviour table; one at a place (`at`) walks to a
+ * free place of its kind first, holding it.
  */
 function begin(
   state: FigureState,
@@ -411,6 +442,7 @@ function begin(
   random: () => number,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
+  places: readonly Place[] = [],
 ): FigureState {
   const base = {
     ...state,
@@ -420,9 +452,25 @@ function begin(
     travelled: 0,
     pending: undefined,
     out: undefined,
+    place: undefined,
     // Waking from a nap: the time awake starts again.
     awake: isNap(state.activity) && !isNap(activity) ? 0 : state.awake,
   };
+  const kind = BEHAVIOUR.character[activity]?.at;
+  if (kind) {
+    const free = places.filter((place) => place.kind === kind && place.for.includes("character"));
+    // No place after all: nothing to do there.
+    if (!free.length) return begin(state, "idle", area, random, avoid, footprints);
+    const place = free[Math.floor(random() * free.length)]!;
+    return {
+      ...base,
+      activity: "walk",
+      length: 0,
+      to: { x: place.x, y: place.y },
+      facing: place.x < state.x ? -1 : 1,
+      place: { id: place.id, activity },
+    };
+  }
   if (activity === "walk") {
     const to = strollTo(state, area, random, avoid, footprints);
     return {
@@ -449,6 +497,7 @@ export function stepFigure(
   random: () => number,
   avoid?: Avoid,
   footprints: readonly Area[] = [],
+  places: readonly Place[] = [],
 ): FigureState {
   if (state.activity === "gone" || state.activity === "stay") return state;
   if (state.activity === "walk" && state.to) {
@@ -459,7 +508,7 @@ export function stepFigure(
     const travel =
       ((state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed) * dt) / 1000;
     if (distance <= travel)
-      return next({ ...state, ...state.to }, area, random, avoid, footprints);
+      return next({ ...state, ...state.to }, area, random, avoid, footprints, places);
     return {
       ...state,
       x: state.x + (dx / distance) * travel,
@@ -472,7 +521,7 @@ export function stepFigure(
   if (elapsed >= state.length)
     return state.activity === "exit"
       ? { ...state, elapsed: state.length, activity: "gone" }
-      : next(state, area, random, avoid, footprints);
+      : next(state, area, random, avoid, footprints, places);
   return { ...state, elapsed };
 }
 
@@ -507,7 +556,7 @@ export const RULES = {
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "sit", "sleep", "doze", "spring", "fill"] as readonly Activity[],
+  free: ["idle", "walk", "sit", "sleep", "doze", "spring", "table", "fill"] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -596,6 +645,12 @@ export interface Context {
   held?: boolean;
   /** How many flourishes the room's other figures are playing now. */
   flourishing?: number;
+  /**
+   * The places it may use (./room.ts `placesFor`): those with room left by
+   * the others, and its own. Missing: nothing known, so a place it holds is
+   * kept.
+   */
+  places?: readonly Place[];
 }
 
 /**
@@ -629,6 +684,32 @@ function flourishes(
       return { ...body, flourish: { kind, elapsed: 0 } };
   }
   return body;
+}
+
+/**
+ * A figure holding a place, each frame: at its place it follows the
+ * place's spot (a resize moves it); on its way there, it heads for where
+ * the spot is now. Its place gone, using it ends; on its way, it walks on
+ * without one.
+ */
+function keepPlace(body: FigureState, context: Context): FigureState {
+  const place = context.places!.find((candidate) => candidate.id === body.place!.id);
+  const using = body.activity === body.place!.activity;
+  if (!place)
+    return using
+      ? next(
+          { ...body, place: undefined },
+          context.area,
+          context.random,
+          context.avoid,
+          context.footprints,
+          context.places,
+        )
+      : { ...body, place: undefined };
+  if (using) return body.x === place.x && body.y === place.y ? body : { ...body, x: place.x, y: place.y };
+  return body.to && (body.to.x !== place.x || body.to.y !== place.y)
+    ? { ...body, to: { x: place.x, y: place.y } }
+    : body;
 }
 
 /** Put down after a drag: standing still for a moment. */
@@ -692,6 +773,15 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
     body = { ...body, pending: undefined, out: undefined };
   // And draws the number its face is picked with, if given by weight.
   if (body.activity !== before.activity) body = { ...body, roll: context.random() };
+  // A place is held only on the way there and while using it: anything
+  // else (carried, pinned, making room, a bump) lets it go.
+  if (
+    body.place &&
+    (body.pinned ||
+      body.clearing ||
+      (body.activity !== "walk" && body.activity !== body.place.activity))
+  )
+    body = { ...body, place: undefined };
   // A flourish ends where the new activity does not allow it.
   if (
     body.flourish &&
@@ -739,6 +829,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
+      if (body.place && context.places) body = keepPlace(body, context);
       if (!hold)
         body = stepFigure(
           body,
@@ -747,6 +838,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           context.random,
           context.avoid,
           context.footprints,
+          context.places,
         );
       // Carried: only its clock runs (the sway).
       if (body.activity === "carried" && !context.still)
@@ -813,7 +905,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "resize":
       // Figures walking in or off may be outside the area for now.
-      if (!moving) body = keepInside(body, context.area);
+      // At its place it follows the place's spot instead (`keepPlace`).
+      if (!moving && !body.place) body = keepInside(body, context.area);
       break;
     case "reframe":
       body = keepInside({ ...body, to: undefined, activity: "idle" }, context.area);

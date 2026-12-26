@@ -32,6 +32,9 @@ import {
   styleOf,
   pickReaction,
   placeFigure,
+  places,
+  placesFor,
+  placesOnLine,
   sharedWidth,
   startFigure,
   silent,
@@ -331,10 +334,26 @@ export class BackstageScene {
       footprints: this.footprintsOf(placed),
       held: this.held.has(id),
       flourishing: this.flourishingBesides(id),
+      places: this.placesOf(id, placed),
     });
     placed.state = next.body;
     placed.voice = next.voice;
     for (const effect of next.effects) this.carryOut(id, effect);
+  }
+  /**
+   * The places a figure may use (guide step 10): the furniture's, without
+   * those the other figures hold. A half body, until pictures have their
+   * base, only those on the piece it stands behind, along its line (the
+   * table's; the screen has none).
+   */
+  private placesOf(id: string, placed: Placed) {
+    const held = [...this.placed]
+      .filter(([other]) => other !== id)
+      .map(([, figure]) => figure.state.place?.id);
+    const all = places(this.stage());
+    const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
+    if (placed.framing === "half" && !slot) return [];
+    return placesFor(slot ? placesOnLine(all, slot) : all, held, placed.state.place?.id);
   }
   /** How many other figures are playing a flourish now (one at a time in the room). */
   private flourishingBesides(id: string): number {
@@ -1048,6 +1067,8 @@ export class BackstageScene {
       actor.root.dataset.x = String(Math.round(placed.state.x));
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
+      if (placed.state.place) actor.root.dataset.place = placed.state.place.id;
+      else delete actor.root.dataset.place;
       const marks = this.marks.get(id);
       const symbol = marks?.symbol.shown;
       if (symbol) actor.root.dataset.mark = symbol;
