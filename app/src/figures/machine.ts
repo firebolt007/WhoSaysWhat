@@ -51,6 +51,8 @@ export const FIGURE = {
   /** Walking speed; coming to the card and making room are brisk. */
   speed: 42,
   brisk: 160,
+  /** Picture response per change in walking speed (scene pixels per second). */
+  inertia: { lean: 0.012, stretch: 0.006 },
   /** Initial speed of a picture's click rebound, radians and height fractions per second. */
   push: { lean: 2.4, stretch: 1.2 },
   /** A free bounce takes part of idle's probability and pushes mostly upwards. */
@@ -319,6 +321,33 @@ function pushPicture(state: FigureState, push: { lean: number; stretch: number }
   });
 }
 
+function walkSpeed(state: FigureState): number {
+  return state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed;
+}
+
+/** Screen velocity along a walk, independent of the picture's facing and frame rate. */
+function walkVelocity(state: FigureState) {
+  if (state.activity !== "walk" || !state.to) return { x: 0, y: 0 };
+  const dx = state.to.x - state.x;
+  const dy = state.to.y - state.y;
+  const distance = Math.hypot(dx, dy);
+  if (!distance) return { x: 0, y: 0 };
+  const speed = walkSpeed(state);
+  return { x: (dx / distance) * speed, y: (dy / distance) * speed };
+}
+
+/** The picture lags behind the base on starting and carries on briefly at a stop. */
+function walkInertia(before: FigureState, after: FigureState): FigureState {
+  const from = walkVelocity(before);
+  const to = walkVelocity(after);
+  // Screen y grows downwards, positive stretch pulls the picture upwards.
+  const lean = (from.x - to.x) * FIGURE.inertia.lean;
+  const stretch = (to.y - from.y) * FIGURE.inertia.stretch;
+  if (Math.abs(lean) + Math.abs(stretch) < 0.001) return after;
+  const spring = updateSpring(after.spring ?? SPRING_REST, { type: "impulse", lean, stretch });
+  return { ...after, spring };
+}
+
 /** What comes after an activity ends: chosen by `FIGURE.chances`. */
 function next(
   state: FigureState,
@@ -388,8 +417,7 @@ export function stepFigure(
       dy = state.to.y - state.y;
     const distance = Math.hypot(dx, dy);
     // Coming over to the open card, or making room for it, is brisk.
-    const travel =
-      ((state.pinned || state.clearing ? FIGURE.brisk : FIGURE.speed) * dt) / 1000;
+    const travel = (walkSpeed(state) * dt) / 1000;
     if (distance <= travel)
       return next({ ...state, ...state.to }, area, random, canWalk, canSpring, avoid, footprints);
     return {
@@ -599,6 +627,12 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
   if (interrupts && result.body.activity !== before.activity && outOf(before) > 0)
     result = { ...figure, body: beginOut(before, event), effects: [] };
   let { body } = result;
+  // One impulse per route change. Resizing or replacing a model only refits it.
+  if (
+    context.canSpring && !context.still && before.to !== body.to &&
+    (event.type === "tick" || event.type === "pin" || event.type === "unpin" || event.type === "clear")
+  )
+    body = walkInertia(before, body);
   // A new activity starts afresh: no waiting event, no shortened `out`.
   if (body.activity !== before.activity && body.pending === before.pending)
     body = { ...body, pending: undefined, out: undefined };

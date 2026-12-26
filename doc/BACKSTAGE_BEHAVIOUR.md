@@ -115,7 +115,10 @@ keeps it simple:
   repeat becomes idle. A click can give the picture another push without
   starting a new activity.
 - **Start and stop.** A small lean forward before the first step, a small
-  settle after the last.
+  settle after the last. On a marshmallow the base stays level. The
+  picture trails the base at the start, tips ahead when it stops and
+  rebounds on a turn. Moving towards or away from the viewer also
+  stretches or compresses it slightly. Brisk walks give a stronger push.
 - **Turn.** For now an instant mirror, as today. A card-like flip through
   zero width is [later](BACKSTAGE_IMPLEMENTATION.md#later).
 - **Hop.** Squash before, stretch in the air, squash on landing.

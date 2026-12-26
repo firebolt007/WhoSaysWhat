@@ -103,6 +103,71 @@ test("a plain picture glides to its card, a marshmallow steps without rocking th
   }
 });
 
+test("the picture trails a walking base, coasts at the stop and settles in place", () => {
+  const ctx = context({ canSpring: true });
+  const base = { ...figure, styles: styleOf({ body: "marshmallow" }) };
+  for (const facing of [-1, 1] as const) {
+    const body = standing({ x: 500 });
+    const spot = { x: body.x + facing * 400, y: body.y };
+    const start = update({ body, voice: silent() }, { type: "pin", spot }, ctx);
+    const moving = update(start, { type: "tick", dt: 100 }, ctx);
+    const pose = poseOf(moving.body, moving.voice, base, false);
+    expect(pose.spring!.lean * facing).toBeLessThan(0);
+    expect(pose.spring!.stretch).toBe(0);
+    expect(pose.lean).toBe(0);
+    expect(pose.gait).toBeDefined();
+    const cruising = update(moving, { type: "tick", dt: 2200 }, ctx);
+    expect(cruising.body.spring).toBeUndefined();
+    const arrived = update(cruising, { type: "tick", dt: 200 }, ctx);
+    expect(arrived.body).toMatchObject({ ...spot, activity: "stay" });
+    const coast = update(arrived, { type: "tick", dt: 100 }, ctx);
+    expect(coast.body.spring!.lean.value * facing).toBeGreaterThan(0);
+    const rest = update(coast, { type: "tick", dt: 2400 }, ctx);
+    expect(rest.body).toMatchObject(spot);
+    expect(rest.body.spring).toBeUndefined();
+  }
+});
+
+test("a free walk gives a lighter push than hurrying to the card along the same path", () => {
+  const ctx = context({ canSpring: true, random: sequence(0.1, 0.5, 0.9, 0.5) });
+  const start = { body: standing({ length: 1 }), voice: silent() };
+  const free = update(start, { type: "tick", dt: 1 }, ctx);
+  expect(free.body.activity).toBe("walk");
+  expect(free.body.spring!.lean.velocity).toBeLessThan(0);
+  const brisk = update(start, { type: "pin", spot: free.body.to! }, ctx);
+  expect(brisk.body.spring!.lean.velocity / free.body.spring!.lean.velocity)
+    .toBeCloseTo(FIGURE.brisk / FIGURE.speed);
+});
+
+test("turning changes spring velocity once, without a jump or a second push on refit", () => {
+  const ctx = context({ canSpring: true });
+  const start = { body: standing(), voice: silent() };
+  const right = { type: "pin", spot: { x: 800, y: 500 } } as const;
+  const left = { type: "pin", spot: { x: 100, y: 500 } } as const;
+  const walking = update(update(start, right, ctx), { type: "tick", dt: 80 }, ctx);
+  const turn = update(walking, left, ctx);
+  expect(turn.body.spring!.lean.value).toBe(walking.body.spring!.lean.value);
+  expect(turn.body.spring!.lean.velocity).toBeGreaterThan(0);
+  expect(update(turn, left, ctx).body.spring).toBe(turn.body.spring);
+  const resized = update(turn, { type: "resize", scale: { x: 0.8, y: 0.9 } }, ctx);
+  expect(resized.body.spring).toBe(turn.body.spring);
+  expect(update(turn, { type: "resize", modelChanged: true }, ctx).body.spring).toBeUndefined();
+});
+
+test("only moving bases get inertia, with depth changes stretching the picture", () => {
+  const start = { body: standing(), voice: silent() };
+  const down = { type: "pin", spot: { x: 300, y: 550 } } as const;
+  const ctx = context({ canSpring: true });
+  const move = update(start, down, ctx);
+  expect(move.body.spring!.lean.velocity).toBe(0);
+  expect(move.body.spring!.stretch.velocity).toBeGreaterThan(0);
+  expect(update(start, { type: "pin", spot: { x: 300, y: 500 } }, ctx).body.spring).toBeUndefined();
+  for (const off of [context(), context({ canWalk: false }), { ...ctx, still: true }]) {
+    expect(update(start, down, off).body.spring).toBeUndefined();
+    expect(update(move, { type: "tick", dt: 80 }, off).body.spring).toBeUndefined();
+  }
+});
+
 test("spring gives one upward push in place, settles and cannot immediately repeat", () => {
   const ctx = context({ canSpring: true, random: sequence(0.9) });
   const start = { body: standing({ length: 1, facing: -1 }), voice: silent() };
