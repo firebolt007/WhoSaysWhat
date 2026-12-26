@@ -9,7 +9,7 @@ import {
   switchLook,
   type IsHeavy,
 } from "../backstage";
-import { button, element } from "../ui/dom";
+import { button, element, tool } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
 import {
@@ -46,7 +46,7 @@ import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
 import { Marshmallow } from "./marshmallow";
 import { joinBreaks, lineLanguages } from "../text";
-import type { Quote } from "../quotes";
+import type { Quote, ReaderQuote } from "../quotes";
 import type { CharacterId, Languages } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
 import tableSvg from "./scenery/zataku.svg?raw";
@@ -118,6 +118,7 @@ export interface Actions {
   cast(id: CharacterId): void;
   /** One off-stage line, possibly waiting for its episode to load. */
   drawQuote(id: CharacterId): Promise<Quote | undefined>;
+  openQuote(quote: ReaderQuote): void;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -160,7 +161,7 @@ const DRAG = { threshold: 6, ring: 16 } as const;
 
 interface Bubble {
   node: HTMLElement;
-  line: Pick<Quote, "ja" | "zh">;
+  line: Quote | { ja: string; zh: string; source?: undefined };
 }
 
 /** A figure's page elements, over the canvas. */
@@ -627,7 +628,9 @@ export class BackstageScene {
       : undefined;
     const dt = Math.min(ticker.deltaMS, 100);
     for (const id of [...this.placed.keys()]) {
-      this.dispatch(id, { type: "tick", dt }, id === this.pinned ? undefined : avoid);
+      const bubble = this.actors.get(id)?.bubble;
+      const holdSpeech = bubble?.node.matches(":hover, :focus-within");
+      this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned ? undefined : avoid);
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
     }
@@ -1057,6 +1060,11 @@ export class BackstageScene {
       const translation = element("small", "backstage-bubble-zh", joinBreaks(line.zh, "zh"));
       translation.lang = "zh-Hans";
       node.append(translation);
+    }
+    if (line.source === "original" || line.source === "collection") {
+      node.append(tool("open", () => this.actions.openQuote(line), "backstage-quote-link",
+        line.source === "original" ? `查看原作 · 第 ${line.episode} 集` : "在台词集中查看原句",
+      ));
     }
     if (this.spoken.dataset.id === figure.id) this.spoken.textContent = `${figure.name}：${text}`;
     return text;

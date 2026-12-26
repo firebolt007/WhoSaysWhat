@@ -948,6 +948,21 @@ h1.collection-title {
   line-height: 1.35;
   pointer-events: none;
 }
+.backstage-bubble:has(.backstage-quote-link) {
+  pointer-events: auto;
+  padding-right: 36px;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+.backstage-quote-link {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
 .backstage-bubble span,
 .backstage-bubble small {
   white-space: pre-line;

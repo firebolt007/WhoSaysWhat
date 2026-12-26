@@ -16,7 +16,8 @@ type OriginalQuote = QuoteText & {
 };
 type CollectionQuote = QuoteText & { source: "collection"; collectionId: string };
 type PoolQuote = QuoteText & { source: "pool"; copiedFrom?: string };
-export type Quote = OriginalQuote | CollectionQuote | PoolQuote;
+export type ReaderQuote = OriginalQuote | CollectionQuote;
+export type Quote = ReaderQuote | PoolQuote;
 export type QuoteSource = Quote["source"];
 
 type QuoteArchive = Pick<Archive, "characterLines" | "lineSpeakers" | "load" | "reading">;
@@ -127,6 +128,14 @@ export class QuoteLibrary {
     private getData: () => ReaderData,
     private random: Random = Math.random,
   ) {}
+
+  /** Originals were resolved at draw time. A personal line may have changed since. */
+  readerTarget(quote: ReaderQuote) {
+    if (quote.source === "original")
+      return { collectionId: "orig", lineId: quote.id, episode: quote.episode };
+    const entry = { collectionId: quote.collectionId, lineId: quote.id };
+    if (collectionQuote(this.getData(), quote.speaker, entry)) return entry;
+  }
 
   private state(id: CharacterId): SpeakerState {
     let state = this.states.get(id);

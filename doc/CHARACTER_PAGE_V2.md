@@ -481,6 +481,15 @@ until the next explicit choice.
   as a repeat using `copiedFrom`, including all subtitles of a reading group.
   A missing source never prevents a pool copy from being spoken. Drawing
   leaves saved collections, off-stage lists and the current episode unchanged.
+- **Opening a spoken line.** Original and personal collection quotes show
+  a link in the bubble. Hovering over the bubble or focusing the link keeps
+  it visible. Off-stage lines, including copies with `copiedFrom`, and 「……」
+  have no link. The link opens the reader in text mode at the highlighted
+  line with the speaker as 主视角. Personal collections add their other
+  speakers as usual. Returning to the backstage restores the previous cast,
+  collection and episode. Edits to the collection are saved as usual.
+  Reloading the page or going forward opens the reader with the saved
+  selection. The browser history keeps no quote position.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
   Keep the heading in place and scroll the labels horizontally on one row.
   Clicking a label does nothing. Only the top picker selects a collection.

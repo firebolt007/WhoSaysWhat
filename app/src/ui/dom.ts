@@ -76,6 +76,7 @@ export const ICONS = {
   bubble: "M4 5h16v11H10l-5 4v-4H4z",
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20",
   share: "M12 15V4m-4 4 4-4 4 4M6 12v8h12v-8",
+  open: "M10 5H5v14h14v-5M10 14 20 4m-7 0h7v7",
   left: "M15 6l-6 6 6 6",
   history: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4.5l3 2",
   right: "M9 6l6 6-6 6",

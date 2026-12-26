@@ -510,7 +510,7 @@ export const silent = (): Voice => ({ speaking: 0, face: 0 });
 /** Everything that can happen to a figure. */
 export type FigureEvent =
   /** Time passed. */
-  | { type: "tick"; dt: number }
+  | { type: "tick"; dt: number; holdSpeech?: boolean }
   /** The user clicked the figure (or pressed Enter on it). */
   | { type: "click" }
   /** Its reaction is a line: it speaks for a while. */
@@ -696,10 +696,11 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (!body.pullFrom && (body.spring || body.activity === "bounce"))
         body = { ...body, spring: advancePicture(body, event.dt) };
       // The voice and face count down whether or not the body moves.
-      if (voice.speaking > 0 && voice.speaking - event.dt <= 0) effects.push("hush");
+      const speechDt = event.holdSpeech ? 0 : event.dt;
+      if (voice.speaking > 0 && voice.speaking <= speechDt) effects.push("hush");
       if (voice.face > 0 && voice.face - event.dt <= 0) effects.push("resetFace");
       voice = {
-        speaking: Math.max(0, voice.speaking - event.dt),
+        speaking: Math.max(0, voice.speaking - speechDt),
         face: Math.max(0, voice.face - event.dt),
       };
       // The pointer owns the picture until release. Freeze the feet and any hop too.

@@ -1,6 +1,6 @@
 import "./style.css";
 import { Archive } from "./data";
-import { QuoteLibrary } from "./quotes";
+import { QuoteLibrary, type ReaderQuote } from "./quotes";
 import { brandMark } from "./ui/brand";
 import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
@@ -87,6 +87,7 @@ class ReaderApp {
   archive = new Archive();
   data!: ReaderData;
   private quotes = new QuoteLibrary(this.archive, () => this.data);
+  private quoteVisit?: { settings: CastSettings; episode: number };
   page: Page = "home";
   mode: "text" | "stage" = "text";
   episode = 1;
@@ -285,7 +286,7 @@ class ReaderApp {
       return;
     }
     try {
-      saveData(this.data);
+      saveData(this.savedData());
     } catch {
       notify("浏览器未能保存，请导出备份以保留修改。");
     }
@@ -345,6 +346,13 @@ class ReaderApp {
     // browser's back button) returns home.
     if (this.page !== "home" && shownCollectionId(this.data.settings) === null)
       this.page = "home";
+    if (this.page === "home" && this.quoteVisit) {
+      this.data.settings = this.savedData().settings;
+      this.episode = this.quoteVisit.episode;
+      this.quoteVisit = undefined;
+      this.addedCache = undefined;
+      this.revealed.clear();
+    }
     try {
       const collection = this.collection();
       if (this.page === "home") {
@@ -355,7 +363,9 @@ class ReaderApp {
         await this.archive.resolve(collection.lines ?? [], this.data.locations);
       if (request !== this.request) return;
       this.render();
-      if (focusId) requestAnimationFrame(() => this.jump(focusId));
+      if (focusId) requestAnimationFrame(() => {
+        if (request === this.request) this.jump(focusId);
+      });
     } catch (error) {
       if (request !== this.request) return;
       this.renderNav();
@@ -364,7 +374,7 @@ class ReaderApp {
         button(
           "重试",
           () => {
-            void this.refresh();
+            void this.refresh(focusId);
           },
           "primary",
         ),
@@ -485,6 +495,7 @@ class ReaderApp {
         this.changed();
       },
       drawQuote: (id) => this.quotes.draw(id),
+      openQuote: (quote) => this.openQuote(quote),
     }));
     backstage.mount(host);
     const settings = this.data.settings;
@@ -536,20 +547,50 @@ class ReaderApp {
     );
     homeView.dropping = null;
   }
+  /** Follow a bubble with the reader's usual automatic collection members. */
+  private openQuote(quote: ReaderQuote) {
+    if (this.page !== "home") return;
+    const target = this.quotes.readerTarget(quote);
+    if (!target || !this.characterLists().ids.has(quote.speaker)) {
+      notify("这句台词已不可用");
+      return;
+    }
+    this.quoteVisit = { settings: this.data.settings, episode: this.episode };
+    this.data.settings = {
+      ...this.data.settings,
+      main: quote.speaker,
+      others: [],
+      castDismissed: [],
+    };
+    selectCollection(this.data.settings, target.collectionId);
+    this.addedCache = undefined;
+    if ("episode" in target) this.episode = target.episode;
+    this.start(target.lineId);
+  }
+  /** Keep edits made in the reader, but save the backstage selection. */
+  private savedData(): ReaderData {
+    if (!this.quoteVisit) return this.data;
+    const { settings } = this.quoteVisit;
+    if (this.data.collections.some((c) => c.id === settings.collectionId))
+      return { ...this.data, settings };
+    // The collection selected backstage may have been deleted in the reader.
+    return { ...this.data, settings: { ...settings, collectionId: "orig", castDismissed: [] } };
+  }
   /** 「开始！」: the selected collection in text mode. */
-  start() {
+  start(focusId?: string) {
     this.mode = "text";
     this.current = 0;
     this.revealed.clear();
-    this.navigate("read");
+    if (focusId) this.revealed.add(focusId);
+    this.navigate("read", focusId);
   }
-  navigate(page: Page) {
+  navigate(page: Page, focusId?: string) {
     this.editingLine = null;
     this.page = page;
     this.selected.clear();
     this.disposeModels();
     window.scrollTo(0, 0);
-    void this.refresh();
+    void this.refresh(focusId);
   }
   render() {
     this.cancelAvatarDrag?.();
@@ -709,9 +750,10 @@ class ReaderApp {
     if (next) void this.setEpisode(next.episode);
   }
   snapshot() {
-    return structuredClone(this.data);
+    return structuredClone(this.savedData());
   }
   undo(before: ReaderData, selected: string[] = []) {
+    if (this.quoteVisit) before.settings = this.data.settings;
     this.data = before;
     this.selected = new Set(selected);
     this.persist();

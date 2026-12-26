@@ -279,6 +279,17 @@ test("one buffered entry survives a pool draw and re-reads edited text before sp
   expect(await quotes.draw(user, "collection")).toMatchObject({ id: a.id });
 });
 
+test("a visible personal quote loses its destination when the line leaves its collection", async () => {
+  const { data, user, spring, add } = personalLines();
+  const line = add(spring, "原句");
+  const quotes = new QuoteLibrary(archiveOf(), () => data, first);
+  const quote = await quotes.draw(user, "collection");
+  if (quote?.source !== "collection") throw new Error("Expected a personal quote");
+  expect(quotes.readerTarget(quote)).toEqual({ collectionId: spring.id, lineId: line.id });
+  spring.lines = [];
+  expect(quotes.readerTarget(quote)).toBeUndefined();
+});
+
 test("discard a buffered entry after deletion, reassignment, import or an empty edit", async () => {
   for (const change of ["collection", "line", "speaker", "blank", "replace"]) {
     const { data, user, spring, summer, add } = personalLines();
@@ -392,6 +403,54 @@ test("backstage speaks from an unselected personal collection without loading an
   expect(saved.collections.find((c: { id: string }) => c.id === pool.id).lines).toEqual([]);
 });
 
+test("a quote opens its personal collection with the speaker as main and restores the previous cast", async ({ page }) => {
+  const { data, user, spring, summer, add } = personalLines();
+  const main = createCharacter(data, "小明", "#bc637a")!.id;
+  const other = createCharacter(data, "小雨", "#bc637a")!.id;
+  const guest = createCharacter(data, "小夏", "#bc637a")!.id;
+  add(spring, "春日", [guest]);
+  const target = add(summer, "夏日的问候");
+  add(summer, "你好", [guest]);
+  data.settings = {
+    main, others: [other], castDismissed: [guest], collectionId: spring.id, showGintama: false,
+  };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/data/manifest.json");
+  await page.evaluate((data) => localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data)), data);
+  await page.goto("/");
+  const names = page.locator(".cast-chip .cast-name");
+  await expect(names).toHaveText(["小明", "小雨"]);
+  const actor = page.locator(`.backstage-figure[data-id="${user}"]`);
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await actor.locator(".backstage-body").dispatchEvent("click");
+  await actor.getByRole("button", { name: "在台词集中查看原句" }).click();
+  const hit = page.locator(`.reading-line.search-hit[data-id="${target.id}"]`);
+  await expect(hit).toBeInViewport();
+  await expect(page.locator(".mini-avatar")).toHaveCount(2);
+  await expect(page.locator(".mini-avatar").first()).toHaveAttribute("title", "小樱");
+  await expect(page.locator(".mini-avatar").last()).toHaveAttribute("title", "小夏");
+  // An edit saves the collection without saving the temporary cast.
+  const title = page.getByRole("textbox", { name: "台词集名称" });
+  await title.fill("盛夏");
+  await title.press("Enter");
+  await page.getByRole("button", { name: "← 角色后台" }).click();
+  await expect(names).toHaveText(["小明", "小雨"]);
+  await expect(page.locator(".collection-name")).toHaveText("春天");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
+  expect(saved.settings).toMatchObject(data.settings);
+  expect(saved.collections.find((c: { id: string }) => c.id === summer.id).name).toBe("盛夏");
+
+  // Reloading a quote visit opens the saved reader selection.
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  await actor.locator(".backstage-body").dispatchEvent("click");
+  await actor.getByRole("button", { name: "在台词集中查看原句" }).click();
+  await expect(hit).toBeInViewport();
+  await page.reload();
+  await expect(title).toHaveValue("春天");
+  await expect(page.locator(".mini-avatar").first()).toHaveAttribute("title", "小明");
+  await expect(page.locator(".reading-line.search-hit")).toHaveCount(0);
+});
+
 test("backstage prepares both originals, speaks bilingual lines and leaves the pools empty", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Keep the real episode files, reading views and index rows. Narrow the
@@ -434,6 +493,21 @@ test("backstage prepares both originals, speaks bilingual lines and leaves the p
   expect(await page.evaluate(() =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!).userLines,
   )).toEqual([]);
+  await page.keyboard.press("Escape");
+  const link = current.getByRole("button", { name: "查看原作 · 第 16 集" });
+  await link.focus();
+  await link.press("Enter");
+  const hit = page.locator('.reading-line.search-hit[data-id="6be108de-0273-40df-a651-aab2fec1ffbd"]');
+  await expect(hit).toBeInViewport();
+  await expect(page.locator(".mini-avatar")).toHaveAttribute("title", "高杉");
+  await page.goBack();
+  await expect(page.locator(".cast-empty")).toBeVisible();
+  await page.goForward();
+  await expect(page.locator(".episode-divider")).toContainText("第 1 集");
+  await expect(page.locator(".mini-avatar")).toHaveCount(0);
+  await expect(page.locator(".reading-line.search-hit")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator(".cast-empty")).toBeVisible();
 });
 
 test("an unavailable episode leaves the empty bubble fallback and live card edits usable", async ({ page }) => {
@@ -445,6 +519,7 @@ test("an unavailable episode leaves the empty bubble fallback and live card edit
   const body = actor.locator(".backstage-body");
   await body.dispatchEvent("click");
   await expect(actor.locator(".backstage-bubble")).toHaveText("……");
+  await expect(actor.locator(".backstage-quote-link")).toHaveCount(0);
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
   await page.getByRole("button", { name: "加一句台下台词" }).click();
@@ -453,6 +528,7 @@ test("an unavailable episode leaves the empty bubble fallback and live card edit
   await body.focus();
   await page.keyboard.press("Enter");
   await expect(actor.locator(".backstage-bubble")).toHaveText("刚写的台词");
+  await expect(actor.locator(".backstage-quote-link")).toHaveCount(0);
   await page.getByRole("button", { name: "台下台词语言" }).click();
   await page.getByRole("switch", { name: "翻译" }).click();
   await expect(actor.locator(".backstage-bubble")).toHaveText("刚写的台词");

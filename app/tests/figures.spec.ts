@@ -403,6 +403,9 @@ test("the voice and face count down with time, even when nothing may move", () =
   expect(figure.voice.face).toBe(RULES.expression);
   // Reduced motion: the body stays, the voice still runs out.
   const still = context({ still: true });
+  const held = update(figure, { type: "tick", dt: RULES.speech.max, holdSpeech: true }, still);
+  expect(held.voice.speaking).toBe(figure.voice.speaking);
+  expect(held.effects).toEqual(["resetFace"]);
   const later = update(figure, { type: "tick", dt: RULES.expression }, still);
   expect(later.body).toEqual(body);
   expect(later.effects).toEqual(["resetFace"]);
