@@ -261,18 +261,18 @@ test("marks: the face's symbol beside the head and its background behind; zzz as
   const asleep = standing({ activity: "sleep", elapsed: 3000, length: 30000 });
   expect(marksOf(face(asleep), silent(), "usercustomed")).toEqual({ symbol: "zzz" });
   expect(marksOf(face(standing({ activity: "doze", elapsed: 3000 })), silent(), "katsura")).toEqual({ symbol: "zzz" });
-  // Carried: surprised, so ! and the concentration lines.
-  expect(marksOf(face(standing({ activity: "carried" })), silent(), "usercustomed")).toEqual({
-    symbol: "exclaim",
-    background: "focusLines",
-  });
-  for (const activity of ["idle", "walk", "stay", "enter", "exit"] as const)
+  // Carried shows no face of its own (2026-12-26): a grab row's face shows instead.
+  for (const activity of ["idle", "walk", "stay", "enter", "exit", "carried"] as const)
     expect(marksOf(face(standing({ activity })), silent(), "usercustomed")).toEqual({});
   // Its bubble shows: no symbol; the background stays.
   const speaking = { speaking: 1000, face: 0 };
   expect(marksOf(face(asleep, speaking), speaking, "usercustomed")).toEqual({});
   expect(marksOf("angry", speaking, "takasugi")).toEqual({ background: "heat" });
-  // A passing face's marks, the owner's version first.
+  // A passing face's marks, the owner's version first: surprised, ! and the concentration lines.
+  expect(marksOf("surprised", silent(), "usercustomed")).toEqual({
+    symbol: "exclaim",
+    background: "focusLines",
+  });
   expect(marksOf("happy", silent(), "takasugi")).toEqual({ background: "flowers" });
   expect(marksOf(undefined, silent(), "katsura")).toEqual({});
 });

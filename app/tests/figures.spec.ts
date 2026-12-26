@@ -4,6 +4,8 @@ import {
   silent,
   speechLength,
   update,
+  places,
+  REPEAT,
   areas,
   avoidAround,
   clearOf,
@@ -298,12 +300,9 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
 const can: Can = { expressions: ["wink"], picture: false, motions: true, switch: true, faces: true };
 const click = { type: "click", can } as const;
 
-test("a click: the reaction table's first row that fits decides; the scene gets what happened", () => {
+test("a click: the reaction table decides, never while leaving, gone or carried; the scene gets what happened", () => {
   // The rules on rows of their own (the real table is set by hand).
-  const rows: ReactionRow[] = [
-    { on: "click", while: ["exit", "gone", "carried"], does: [] },
-    { on: "click", while: "any", does: [{ weight: 1, line: true }] },
-  ];
+  const rows: ReactionRow[] = [{ on: "click", while: "any", does: [{ weight: 1, line: true }] }];
   for (const activity of ["idle", "walk", "sleep", "doze", "stay", "enter"] as const) {
     const next = update({ body: standing({ activity }), voice: silent() }, click, context({ reactions: rows }));
     expect(next.effects).toEqual([{ react: { line: true } }]);
@@ -347,6 +346,78 @@ test("a click's own parts: a face for its time, a hop where hops are allowed, an
   expect(pinned.body.activity).toBe("stay");
   expect(pinned.effects).toEqual([]);
   expect(clickWith({ weight: 1, activity: "table" }, standing()).body.activity).toBe("idle");
+});
+
+test("quick clicks: counted while each comes within REPEAT.within of the last; the count picks the row", () => {
+  const rows: ReactionRow[] = [
+    { on: "click", while: "any", does: [{ weight: 1, face: "happy" }] },
+    { on: "click", while: "any", clicks: 3, does: [{ weight: 1, face: "angry" }] },
+  ];
+  let figure = { body: standing(), voice: silent() };
+  const press = () => (figure = update(figure, click, context({ reactions: rows })));
+  const wait = (dt: number) => (figure = update(figure, { type: "tick", dt }, context({ still: true })));
+  press();
+  expect(figure.body.clicks?.count).toBe(1);
+  expect(figure.voice.faceName).toBe("happy");
+  wait(REPEAT.within / 2);
+  press();
+  wait(REPEAT.within / 2);
+  press();
+  expect(figure.body.clicks?.count).toBe(3);
+  expect(figure.voice.faceName).toBe("angry");
+  // Too late for the next: forgotten, and the count starts again.
+  wait(REPEAT.within + 1);
+  expect(figure.body.clicks).toBeUndefined();
+  press();
+  expect(figure.body.clicks?.count).toBe(1);
+  expect(figure.voice.faceName).toBe("happy");
+});
+
+test("grab and put down: a grab row's face while carried; put down at a free place, its activity starts there; elsewhere, the plain put row", () => {
+  const rows: ReactionRow[] = [
+    { on: "grab", while: "any", does: [{ weight: 1, face: "surprised", activity: "walk" }] },
+    { on: "put", while: "any", does: [{ weight: 1, face: "smug" }] },
+    { on: "put", while: "any", at: "table", does: [{ weight: 1, activity: "table" }] },
+  ];
+  const all = places(stage);
+  const left = all.find((place) => place.id === "table-left")!;
+  const handled = (over = {}) => context({ reactions: rows, places: all, ...over });
+  // Picked up: carried, with the grab row's face; its activity cannot start then.
+  const grabbed = update({ body: standing(), voice: silent() }, { type: "grab", can }, handled());
+  expect(grabbed.body.activity).toBe("carried");
+  expect(grabbed.voice.faceName).toBe("surprised");
+  expect(grabbed.effects).toEqual([{ react: { face: "surprised" } }]);
+  const putAt = (x: number, y: number, over = {}) =>
+    update({ ...grabbed, body: { ...grabbed.body, x, y } }, { type: "put", can }, handled(over));
+  // Let go near a free place at the table: it starts `table` on its spot, holding it.
+  const near = putAt(left.x + 20, left.y + 10);
+  expect(near.body).toMatchObject({
+    activity: "table",
+    x: left.x,
+    y: left.y,
+    place: { id: left.id, activity: "table" },
+  });
+  expect(near.effects).toEqual([{ react: { activity: "table" } }]);
+  // Away from every place: the plain put row (it stands, with its face).
+  const away = putAt(100, zones.floor.bottom);
+  expect(away.body.activity).toBe("idle");
+  expect(away.voice.faceName).toBe("smug");
+  // Its place taken (not offered), the other too far: the plain put row as well.
+  const taken = putAt(left.x, left.y, { places: all.filter((place) => place.id !== left.id) });
+  expect(taken.body.activity).toBe("idle");
+  expect(taken.body.place).toBeUndefined();
+  expect(taken.voice.faceName).toBe("smug");
+});
+
+test("hover: a hover row reacts; with none, or carried, nothing", () => {
+  const hover = { type: "hover", can } as const;
+  const rows: ReactionRow[] = [{ on: "hover", while: "any", does: [{ weight: 1, face: "happy" }] }];
+  expect(update({ body: standing(), voice: silent() }, hover, context({ reactions: rows })).voice.faceName).toBe(
+    "happy",
+  );
+  expect(update({ body: standing(), voice: silent() }, hover, context({ reactions: [] })).effects).toEqual([]);
+  const carried = standing({ activity: "carried" });
+  expect(update({ body: carried, voice: silent() }, hover, context({ reactions: rows })).effects).toEqual([]);
 });
 
 test("the voice and face count down with time, even when nothing may move", () => {
@@ -442,7 +513,7 @@ test("carrying: picked up, follows the pointer, put down inside its area or retu
   expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
   step(tick);
   expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
-  // No reaction while carried (the reaction table's first row), and
+  // No reaction while carried (a fixed rule of the reaction table), and
   // others' room-making leaves it alone.
   expect(step(click).effects).toEqual([]);
   step({ type: "clear", avoid: { x: 900, radius: 500 } });

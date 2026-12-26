@@ -1,8 +1,10 @@
 // What a figure does back when the user does something to it
 // (doc/BACKSTAGE_BEHAVIOUR.md §2.8c, the reaction table; guide step 14).
-// Pure. The rows are read top to bottom: the first that fits what the user
-// did and what the figure is doing decides; then one of its reactions is
-// picked by weight, among those the figure's model can do.
+// Pure. Of the rows that fit what the user did and what the figure is
+// doing, the most specific decides (`moreSpecific`), whatever their order;
+// then one of its reactions is picked by weight, among those the figure's
+// model can do. A figure leaving, gone or carried never reacts to a click
+// (`NO_REACTION`, a fixed rule, not a row).
 //
 // Set by hand; keep the rows the same as the doc's table. Read on every
 // click by the figure's rules (./machine.ts `update`), with what its model
@@ -76,18 +78,39 @@ export interface ReactionRow {
 export const REPEAT = { within: 1000 };
 
 /**
- * The reaction table (BACKSTAGE_BEHAVIOUR.md §2.8c), per species. The
- * first row that fits decides: keep rows that do nothing at the top, and a
- * row for more clicks above one for fewer.
+ * A fixed rule, not a row: a click or hover gets no reaction while the
+ * figure is leaving, gone or carried (a drag never counts as a click).
+ */
+export const NO_REACTION: readonly Activity[] = ["exit", "gone", "carried"];
+
+/**
+ * The reaction table (BACKSTAGE_BEHAVIOUR.md §2.8c), per species. The most
+ * specific row that fits decides (`moreSpecific`), so the rows may come in
+ * any order; two rows that would tie fail a test.
  */
 export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
   character: [
-    // Leaving, gone or carried: a click does nothing.
-    { on: "click", while: ["exit", "gone", "carried"], does: [] },
     // Asleep: a click wakes it up, surprised (decided 2026-12-26).
     { on: "click", while: ["sleep"], does: [{ weight: 1, activity: "idle", face: "surprised" }] },
-    // Otherwise, whatever it is doing: 桂, 高杉, then everyone else; one of
+    { on: "click", while: "any", clicks: 4, does: [{ weight: 1,  face: "surprised" }] },
+    // Put down at the table: it stays and sits there (a place beats anywhere).
+    { on: "put", while: "any", at: "table", does: [{ weight: 1, activity: "table" }] },
+    { on: "grab", while: "any", does: [{ weight: 1, face: "surprised" }] },
+    // Whatever it is doing: 桂's and 高杉's own rows, and everyone's; one of
     // these by weight, among those its model can do.
+    { on: "put", who: ["gintama:katsura"], 
+      while: "any", 
+      does: [{ weight: 0.2, face: "neutral" },
+             { weight: 0.5, face: "touched" },
+             { weight: 0.5, face: "smug" }] },
+    { on: "grab", who: ["gintama:katsura"], 
+      while: "any", 
+      does: [{ weight: 0.5, face: "surprised" },
+             { weight: 0.5, face: "smug" }] },
+    { on: "grab", who: ["gintama:takasugi"], 
+      while: "any", 
+      does: [{ weight: 0.3, face: "surprised" },
+             { weight: 0.7, face: "speechless" }] },
     {
       on: "click",
       who: ["gintama:katsura"],
@@ -104,13 +127,23 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
     {
       on: "click",
       who: ["gintama:takasugi"],
+      clicks: 4,
+      while: "any",
+      does: [
+        { weight: 0.7, face: "serious" },
+        { weight: 0.1, face: "angry" },
+        { weight: 0.3, face: "surprised" },
+      ],
+    },
+    {
+      on: "click",
+      who: ["gintama:takasugi"],
       while: "any",
       does: [
         { weight: 1, line: true },
         { weight: 0.8, line: true, flourish:"hop" },
         { weight: 0.1, face: "happy" },
-        { weight: 0.2, face: "surprised" },
-        { weight: 0.3, face: "serious" },
+        { weight: 0.1, face: "serious" },
         { weight: 0.2, motion: true }
       ],
     },
@@ -124,7 +157,7 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
         { weight: 0.2, motion: true }
       ],
     },
-    // No rows yet for grab, put and hover: nothing besides today's handling.
+    // Grab and put rows take effect with guide step 14d; hover with 14e.
   ],
   // The cat's rows come with the cat (guide step 12).
   cat: [],
@@ -166,10 +199,26 @@ export type Picked = Omit<Reaction, "weight" | "expression"> & {
 };
 
 /**
- * What a figure does back: the first row that fits, then one of its
+ * How specific a row is, compared in this order (the first difference
+ * decides): more quick clicks; at a place; named activities over "any"; a
+ * character's own over everyone's. The situation first, then the character.
+ */
+function rankOf(row: ReactionRow): readonly number[] {
+  return [row.clicks ?? 1, row.at ? 1 : 0, row.while === "any" ? 0 : 1, row.who ? 1 : 0];
+}
+/** Above 0: `a` is more specific than `b`; below 0: less; 0: they rank the same. */
+export function moreSpecific(a: ReactionRow, b: ReactionRow): number {
+  const ra = rankOf(a);
+  const rb = rankOf(b);
+  for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i]! - rb[i]!;
+  return 0;
+}
+
+/**
+ * What a figure does back: the most specific row that fits, then one of its
  * reactions by weight, among those its model can do. A part the model
  * cannot do is left out, and a reaction left with nothing is never picked.
- * Undefined: no reaction.
+ * Undefined: no reaction (none fits, or the fixed rule `NO_REACTION`).
  */
 export function reactionTo(
   rows: readonly ReactionRow[],
@@ -178,7 +227,12 @@ export function reactionTo(
   can: Can,
   random: () => number,
 ): Picked | undefined {
-  const row = rows.find((candidate) => fits(candidate, action, situation));
+  if ((action === "click" || action === "hover") && NO_REACTION.includes(situation.activity))
+    return undefined;
+  let row: ReactionRow | undefined;
+  for (const candidate of rows)
+    if (fits(candidate, action, situation) && (!row || moreSpecific(candidate, row) > 0))
+      row = candidate;
   if (!row) return undefined;
   const options: [number, Picked][] = [];
   for (const reaction of row.does) {

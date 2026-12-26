@@ -146,7 +146,7 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     stay: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     carried: {
       pose: "stand",
-      face: "surprised",
+      face: "neutral",
       in: 0,
       out: 0,
       outer: { recipe: "sway", angle: 3 * DEGREE, period: 1600 },

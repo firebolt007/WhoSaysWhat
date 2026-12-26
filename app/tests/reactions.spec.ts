@@ -6,6 +6,7 @@ import {
   MOTION,
   REACTIONS,
   RULES,
+  moreSpecific,
   reactionTo,
   type Activity,
   type Can,
@@ -62,9 +63,8 @@ test("the reaction table names only activities, faces and states that exist", ()
     }
 });
 
-/** The click rules before the table: nothing while leaving, gone or carried; otherwise one of four. */
+/** The click rules before the table: one of four (leaving, gone or carried: the fixed rule). */
 const EQUAL: ReactionRow[] = [
-  { on: "click", while: ["exit", "gone", "carried"], does: [] },
   {
     on: "click",
     while: "any",
@@ -110,27 +110,73 @@ test("a row with `who` fits only those characters; one without fits everyone", (
   expect(face()).toBe("happy");
 });
 
-test("rows are read top to bottom: the first that fits what the user did and what the figure is doing decides", () => {
+test("the most specific row that fits wins, whatever the order: more clicks, then a place, then an activity, then a character", () => {
   const rows: ReactionRow[] = [
-    { on: "click", while: ["sleep"], does: [{ weight: 1, face: "sleepy" }] },
-    { on: "click", while: "any", clicks: 3, does: [{ weight: 1, face: "angry" }] },
     { on: "click", while: "any", does: [{ weight: 1, face: "happy" }] },
+    { on: "click", who: ["gintama:katsura"], while: "any", does: [{ weight: 1, face: "smug" }] },
+    { on: "click", while: ["sleep"], does: [{ weight: 1, face: "sleepy" }] },
+    { on: "click", who: ["gintama:katsura"], while: ["sleep"], does: [{ weight: 1, face: "touched" }] },
+    { on: "click", while: "any", clicks: 3, does: [{ weight: 1, face: "angry" }] },
+    { on: "put", while: "any", does: [{ weight: 1, face: "surprised" }] },
     { on: "put", while: "any", at: "table", does: [{ weight: 1, activity: "table" }] },
+  ];
+  for (const order of [rows, [...rows].reverse()]) {
+    const face = (action: UserAction, situation: Situation) => react(order, action, situation)?.face;
+    // A named activity beats "any"; a character's own row beats everyone's.
+    expect(face("click", { activity: "idle" })).toBe("happy");
+    expect(face("click", { activity: "idle", character: "gintama:katsura" })).toBe("smug");
+    expect(face("click", { activity: "sleep", character: "gintama:takasugi" })).toBe("sleepy");
+    expect(face("click", { activity: "sleep", character: "gintama:katsura" })).toBe("touched");
+    // More quick clicks beat everything else: from the third in a row.
+    expect(face("click", { activity: "idle", clicks: 2 })).toBe("happy");
+    expect(face("click", { activity: "sleep", clicks: 3, character: "gintama:katsura" })).toBe("angry");
+    // A place beats anywhere: put down at a free place of the row's kind.
+    expect(react(order, "put", { activity: "carried", at: "table" })).toEqual({ activity: "table" });
+    expect(face("put", { activity: "carried" })).toBe("surprised");
+    expect(face("put", { activity: "carried", at: "bowl" })).toBe("surprised");
+    // No row: no reaction.
+    expect(react(order, "hover", { activity: "idle" })).toBeUndefined();
+  }
+});
+
+test("a fixed rule, not a row: leaving, gone or carried, a click gets no reaction (a put-down still does)", () => {
+  const rows: ReactionRow[] = [
+    { on: "click", while: "any", does: [{ weight: 1, line: true }] },
     { on: "put", while: "any", does: [{ weight: 1, face: "surprised" }] },
   ];
-  const face = (action: UserAction, situation: Situation) => react(rows, action, situation)?.face;
-  expect(face("click", { activity: "sleep", clicks: 5 })).toBe("sleepy");
-  // Quick clicks: from the third in a row.
-  expect(face("click", { activity: "idle" })).toBe("happy");
-  expect(face("click", { activity: "idle", clicks: 2 })).toBe("happy");
-  expect(face("click", { activity: "idle", clicks: 3 })).toBe("angry");
-  expect(face("click", { activity: "walk", clicks: 7 })).toBe("angry");
-  // Put down at a free place of the row's kind, or anywhere else.
-  expect(react(rows, "put", { activity: "carried", at: "table" })).toEqual({ activity: "table" });
-  expect(face("put", { activity: "carried" })).toBe("surprised");
-  expect(face("put", { activity: "carried", at: "bowl" })).toBe("surprised");
-  // No row: no reaction.
-  expect(react(rows, "hover", { activity: "idle" })).toBeUndefined();
+  for (const activity of ["exit", "gone", "carried"] as Activity[])
+    expect(react(rows, "click", { activity })).toBeUndefined();
+  expect(react(rows, "put", { activity: "carried" })).toEqual({ face: "surprised" });
+});
+
+/** Two rows that could fit the same moment with the same rank: nothing would decide between them. */
+const tie = (a: ReactionRow, b: ReactionRow) => {
+  const overlap = (x: readonly string[], y: readonly string[]) => x.some((item) => y.includes(item));
+  return (
+    a.on === b.on &&
+    moreSpecific(a, b) === 0 &&
+    a.at === b.at &&
+    (a.while === "any" || b.while === "any" ? true : overlap(a.while, b.while)) &&
+    (!a.who || !b.who ? true : overlap(a.who, b.who))
+  );
+};
+
+test("no two rows of the reaction table tie", () => {
+  for (const rows of Object.values(REACTIONS))
+    rows.forEach((a, i) =>
+      rows.slice(i + 1).forEach((b, k) => {
+        const name = (row: ReactionRow, n: number) =>
+          `row ${n} (${row.on}${row.who ? ` ${row.who.join("/")}` : ""}, while ${String(row.while)})`;
+        expect(tie(a, b), `${name(a, i)} and ${name(b, i + 1 + k)} tie: make one more specific`).toBe(false);
+      }),
+    );
+  // The check itself: two rows for the same moment and rank tie; a character's own does not.
+  const any = (who?: string[]): ReactionRow => ({ on: "click", who, while: "any", does: [] });
+  expect(tie(any(), any())).toBe(true);
+  expect(tie(any(["gintama:katsura"]), any(["gintama:takasugi"]))).toBe(false);
+  expect(tie(any(["gintama:katsura"]), any())).toBe(false);
+  expect(tie({ ...any(), while: ["sleep"] }, { ...any(), while: ["sleep", "doze"] })).toBe(true);
+  expect(tie({ ...any(), while: ["sleep"] }, { ...any(), while: ["doze"] })).toBe(false);
 });
 
 test("a part its model cannot do is left out, and a reaction left with nothing is never picked", () => {

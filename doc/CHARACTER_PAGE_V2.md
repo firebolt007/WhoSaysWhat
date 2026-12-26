@@ -189,7 +189,7 @@ character’s nameplate, its separate cast control and its switch button.
 | Target | Action |
 | --- | --- |
 | Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). Cast membership stays unchanged. |
-| Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
+| Drag the character body | Move the character within the scene. Picked up and put down, it reacts by the reaction table (a face; put down at a free place at the table, it sits there). Put down next to another character, the two meet once the pointer leaves it. Drop onto another character to create or edit a group (with groups), or onto the hanging lantern to open a floating window. |
 | Hover over a character | Reveal their nameplate, cast control and, with two or more models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |

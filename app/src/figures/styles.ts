@@ -24,11 +24,9 @@ export const BODY_STYLES: Record<Body, Style> = {
  */
 export const CHARACTER_STYLES: Record<string, Style> = {
   "gintama:takasugi": {
-    carried: { face: { speechless: 4, angry: 1 } },
-    spring: { face: "speechless" },
+    spring: { face: { speechless: 9, surprised: 1 } },
   },
   "gintama:katsura": {
-    carried: { face: { surprised: 1, smug: 1 } },
     spring: { face: { surprised: 1, smug: 1 } },
   },
 };

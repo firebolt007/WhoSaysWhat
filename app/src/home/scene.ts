@@ -796,8 +796,16 @@ export class BackstageScene {
       root.append(body, tag);
       // Under the pointer or holding focus, the figure pauses.
       const hold = (on: boolean) => {
-        if (on) this.held.add(figure.id);
-        else {
+        if (on) {
+          // Coming onto it (not yet held): the reaction table's hover rows.
+          if (!this.held.has(figure.id))
+            this.dispatch(figure.id, {
+              type: "hover",
+              can: this.canOf(figure.id),
+              character: figure.id,
+            });
+          this.held.add(figure.id);
+        } else {
           this.held.delete(figure.id);
           this.justPut.delete(figure.id);
         }
@@ -857,7 +865,13 @@ export class BackstageScene {
       carrying = false;
       this.actors.get(id)?.root.removeAttribute("data-carried");
       if (how === "float") this.float(id);
-      this.dispatch(id, { type: how === "put" ? "put" : "return" });
+      // Put down: the reaction table's put rows (at a place, its activity).
+      this.dispatch(
+        id,
+        how === "put"
+          ? { type: "put", can: this.canOf(id as CharacterId), character: id }
+          : { type: "return" },
+      );
       if (how === "put") this.justPut.add(id);
     };
     const end = (how: "put" | "return" | "float") => {
@@ -873,7 +887,8 @@ export class BackstageScene {
         if (!carrying) {
           if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < DRAG.threshold)
             return;
-          this.dispatch(id, { type: "grab" });
+          // Picked up: carried, and the reaction table's grab rows.
+          this.dispatch(id, { type: "grab", can: this.canOf(id as CharacterId), character: id });
           const state = this.placed.get(id)?.state;
           // Only a figure going about its own life can be picked up.
           if (state?.activity !== "carried") return gesture.abort();
@@ -960,7 +975,7 @@ export class BackstageScene {
   }
 
   /**
-   * What the model shown can do now, for a click (the reaction table): its
+   * What the model shown can do now, for the reaction table: its
    * own expressions (a picture's: its set's states) and motions. A click
    * never switches the model (the tag's ⇄ button does), and every model
    * shows a face word here (its symbol and background beside it).
@@ -978,7 +993,8 @@ export class BackstageScene {
   }
 
   /**
-   * A click's reaction, as it happened (the "react" effect): the scene's
+   * A reaction (to a click, a grab, a put-down, a hover), as it happened
+   * (the "react" effect): the scene's
    * parts are carried out here (a line, an expression, a motion, a switch);
    * its face, hop and activity are already the figure's.
    */
@@ -1159,7 +1175,7 @@ export class BackstageScene {
 }
 
 /**
- * A click's reaction in words, for the test hook `data-reaction`: its parts
+ * A reaction in words, for the test hook `data-reaction`: its parts
  * in a fixed order, for example "line hop" or "activity:idle face:surprised".
  */
 function reactionWords(reaction: Picked): string {

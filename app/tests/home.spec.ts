@@ -1,6 +1,41 @@
-import { expect, test, type Locator } from "./fixtures";
+import { expect, test, type Locator, type Page } from "./fixtures";
+import { places } from "../src/figures";
 import { SITE_NAME } from "../src/ui/brand";
 import { castKatsuraTakasugi, castMenu } from "./cast";
+
+/** Where a backstage figure's feet are, in the scene (its test hooks). */
+async function feetOf(figure: Locator) {
+  return {
+    x: Number(await figure.getAttribute("data-x")),
+    y: Number(await figure.getAttribute("data-y")),
+  };
+}
+/**
+ * Carry a backstage figure so its feet land at `to` (scene pixels), pressing
+ * a point of it no other figure covers (they stand where placed at random
+ * and may overlap). Wait for its feet to be known first.
+ */
+async function carryTo(page: Page, figure: Locator, to: { x: number; y: number }) {
+  const from = await feetOf(figure);
+  const grab = await figure.evaluate((root) => {
+    const body = root.querySelector(".backstage-body")!;
+    const r = body.getBoundingClientRect();
+    for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === body) return { x, y };
+      }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + dx / 2, grab.y + dy / 2, { steps: 4 });
+  await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 4 });
+  await page.mouse.up();
+}
 
 /**
  * Press a backstage figure's switch button (⇄) until it shows a model of
@@ -990,36 +1025,11 @@ test("a figure put down beside another meets it once the pointer leaves it", asy
   const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
   await expect(okita).toHaveAttribute("data-render-state", "ready");
   await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
-  const feet = async (figure: Locator) => ({
-    x: Number(await figure.getAttribute("data-x")),
-    y: Number(await figure.getAttribute("data-y")),
-  });
+  const feet = feetOf;
+  const carry = (figure: Locator, to: { x: number; y: number }) => carryTo(page, figure, to);
   // Standing on the canvas: their feet are known.
   for (const figure of [okita, sakamoto])
     await expect.poll(async () => (await feet(figure)).x).toBeGreaterThan(0);
-  // Carry a figure so its feet land at `to`, pressing a point of it no other
-  // figure covers (they stand where placed at random and may overlap).
-  const carry = async (figure: Locator, to: { x: number; y: number }) => {
-    const from = await feet(figure);
-    const grab = await figure.evaluate((root) => {
-      const body = root.querySelector(".backstage-body")!;
-      const r = body.getBoundingClientRect();
-      for (let fy = 0.5; fy > 0.05; fy -= 0.1)
-        for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
-          const x = r.left + r.width * fx,
-            y = r.top + r.height * fy;
-          if (document.elementFromPoint(x, y) === body) return { x, y };
-        }
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
-    const dx = to.x - from.x,
-      dy = to.y - from.y;
-    await page.mouse.move(grab.x, grab.y);
-    await page.mouse.down();
-    await page.mouse.move(grab.x + dx / 2, grab.y + dy / 2, { steps: 4 });
-    await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 4 });
-    await page.mouse.up();
-  };
   // 坂本 first, away from 冲田: put down, he stands there, going about his life.
   const width = page.viewportSize()!.width;
   const start = await feet(okita);
@@ -1035,6 +1045,24 @@ test("a figure put down beside another meets it once the pointer leaves it", asy
   await page.mouse.move(5, 5);
   await expect(okita).toHaveAttribute("data-meeting", /^(face|activity)$/);
   await expect(sakamoto).toHaveAttribute("data-meeting", /^(face|activity)$/);
+});
+
+test("a figure put down at the table sits there, holding the place (the reaction table)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect.poll(async () => (await feetOf(okita)).x).toBeGreaterThan(0);
+  // The table's left place, in the scene (figures/room.ts `places`).
+  const box = (await page.locator(".home-scene").boundingBox())!;
+  const left = places({ width: box.width, height: box.height }).find((p) => p.id === "table-left")!;
+  await carryTo(page, okita, { x: left.x + 10, y: left.y });
+  await expect(okita).toHaveAttribute("data-activity", "table");
+  await expect(okita).toHaveAttribute("data-place", "table-left");
+  // Put down away from the table: it simply stands.
+  await carryTo(page, okita, { x: box.width * 0.3, y: (await feetOf(okita)).y + 120 });
+  await expect(okita).toHaveAttribute("data-activity", "idle");
+  await expect(okita).not.toHaveAttribute("data-place", /./);
 });
 
 test("the screen and the table are always in the room, in depth order with the figures", async ({

@@ -21,8 +21,8 @@ import {
 } from "./behaviour";
 import type { FaceName } from "../avatar/pose";
 import { FLOURISH_MOTION, MOTION } from "./motion";
-import { REACTIONS, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
-import { isPortrait, type Area, type Place, type Stage } from "./room";
+import { REACTIONS, REPEAT, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
+import { isPortrait, placeNear, type Area, type Place, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 
 /**
@@ -116,6 +116,11 @@ export interface FigureState {
    * `activity`, or using it. Others see it taken.
    */
   place?: { id: string; activity: Activity };
+  /**
+   * Quick clicks in a row (./reactions.ts `REPEAT`): how many, and the time
+   * since the last one (ms); forgotten once the next would come too late.
+   */
+  clicks?: { count: number; since: number };
   /**
    * An event waiting for the activity's shortened `out` to end (an
    * interruption), and that `out`'s length (./motion.ts reads it).
@@ -600,12 +605,21 @@ export type FigureEvent =
   | { type: "resize" }
   /** Its new model has another framing: it moves to the other area. */
   | { type: "reframe" }
-  /** A drag picked it up (only a figure going about its own life). */
-  | { type: "grab" }
+  /**
+   * A drag picked it up (only a figure going about its own life). With what
+   * its model can do and whose figure it is, the reaction table's grab rows.
+   */
+  | { type: "grab"; can?: Can; character?: string }
   /** Carried to this place (a half body only along its line). */
   | { type: "carry"; x: number; y: number }
-  /** Put down where it is, kept inside its area. */
-  | { type: "put" }
+  /**
+   * Put down where it is, kept inside its area. With what its model can do
+   * and whose figure it is, the reaction table's put rows: put down at a
+   * free place, a row may start the place's activity right there.
+   */
+  | { type: "put"; can?: Can; character?: string }
+  /** The pointer or keyboard focus came onto it: the reaction table's hover rows. */
+  | { type: "hover"; can: Can; character?: string }
   /** The drag was cancelled, or ended on the lantern: back where it was. */
   | { type: "return" };
 
@@ -728,6 +742,67 @@ type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
 /** Events that end what a figure is doing early; they wait for its `out`. */
 const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear", "meet"];
 
+/** The reaction table's rows for this figure: the characters', or a test's own. */
+const rowsOf = (context: Context) => context.reactions ?? REACTIONS.character;
+
+/**
+ * A reaction from the reaction table (./reactions.ts), as it happens. Its
+ * own parts change the figure: a passing face for its time; an activity
+ * started as a bump's is, once what it was doing has got out (a sitter gets
+ * up first), not while busy or already doing it; a hop where the activity
+ * allows hops (standing, walking). The rest goes to the scene (`react`): a
+ * line, an expression, a motion, a switch. What could not start is left out;
+ * `started`: an activity already started for it (put down at a place).
+ */
+function applyReaction(
+  body: FigureState,
+  voice: Voice,
+  picked: Picked,
+  context: Context,
+  effects: FigureEffect[],
+  started?: Activity,
+): { body: FigureState; voice: Voice } {
+  const done: Picked = { ...picked };
+  if (picked.face) voice = { ...voice, face: RULES.expression, faceName: picked.face };
+  const activity = picked.activity;
+  if (activity && activity !== body.activity && !body.pending && mayStart(body, activity))
+    body =
+      !context.still && outOf(body) > 0
+        ? beginOut(body, { type: "start", activity })
+        : begin(body, activity, context.area, context.random, context.avoid, context.footprints);
+  else delete done.activity;
+  if (started) done.activity = started;
+  const kind = picked.flourish;
+  if (kind && !body.flourish && !context.still && flourishRate("character", body.activity, kind) > 0)
+    body = { ...body, flourish: { kind, elapsed: 0 } };
+  else delete done.flourish;
+  if (Object.keys(done).length) effects.push({ react: done });
+  return { body, voice };
+}
+
+/**
+ * Put down at a free place: it stands on the place's spot and starts the
+ * place's activity there at once, holding the place (as if it had walked
+ * there itself).
+ */
+function beginAt(state: FigureState, place: Place, activity: Activity, random: () => number): FigureState {
+  const lasts = BEHAVIOUR.character[activity]?.lasts ?? BEHAVIOUR.character.idle!.lasts!;
+  return {
+    ...state,
+    x: place.x,
+    y: place.y,
+    activity,
+    elapsed: 0,
+    length: between(random, lasts),
+    to: undefined,
+    clearing: false,
+    travelled: 0,
+    pending: undefined,
+    out: undefined,
+    place: { id: place.id, activity },
+  };
+}
+
 /**
  * Whether a bump or a click may start this activity now: only while the
  * figure goes about its own life, and only a free activity that needs no
@@ -822,6 +897,12 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       };
       // Awake time counts whenever it is not napping (the nap guard).
       if (!isNap(body.activity)) body = { ...body, awake: (body.awake ?? 0) + event.dt };
+      // Quick clicks are forgotten once the next would come too late.
+      if (body.clicks)
+        body =
+          body.clicks.since + event.dt > REPEAT.within
+            ? { ...body, clicks: undefined }
+            : { ...body, clicks: { ...body.clicks, since: body.clicks.since + event.dt } };
       // Getting out before a waiting event: then the event applies.
       if (body.pending) {
         const elapsed = body.elapsed + event.dt;
@@ -862,35 +943,30 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     }
     case "click": {
-      // The reaction table (./reactions.ts): the first row that fits, then
-      // a reaction by weight among those its model can do; none: nothing.
+      // Quick clicks in a row: each within `REPEAT.within` of the last.
+      const count = body.clicks && body.clicks.since <= REPEAT.within ? body.clicks.count + 1 : 1;
+      body = { ...body, clicks: { count, since: 0 } };
+      // The reaction table (./reactions.ts): the most specific row that
+      // fits, then a reaction by weight among those its model can do.
       const picked = reactionTo(
-        context.reactions ?? REACTIONS.character,
+        rowsOf(context),
         "click",
+        { activity: body.activity, character: event.character, clicks: count },
+        event.can,
+        context.random,
+      );
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
+      break;
+    }
+    case "hover": {
+      const picked = reactionTo(
+        rowsOf(context),
+        "hover",
         { activity: body.activity, character: event.character },
         event.can,
         context.random,
       );
-      if (!picked) break;
-      const done: Picked = { ...picked };
-      // Its own parts. A passing face for its time.
-      if (picked.face) voice = { ...voice, face: RULES.expression, faceName: picked.face };
-      // An activity starts as a bump's does, once what it was doing has got
-      // out (a sitter gets up first); not while busy or already doing it.
-      const activity = picked.activity;
-      if (activity && activity !== body.activity && !body.pending && mayStart(body, activity))
-        body =
-          !context.still && outOf(body) > 0
-            ? beginOut(body, { type: "start", activity })
-            : begin(body, activity, context.area, context.random, context.avoid, context.footprints);
-      else delete done.activity;
-      // A hop where the activity allows hops (standing, walking).
-      const kind = picked.flourish;
-      if (kind && !body.flourish && !context.still && flourishRate("character", body.activity, kind) > 0)
-        body = { ...body, flourish: { kind, elapsed: 0 } };
-      else delete done.flourish;
-      // The rest is the scene's: a line, an expression, a motion, a switch.
-      if (Object.keys(done).length) effects.push({ react: done });
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
       break;
     }
     case "say":
@@ -949,8 +1025,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
     case "reframe":
       body = keepInside({ ...body, to: undefined, activity: "idle" }, context.area);
       break;
-    case "grab":
+    case "grab": {
       if (!RULES.free.includes(body.activity) || body.pinned) break;
+      const before = body.activity;
       body = {
         ...body,
         activity: "carried",
@@ -958,7 +1035,14 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         to: undefined,
         home: { x: body.x, y: body.y },
       };
+      // The grab rows, for what it was doing: a face shows while carried (an
+      // activity or a hop cannot start then and is left out).
+      const picked =
+        event.can &&
+        reactionTo(rowsOf(context), "grab", { activity: before, character: event.character }, event.can, context.random);
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
       break;
+    }
     case "carry":
       if (body.activity !== "carried") break;
       // A half body stays on its line, behind its furniture.
@@ -967,10 +1051,29 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           ? keepInside({ ...body, x: event.x }, context.area)
           : { ...body, x: event.x, y: event.y };
       break;
-    case "put":
+    case "put": {
       if (body.activity !== "carried") break;
+      // Where it was let go: a free place near its feet is where it was put.
+      const place = placeNear(context.places ?? [], body);
       body = keepInside(settled(body), context.area);
+      if (!event.can) break;
+      const picked = reactionTo(
+        rowsOf(context),
+        "put",
+        { activity: "carried", character: event.character, at: place?.kind },
+        event.can,
+        context.random,
+      );
+      if (!picked) break;
+      // The place's own activity: it starts right there, holding the place.
+      const here =
+        place && picked.activity && BEHAVIOUR.character[picked.activity]?.at === place.kind
+          ? picked.activity
+          : undefined;
+      if (place && here) body = beginAt(body, place, here, context.random);
+      ({ body, voice } = applyReaction(body, voice, picked, context, effects, here));
       break;
+    }
     case "return":
       if (body.activity !== "carried") break;
       body = keepInside({ ...settled(body), ...body.home }, context.area);

@@ -265,14 +265,15 @@ item 13). Faces fall back like poses,
 ending at `neutral`. A face only one character has (later) is added here
 with its fallback, for example `mask` → `sleepy`.
 
-**Precedence.** The body overrides the face: `sleep` shows `sleepy`,
-`carried` shows `surprised`; otherwise a passing face shows for its time,
-then `neutral`; no blinking while `sleepy`.
+**Precedence.** The body overrides the face: `sleep` shows `sleepy`;
+otherwise a passing face shows for its time, then `neutral`; no blinking
+while `sleepy`. `carried` shows no face of its own (2026-12-26), so the
+face of a grab reaction shows while the figure is carried (§2.8c).
 
 **Marks.** A mark is the symbol of the state the figure's face borrows
-(table above): Zzz while asleep or dozing (`sleepy`), ! when carried with
-`surprised`. None while the figure's speech bubble is showing (they would
-share the space above the head).
+(table above): Zzz while asleep or dozing (`sleepy`), ! with `surprised`.
+None while the figure's speech bubble is showing (they would share the
+space above the head).
 
 **Half bodies.** `idle`; `walk` shifts along their line; `sleep` dozes in
 place; `sit` falls back to `idle`; behind the table, `table` at its places
@@ -295,7 +296,7 @@ and may be tuned later.
 | sleep | `lie` | `sleepy` | lean ~8°, only when shown standing | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `sleepy` | lean ~8°, only when shown standing | 300ms / 300ms |
 | stay | `stand` | `neutral` | still | — |
-| carried | `stand` | `surprised` | sway: a slight swing | — |
+| carried | `stand` | `neutral` (a grab reaction's face shows, §2.8c) | sway: a slight swing | — |
 | spring | `stand` | `surprised` | spring: the whole model bounces like a spring (squash down, stretch up, smaller bounces, settle), for every model like the other recipes; a fixed length, which is the activity's (~1.5s to start; numbers to tune); still with reduced motion | — |
 | leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
 | hop (flourish, over idle or walk) | the activity's | the activity's | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — |
@@ -305,11 +306,10 @@ and may be tuned later.
 
 Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
 
-Character styles: 
-高杉 carried, face `speechless` 4 · `angry` 1; 
-桂 carried, face `surprised` 1 · `smug` 1. 
-高杉 spring, face `speechless`;
+Character styles (2026-12-26): 
+高杉 spring, face `speechless` 9 · `surprised` 1;
 桂 spring, face `surprised` 1 · `smug` 1. 
+Their carried faces moved to the reaction table's grab rows (§2.8c). 
 A face given with weights is picked once when the activity starts and kept until it ends. Left out for now: a turn animation, the drop (until step 8 it keeps today's fall), an outer deform, outer breathing.
 
 ### 2.8b Behaviour table
@@ -391,24 +391,39 @@ hops at these rates about every 1¾ minutes per figure.
 
 ### 2.8c Reaction table
 
-Drafted and set by hand 2026-12-26 (guide step 14); the click rows are
-built (14a–b). What a figure does back when the user does something to
-it. The rows are the same as `REACTIONS` in
-`app/src/figures/reactions.ts`; after a change on one side, the other is
-brought in line. Characters only; the cat's rows come with guide step 12.
+Set by hand 2026-12-26 (guide step 14) and built (14a–e). What a figure
+does back when the user does something to it. The rows are the same as
+`REACTIONS` in `app/src/figures/reactions.ts`; after a change on one
+side, the other is brought in line. Characters only; the cat's rows come
+with guide step 12.
 
 | When you | Who | While | Only if | It does (weights) |
 | --- | --- | --- | --- | --- |
-| click | everyone | `exit`, `gone`, `carried` (leaving, gone, carried) | — | nothing |
 | click | everyone | `sleep` | — | wakes up: `idle` + `surprised` 1 |
-| click | 桂 | any | — | line + hop 1 · `happy` 0.7 · `surprised` 0.2 · `smug` 0.3 · motion 0.2 |
-| click | 高杉 | any | — | line + hop 1 · `happy` 0.1 · `surprised` 0.2 · `serious` 0.3 · motion 0.2 |
-| click | everyone else | any | — | line + hop 1 · `happy` 0.3 · `surprised` 0.2 · motion 0.2 |
+| click | everyone | any | from the 4th quick click | `surprised` 1 |
+| click | 桂 | any | — | line 1 · line + hop 1 · `happy` 0.7 · `surprised` 0.2 · `smug` 0.3 · motion 0.2 |
+| click | 高杉 | any | from the 4th quick click | `serious` 0.7 · `angry` 0.1 · `surprised` 0.3 |
+| click | 高杉 | any | — | line 1 · line + hop 0.8 · `happy` 0.1 · `serious` 0.1 · motion 0.2 |
+| click | everyone | any | — | line + hop 1 · `happy` 0.3 · `surprised` 0.2 · motion 0.2 |
+| grab | everyone | any | — | `surprised` 1 |
+| grab | 桂 | any | — | `surprised` 0.5 · `smug` 0.5 |
+| grab | 高杉 | any | — | `surprised` 0.3 · `speechless` 0.7 |
+| put | everyone | any | put down at the table | `table` 1: it sits there |
+| put | 桂 | any | — | `neutral` 0.2 · `touched` 0.5 · `smug` 0.5 |
 
-- **Top to bottom.** The first row whose "When you", "Who", "While" and
-  "Only if" fit decides. Rows that do nothing go first, a character's own
-  row goes above the row for everyone, and a row for more quick clicks
-  goes above one for fewer.
+No hover rows: hovering only pauses the figure, as before.
+
+- **The most specific row wins** (2026-12-26). Of the rows that fit what
+  the user did, compared in this order, the first difference decides:
+  more quick clicks; at a place; named activities over "any"; a
+  character's own row over everyone's. The order of the rows does not
+  matter, and two rows that could both fit the same moment with the same
+  rank fail a test (they would tie). So asleep, a click wakes 桂 (a named
+  activity beats his own "any"), and from the 4th quick click everyone is
+  surprised, except 高杉, whose own row for the same count wins.
+- **A fixed rule, not a row:** leaving, gone or carried, a click or a
+  hover gets no reaction (a drag never counts as a click). A put-down
+  still reacts.
 - **Who:** a character's own rows name it by ID (`gintama:katsura`); a
   row without names is for everyone.
 - **One reaction per row, by weight,** among those the figure's model can
@@ -422,8 +437,9 @@ brought in line. Characters only; the cat's rows come with guide step 12.
     `sleepy`), that face wins;
   - an activity, started as a bump's is (§2.11): a sitting or sleeping
     figure gets up first. A free activity; one that needs a place only
-    when put down at a place of its kind. Not while pinned beside the
-    card;
+    when put down at a place of its kind, where it starts right there,
+    holding the place. Not while pinned beside the card, nor while
+    carried (a grab's activity is left out);
   - `hop`, the flourish: only where the activity allows hops (standing,
     walking), and not with reduced motion; elsewhere it is left out;
   - `line`: one of its off-stage lines, 「……」 when it has none;
@@ -441,26 +457,23 @@ brought in line. Characters only; the cat's rows come with guide step 12.
   A part the model cannot do is left out, a reaction left with nothing is
   not picked, and a row with nothing left gets no reaction.
 - **When you:** `click` (or Enter on the focused figure); `grab` (a drag
-  picks it up); `put` (the drag puts it down); `hover` (the pointer or
-  keyboard focus comes onto it). No rows yet for grab, put and hover:
-  nothing besides today's handling.
-- **Only if:** "from the 3rd quick click": the third click in a row and
-  on, each within 1 s of the last; "put down at the table": only when put
-  down at a free place there.
+  picks it up; "While" is what it was doing, and its face shows while it
+  is carried); `put` (the drag puts it down, not on the lantern); `hover`
+  (the pointer or keyboard focus comes onto it).
+- **Only if:** "from the 4th quick click": the fourth click in a row and
+  on, each within 1 s of the last (`REPEAT.within`); "put down at the
+  table": its feet within 60 px of a free place there (`PUT_REACH`).
 - **Outside the table:** the pause while hovered or speaking; how a
-  carried figure looks (§2.8a `carried`); a drop on the lantern (it
-  floats) and Escape (it goes back where it was picked up); after a
-  put-down it stands for 1.2 s.
-- **Decided:** a click wakes a sleeper, surprised (2026-12-26); a dozer
-  keeps dozing. A bump into a sleeper (§2.11; §6, item 16) is still open.
-- **To fill in:**
-  - quick clicks: how many, and what follows (for example `surprised`,
-    then `angry`, then it walks off);
-  - put down: a landing (a squash, a face), and whether put down at the
-    table starts `table` (§6, item 11);
-  - hover: a small reaction, or none.
-- **When rows take effect** (guide step 14): click rows now (14a–b);
-  quick clicks with 14c, put with 14d, hover with 14e.
+  carried figure looks (§2.8a `carried`: no face of its own); a drop on
+  the lantern (it floats) and Escape (it goes back where it was picked
+  up); after a put-down it stands for 1.2 s, unless a row starts
+  something.
+- **Decided (2026-12-26):** a click wakes a sleeper, surprised, and a
+  dozer keeps dozing; quick clicks as in the table; put down at the
+  table, a figure sits there (§6, item 11); no hover reaction for now. A
+  bump into a sleeper (§2.11; §6, item 16) is still open.
+- **To fill in:** a landing when put down (a squash), if wanted; hover
+  rows, if wanted.
 
 ### 2.9 Marks beside the head
 
@@ -621,9 +634,9 @@ the stove and the room layout, was dropped).
 9. **Where the bowl stands.** In both compositions (guide step 11).
 10. **The cat.** Draggable or not; can it be turned off; does 「属性关闭」
     hide it; a name.
-11. **Dropping onto furniture.** Whether a dragged figure dropped at a
-    place starts its activity (a `put` row "put down at the table" in the
-    reaction table, §2.8c).
+11. **Dropping onto furniture.** Decided 2026-12-26: a figure put down
+    at a free place at the table starts `table` there (a `put` row "put
+    down at the table" in the reaction table, §2.8c).
 12. **Image inner layer.** A full one (lean with the walk, squash on each
     footfall) would change the engine package (the image model's 25×25
     mesh); approve before it is planned. Part of it needs no engine

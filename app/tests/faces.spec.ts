@@ -90,35 +90,38 @@ const idle = (): FigureState => ({
   length: 5000,
 });
 
-test("高杉 carried: speechless or angry, about 4 to 1, the same face all through one carry", () => {
+test("高杉 on a spring: speechless or surprised, about 9 to 1, the same face all through one spring", () => {
   const random = seeded(11);
   const takasugi = { ...figure, styles: styleOf({ characterId: "gintama:takasugi" }) };
-  const counts = { speechless: 0, angry: 0 } as Record<string, number>;
+  const counts = { speechless: 0, surprised: 0 } as Record<string, number>;
   for (let i = 0; i < 4000; i++) {
-    let body = update({ body: idle(), voice: silent() }, { type: "grab" }, { area: floor, random, still: false }).body;
-    expect(body.activity).toBe("carried");
+    let body = update({ body: idle(), voice: silent() }, { type: "meet", activity: "spring" }, { area: floor, random, still: false }).body;
+    expect(body.activity).toBe("spring");
     const face = poseOf(body, silent(), takasugi, false).face!;
     counts[face] = (counts[face] ?? 0) + 1;
-    // Carried on: the face does not change.
+    // On through the spring: the face does not change.
     for (let t = 0; t < 5; t++) {
-      body = update({ body, voice: silent() }, { type: "tick", dt: 200 }, { area: floor, random, still: false }).body;
+      body = update({ body, voice: silent() }, { type: "tick", dt: 100 }, { area: floor, random, still: false }).body;
       expect(poseOf(body, silent(), takasugi, false).face).toBe(face);
     }
   }
-  expect(Object.keys(counts).sort()).toEqual(["angry", "speechless"]);
-  expect(counts.speechless! / counts.angry!).toBeGreaterThan(3.3);
-  expect(counts.speechless! / counts.angry!).toBeLessThan(4.8);
+  expect(Object.keys(counts).sort()).toEqual(["speechless", "surprised"]);
+  expect(counts.speechless! / counts.surprised!).toBeGreaterThan(7.5);
+  expect(counts.speechless! / counts.surprised!).toBeLessThan(10.8);
 });
-
-test("character styles: 高杉 and 桂 carried and on a spring; everyone else as the table", () => {
-  expect(CHARACTER_STYLES["gintama:takasugi"]?.spring?.face).toBe("speechless");
-  expect(CHARACTER_STYLES["gintama:katsura"]?.carried?.face).toEqual({ surprised: 1, smug: 1 });
+test("character styles: 高杉 and 桂 on a spring, everyone else as the table; carried shows no face of its own", () => {
+  expect(CHARACTER_STYLES["gintama:takasugi"]?.spring?.face).toEqual({ speechless: 9, surprised: 1 });
+  expect(CHARACTER_STYLES["gintama:katsura"]?.spring?.face).toEqual({ surprised: 1, smug: 1 });
   const katsura = { ...figure, styles: styleOf({ characterId: "gintama:katsura" }) };
-  const carried = { ...idle(), activity: "carried" as const };
-  expect(poseOf({ ...carried, roll: 0.25 }, silent(), katsura, false).face).toBe("surprised");
-  expect(poseOf({ ...carried, roll: 0.75 }, silent(), katsura, false).face).toBe("smug");
   const someone = { ...figure, styles: styleOf({ characterId: "ch_6f1e2a" }) };
-  expect(poseOf({ ...carried, roll: 0.75 }, silent(), someone, false).face).toBe("surprised");
+  const spring = { ...idle(), activity: "spring" as const };
+  expect(poseOf({ ...spring, roll: 0.25 }, silent(), katsura, false).face).toBe("surprised");
+  expect(poseOf({ ...spring, roll: 0.75 }, silent(), katsura, false).face).toBe("smug");
+  expect(poseOf({ ...spring, roll: 0.75 }, silent(), someone, false).face).toBe("surprised");
+  // Carried: neutral for everyone (2026-12-26), so a grab row's face can show.
+  const carried = { ...idle(), activity: "carried" as const };
+  for (const who of [katsura, someone, { ...figure, styles: styleOf({ characterId: "gintama:takasugi" }) }])
+    expect(poseOf({ ...carried, roll: 0.75 }, silent(), who, false).face).toBe("neutral");
 });
 
 test("a passing face with a name: shown while it lasts, the activity's own face still wins", () => {

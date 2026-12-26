@@ -212,6 +212,29 @@ export function placesFor(
   );
 }
 
+/** How near its feet a place must be for a figure put down there to be at it (px). */
+export const PUT_REACH = 60;
+/**
+ * Where a figure was put down (guide step 14d): the place nearest its feet,
+ * within `PUT_REACH`, of those it may use (`placesFor`); none further away.
+ */
+export function placeNear(
+  all: readonly Place[],
+  feet: { x: number; y: number },
+  reach: number = PUT_REACH,
+): Place | undefined {
+  let near: Place | undefined;
+  let nearest = reach;
+  for (const place of all) {
+    const distance = Math.hypot(place.x - feet.x, place.y - feet.y);
+    if (distance <= nearest) {
+      near = place;
+      nearest = distance;
+    }
+  }
+  return near;
+}
+
 /** How big a half body may be: a share of the room's width and height. */
 export function halfLimit(stage: Stage): { width: number; height: number } {
   const limit = isPortrait(stage) ? ROOM.half.portrait : ROOM.half.wide;
