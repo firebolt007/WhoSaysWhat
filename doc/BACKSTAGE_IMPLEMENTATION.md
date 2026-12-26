@@ -108,14 +108,14 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
 
 ### Outer layer and inner layer
 
-`avatarScene.pose(id, pose)` applies a `Pose` in two layers, which add up:
+`avatarScene.pose(id, pose, color)` applies a `Pose` in two layers.
 
 | | Outer layer | Inner layer |
 | --- | --- | --- |
 | Where | `root`, in `avatar/scene.ts`; one implementation | Inside the model: `instance.setPose(pose)`, optional, per adapter |
-| What | The whole model as one rigid piece: lift, lean, squash, flip, fade; a silhouette | Parts relative to the body: legs, arms, head, eyes, mouth; back view |
+| What | Lift, lean, squash, flip and fade on the root, silhouette on the model view | Legs, arms, head, eyes and mouth relative to the body |
 | Who has it | Every model | Models whose instance implements `setPose` (first: the chibi) |
-| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` (for the silhouette) | `pose`, `gait`, `face`, `phase`, `progress`, `view`, `breath` |
+| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` | `pose`, `gait`, `stepRise`, `flip`, `lean`, `face`, `nod`, `breath` |
 
 - **Additive by default.** Both layers always run. The outer layer gives
   every model the same body rhythm; the inner layer adds detail where the
@@ -125,11 +125,8 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
   layer only parts; an instance's self-timed animation only what
   `setPose` does not touch. Two writers on one property, or two layers
   expressing the same movement (a double bob), is a bug.
-- **Fallback where both can.** A back view is drawn by the inner layer if
-  the instance declares it; otherwise the outer layer shows a mirrored
-  silhouette. Later, an inner layer that does a property better (a mesh
-  bend for lean, Live2D's body angle) may take that property over; the
-  outer layer then skips it. Not built until such an inner layer exists.
+- **Back views.** All models use a silhouette on `avatar.view`. The
+  subject's alpha gives its outline. The shadow and base keep their colours.
 - **Breathing belongs to the model.** The chibi, Live2D (its built-in
   breath) and pictures (the engine's `breath` preset; `puppet` and `jelly`
   no longer exist) already breathe on their own; the outer layer never
@@ -683,12 +680,12 @@ tests were run for this step; `chibi.spec.ts` parts test not added yet.
 
 **Changes**
 
-- `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`;
-  `views: front`; `faces: all five`). `setPose` sets parts at once: legs
-  swing and arms counter-swing by `gait`; eyes and mouth by `face`;
-  blinking pauses while `closed`.
-- The adapter's own ticker keeps only breathing and blinking; neither
-  writes a property `setPose` writes.
+- `chibi/adapter.ts` implements `Poseable` for standing, walking, sitting
+  and lying down. Standing and sitting share eight expressions. The
+  profile shows one eye, open or closed. Only neutral eyes blink.
+- `gait` alternates the feet and sleeves. `stepRise` lets the supporting
+  foot compensate for the stride while a hop lifts both feet.
+- The ticker handles breathing, blinking, speaking and dozing nods.
 - Breathing stays the adapter's: `setPose` only changes its parameters.
   With `breath: "slow"` (asleep) the period lengthens and the amount
   deepens, eased over a second so it does not jump; otherwise the
@@ -696,7 +693,7 @@ tests were run for this step; `chibi.spec.ts` parts test not added yet.
 - Elizabeth: the same contract with its own parts (feet by `gait`; faces
   it can show).
 
-**Tests.** A chibi given `gait` 0 and 0.5 has its legs on opposite sides;
+**Tests.** A chibi given `gait` 0.25 and 0.75 lifts opposite feet;
 `face: "closed"` closes the eyes and stops blinking; `breath: "slow"`
 lengthens the breathing period, and normal breathing returns after it.
 
@@ -710,31 +707,24 @@ faces change; the suite passes.
 **Goal.** Sitting, lying and back views exist; models without them still
 read correctly.
 
-**Decision first.** The silhouette's colour: ink, the character's colour
-darkened (recommended), or ink half transparent.
-
 **Changes**
 
-- `chibi/draw.ts`, `chibi/poses.ts` (new): part offsets and angles per pose
-  (`sit`, `lie`) and a back view (back hair, coat back, no face), as
-  numbers. `setPose` eases between them by `progress`. `Poseable` lists
-  `sit`, `lie`, `back`.
-- `avatar/scene.ts`: when `pose.view` is `back` and the instance does not
-  list `back`, put a `ColorMatrixFilter` silhouette on `root` (the same
-  mechanism as the listener dimming) and mirror it. Switch the moment the
-  view changes (no turn animation for now).
-- `figures/motion.ts`: the view fallback (inner back view, else
-  silhouette) is decided in `poseOf`, as the pose fallback is.
+- `chibi/adapter.ts` caches the three drawings from `chibi/draw.ts` as
+  needed. Each drawing uses the same floor anchor. `setPose` returns its
+  width, height and horizontal head offset.
+- `figures/motion.ts` switches drawings halfway through a dip while
+  entering or leaving a rest. Existing sleep and doze activities request
+  the prone and knee-hug drawings. A motion row can specify `view: "back"`.
+- `avatar/scene.ts` filters the model with a vertical gradient from
+  character colour to blue-green ink. It removes the filter on return
+  to the front and converts the drawing measurements to scene pixels.
+- `home/scene.ts` positions the shadow, hit area, nameplate, speech and
+  sleep mark using those measurements. The standing size still governs
+  placement and stride. A wide prone figure shifts inward at screen edges.
 
-**Tests.** `poseOf` asks a chibi for `lie` and a picture for `stand`; a
-back view on a picture sets the silhouette, on a chibi does not; the
-switch happens in the frame the view changes.
-
-**Docs.** ART_DIRECTION_V2 "Chibi poses": sit and back view (lying is
-already described).
-
-**Done when** a chibi sits, lies and turns its back; a picture turns into
-a mirrored silhouette; the suite passes.
+**Tests.** Check pose fallback, transition timing, colour changes and exact
+restoration of front pixels. Check both phone edges with the head facing
+outwards and the floor anchor unchanged.
 
 ---
 

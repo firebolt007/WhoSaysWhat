@@ -901,14 +901,20 @@ h1.collection-title {
   outline-offset: 2px;
 }
 /* The nameplate and 上场, shown on hover or keyboard focus. */
+/* Centre the controls above the head, keeping both edges on the veranda. */
+.backstage-tag,
+.backstage-bubble {
+  left: calc(50% + var(--head-offset));
+  transform: translateX(clamp(
+    calc(4px - var(--head-x)), -50%, calc(100vw - var(--head-x) - 100% - 4px)
+  ));
+}
 .backstage-tag {
   position: absolute;
   bottom: 100%;
-  left: 50%;
   display: flex;
   gap: 0.25rem;
   padding-bottom: 6px;
-  transform: translateX(-50%);
   white-space: nowrap;
   visibility: hidden;
   pointer-events: auto;
@@ -943,14 +949,12 @@ h1.collection-title {
 .backstage-bubble {
   position: absolute;
   bottom: calc(100% + 34px);
-  left: 50%;
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
   width: max-content;
   max-width: 240px;
   padding: 0.4rem 0.65rem;
-  transform: translateX(-50%);
   border: 1px solid #fffc;
   border-radius: 6px;
   background: linear-gradient(110deg, #fff5e9f5, #f3effaf7);

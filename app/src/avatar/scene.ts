@@ -6,9 +6,12 @@ import 'pixi.js/mesh'
 import 'pixi.js/graphics'
 import {
   Application,
+  Color,
   ColorMatrixFilter,
   Container,
+  defaultFilterVert,
   extensions,
+  Filter,
   type Ticker,
 } from 'pixi.js'
 import type {
@@ -17,7 +20,7 @@ import type {
 } from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
 import { avatarFormats } from './formats'
-import { isPoseable, type Capabilities, type Pose } from './pose'
+import { isPoseable, type Capabilities, type Pose, type PoseLayout } from './pose'
 
 /** How far a listener is dimmed: to brightness .63 and saturation .7. */
 const DIM = { brightness: 0.37, saturation: 0.3 } as const
@@ -27,6 +30,7 @@ interface Instance {
   root: Container
   /** Only a picture on a base pivots independently of its root. */
   hasBase?: boolean
+  silhouette?: { color: string; filter: Filter }
   /** The visible drawing at scale 1, measured when the model was created. */
   drawing: Drawing
   stateId: string | null
@@ -35,6 +39,49 @@ interface Instance {
   commands: Promise<void>
   dispose(): void
 }
+// Filter only the model. Its base and the floor shadow are siblings. Pixi
+// may lend a texture larger than the drawing, so normalise to the used frame.
+const silhouetteFragment = `
+  in vec2 vTextureCoord;
+  out vec4 finalColor;
+  uniform sampler2D uTexture;
+  uniform highp vec4 uInputSize;
+  uniform highp vec4 uOutputFrame;
+  uniform vec3 uColor;
+  void main() {
+    float alpha = texture(uTexture, vTextureCoord).a;
+    float y = vTextureCoord.y * uInputSize.y / uOutputFrame.w;
+    vec3 top = mix(uColor, vec3(1.0, 0.977, 0.93), 0.18);
+    vec3 ink = vec3(0.141, 0.286, 0.333);
+    vec3 color = mix(top, ink, smoothstep(0.0, 1.0, y));
+    finalColor = vec4(color * alpha, alpha);
+  }
+`
+
+function silhouette(instance: Instance, color?: string) {
+  const previous = instance.silhouette
+  if (previous?.color === color) return
+  const { view } = instance.avatar
+  const filters = (view.filters ?? []).filter(f => f !== previous?.filter)
+  previous?.filter.destroy()
+  instance.silhouette = undefined
+  if (color) {
+    const filter = Filter.from({
+      gl: { vertex: defaultFilterVert, fragment: silhouetteFragment },
+      resolution: 'inherit',
+      clipToViewport: false,
+      resources: {
+        silhouetteUniforms: {
+          uColor: { type: 'vec3<f32>', value: new Color(color).toRgbArray() },
+        },
+      },
+    })
+    instance.silhouette = { color, filter }
+    filters.push(filter)
+  }
+  view.filters = filters.length ? filters : null
+}
+
 export interface Transform {
   x?: number
   y?: number
@@ -327,7 +374,7 @@ export class AvatarScene {
     } else this.app.stage.addChild(root)
     // A new root starts undimmed; the next frame dims it if it listens.
     this.dimming.delete(id)
-    this.instances.set(id, {
+    const instance: Instance = {
       avatar,
       root,
       drawing,
@@ -336,10 +383,12 @@ export class AvatarScene {
       choices,
       commands: Promise.resolve(),
       dispose: () => {
+        silhouette(instance)
         release()
         root.destroy({ children: true })
       },
-    })
+    }
+    this.instances.set(id, instance)
     this.layout(this.order)
   }
 
@@ -466,7 +515,7 @@ export class AvatarScene {
    * lift, lean, squash (the width keeps the volume), facing, fade. A model
    * with an inner layer then moves its own parts.
    */
-  pose(id: string, pose: Pose): void {
+  pose(id: string, pose: Pose, color = '#2f556b'): PoseLayout | undefined {
     const instance = this.instances.get(id)
     if (!instance) return
     const { root, avatar } = instance
@@ -481,7 +530,16 @@ export class AvatarScene {
       view.skew.x = -(pose.spring?.lean ?? 0) * pose.flip
       view.scale.y = view.scale.x * (1 + (pose.spring?.stretch ?? 0))
     }
-    if (isPoseable(avatar)) avatar.setPose(pose)
+    silhouette(instance, pose.view === 'back' ? color : undefined)
+    if (!isPoseable(avatar)) return
+    const layout = avatar.setPose(pose)
+    if (!layout) return
+    const sx = avatar.view.scale.x * root.scale.x
+    return {
+      width: layout.width * Math.abs(sx),
+      height: layout.height * avatar.view.scale.y * root.scale.y,
+      headX: layout.headX * sx,
+    }
   }
   /** What a figure's model can show (its inner layer); none without one. */
   capabilities(id: string): Capabilities | undefined {

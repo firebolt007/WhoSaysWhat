@@ -63,12 +63,22 @@ export interface Pose {
   progress: number;
   /** Where in a stride (two steps), 0–1, while walking. */
   gait?: number;
+  /** Rise from the stride alone, as a fraction of height. A hop lifts both feet. */
+  stepRise?: number;
   /** Missing: the model's own current expression shows. */
   face?: FaceName;
   /** Slow the model's own breathing (asleep). */
   breath?: "slow";
   /** The head nods slowly (dozing). */
   nod?: boolean;
+}
+
+/** Resting footprint of the active drawing, in model units about the feet.
+ * The standing measurement used to fit the model stays fixed. */
+export interface PoseLayout {
+  width: number;
+  height: number;
+  headX: number;
 }
 
 /**
@@ -80,7 +90,7 @@ export interface Poseable {
   poses: readonly PoseName[];
   views: readonly ViewName[];
   faces: readonly FaceName[];
-  setPose(pose: Pose): void;
+  setPose(pose: Pose): PoseLayout | void;
 }
 /** What a model can show; a model without an inner layer has none. */
 export type Capabilities = Pick<Poseable, "poses" | "views" | "faces">;

@@ -346,6 +346,23 @@ test("asleep: lies down if it can, otherwise stands and leans; breathes slower; 
   expect(resolvePose("lie", { ...chibi, poses: ["stand", "sit"] })).toBe("sit");
 });
 
+test("rest changes drawings during the dip, respecting the view and motion preference", () => {
+  for (const activity of ["sit", "lie", "doze", "sleep"] as const) {
+    const row = MOTION.character[activity];
+    const actor = { ...figure, caps: chibi, styles: [{ [activity]: { view: "back" } }] };
+    const at = (elapsed: number, still = false) =>
+      poseOf(standing({ activity, elapsed, length: 3000 }), silent(), actor, still);
+    expect(at(0)).toMatchObject({ pose: "stand", squash: 1, view: "back" });
+    expect(at(row.in * 0.4).squash).toBeLessThan(1);
+    expect(at(row.in / 2).pose).toBe(row.pose);
+    expect(at(row.in)).toMatchObject({ pose: row.pose, squash: 1 });
+    expect(at(3000 - row.out / 4).pose).toBe("stand");
+    expect(at(1, true)).toMatchObject({ pose: row.pose, squash: 1, view: "back" });
+  }
+  const plain = standing({ activity: "sleep", elapsed: 100 });
+  expect(poseOf(plain, silent(), figure, false)).toMatchObject({ pose: "stand", squash: 1 });
+});
+
 test("a hop crouches, lifts with a stretch, lands with a squash; the activity's pose stays", () => {
   const { length, height } = FLOURISH_MOTION.hop;
   const at = (t: number) =>
@@ -387,6 +404,7 @@ test("a marshmallow hop adds to the walking pose and preserves the stride", () =
   expect(hopping(48).squash).toBeCloseTo(step.squash * 0.85);
   expect(hopping(240).lift).toBeCloseTo(step.lift + 18);
   expect(hopping(240).gait).toBe(step.gait);
+  expect(hopping(240).stepRise).toBeCloseTo(step.lift / figure.height);
   expect(hopping(480)).toEqual(step);
 });
 

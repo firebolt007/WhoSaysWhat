@@ -42,7 +42,7 @@ test("the three Elizabeth looks and the robe fit the frame and keep their moving
       };
       const avatar = await chibiAdapter.create(chibiPackage(look), { ticker });
       const { view, width, height } = avatar;
-      const [body, head] = view.children;
+      const [body, head] = view.children[0].children;
       const bounds = view.getLocalBounds();
       const { x, y, width: w, height: h } = bounds;
       avatar.setSpeaking(true);
@@ -66,6 +66,57 @@ test("the three Elizabeth looks and the robe fit the frame and keep their moving
     expect(sample).toMatchObject({ inside: true, speaking: true, blinking: true, still: true, destroyed: true });
     expect(sample.floorGap).toBeLessThan(3);
   }
+});
+
+test("the adapter alternates feet, reuses drawings and keeps a closed face through a blink", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const results = await page.evaluate(async () => {
+    const path = "/src/chibi/adapter.ts";
+    const { chibiAdapter, chibiPackage } = await import(path);
+    const samples = [];
+    for (const base of ["stick", "elizabeth"]) {
+      let tick: (frame: { deltaMS: number }) => void;
+      const ticker = { add(fn: typeof tick) { tick = fn; }, remove() {} };
+      const model = await chibiAdapter.create(chibiPackage({ base, color: "#2f8f83" }), { ticker });
+      const active = () => model.view.children.find((part: { visible: boolean }) => part.visible);
+      const pose = { flip: 1, lean: 0, squash: 1, phase: "loop", progress: 0, face: "neutral" };
+      const stand = active();
+      const leg = stand.children[0].children[0];
+      const y = leg.y;
+      const stride = (gait: number, flip = 1) => {
+        model.setPose({ ...pose, pose: "walk", gait, flip, stepRise: 0.02 });
+        return Math.sign(leg.y - y);
+      };
+      const steps = [stride(0.25), stride(0.75), stride(0.25, -1)];
+      const resting = model.setPose({ ...pose, pose: "stand" });
+      const feetReset = leg.y === y && leg.rotation === 0;
+      const sit = { ...pose, pose: "sit", face: "closed", nod: true, breath: "slow" };
+      const seated = model.setPose(sit);
+      const sitting = active();
+      const head = sitting.children[1];
+      tick!({ deltaMS: 2600 });
+      const closed = head.children.every((part: { scale: { y: number } }) => part.scale.y === 1);
+      const nod = head.rotation > 0;
+      const lying = model.setPose({ ...pose, pose: "lie", face: "closed" });
+      const prone = active();
+      model.setPose(sit);
+      model.setReducedMotion(true);
+      tick!({ deltaMS: 1000 });
+      const still = head.rotation === 0 && head.y === head.pivot.y && sitting.children[0].scale.y === 1;
+      const reused = active() === sitting && !prone.visible && !stand.visible;
+      model.destroy();
+      samples.push({
+        steps, feetReset, closed, nod, still, reused, faces: model.faces.length,
+        fits: resting.height > seated.height && seated.height > lying.height && lying.width > resting.width,
+        disposed: [stand, sitting, prone].every(part => part.destroyed),
+      });
+    }
+    return samples;
+  });
+  for (const sample of results) expect(sample).toEqual({
+    steps: [-1, 1, 1], feetReset: true, closed: true, nod: true, still: true,
+    reused: true, faces: 8, fits: true, disposed: true,
+  });
 });
 
 test("the standing and knee-hug drawings share eight faces and return to neutral", async ({ page }) => {
@@ -164,4 +215,105 @@ test("one colour dyes the robe from light to shade without changing the face or 
       expect(robe.dark[i]).toBeLessThan(robe.middle[i]);
     }
   }
+});
+
+test("the back gradient uses the owner's colour and restores the original pixels", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const sample = await page.evaluate(async () => {
+    const scenePath = "/src/avatar/scene.ts";
+    const chibiPath = "/src/chibi/adapter.ts";
+    const { AvatarScene } = await import(scenePath);
+    const { chibiPackage } = await import(chibiPath);
+    const host = document.createElement("div");
+    host.style.cssText = "width:400px;height:300px";
+    document.body.replaceChildren(host);
+    const scene = await AvatarScene.create(host, { placement: "free" });
+    const data = chibiPackage({ base: "elizabeth", outfit: "takasugi", color: "#775584" });
+    await scene.setModel("one", data);
+    scene.pause();
+    const figure = scene.figure("one");
+    figure.position.set(200, 260);
+    scene.fit("one", 1, scene.drawing("one").height);
+    const canvas = new OffscreenCanvas(400, 300);
+    const ctx = canvas.getContext("2d")!;
+    function draw(view: string, color: string) {
+      scene.pose("one", {
+        view, pose: "stand", phase: "loop", progress: 0, face: "neutral",
+        flip: 1, squash: 1, lift: 0, lean: 0, fade: 1,
+      }, color);
+      scene.app.render();
+      ctx.clearRect(0, 0, 400, 300);
+      ctx.drawImage(host.querySelector("canvas")!, 0, 0, 400, 300);
+      const pixel = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+      return { top: pixel(200, 60), bottom: pixel(200, 232), outside: pixel(10, 100) };
+    }
+    const front = draw("front", "#775584");
+    const purple = draw("back", "#775584");
+    const green = draw("back", "#2f8f83");
+    const again = draw("front", "#2f8f83");
+    scene.dispose();
+    return { front, purple, green, again };
+  });
+  expect(sample.purple.top[0]).toBeGreaterThan(sample.green.top[0] + 30);
+  expect(sample.purple.bottom[0]).toBeLessThan(sample.purple.top[0]);
+  expect(sample.green.bottom[0]).toBeCloseTo(sample.purple.bottom[0], -1);
+  expect(sample.purple.top[3]).toBe(255);
+  expect(sample.purple.outside[3]).toBe(0);
+  expect(sample.again).toEqual(sample.front);
+});
+
+test("prone hit area, shadow, speech and sleep marks follow the head at both phone edges", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/data/manifest.json");
+  const sample = await page.evaluate(async () => {
+    const css = "/src/style.css";
+    const lib = "/src/avatar/library.ts";
+    const scenePath = "/src/home/scene.ts";
+    await import(css);
+    const { AvatarLibrary } = await import(lib);
+    const { BackstageScene } = await import(scenePath);
+    const library = await AvatarLibrary.open(new URL("/avatars/", location.href));
+    const owner = { id: "ch_me", name: "青川", color: "#2f8f83" };
+    library.useCharacters(() => owner);
+    const scene = new BackstageScene(library, { canFloat: () => false });
+    document.body.replaceChildren();
+    scene.mount(document.body);
+    const figure = { ...owner, model: library.get("chibi", owner.id), models: ["chibi"] };
+    scene.update([figure]);
+    await scene.queue;
+    scene.scene.pause();
+    const p = scene.placed.get(owner.id);
+    const actor = document.querySelector<HTMLElement>(".backstage-figure")!;
+    const box = () => actor.querySelector(".backstage-body")!.getBoundingClientRect();
+    const samples = [];
+    for (const facing of [1, -1]) {
+      const x = facing === 1 ? 34 : 356;
+      Object.assign(p.state, { x, y: 792, activity: "sleep", elapsed: 2000, length: 6000, facing });
+      scene.apply(owner.id);
+      const b = box();
+      const markX = scene.marks.get(owner.id).view.x;
+      const shadow = p.shadow.scale.x;
+      scene.say(figure, { ja: "ちょっと休憩。", zh: "休息一下。" });
+      scene.apply(owner.id);
+      const bubble = actor.querySelector(".backstage-bubble")!.getBoundingClientRect();
+      const tag = actor.querySelector(".backstage-tag")!.getBoundingClientRect();
+      const cleared = !scene.marks.has(owner.id);
+      scene.dispatch(owner.id, { type: "tick", dt: p.voice.speaking });
+      p.state.activity = "idle";
+      scene.apply(owner.id);
+      const upright = box();
+      samples.push({
+        inBounds: [b, bubble, tag].every(r => r.left >= -0.1 && r.right <= innerWidth + 0.1),
+        head: markX * facing < 0 && (tag.left + tag.width / 2 - b.left - b.width / 2) * facing < 0,
+        ground: Math.abs(b.bottom - upright.bottom) < 0.1 && p.state.x === x,
+        wider: b.width > upright.width && b.height < upright.height && shadow > p.shadow.scale.x,
+        cleared: cleared && !scene.marks.has(owner.id),
+      });
+    }
+    scene.dispose();
+    return samples;
+  });
+  for (const result of sample) expect(result).toEqual({
+    inBounds: true, head: true, ground: true, wider: true, cleared: true,
+  });
 });

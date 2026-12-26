@@ -171,11 +171,11 @@ is open (§6). The `Chibi` record has only `base` and `outfit` today.
 
 ### 2.5 Back views are allowed
 
-A figure may turn its back (sitting at the table, looking at the lake;
-later, walking off behind the screen). A model that can draw its back does so
-(the chibi shows the back of the hair and robe, with no face). Any other model shows a
-mirrored silhouette instead, switched the moment it turns. The
-silhouette's colour is open (§6).
+When a motion row requests `view: "back"`, every model uses a silhouette
+that fades from the character's colour at the top to blue-green ink at
+the feet. The model keeps its pose and facing. A marshmallow keeps its
+colour and hides its face. Returning to `front` restores the drawing.
+No activity requests a back view by default yet.
 
 ### 2.6 Some activities happen only at a place
 
@@ -290,7 +290,8 @@ and may be tuned later.
 | sit (later) | `sit` | `neutral` | its own | still | — | 300ms / 300ms |
 | lie (later) | `lie` | `neutral` | its own | still | — | 400ms / 400ms |
 
-Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
+The `stick` chibi rises 1.5% so the shoes stay under the robe.
+Elizabeth waddles with a ±5° rock and 2% rise.
 No character styles for now. Left out for now: a turn animation, the drop
 (until step 8 it keeps today's fall), an outer deform, outer breathing.
 
@@ -354,9 +355,9 @@ The full picture is in the implementation guide's
 - **Motion.** `poseOf(state)` translates the state into this frame's
   `Pose`. The outer layer applies it to every model as a whole (lift,
   lean, squash, flip, fade, silhouette); the inner layer, where a model
-  offers `setPose`, moves its parts (legs, face, sit, lie, back view). The
-  two add up; each property has one owner; a back view falls back to the
-  silhouette.
+  offers `setPose`, moves its parts (legs, face, sit, lie). The current
+  drawing's dimensions and head offset guide the shadow, hit area,
+  nameplate, speech bubble and sleep mark.
 - **Places and world.** Pieces and figures offer activities at places; a
   room state holds things like the bowl's food; the scene passes both to
   `update` and forwards interactions between figures.
@@ -392,8 +393,8 @@ steps ordered by dependency, each about the size of v2 step 1a.
    scarf stays.
 6. **Interruptions.** Decided 2026-12-23: the activity's `out` plays first,
    shortened to at most ~150ms (§2.3).
-7. **Silhouette colour.** Ink, the character's colour darkened, or ink half
-   transparent. Leaning: the character's colour darkened.
+7. **Silhouette colour.** Decided. All models for a character share
+   the same gradient (§2.5).
 8. **First places, capacity, sharing.** Which places come first; how many
    figures a place holds; what happens when half bodies use a piece full
    bodies would use (suspend those places, or put places only at the

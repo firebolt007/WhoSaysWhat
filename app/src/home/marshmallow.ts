@@ -17,7 +17,7 @@ const SUGAR = {
   shadow: 0x385570,
 };
 
-export type MarshmallowFace = "neutral" | "happy" | "surprised" | "sleeping";
+export type MarshmallowFace = "neutral" | "happy" | "surprised" | "sleeping" | "back";
 
 /** The portrait rests in a shallow dip between two higher, rounded puffs. */
 function cushion(g: Graphics, width: number, h: number, colour: number, bottom = 0): void {
@@ -169,7 +169,7 @@ export class Marshmallow {
     cushion(body, width, height, SUGAR.shade);
     cushion(body, width, height, SUGAR.cream, -height * 0.11);
     highlights(body, width, height);
-    drawFace(body, this.size, height, face);
+    if (face !== "back") drawFace(body, this.size, height, face);
   }
 
   /** One stride alternates the feet. The supporting foot offsets the body's rise. */

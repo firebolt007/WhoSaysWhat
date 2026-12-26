@@ -41,7 +41,7 @@ import {
   type HalfSlot,
   type Piece,
 } from "../figures";
-import type { Pose } from "../avatar/pose";
+import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
 import { Marshmallow } from "./marshmallow";
@@ -347,7 +347,9 @@ export class BackstageScene {
    * figure's container, at the top of the drawing on the side it faces;
    * kept above the model when the model is replaced.
    */
-  private drawMark(id: string, figure: Container, name: "zzz" | undefined, lift: number): void {
+  private drawMark(
+    id: string, figure: Container, name: "zzz" | undefined, lift: number, layout?: PoseLayout,
+  ): void {
     let mark = this.marks.get(id);
     if (mark && mark.name !== name) {
       mark.destroy();
@@ -361,10 +363,11 @@ export class BackstageScene {
       this.marks.set(id, mark);
     }
     if (figure.children.at(-1) !== mark.view) figure.addChild(mark.view);
-    const { width, height } = placed;
-    const facing = placed.state.facing;
-    const size = Math.max(8, width * 0.12);
-    mark.view.position.set(facing * width * 0.32, -height * 0.92 - lift);
+    const { width, height } = layout ?? placed;
+    const headX = layout?.headX ?? 0;
+    const facing = headX ? Math.sign(headX) : placed.state.facing;
+    const size = Math.max(8, placed.width * 0.12);
+    mark.view.position.set(headX || facing * width * 0.32, -height - lift - size * 0.3);
     mark.draw(performance.now(), size, facing, this.reducedMotion.matches);
   }
   /** A puff at a figure's feet, as wide as it is drawn. */
@@ -702,7 +705,6 @@ export class BackstageScene {
     // A half body stands on the cut its piece hides at this x.
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
     const y = slot ? cutAt(slot.piece, state.x, width) : state.y;
-    figure.position.set(state.x, y);
     const carried = state.activity === "carried";
     figure.zIndex = carried ? DEPTH.carried : slot ? DEPTH.half + y : y;
     const { canWalk, canSpring } = movementOf(placed);
@@ -720,19 +722,30 @@ export class BackstageScene {
       this.reducedMotion.matches,
     );
     placed.pose = pose;
-    this.scene!.pose(id, pose);
+    const back = pose.view === "back";
+    const color = back ? this.figures.find(f => f.id === id)?.color : undefined;
+    const layout = this.scene!.pose(id, pose, color);
+    // Keep room placement and stride tied to the standing size. A long prone
+    // drawing can extend past a phone's edge, so shift only its displayed centre.
+    const w = layout?.width ?? width;
+    const h = layout?.height ?? height;
+    const x = layout?.headX
+      ? Math.max(w / 2, Math.min(this.stage().width - w / 2, state.x))
+      : state.x;
+    figure.position.set(x, y);
     if (image?.base) {
       image.base.setSpring(pose.spring, pose.flip);
       image.base.setGait(pose.gait, state.flourish ? 0 : pose.lift);
       const face = pose.face;
       image.base.setFace(
-        face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
+        back ? "back" : face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
       );
     }
     placed.shadow.x = placed.shadowX * pose.flip;
     const up = pose.lift;
-    placed.shadow.scale.set(1 - up / 60);
-    this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up);
+    const shadowScale = 1 - up / 60;
+    placed.shadow.scale.set(shadowScale * (layout ? w / width : 1), shadowScale);
+    this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up, layout);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
     if (!actor) return;
@@ -745,9 +758,12 @@ export class BackstageScene {
       else actor.body.removeAttribute("aria-description");
     }
     root.toggleAttribute("data-pulling", !!state.pullFrom);
-    root.style.width = `${width}px`;
-    root.style.height = `${height}px`;
-    root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
+    root.style.width = `${w}px`;
+    root.style.height = `${h}px`;
+    root.style.transform = `translate(${x - w / 2}px, ${y - h - up}px)`;
+    const headX = layout?.headX ?? 0;
+    root.style.setProperty("--head-offset", `${headX}px`);
+    root.style.setProperty("--head-x", `${x + headX}px`);
     root.style.zIndex = String(carried ? DEPTH.carried : Math.round(slot ? y / 10 : y));
   }
 

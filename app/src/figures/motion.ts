@@ -18,6 +18,7 @@ import {
   type PhaseName,
   type Pose,
   type PoseName,
+  type ViewName,
 } from "../avatar/pose";
 import type { Activity, FigureState, Flourish, Species, Voice } from "./machine";
 
@@ -81,6 +82,8 @@ export type MarkName = "zzz";
 /** One row of the motion table. */
 export interface MotionRow {
   pose: PoseName;
+  /** Back views use the same silhouette on all models. */
+  view?: ViewName;
   /** Shown beside the head while in this activity. */
   mark?: MarkName;
   /** Overrides any passing face (the body wins). */
@@ -285,7 +288,7 @@ export function poseOf(
     squash: 1,
     flip: state.facing,
     fade: 1,
-    view: "front",
+    view: row.view ?? "front",
     pose,
     phase: "loop",
     progress: 0,
@@ -301,6 +304,14 @@ export function poseOf(
   const { phase, progress } = phaseOf(state, row);
   const result: Pose = { ...base, phase, progress };
   outer(result, state, row, figure, pose);
+  if ((pose === "sit" || pose === "lie") && phase !== "loop") {
+    // Dip onto the feet, switch drawings at the bottom, then settle.
+    // An interrupted rest uses the shorter out phase from the state machine.
+    const t = phase === "in" ? progress : 1 - progress;
+    if (t < 0.5) result.pose = "stand";
+    const depth = t < 0.5 ? (pose === "lie" ? 0.23 : 0.15) : 0.09;
+    result.squash *= 1 - depth * ease(1 - Math.abs(t * 2 - 1));
+  }
   if (state.flourish) {
     const { kind, elapsed } = state.flourish;
     jump(result, FLOURISH_MOTION[kind], elapsed, figure.height);
@@ -332,7 +343,8 @@ function outer(
       pose.gait = gait;
       // Two steps per stride; each rises and lands.
       const step = (gait * 2) % 1;
-      pose.lift = Math.sin(step * Math.PI) * recipe.rise * figure.height;
+      pose.stepRise = Math.sin(step * Math.PI) * recipe.rise;
+      pose.lift = pose.stepRise * figure.height;
       pose.lean = Math.sin(gait * Math.PI * 2) * recipe.rock;
       const landing = Math.max(0, 1 - step / 0.25);
       pose.squash = 1 - recipe.squash * landing;

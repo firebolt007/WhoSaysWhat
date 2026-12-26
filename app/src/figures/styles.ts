@@ -9,9 +9,11 @@ const DEGREE = Math.PI / 180;
 /** A chibi's body design or the base carrying a picture. */
 export type Body = "stick" | "elizabeth" | "marshmallow";
 
-/** Per body: the stick chibi as the table; Elizabeth waddles. */
+/** Keep the short shoes tucked under the robe. Elizabeth rocks more on each step. */
 export const BODY_STYLES: Record<Body, Style> = {
-  stick: {},
+  stick: {
+    walk: { outer: { rise: 0.015 } },
+  },
   elizabeth: {
     walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
   },

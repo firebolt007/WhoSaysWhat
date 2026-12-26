@@ -917,6 +917,7 @@ test("a walking figure steps: its squash and lift change as it goes; reduced mot
   page,
 }) => {
   await page.goto("/");
+  await castMenu(page, "让高杉下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-squash", /\d/);
   // While some figure walks, its body rises and squashes with each step.
@@ -951,6 +952,7 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
   test.setTimeout(90000);
   await page.clock.install();
   await page.goto("/");
+  await castMenu(page, "让高杉下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
   const states = () =>
