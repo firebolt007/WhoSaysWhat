@@ -46,7 +46,12 @@ async function meetByHand(page: Page, mover: Locator, still: Locator) {
     await expect.poll(async () => (await feetOf(figure)).x).toBeGreaterThan(0);
   const width = page.viewportSize()!.width;
   const start = await feetOf(mover);
-  const spot = { x: start.x < width / 2 ? width * 0.7 : width * 0.3, y: (await feetOf(still)).y };
+  const at = await feetOf(still);
+  let x = start.x < width / 2 ? width * 0.7 : width * 0.3;
+  // Far enough to be a carry: a press that hardly moves is a click, and a
+  // click's line keeps a figure from bumping (it is speaking).
+  if (Math.abs(at.x - x) < 40) x += x < width / 2 ? 80 : -80;
+  const spot = { x, y: at.y };
   await carryTo(page, still, spot);
   await expect.poll(async () => Math.abs((await feetOf(still)).x - spot.x)).toBeLessThan(5);
   const beside = await feetOf(still);
@@ -1083,7 +1088,7 @@ test("a figure put down at the table sits there, holding the place (the reaction
   await expect(okita).not.toHaveAttribute("data-place", /./);
 });
 
-test("two characters who meet and form no group get a heart; clicking it makes them a group, listed under 小组", async ({
+test("two characters who meet and form no group get a heart; clicking it makes them a group, listed under 小组, and they stand together", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1100,6 +1105,17 @@ test("two characters who meet and form no group get a heart; clicking it makes t
   await expect(heart).toBeVisible();
   await heart.click();
   await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Their first encounter at once: both together under the pink ♡ bubble.
+  const bubble = page.getByRole("img", { name: "冲田和坂本在一起" });
+  await expect(bubble).toBeVisible();
+  await expect(okita).toHaveAttribute("data-activity", "together");
+  await expect(sakamoto).toHaveAttribute("data-activity", "together");
+  // Carried away, one ends it for both: the other stands, the bubble goes.
+  const width = page.viewportSize()!.width;
+  const feet = await feetOf(okita);
+  await carryTo(page, okita, { x: feet.x > width / 2 ? width * 0.3 : width * 0.7, y: feet.y });
+  await expect(page.locator(".backstage-together")).toHaveCount(0);
+  await expect(sakamoto).toHaveAttribute("data-activity", "idle");
   // Saved, with its own off-stage list, and listed under 「小组 1」.
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
@@ -1117,7 +1133,9 @@ test("two characters who meet and form no group get a heart; clicking it makes t
   await expect(page.locator(".roster-group")).toHaveText(["冲田x坂本"]);
 });
 
-test("two characters who are already a group get no heart when they meet", async ({ page }) => {
+test("two characters who are already a group get no heart when they meet; at the group's chance they stand together", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.evaluate(() => {
@@ -1137,8 +1155,21 @@ test("two characters who are already a group get no heart when they meet", async
   const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
   await expect(okita).toHaveAttribute("data-render-state", "ready");
   await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  // Every roll low while they meet: the group's chance (MEETING.group) comes up.
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.1;
+  });
   await meetByHand(page, okita, sakamoto);
-  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  await expect(page.getByRole("button", { name: "让冲田和坂本结成小组" })).toHaveCount(0);
+  await expect(okita).toHaveAttribute("data-meeting", "group");
+  await expect(page.getByRole("img", { name: "冲田和坂本在一起" })).toBeVisible();
+  await expect(okita).toHaveAttribute("data-activity", "together");
+  await expect(sakamoto).toHaveAttribute("data-activity", "together");
   // Listed (its off-stage list made when the data loaded).
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "小组 1" }).click();

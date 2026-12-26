@@ -1216,6 +1216,38 @@ h1.collection-title {
 .backstage-heart:hover {
   background: linear-gradient(140deg, #ffd3e1, #ffb3cb);
 }
+/* A group's encounter (guide step 10c): a pink bubble with ♡ above the
+   two, where the heart was; a bubble, not a button. Raised by its tail,
+   so the tail clears a figure's tag. */
+.backstage-together {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 95000;
+  display: grid;
+  place-items: center;
+  min-width: 2.8rem;
+  height: 2.05rem;
+  margin-top: -6px;
+  padding: 0 0.65rem;
+  border-radius: 1.025rem;
+  background: linear-gradient(140deg, #ffe3ec, #ffc7d9);
+  box-shadow: 0 2px 8px #c0406a33;
+  color: #c0406a;
+  font-size: 1.2rem;
+  line-height: 1;
+  pointer-events: none;
+}
+/* Its tail, pointing down at the two. */
+.backstage-together::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  border: 6px solid transparent;
+  border-top-color: #ffc7d9;
+  transform: translateX(-50%);
+}
 .roster-actions {
   display: flex;
   flex: none;

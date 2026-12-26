@@ -9,6 +9,7 @@ import {
   bumps,
   canMeet,
   chooseMeeting,
+  inEncounter,
   silent,
   touching,
   update,
@@ -145,10 +146,10 @@ test("a figure that has just appeared bumps into nobody it already touches", () 
   expect(arrived.pairs).toEqual([]);
 });
 
-test("only figures going about their own life and awake can bump", () => {
+test("only figures going about their own life and awake, not in a group's encounter, can bump", () => {
   expect(canMeet(body(), silent())).toBe(true);
   expect(canMeet(body({ activity: "walk" }), silent())).toBe(true);
-  for (const activity of ["sleep", "doze", "fill", "stay", "carried", "enter", "exit", "gone"] as Activity[])
+  for (const activity of ["sleep", "doze", "fill", "together", "stay", "carried", "enter", "exit", "gone"] as Activity[])
     expect(canMeet(body({ activity }), silent()), activity).toBe(false);
   expect(canMeet(body({ pinned: true }), silent())).toBe(false);
   expect(canMeet(body({ clearing: true }), silent())).toBe(false);
@@ -237,4 +238,49 @@ test("a bump starts nothing for a figure that is busy, and never an activity tha
   const waiting = body({ activity: "sit", elapsed: 2000, length: 2100, pending: { type: "exit" } });
   expect(meet(waiting, "idle")).toEqual(waiting);
   expect(meet(idle, "fill")).toEqual(idle);
+});
+
+// A group's encounter (guide step 10c): the scene sends both members the
+// meet event with `together`.
+test("a group's encounter: together starts at once and lasts its 10 s still, then idle or walk; with reduced motion it ends on time too", () => {
+  const idle = body({ x: 700, y: floor.bottom, awake: 1000 });
+  const together = meet(idle, "together");
+  expect(together.activity).toBe("together");
+  expect(together.length).toBe(10_000);
+  expect(BEHAVIOUR.character.together!.lasts).toEqual([10_000, 10_000]);
+  expect(inEncounter(together)).toBe(true);
+  // It stands where it is meanwhile, then idles or walks off.
+  let figure = { body: together, voice: silent() };
+  figure = update(figure, { type: "tick", dt: 9_000 }, context);
+  expect(figure.body.activity).toBe("together");
+  expect(figure.body.x).toBe(700);
+  figure = update(figure, { type: "tick", dt: 1_000 }, context);
+  expect(["idle", "walk"]).toContain(figure.body.activity);
+  expect(inEncounter(figure.body)).toBe(false);
+  // Reduced motion: nothing moves, but the encounter still ends: it stands.
+  const still = { ...context, still: true };
+  let quiet = update({ body: together, voice: silent() }, { type: "tick", dt: 9_999 }, still);
+  expect(quiet.body.activity).toBe("together");
+  quiet = update(quiet, { type: "tick", dt: 1 }, still);
+  expect(quiet.body.activity).toBe("idle");
+});
+
+test("a sitter gets up before its encounter and counts as in it meanwhile; a grab or the scene's start event ends it", () => {
+  const sitting = body({ x: 700, y: floor.bottom, activity: "sit", elapsed: 2000, length: 9000 });
+  const getting = meet(sitting, "together");
+  expect(getting.activity).toBe("sit");
+  expect(inEncounter(getting)).toBe(true);
+  expect(canMeet(getting, silent())).toBe(false);
+  const together = meet(body({ x: 700, y: floor.bottom }), "together");
+  // Carried off: no longer in it.
+  const grabbed = update({ body: together, voice: silent() }, { type: "grab" }, context).body;
+  expect(grabbed.activity).toBe("carried");
+  expect(inEncounter(grabbed)).toBe(false);
+  // Its partner left: the scene has it stand at once.
+  const stood = update({ body: together, voice: silent() }, { type: "start", activity: "idle" }, context).body;
+  expect(stood.activity).toBe("idle");
+  // Getting up for it: it stands instead.
+  const instead = update({ body: getting, voice: silent() }, { type: "start", activity: "idle" }, context).body;
+  expect(instead.activity).toBe("idle");
+  expect(inEncounter(instead)).toBe(false);
 });

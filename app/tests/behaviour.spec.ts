@@ -41,7 +41,7 @@ const state = (over: Partial<FigureState> = {}): FigureState => ({
 });
 const context = (random: () => number) => ({ area: floor, random, still: false });
 
-test("every row leads only to rows of the table, by positive weights; every free activity is reachable", () => {
+test("every row leads only to rows of the table, by positive weights; every free activity is reachable, but together", () => {
   for (const [activity, row] of Object.entries(table)) {
     expect(Object.keys(row!.next).length).toBeGreaterThan(0);
     for (const [next, weight] of Object.entries(row!.next)) {
@@ -63,7 +63,9 @@ test("every row leads only to rows of the table, by positive weights; every free
           grew = true;
         }
   }
-  expect([...reached].sort()).toEqual([...free].sort());
+  // A group's encounter only starts from the scene's event (guide step 10c).
+  expect([...reached].sort()).toEqual(free.filter((activity) => activity !== "together").sort());
+  expect(free).toContain("together");
   expect(free).not.toContain("lie");
 });
 

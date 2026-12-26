@@ -53,13 +53,14 @@ export type Meeting =
 /**
  * Whether a figure can bump into another: going about its own life and
  * awake (not napping, carried, pinned, making room, arriving or leaving),
- * not at a place or on its way to one, and not speaking (the two bubbles
- * would meet).
+ * not in its group's encounter (`together`), not at a place or on its way
+ * to one, and not speaking (the two bubbles would meet).
  */
 export function canMeet(state: FigureState, voice: Voice): boolean {
   return (
     RULES.free.includes(state.activity) &&
     !isNap(state.activity) &&
+    state.activity !== "together" &&
     !BEHAVIOUR.character[state.activity]?.at &&
     !state.pinned &&
     !state.clearing &&
@@ -67,6 +68,17 @@ export function canMeet(state: FigureState, voice: Voice): boolean {
     // On its way to its place it keeps going (and keeps the place).
     !state.place &&
     voice.speaking <= 0
+  );
+}
+
+/**
+ * Whether a figure is in its group's encounter (guide step 10c):
+ * `together`, or about to be (a sitter getting up first).
+ */
+export function inEncounter(state: FigureState): boolean {
+  return (
+    state.activity === "together" ||
+    (state.pending?.type === "meet" && state.pending.activity === "together")
   );
 }
 

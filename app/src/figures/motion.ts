@@ -126,6 +126,9 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     spring: { pose: "stand", face: "surprised", in: 0, out: 0, outer: SPRING },
     // At the bowl (guide step 11), where its look is designed.
     fill: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    // A group's encounter (guide step 10c): still beside its partner; the
+    // scene draws the pink ♡ bubble above the two.
+    together: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     // At the table's long side, facing the viewer behind it (guide step 10).
     table: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     sleep: {

@@ -40,7 +40,10 @@ export type Species = "character" | "cat";
  * one).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
- * held by the pointer (a drag) until it is put down. End: "gone".
+ * held by the pointer (a drag) until it is put down; "together", a group's
+ * encounter (guide step 10c): standing with its partner under the scene's
+ * pink ♡ bubble, free like those of the table, started only by a `meet`
+ * event. End: "gone".
  * "pet" and the cat's activities come with their steps.
  */
 export type Activity =
@@ -52,6 +55,7 @@ export type Activity =
   | "spring"
   | "table"
   | "fill"
+  | "together"
   | "enter"
   | "exit"
   | "stay"
@@ -545,7 +549,21 @@ export const RULES = {
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "sit", "sleep", "doze", "spring", "table", "fill"] as readonly Activity[],
+  /**
+   * Going about its own life: a grab, a click's activity or a bump's may
+   * end these. `together` too, though only a `meet` event starts it.
+   */
+  free: [
+    "idle",
+    "walk",
+    "sit",
+    "sleep",
+    "doze",
+    "spring",
+    "table",
+    "fill",
+    "together",
+  ] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -588,7 +606,8 @@ export type FigureEvent =
   | { type: "meet"; activity: Activity }
   /**
    * Start this free activity now: a click's reaction's, waiting until what
-   * the figure was doing has got out (a sitter gets up first).
+   * the figure was doing has got out (a sitter gets up first); or `idle`
+   * from the scene, for a member whose group's encounter has ended.
    */
   | { type: "start"; activity: Activity }
   /** Its card opened: it comes to the spot beside the card and stays. */
@@ -923,6 +942,13 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         free && (context.held || (RULES.stillWhileSpeaking && voice.speaking > 0));
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
+      // A group's encounter ends on time with reduced motion too (an end,
+      // not a movement); then it stands.
+      if (context.still && body.activity === "together")
+        body =
+          body.elapsed + event.dt < body.length
+            ? { ...body, elapsed: body.elapsed + event.dt }
+            : begin(body, "idle", context.area, context.random, context.avoid, context.footprints);
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
       if (body.place && context.places) body = keepPlace(body, context);
       if (!hold)
