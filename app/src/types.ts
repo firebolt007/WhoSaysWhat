@@ -7,9 +7,11 @@ export type Source = "custom" | "anime" | "manga" | "fan" | "other";
 // characters and groups). Code that only reads or compares an ID takes a string.
 export type CharacterId = string & { readonly __brand: "CharacterId" }; // "gintama:takasugi" | "ch_<uuid>"
 export type GroupId = string & { readonly __brand: "GroupId" }; // "group_<uuid>"
-export interface Display {
+export interface Languages {
   ja: boolean;
   zh: boolean;
+}
+export interface Display extends Languages {
   note: boolean;
 }
 export interface Chibi {
@@ -173,6 +175,8 @@ export interface Collection {
   avatars?: CollectionAvatars;
 }
 export interface CastSettings {
+  /** Shared by backstage cards and speech bubbles. Missing means bilingual. */
+  backstageLanguages?: Languages;
   main: CharacterId | null; // 主视角, chosen by hand; null when the cast is empty
   others: CharacterId[]; // 对话角色 chosen by hand, in strip order
   collectionId: string; // the collection selected on the home page

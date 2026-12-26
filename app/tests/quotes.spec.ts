@@ -24,16 +24,18 @@ function archiveOf(...groups: Line[][]) {
     })),
   } as ReadingView;
   const loads: number[] = [];
+  const units = resolveReading(view, lines);
+  const episodes = new Set(lines.map((m) => m.episode!));
   return {
     loads,
     characterLines: new Map([[katsura, lines.map((m) => ({
-      uuid: m.id, episode: 1, start: m.start,
+      uuid: m.id, episode: m.episode!, start: m.start,
     }))]]),
     lineSpeakers: new Map(lines.map((m) => [m.id, m.speakers])),
-    reading: new Map([[1, resolveReading(view, lines)]]),
+    reading: new Map([...episodes].map((n) => [n, units.filter((u) => u.line.episode === n)])),
     async load(episode: number) {
       loads.push(episode);
-      return lines;
+      return lines.filter((m) => m.episode === episode);
     },
   };
 }
@@ -67,6 +69,57 @@ test("solo dialogue excludes other voices even on later subtitles and outside th
   expect(await drawOriginal(shared, katsura, first)).toMatchObject({ id: "solo" });
 });
 
+test("a dash excludes both sides of a continuation and every part of a chain", async () => {
+  for (const dash of ["-", "―", "—", "－"]) {
+    const archive = archiveOf(
+      [line("start", { ja: `前半${dash}　` })],
+      [line("middle", { ja: "続き―」" })],
+      [line("end", { ja: "後半" })],
+      [line("whole", { ja: "リーダー" })],
+    );
+    for (const roll of [0, 0.3, 0.6]) {
+      expect(await drawOriginal(archive, katsura, () => roll)).toMatchObject({ id: "whole" });
+    }
+  }
+});
+
+test("look back one spoken unit even across an annotation and a change of speaker", async () => {
+  const archive = archiveOf(
+    [line("other", { speakers: [takasugi], ja: "もしも―" })],
+    [line("note", { kind: "annotation", speakers: [] })],
+    [line("a"), line("b")],
+    [line("c", { ja: "動くなよ" })],
+  );
+  // The preceding speaker is absent from the character index for 桂.
+  archive.characterLines.set(katsura, archive.characterLines.get(katsura)!.slice(2));
+  expect(await drawOriginal(archive, katsura, first)).toMatchObject({ id: "c" });
+  expect(archive.loads).toEqual([1]);
+});
+
+test("after three rejected episodes, reuse eligible lines without loading a fourth", async () => {
+  const archive = archiveOf(
+    [line("a", { ja: "ハァ…" })], [line("b", { ja: "途中―", episode: 2 })],
+    [line("c", { ja: "うっ", episode: 3 })], [line("d", { episode: 4 })],
+    [line("reply", { ja: "奇遇だな" })],
+  );
+  expect(await drawOriginal(archive, katsura, first)).toMatchObject({ id: "reply" });
+  expect(archive.loads).toEqual([1, 2, 3]);
+});
+
+test("discard pure interjections, laughs, panting and grunts, keeping actual short replies", async () => {
+  const sounds = [
+    "フフッ…", "フハハハッ！", "ンッ…", "くっ… ううっ…", "えっ？", "う～ん",
+    "ハァハァ…", "フゥ…\nハァハァ…", "ぐっ… ハァ… うっ", "えーい！", "ｳﾜｰｯ！", "……",
+  ];
+  const rejected = sounds.map((ja) => [line(ja, { zh: "翻译" })]);
+  expect(await drawOriginal(archiveOf(...rejected), katsura, first)).toBeUndefined();
+  for (const ja of ["さあな", "すまぬ！", "フッ… そうか", "誰だ？", "奇遇だな"]) {
+    const archive = archiveOf(...rejected, [line("reply", { ja })]);
+    expect(await drawOriginal(archive, katsura, first)).toMatchObject({ ja });
+    expect(archive.loads).toEqual([1]);
+  }
+});
+
 function withPool(speaker = katsura) {
   const data = initialData([]);
   const pool = newPool({ id: speaker, name: "test" } as Character);
@@ -80,6 +133,13 @@ function withPool(speaker = katsura) {
   }
   return data;
 }
+
+test("the original filters never remove a sound deliberately saved in the card", async () => {
+  const data = withPool();
+  data.userLines[0].ja = "フフッ…";
+  const quotes = new QuoteLibrary(archiveOf([line("ハァ…")]), () => data, first);
+  expect(await quotes.draw(katsura)).toMatchObject({ source: "pool", ja: "フフッ…" });
+});
 
 test("prepare reuses one original per speaker and avoids every member of recent groups", async () => {
   const archive = archiveOf([line("a"), line("b")], [line("c")], [line("d")]);
@@ -182,6 +242,16 @@ test("backstage prepares both originals, speaks bilingual lines and leaves the p
     await expect(actor.locator(".backstage-bubble small")).toHaveText(zh);
   }
   expect(requests).toHaveLength(2);
+  const current = page.locator('.backstage-figure[data-id="gintama:takasugi"] .backstage-bubble');
+  await page.getByRole("button", { name: "台下台词语言" }).click();
+  const original = page.getByRole("switch", { name: "原文" });
+  await original.click();
+  await expect(current).toHaveText("因为我听说有祭典啊");
+  await expect(current.locator("span")).toHaveAttribute("lang", "zh-Hans");
+  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("高杉：因为我听说有祭典啊");
+  await original.click();
+  await page.getByRole("switch", { name: "翻译" }).click();
+  await expect(current).toHaveText("祭りがあるって聞いてよ");
   expect(await page.evaluate(() =>
     JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!).userLines,
   )).toEqual([]);
@@ -203,6 +273,9 @@ test("an unavailable episode leaves the empty bubble fallback and live card edit
   await page.getByRole("button", { name: "关上拉门" }).click();
   await body.focus();
   await page.keyboard.press("Enter");
+  await expect(actor.locator(".backstage-bubble")).toHaveText("刚写的台词");
+  await page.getByRole("button", { name: "台下台词语言" }).click();
+  await page.getByRole("switch", { name: "翻译" }).click();
   await expect(actor.locator(".backstage-bubble")).toHaveText("刚写的台词");
 });
 

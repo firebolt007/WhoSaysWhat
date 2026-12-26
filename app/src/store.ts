@@ -1,9 +1,11 @@
-import type { Character, Collection, ReaderData } from "./types";
+import type { CastSettings, Character, Collection, Languages, ReaderData } from "./types";
 import { normalizeCast } from "./cast";
 import { allCharacters, visibleCharacters } from "./characters";
 
 const KEY = "whosayswhat.reader.v2";
 export const defaultDisplay = () => ({ ja: true, zh: true, note: true });
+export const backstageLanguages = (settings: CastSettings): Languages =>
+  settings.backstageLanguages ?? { ja: true, zh: true };
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 export function newCollection(name: string): Collection {
   return {
@@ -202,6 +204,16 @@ export function validateData(value: unknown): ReaderData {
     throw new Error("集数索引格式无效");
   // The backstage-only 「显示银魂人物」 became the site-wide 「属性开启」.
   const settings = value.settings;
+  const languages = settings.backstageLanguages;
+  if (languages !== undefined) {
+    if (
+      !safeRecord(languages) ||
+      typeof languages.ja !== "boolean" ||
+      typeof languages.zh !== "boolean" ||
+      !(languages.ja || languages.zh)
+    ) throw new Error("后台语言设置无效");
+    settings.backstageLanguages = { ja: languages.ja, zh: languages.zh };
+  }
   if ("showGintamaGuests" in settings) {
     settings.showGintama ??= settings.showGintamaGuests;
     delete settings.showGintamaGuests;

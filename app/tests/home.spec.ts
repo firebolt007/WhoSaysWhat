@@ -237,7 +237,8 @@ test("import and export all sit beside the curtain, not in the reader", async ({
 }) => {
   await page.goto("/");
   const utility = page.locator(".home-utility");
-  await expect(utility).toContainText("我的台词集 · 保存在这个浏览器里");
+  await expect(utility).not.toContainText("我的台词集 · 保存在这个浏览器里");
+  await expect(utility.getByRole("button", { name: "台下台词语言" })).toBeVisible();
   await expect(utility.getByRole("button", { name: "导入", exact: true })).toBeVisible();
   const pending = page.waitForEvent("download");
   await utility.getByRole("button", { name: "导出全部", exact: true }).click();
@@ -249,6 +250,62 @@ test("import and export all sit beside the curtain, not in the reader", async ({
   await expect(page.locator("#nav")).not.toContainText("我的台词集");
   await expect(page.getByRole("button", { name: "导出全部", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "导入", exact: true })).toHaveCount(0);
+});
+
+test("backstage Aa keeps one language on and saves it separately from reader settings", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  const display = page.getByRole("button", { name: "台下台词语言" });
+  await display.click();
+  const panel = page.getByRole("dialog", { name: "台下台词语言" });
+  await expect(panel.getByRole("switch")).toHaveCount(2);
+  const ja = page.getByRole("switch", { name: "原文", exact: true });
+  const zh = page.getByRole("switch", { name: "翻译", exact: true });
+  await ja.click();
+  await expect(display).toHaveAttribute("aria-expanded", "true");
+  await zh.click();
+  await expect(zh).toBeChecked();
+  await expect(page.locator("#toast")).toContainText("至少显示一种语言");
+  await page.keyboard.press("Escape");
+  await expect(display).toBeFocused();
+  await page.reload();
+  await display.click();
+  await expect(ja).not.toBeChecked();
+  await expect(zh).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "显示设置" }).click();
+  await expect(ja).toBeChecked();
+  await expect(zh).toBeChecked();
+  await expect(page.getByRole("switch", { name: "备注" })).toBeVisible();
+});
+
+test("backstage Aa changes the editable fields without losing the other language", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const add = page.getByRole("button", { name: "加一句台下台词" });
+  const ja = page.getByRole("textbox", { name: "日文台词" });
+  const zh = page.getByRole("textbox", { name: "中文翻译" });
+  await add.click();
+  await ja.fill("日文");
+  await zh.fill("中文");
+  const display = page.getByRole("button", { name: "台下台词语言" });
+  await display.click();
+  await page.getByRole("switch", { name: "原文" }).click();
+  await expect(ja).toHaveCount(0);
+  await expect(zh).toHaveValue("中文");
+  await page.keyboard.press("Escape");
+  await add.click();
+  await expect(zh.last()).toBeFocused();
+  await zh.last().fill("只有中文");
+  await display.click();
+  await page.getByRole("switch", { name: "原文" }).click();
+  await page.getByRole("switch", { name: "翻译" }).click();
+  await expect(ja).toHaveValue("日文");
+  await expect(zh).toHaveValue("只有中文");
+  await page.getByRole("switch", { name: "翻译" }).click();
+  await expect(zh.first()).toHaveValue("中文");
 });
 
 test("the sliding door: hover previews, a click pins, Escape shuts; the card spans the window", async ({

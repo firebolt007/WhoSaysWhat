@@ -1,4 +1,18 @@
+import type { Languages } from "./types";
+
 // Text helpers with no DOM or data dependency.
+
+/** A missing language falls back to the available one. A new, empty card
+ * row still needs the selected fields so the user can start writing. */
+export function lineLanguages(
+  line: { ja: string; zh: string },
+  display: Languages,
+): Languages {
+  const ja = !!line.ja.trim();
+  const zh = !!line.zh.trim();
+  if ((!ja && !zh) || (ja && display.ja) || (zh && display.zh)) return display;
+  return { ja, zh };
+}
 
 /** A time code as mm:ss. */
 export function time(ms: number) {

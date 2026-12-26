@@ -27,6 +27,14 @@ test("the first visit has an empty cast and selects the original", () => {
     castDismissed: [],
   });
 });
+test("backstage languages are optional but must enable at least one language", () => {
+  const data = initialData([]);
+  expect(validateData(data).settings.backstageLanguages).toBeUndefined();
+  data.settings.backstageLanguages = { ja: false, zh: true };
+  expect(validateData(data).settings.backstageLanguages).toEqual({ ja: false, zh: true });
+  data.settings.backstageLanguages.zh = false;
+  expect(() => validateData(data)).toThrow("后台语言设置无效");
+});
 test("notes inherit from the original only when a collection has none", () => {
   const data = initialData([
     {

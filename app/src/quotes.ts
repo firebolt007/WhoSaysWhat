@@ -127,12 +127,49 @@ export class QuoteLibrary {
 }
 
 function solo(unit: ReadingUnit, speaker: CharacterId, episode: Line[]): boolean {
-  if (unit.kind !== "dialogue" || !(unit.line.ja.trim() || unit.line.zh.trim())) return false;
   return unit.members.every((m) =>
     m.speakers.length === 1 && m.speakers[0] === speaker && !m.otherSpeakers?.length &&
     // A shared translation may include a reply in a separate reading unit.
     (!m.group || !episode.some((line) => line.group === m.group && !unit.members.includes(line))),
   );
+}
+
+// Japanese ー lengthens a vowel (リーダー). It isn't a continuation dash.
+function continues(line: Line): boolean {
+  return /[\p{Dash_Punctuation}−][\s」』”’）)]*$/u.test(line.ja.trim() || line.zh);
+}
+
+/** Match whole utterances only. Keep short replies and speech after a laugh.
+ * Normalize kana for matching without touching the displayed subtitle. */
+function onlySounds(line: Line): boolean {
+  const text = (line.ja.trim() || line.zh).normalize("NFKC")
+    .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
+    .replace(/[ー〜~]/g, "");
+  const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.every((word) =>
+    /^[アァウゥエェオォンッ]+$/.test(word) ||
+    /^[ハヒフヘホプ][ハヒフヘホァアィイゥウェエォオッン]*$/.test(word) ||
+    /^(?:[クグワヤヌム]|ウワ|ドワ|[キギ]ャ|デヤ|テエ|ノォ)[アァオォンッ]*$/.test(word) ||
+    /^(?:ゼ[ェエ]|ゲホ|ゴホ|ムニャ|ポ)+[ンッ]*$/.test(word) ||
+    /^(?:エイ|オイ|アノ|ナ|テ|チョ|ウム|アベシ)ッ*$/.test(word) ||
+    /^[啊哈嘿呀哇噢哦呃呵唔呜喔嘻哼诶咦哎唉喂嗯欸]+$/.test(word),
+  );
+}
+
+/** Check the previous dialogue in episode order, even when another person
+ * spoke it or it was itself ineligible. Annotations aren't spoken lines. */
+function eligibleUnits(units: ReadingUnit[], speaker: CharacterId, lines: Line[]) {
+  const eligible = new Map<string, ReadingUnit>();
+  let previousContinues = false;
+  for (const unit of units) {
+    if (unit.kind !== "dialogue") continue;
+    const continuesNext = continues(unit.line);
+    const fragment = previousContinues || continuesNext;
+    previousContinues = continuesNext;
+    if (fragment || !solo(unit, speaker, lines) || onlySounds(unit.line)) continue;
+    for (const member of unit.members) eligible.set(member.id, unit);
+  }
+  return eligible;
 }
 
 /** Sample the existing index, loading only the selected episode. The index
@@ -147,26 +184,33 @@ export async function drawOriginal(
   let entries = (archive.characterLines.get(speaker) ?? []).filter(
     ({ uuid }) => archive.lineSpeakers.get(uuid)?.length === 1,
   );
-  for (let attempt = 0; entries.length && attempt < 3; attempt++) {
+  // Re-roll across the index. After three episodes restrict further draws
+  // to known good lines, so rejected fragments don't cause extra downloads.
+  const checked = new Map<number, Map<string, ReadingUnit>>();
+  while (entries.length) {
     const { uuid, episode } = pick(available(entries, recent, (e) => e.uuid), random);
-    let lines: Line[];
-    try {
-      lines = await archive.load(episode);
-    } catch {
-      // The reader can retry this episode later. Don't block the pool on it.
-      return;
+    let eligible = checked.get(episode);
+    if (!eligible) {
+      let lines: Line[];
+      try {
+        lines = await archive.load(episode);
+      } catch {
+        // The reader can retry this episode later. Don't block the pool on it.
+        return;
+      }
+      eligible = eligibleUnits(archive.reading.get(episode) ?? [], speaker, lines);
+      checked.set(episode, eligible);
     }
-    const unit = archive.reading.get(episode)?.find((item) =>
-      item.members.some((member) => member.id === uuid),
-    );
-    if (unit && solo(unit, speaker, lines)) {
+    const unit = eligible.get(uuid);
+    if (unit) {
       const { id, ja, zh, start } = unit.line;
       return {
         id, speaker, source: "original", ja, zh,
         origin: { episode, start, memberIds: unit.members.map((m) => m.id) },
       };
     }
-    const skipped = new Set(unit?.members.map((m) => m.id) ?? [uuid]);
-    entries = entries.filter((entry) => !skipped.has(entry.uuid));
+    entries = entries.filter((entry) =>
+      checked.get(entry.episode)?.has(entry.uuid) ?? (checked.size < 3),
+    );
   }
 }

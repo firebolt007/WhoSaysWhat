@@ -4,7 +4,7 @@ import { QuoteLibrary } from "./quotes";
 import { brandMark } from "./ui/brand";
 import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
-import { loadData, saveData } from "./store";
+import { backstageLanguages, loadData, saveData } from "./store";
 import { FloatingAvatarController } from "./avatar-ui/floating";
 import { AvatarLibrary } from "./avatar/library";
 import type { AvatarStage } from "./avatar-ui/stage";
@@ -487,6 +487,7 @@ class ReaderApp {
     }));
     backstage.mount(host);
     const settings = this.data.settings;
+    backstage.setLanguages(backstageLanguages(settings));
     const appearing = whoAppears(this.characters(), {
       cast: new Set(this.castIds()),
       floating: new Set(
@@ -570,6 +571,7 @@ class ReaderApp {
       this.shown = [];
       root.append(renderHome(this));
       renderSelection(this);
+      refreshPopoverAnchor();
       return;
     }
     root.classList.toggle(

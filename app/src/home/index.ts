@@ -6,6 +6,8 @@ import {
   shownCollectionId,
 } from "../cast";
 import { brandMark } from "../ui/brand";
+import { backstageLanguages } from "../store";
+import { displayButton } from "../ui/display";
 import {
   button,
   element,
@@ -66,12 +68,12 @@ function board(app: HomeContext): HTMLElement {
     },
     "text-button home-gintama",
   );
-  utility.append(
-    importButton,
-    exportButton,
-    gintama,
-    element("small", "home-storage", "我的台词集 · 保存在这个浏览器里"),
-  );
+  const languages = backstageLanguages(app.data.settings);
+  const display = displayButton(languages, () => {
+    app.data.settings.backstageLanguages = languages;
+    app.changed();
+  }, "台下台词语言");
+  utility.append(importButton, exportButton, gintama, display);
   const title = element("h1", "home-title");
   title.append(brandMark());
   const choices = element("div", "home-choices");

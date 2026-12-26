@@ -51,7 +51,6 @@ and automatic cast members described below.
 ### Import and backup
 
 Place 「导入」 (Import) and 「导出全部」 (Export all) in the home header.
-Keep the storage reminder 「我的台词集 · 保存在这个浏览器里」 with these controls.
 Both actions are available before choosing a cast or collection.
 
 - 「导入」 opens the file picker. After validation, show the confirmation
@@ -61,6 +60,16 @@ Both actions are available before choosing a cast or collection.
   import their files separately.
 
 The reader retains 「分享」 and 「导出这个台词集」 for the current collection.
+
+### Backstage languages
+
+The Aa button beside 「属性开启」 opens the reader's display control with
+「原文」 and 「翻译」. Both start on and at least one must stay on. Save this
+preference for the backstage independently of each reader collection.
+It applies to the card's 「台下台词」 fields and all speech bubbles, including
+originals already on screen. If a line lacks the chosen language, show its
+available text. New rows start with the selected fields. Changing the display
+preserves both texts and the remaining time on an active bubble.
 
 ### Gintama content switch (属性开启 / 属性关闭)
 
@@ -458,9 +467,14 @@ until the next explicit choice.
   provides a line, show 「……」.
   [QuoteLibrary](../app/src/quotes.ts) uses the character index to prepare
   one original per visible speaker, keeping reading groups together and
-  skipping translations shared across groups. It avoids the last five draws
-  when the selected source has enough lines. Drawing never adds a copy to
-  the card or changes the reader's current episode.
+  skipping translations shared across groups. For random originals, skip
+  a line if it or the previous dialogue in the episode ends in a continuation
+  dash (such as 「―」 or 「-」). Ignore annotations when looking back, even
+  across a speaker change. Skip pure interjections, laughs, panting and grunts.
+  Keep short replies and lines that also contain speech. These filters leave
+  the card's own list untouched. Avoid the last five draws when the selected
+  source has enough lines. Drawing never adds a copy to the card or changes
+  the reader's current episode.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
   Keep the heading in place and scroll the labels horizontally on one row.
   Clicking a label does nothing. Only the top picker selects a collection.

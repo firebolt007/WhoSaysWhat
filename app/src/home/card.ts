@@ -14,6 +14,8 @@ import {
 } from "../characters";
 import { storedModelId } from "../chibi/id";
 import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
+import { backstageLanguages } from "../store";
+import { lineLanguages } from "../text";
 import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, notify, openModal } from "../ui/overlay";
@@ -332,6 +334,7 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
   };
   const list = element("div", "card-line-list");
   dragScroll(list, "y");
+  const languages = backstageLanguages(app.data.settings);
   for (const id of pool.lines ?? []) {
     const line = app.data.userLines.find((l) => l.id === id);
     if (!line) continue;
@@ -357,10 +360,9 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
       return input;
     };
     const texts = element("div", "card-line-texts");
-    texts.append(
-      field("ja", "日文台词", "台词…"),
-      field("zh", "中文翻译", "中文…"),
-    );
+    const visible = lineLanguages(line, languages);
+    if (visible.ja) texts.append(field("ja", "日文台词", "台词…"));
+    if (visible.zh) texts.append(field("zh", "中文翻译", "中文…"));
     row.append(
       texts,
       tool(

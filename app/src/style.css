@@ -464,12 +464,10 @@ select {
 .home-utility button {
   min-height: 24px;
 }
-.home-storage {
-  width: 11cqw;
-  font-size: max(10px, 0.8cqw);
+.home-utility .display-trigger {
+  min-width: 28px;
+  font-size: max(15px, 1.25em);
   letter-spacing: 0;
-  white-space: normal;
-  text-wrap: balance;
 }
 /* Cast on the left, collection and Start on the right, equal halves. */
 .home-choices {
@@ -633,7 +631,10 @@ select {
     flex-direction: column;
     align-items: start;
     gap: 0;
-    font-size: 1.55cqw;
+    font-size: max(11px, 1.55cqw);
+  }
+  .home-utility .text-button {
+    font-size: inherit;
   }
   .home-choices {
     width: 53%;
@@ -694,17 +695,12 @@ select {
     left: 50%;
     transform: translateX(-50%);
     flex-wrap: nowrap;
-    gap: 5cqw;
+    gap: clamp(5px, 7cqw - 17px, 5cqw);
     max-width: none;
-    font-size: max(11px, 2.9cqw);
+    font-size: clamp(11px, 3.2cqw, 15px);
   }
-  .home-storage {
-    position: absolute;
-    top: 25.5cqh;
-    left: 50%;
-    width: auto;
-    transform: translateX(-50%);
-    white-space: nowrap;
+  .home-utility .text-button {
+    font-size: inherit;
   }
   .home-choices {
     top: 19.2%;
@@ -736,10 +732,6 @@ select {
     align-items: center;
     gap: 4cqw;
     font-size: 2cqw;
-  }
-  .home-storage {
-    top: 24.5cqh;
-    font-size: 1.65cqw;
   }
   .home-title {
     top: 10%;
@@ -785,9 +777,6 @@ select {
   .home-board .start {
     font-size: 3.6cqw;
   }
-  .home-storage {
-    top: 26cqh;
-  }
 }
 @media (max-height: 370px) and (orientation: landscape) {
   .home-utility {
@@ -795,10 +784,6 @@ select {
   }
   .home-utility button {
     min-height: 20px;
-  }
-  .home-storage {
-    width: 11.5cqw;
-    line-height: 1.2;
   }
 }
 h1.collection-title {
@@ -1547,7 +1532,11 @@ input.card-name:is(:hover, :focus) {
 .card-line-ja {
   font: 500 16px/1.5 var(--jp);
 }
-.card-line-zh {
+.card-line-zh:only-child {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.card-line-zh:not(:only-child) {
   color: var(--muted);
   font-size: var(--size-meta);
 }

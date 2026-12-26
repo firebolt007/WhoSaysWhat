@@ -45,9 +45,9 @@ import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
 import { Marshmallow } from "./marshmallow";
-import { joinBreaks } from "../text";
+import { joinBreaks, lineLanguages } from "../text";
 import type { Quote } from "../quotes";
-import type { CharacterId } from "../types";
+import type { CharacterId, Languages } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
 import tableSvg from "./scenery/zataku.svg?raw";
 
@@ -158,6 +158,11 @@ const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tabl
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
 
+interface Bubble {
+  node: HTMLElement;
+  line: Pick<Quote, "ja" | "zh">;
+}
+
 /** A figure's page elements, over the canvas. */
 interface Actor {
   root: HTMLElement;
@@ -165,7 +170,7 @@ interface Actor {
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
-  bubble?: HTMLElement;
+  bubble?: Bubble;
   /** Only the latest reaction of this actor can open a bubble. */
   pendingQuote?: Promise<Quote | undefined>;
 }
@@ -175,6 +180,7 @@ export class BackstageScene {
   private readonly actorsLayer = element("div", "backstage-actors");
   /** Lines said backstage, announced to screen readers. */
   private readonly spoken = element("p", "visually-hidden");
+  private languages: Languages = { ja: true, zh: true };
   private scene?: AvatarScene;
   private opening?: Promise<AvatarScene>;
   private figures: Figure[] = [];
@@ -1030,31 +1036,49 @@ export class BackstageScene {
     else this.change(change, this.scene!.ticker.lastTime);
   }
 
+  /** Change a visible bubble in place without drawing another line or restarting speech. */
+  setLanguages(languages: Languages): void {
+    if (this.languages.ja === languages.ja && this.languages.zh === languages.zh) return;
+    this.languages = { ...languages };
+    for (const figure of this.figures) {
+      const bubble = this.actors.get(figure.id)?.bubble;
+      if (bubble) this.writeBubble(figure, bubble);
+    }
+  }
+
+  private writeBubble(figure: Figure, { node, line }: Bubble): string {
+    const visible = lineLanguages(line, this.languages);
+    const primary = visible.ja && line.ja.trim() ? "ja" : "zh";
+    const text = joinBreaks(line[primary], primary);
+    const main = element("span", `backstage-bubble-${primary}`, text);
+    main.lang = primary === "ja" ? "ja" : "zh-Hans";
+    node.replaceChildren(main);
+    if (primary === "ja" && visible.zh && line.zh.trim()) {
+      const translation = element("small", "backstage-bubble-zh", joinBreaks(line.zh, "zh"));
+      translation.lang = "zh-Hans";
+      node.append(translation);
+    }
+    if (this.spoken.dataset.id === figure.id) this.spoken.textContent = `${figure.name}：${text}`;
+    return text;
+  }
+
   /** A speech bubble above the figure, until the voice layer hushes it. */
-  private say(figure: Figure, line: { ja: string; zh: string }): void {
+  private say(figure: Figure, line: Bubble["line"]): void {
     const actor = this.actors.get(figure.id);
     if (!actor) return;
-    actor.bubble?.remove();
-    const bubble = element("div", "backstage-bubble");
-    bubble.append(
-      element(
-        "span",
-        "backstage-bubble-ja",
-        line.ja ? joinBreaks(line.ja, "ja") : joinBreaks(line.zh, "zh"),
-      ),
-    );
-    if (line.ja && line.zh) bubble.append(element("small", "", joinBreaks(line.zh, "zh")));
-    actor.root.append(bubble);
+    actor.bubble?.node.remove();
+    actor.bubble = { node: element("div", "backstage-bubble"), line };
+    this.spoken.dataset.id = figure.id;
+    const text = this.writeBubble(figure, actor.bubble);
+    actor.root.append(actor.bubble.node);
     this.scene?.speak(figure.id, true);
-    this.spoken.textContent = `${figure.name}：${line.ja || line.zh}`;
-    actor.bubble = bubble;
-    this.dispatch(figure.id, { type: "say", text: line.ja || line.zh });
+    this.dispatch(figure.id, { type: "say", text });
   }
   /** The "hush" effect (or removal): the bubble goes, the avatar stops speaking. */
   private hush(id: string): void {
     const actor = this.actors.get(id);
     if (!actor?.bubble) return;
-    actor.bubble.remove();
+    actor.bubble.node.remove();
     actor.bubble = undefined;
     this.scene?.speak(id, false);
   }

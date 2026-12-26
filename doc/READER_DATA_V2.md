@@ -290,6 +290,7 @@ interface ReaderData {                  // key "whosayswhat.reader.v2"
   collections: Collection[]
   settings: {
     showGintama: boolean                // 属性开启 / 属性关闭, site-wide; default true
+    backstageLanguages?: { ja: boolean; zh: boolean } // Aa on the character page, both on by default
     main: CharacterId | null            // 主视角, always chosen by hand; null when the cast is empty
     others: CharacterId[]               // 对话角色 chosen by hand, in the order the cast strip shows them
     collectionId: string                // the collection selected on the character page; default "orig"

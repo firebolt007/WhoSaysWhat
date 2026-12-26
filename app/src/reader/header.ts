@@ -1,8 +1,9 @@
 import { gintamaShown, setMain, toggleOther } from "../cast";
 import { exportCollection } from "../transfer";
-import { button, element, iconButton, switchButton, tool } from "../ui/dom";
+import { button, element, iconButton, tool } from "../ui/dom";
+import { displayButton } from "../ui/display";
 import { dragScroll } from "../ui/drag-scroll";
-import { closeOverlay, notify, openPopover } from "../ui/overlay";
+import { closeOverlay, openPopover } from "../ui/overlay";
 import { inlineField } from "../ui/text-field";
 import { confirmDelete, download, shareCollection } from "./collections";
 import type { ReaderContext } from "./context";
@@ -133,13 +134,10 @@ export function renderHeader(app: ReaderContext): HTMLElement {
   const strip = element("div", "people-strip");
   strip.append(faces, people);
   const search = tool("search", () => openSearch(app), "search-trigger", "搜索台词");
-  const display = button(
-    "Aa",
-    () => displayPanel(app, display),
-    "tool display-trigger",
-    "显示设置",
-  );
-  display.dataset.uiKey = "display";
+  const display = displayButton(app.collection().display, () => {
+    app.persist();
+    app.render();
+  });
   // Search looks through the original only: not while 「属性关闭」.
   if (gintamaShown(app.data.settings)) tools.append(strip, search);
   else tools.append(strip);
@@ -221,36 +219,5 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
     others.append(pick);
   }
   content.append(others);
-  openPopover(anchor, content);
-}
-
-/** Aa: which of 原文, 翻译 and 备注 the collection shows. */
-export function displayPanel(app: ReaderContext, anchor: HTMLElement) {
-  const content = element("div", "display-panel");
-  const collection = app.collection();
-  for (const [key, name] of [
-    ["ja", "原文"],
-    ["zh", "翻译"],
-    ["note", "备注"],
-  ] as const) {
-    const toggle = switchButton(
-      name,
-      collection.display[key],
-      () => {
-        // At least one of 原文 and 翻译 stays on (§3.3).
-        const other = key === "ja" ? "zh" : key === "zh" ? "ja" : null;
-        if (other && collection.display[key] && !collection.display[other]) {
-          notify("至少显示一种语言");
-          return;
-        }
-        collection.display[key] = !collection.display[key];
-        toggle.setAttribute("aria-checked", String(collection.display[key]));
-        app.persist();
-        app.render();
-      },
-      "toggle-row",
-    );
-    content.append(toggle);
-  }
   openPopover(anchor, content);
 }
