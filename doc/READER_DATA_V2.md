@@ -23,7 +23,7 @@ Current code (v1, never published, so v2 needs no migration): `app/src/types.ts`
 | Deleting a user character | Hard delete, after a confirmation that lists what is affected. No deletion markers: all data lives in one browser, so there is no other copy to keep in step. |
 | Required fields | Only `name`. Everything else has a default or can be added later. |
 | Annotations | User lines can be annotations too. Annotations never have speakers or appearances. |
-| Chibi | Every character has a chibi drawn by the site's code: Elizabeth in a costume for built-ins, a rounded figure with a scarf for user characters. It is the default look until another model is chosen, and it cannot be deleted. |
+| Chibi | Every character has a chibi drawn by the site's code: Elizabeth in a costume for built-ins, a figure in a long robe for user characters. It is the default look until another model is chosen, and it cannot be deleted. |
 | Cast | Stored as the characters chosen (`main` and an ordered `others`), not as the ones left out. New characters start backstage. |
 | User characters and the original | A user character can be in the cast while the original collection is open, but never speaks in it: original lines and their speakers are read-only. Its lines live only in personal collections and its off-stage list. |
 
@@ -73,7 +73,7 @@ interface Character {
   defaultModelId: ModelId         // one of this character's own models, or "chibi" (the default)
   backstageModelIds: ModelId[]    // checked for the backstage; default ["chibi"]; [] = not on the veranda
   noBaseModelIds?: ModelId[]      // images whose backstage base is off, omitted when empty
-  chibi?: {                       // how the chibi is drawn; missing: a rounded figure with a scarf
+  chibi?: {                       // how the chibi is drawn; missing: a figure in a long robe
     base: "elizabeth" | "stick"
     outfit?: string               // Elizabeth's costume, such as "katsura"; unknown or missing: plain Elizabeth
   }
@@ -101,7 +101,7 @@ motions are fixed by the code and listed through `choices()`, like a real model'
 - In memory each chibi has its own ID, `chibi:<look>:<owner>`, where the look covers the design and the owner's colour. The avatar library builds it when it reads `"chibi"` with an owner, and saving turns it back into `"chibi"`. One ID therefore always means one picture, and a colour change redraws every canvas and thumbnail.
 - Page elements (thumbnails, the card's tile) show a picture exported from a small hidden Pixi renderer, cached per look and never saved.
 - It is not stored as a `Model` record, has no row in IndexedDB, and cannot be deleted.
-- The user-made chibi's coat uses `Character.color`. Elizabeth does not
+- The user-made chibi's robe gradient uses `Character.color`. Elizabeth does not
   use it: her costume (`outfit`) is a wig in the character's own hair
   colour (ART_DIRECTION_V2 "Chibi poses").
 - Built-ins get `chibi` from the site catalog. User characters are created with `{ base: "stick" }`. Keep the existing `"stick"` identifier for the rounded design. V2 supports tuning the artwork in code only.

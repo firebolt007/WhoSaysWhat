@@ -486,6 +486,7 @@ test("「＋ 新角色」 needs a name, preselects a colour and opens the new ca
   await page.goto("/");
   await page.getByRole("button", { name: "＋ 新角色" }).click();
   const dialog = page.getByRole("dialog", { name: "创造角色" });
+  await expect(dialog).toContainText("长袍颜色");
   const name = dialog.getByRole("textbox");
   await expect(name).toBeFocused();
   const create = dialog.getByRole("button", { name: "放进后台" });

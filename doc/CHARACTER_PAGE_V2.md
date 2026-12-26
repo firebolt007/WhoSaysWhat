@@ -476,7 +476,7 @@ while the roster or a card is open. The roster footer opens the same dialog.
 Closing the door restores the sign, including when the cast is empty.
 
 The dialog requires a non-blank name and
-offers a scarf colour with a preselected swatch. On creation, the character
+offers a robe colour with a preselected swatch. On creation, the character
 drops into the scene as a rounded chibi and their card opens. They start outside
 the cast with an empty off-stage collection. Models can be added later.
 

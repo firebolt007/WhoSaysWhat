@@ -18,7 +18,7 @@ export interface ChibiLook {
   color: string;
 }
 
-/** A missing `chibi` is the rounded figure with a scarf (READER_DATA_V2). */
+/** A missing `chibi` uses the figure in the owner's robe colour. */
 export function chibiLook(owner: { color: string; chibi?: Chibi }): ChibiLook {
   return {
     base: owner.chibi?.base ?? "stick",

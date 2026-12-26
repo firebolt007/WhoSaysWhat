@@ -155,32 +155,16 @@ with the same rise and fall.
 
 ### 2.4 Chibis and Elizabeth are drawn with Pixi
 
-Both stay Pixi `Graphics` built from parts (as in step 7a). The user-made
-chibi takes its style from two reference pictures (2026-12-23):
+Both designs use Pixi `Graphics` in the same frame and follow
+[Chibi poses](ART_DIRECTION_V2.md#chibi-poses). The character card and
+the live model use the same drawing. The robe of a user-created figure
+takes its gradient from that character's single colour. Elizabeth keeps
+her cool white body and the wig chosen by the outfit.
 
-1. A small girl in a red A-line coat: a black bob framing a white face,
-   closed arc eyes, solid round red cheeks, a tiny smile, short dark legs,
-   one arm raised, loose strands of hair in the air. Thick even ink line,
-   three colours.
-2. A storybook figure in a long orange hooded coat and wide hat: small dot
-   eyes, pink cheeks, sleeves over the hands, small feet, a soft oval
-   shadow, muted warm colours on textured paper.
-
-What this means for the rig in `chibi/draw.ts`:
-
-- The head is about 45% of the height (the placeholder is about 48%).
-- The body is an A-line coat in the character's colour, replacing the
-  capsule body. Whether the scarf stays as an accessory is open.
-- Hair is one large shape around the face with bangs, in a few styles.
-- The face is white, with a set of eye shapes (dots, closed arcs…) that
-  double as expressions, solid round cheeks and a small mouth.
-- Short dark legs, which make a walk cycle easy. Sleeves with small round
-  hands.
-- An even ink outline, few colours, a soft oval contact shadow.
-- Each part is its own `Container`, so poses move parts, not the drawing.
-
-Elizabeth keeps its own parts and gets its own gait (a wider waddle, less
-rise and fall).
+Keep the eyes in a container that blinks around the eye line. The head
+carries the hair and face when speaking. The body breathes around the
+feet, with separate arms and legs for the poses. Elizabeth retains her
+wider waddle and smaller rise.
 
 How much of the look a user can choose on the card (hair, eyes, accessory)
 is open (§6). The `Chibi` record has only `base` and `outfit` today.
@@ -189,7 +173,7 @@ is open (§6). The `Chibi` record has only `base` and `outfit` today.
 
 A figure may turn its back (sitting at the table, looking at the lake;
 later, walking off behind the screen). A model that can draw its back does so
-(the chibi: back hair, coat back, no face). Any other model shows a
+(the chibi shows the back of the hair and robe, with no face). Any other model shows a
 mirrored silhouette instead, switched the moment it turns. The
 silhouette's colour is open (§6).
 

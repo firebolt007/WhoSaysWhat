@@ -14,7 +14,7 @@ import { type HomeContext, view } from "./context";
 // Character management (CHARACTER_PAGE_V2.md §4–5): 「＋ 新角色」 and deleting
 // a user character. Built-ins are hidden on their card instead.
 
-/** Colours offered on the card and for a new character's scarf. */
+/** Colours offered on the card and for a new character's robe. */
 export const PALETTE = [
   "#2f556b",
   "#775584",
@@ -49,7 +49,7 @@ export function swatches(
 }
 
 /**
- * 「＋ 新角色」: a required name and a scarf colour, the first one nobody
+ * 「＋ 新角色」: a required name and a robe colour, the first one nobody
  * wears preselected. 「放进后台」 creates the character outside the cast and
  * opens its card.
  */
@@ -65,7 +65,7 @@ export function openCreate(app: HomeContext) {
   const pick = (hex: string) => {
     color = hex;
     colours.replaceChildren(
-      element("span", "", "围巾的颜色"),
+      element("span", "", "长袍颜色"),
       swatches(color, pick),
     );
   };
