@@ -35,6 +35,56 @@ test("the feet alternate with distance, keep contact and rest together after wal
   expect(steps.removed).toBe(true);
 });
 
+test("the cushion yields with the spring without moving the feet, shadow or hem", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const { rest, up, down, reset } = await page.evaluate(async () => {
+    const path = "/src/home/marshmallow.ts";
+    const { Marshmallow } = await import(path);
+    const base = new Marshmallow();
+    const { height } = base.draw(30, 100, "neutral");
+    base.setGait(0.25, 2);
+    const front = base.front.getChildByLabel("front-cushion");
+    const rear = base.back.getChildByLabel("rear-cushion");
+    const fixed = [
+      base.back.getChildByLabel("shadow"),
+      base.front.getChildByLabel("left-foot"),
+      base.front.getChildByLabel("right-foot"),
+    ];
+    const sample = () => {
+      const top = front.toGlobal({ x: 0, y: -height });
+      return {
+        x: top.x, y: top.y, width: front.scale.x,
+        rear: rear.toGlobal({ x: 0, y: -height }).x,
+        hem: base.imageY,
+        fixed: fixed.map(part => part.toGlobal({ x: 1, y: 1 })),
+      };
+    };
+    const rest = sample();
+    base.setSpring({ lean: 0.38, stretch: 0.14 });
+    base.setFace("happy");
+    const up = sample();
+    base.setSpring({ lean: -0.38, stretch: -0.14 });
+    const down = sample();
+    base.setSpring(undefined);
+    const reset = sample();
+    base.destroy();
+    return { rest, up, down, reset };
+  });
+  expect(up.x).toBeGreaterThan(0);
+  expect(up.y).toBeLessThan(rest.y);
+  expect(up.width).toBeLessThan(rest.width);
+  expect(down.x).toBeLessThan(0);
+  expect(down.y).toBeGreaterThan(rest.y);
+  expect(down.y).toBeLessThan(rest.hem);
+  expect(down.width).toBeGreaterThan(rest.width);
+  for (const pose of [up, down]) {
+    expect(pose.rear).toBeCloseTo(pose.x);
+    expect(pose.hem).toBe(rest.hem);
+    expect(pose.fixed).toEqual(rest.fixed);
+  }
+  expect(reset).toEqual(rest);
+});
+
 test("a spring moves the picture above its visible hem, even facing left", async ({ page }) => {
   await page.goto("/data/manifest.json");
   const result = await page.evaluate(async () => {
@@ -55,14 +105,16 @@ test("a spring moves the picture above its visible hem, even facing left", async
     const picture = base.front.parent.children[1];
     const sample = (flip: number, spring?: { lean: number; stretch: number }) => {
       scene.pose("a", { lift: 0, lean: 0, squash: 1, fade: 1, flip, spring });
-      if (!base.front.destroyed) base.setFace("neutral", flip);
+      if (!base.front.destroyed) base.setSpring(spring, flip);
       const { x, y } = picture.toGlobal({ x: 50, y: 0 });
       const hem = [10, 70].map(x => picture.toGlobal({ x, y: 80 }).y);
       if (base.front.destroyed) return { x, y, hem };
       const floor = base.front.toGlobal({ x: 0, y: 0 }).y;
       // The larger patch of daylight stays on the left when the portrait turns.
-      const litSide = base.front.children[0].toGlobal({ x: -12, y: -6 }).x;
-      return { x, y, hem, floor, litSide };
+      const cushion = base.front.getChildByLabel("front-cushion");
+      const litSide = cushion.toGlobal({ x: -12, y: -6 }).x;
+      const bend = cushion.toGlobal({ x: 0, y: -6 }).x;
+      return { x, y, hem, floor, litSide, bend };
     };
     const push = { lean: 0.2, stretch: 0.1 };
     const right = sample(1, push);
@@ -80,6 +132,7 @@ test("a spring moves the picture above its visible hem, even facing left", async
   expect(result.right.hem).toEqual([-5, -5]);
   expect(result.right.floor).toBe(0);
   expect(result.right.litSide).toBeLessThan(0);
+  expect(result.right.bend).toBeGreaterThan(0);
   expect(result.left).toEqual(result.right);
   expect(result.rest).toMatchObject({ x: 0, y: -45 });
   expect(result.off).toMatchObject({ x: 0, y: -40, hem: [0, 0] });

@@ -208,7 +208,8 @@ combined group's own model. The chibi and default stack are full-body.
 Images, both imported and supplied with the site, also use the floor.
 Each image has an optional marshmallow base, on by default. It follows
 the visible lower edge of the first frame and turns, lifts and fades with
-the image. Its height is 12% of the frame height, with a 2% overlap.
+the image. At rest its height is 12% of the frame height, with a 2% overlap.
+The cushion bends and stretches slightly with the picture as it rebounds.
 With the base off the same edge rests on the floor with a contact shadow,
 even for a cropped portrait. The picture stops roaming. It can still be
 dragged and glides into place when a card opens or it needs to make room.

@@ -109,6 +109,11 @@ keeps it simple:
   The usual click reaction still plays. The rebound settles even during
   speech or hover. Changing models, removing the base or enabling reduced
   motion clears it.
+- **Marshmallow.** The cushion follows the same spring as the picture.
+  Its top bends slightly towards the pull. It grows taller and narrower
+  when stretched and spreads out when compressed. Both layers settle
+  together. The picture's lower edge stays tucked in, and the spring
+  leaves the feet, floor shadow and drag target in place.
 - **Pull.** A drag starting on the picture holds its current spring and
   pauses the activity. Total pointer travel relative to picture height
   controls the tilt and stretch. Releasing lets the picture rebound.
@@ -285,7 +290,7 @@ and may be tuned later.
 | Activity | Pose | Face | Breathing (inner) | Outer layer | Mark | In / out |
 | --- | --- | --- | --- | --- | --- | --- |
 | idle | `stand` | `neutral` | its own | still | — | — |
-| spring | `stand` | `happy` | its own | base stays still while the picture rebounds once | — | — |
+| spring | `stand` | `happy` | its own | picture rebounds once and the cushion flexes in place | — | — |
 | walk | `walk` (by `gait`) | `neutral` | its own | step: rise 4% of the height, rock ±3°, squash 3% per footfall, a step every ~0.45s; a small lean forward to start, a settle to stop | — | ~150ms start, ~150ms settle |
 | sleep | `lie` | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `closed` | slow | lean ~8°, only when shown standing | `zzz` | 300ms / 300ms |

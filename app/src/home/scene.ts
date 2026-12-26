@@ -722,11 +722,11 @@ export class BackstageScene {
     placed.pose = pose;
     this.scene!.pose(id, pose);
     if (image?.base) {
+      image.base.setSpring(pose.spring, pose.flip);
       image.base.setGait(pose.gait, state.flourish ? 0 : pose.lift);
       const face = pose.face;
       image.base.setFace(
         face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
-        pose.flip,
       );
     }
     placed.shadow.x = placed.shadowX * pose.flip;

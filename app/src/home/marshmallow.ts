@@ -1,5 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 import type { BottomEdge } from "../avatar/framing";
+import type { Pose } from "../avatar/pose";
 
 // The two layers share the floor contact point (0, 0). Put the portrait
 // between them, with the centre of its bottom edge at (0, imageY).
@@ -79,11 +80,13 @@ function drawFace(g: Graphics, size: number, height: number, face: MarshmallowFa
 }
 
 export class Marshmallow {
-  readonly back = new Graphics();
+  readonly back = new Container();
   readonly front = new Container();
   /** The picture's visible lower edge, relative to the floor. */
   imageY = 0;
-  private readonly body = this.front.addChild(new Graphics());
+  private readonly shadow = this.back.addChild(new Graphics({ label: "shadow" }));
+  private readonly rear = this.back.addChild(new Graphics({ label: "rear-cushion" }));
+  private readonly body = this.front.addChild(new Graphics({ label: "front-cushion" }));
   private readonly left = this.front.addChild(new Graphics({ label: "left-foot" }));
   private readonly right = this.front.addChild(new Graphics({ label: "right-foot" }));
   private width = 0;
@@ -104,7 +107,7 @@ export class Marshmallow {
 
   /** Removed separately only when the picture itself stays on screen. */
   destroy(): void {
-    this.back.destroy();
+    this.back.destroy({ children: true });
     this.front.destroy({ children: true });
   }
 
@@ -113,19 +116,19 @@ export class Marshmallow {
     edgeWidth: number,
     imageHeight: number,
     face: MarshmallowFace,
-    shadow = this.back,
+    shadow = this.shadow,
   ) {
     const height = imageHeight * SUGAR.height;
     const width = Math.max(edgeWidth * SUGAR.overhang, height * 3);
     const imageY = -height + imageHeight * SUGAR.overlap;
     this.imageY = imageY;
-    if (shadow !== this.back) this.back.clear();
+    if (shadow !== this.shadow) this.shadow.clear();
     shadow.clear()
       .ellipse(width * 0.04, 0, width * 0.56, height * 0.23)
       .fill({ color: SUGAR.shadow, alpha: 0.08 })
       .ellipse(0, 0, width * 0.45, height * 0.13)
       .fill({ color: SUGAR.shadow, alpha: 0.12 });
-    cushion(this.back, width * 0.96, height * 0.94, SUGAR.cream);
+    cushion(this.rear.clear(), width * 0.96, height * 0.94, SUGAR.cream);
     this.width = width;
     this.height = height;
     // Keep the features legible on a small base, and inside a narrow one.
@@ -137,14 +140,28 @@ export class Marshmallow {
         .ellipse(0, -size * 0.04, size * 0.29, size * 0.16).fill(SUGAR.paw);
     }
     this.setGait(undefined);
+    this.setSpring(undefined);
     this.face = undefined;
     this.setFace(face);
     return { width, height, imageY };
   }
 
-  setFace(face: MarshmallowFace, flip = this.body.scale.x): void {
-    // Cancel the portrait's mirror for the lit surface only. Feet still turn.
-    this.body.scale.x = flip;
+  /** Bend both puffs about the floor, leaving the feet and shadow alone. */
+  setSpring(spring: Pose["spring"], flip = 1): void {
+    const stretch = spring?.stretch ?? 0;
+    // Keep the hem tucked in even on a narrow cushion at full lean.
+    const bend = spring && this.height > 0
+      ? spring.lean * Math.min(0.55, 0.065 * this.width / this.height)
+      : 0;
+    // Cancel the parent's mirror for the highlights and bend in screen space.
+    const sx = flip * (1 - 0.3 * stretch);
+    const sy = 1 + 0.7 * stretch;
+    this.body.scale.set(sx, sy);
+    this.rear.scale.set(sx, sy);
+    this.body.skew.x = this.rear.skew.x = -flip * bend;
+  }
+
+  setFace(face: MarshmallowFace): void {
     if (face === this.face) return;
     this.face = face;
     const { body, width, height } = this;
