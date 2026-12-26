@@ -189,7 +189,7 @@ character’s nameplate and its separate cast control.
 
 | Target | Action |
 | --- | --- |
-| Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an off-stage line (「……」 when the list is empty), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
+| Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an [off-stage line](#off-stage-lines-and-appearances), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
 | Drag a picture above its marshmallow | Pull sideways to tilt the picture or vertically to stretch or compress it. The base stays in place. Release to let it rebound, or press Escape to cancel. |
 | Drag the marshmallow or any character without one | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. With reduced motion the entire picture works as a handle. |
 | Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
@@ -450,8 +450,17 @@ until the next explicit choice.
   Keep the heading and ＋ fixed. Give the list the remaining height and
   scroll its lines vertically. Preserve text selection in the fields.
   Edit Japanese and Chinese inline, press Enter to insert the next line, use ＋ to add a line,
-  and use × to remove one. Backstage, a body click may make the character say
-  one of these lines; with an empty list the character says 「……」.
+  and use × to remove one.
+- **Speaking backstage.** When a click triggers speech, 高杉 and 桂 can also
+  draw solo dialogue from the original, even with an empty card. When both
+  sources are available, each has an equal chance. Other characters use their
+  own list. If the original cannot load, use the list. When neither source
+  provides a line, show 「……」.
+  [QuoteLibrary](../app/src/quotes.ts) uses the character index to prepare
+  one original per visible speaker, keeping reading groups together and
+  skipping translations shared across groups. It avoids the last five draws
+  when the selected source has enough lines. Drawing never adds a copy to
+  the card or changes the reader's current episode.
 - **「出现在」** (Appears in) lists collection names as **read-only labels**.
   Keep the heading in place and scroll the labels horizontally on one row.
   Clicking a label does nothing. Only the top picker selects a collection.

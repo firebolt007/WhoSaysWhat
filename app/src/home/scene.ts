@@ -46,6 +46,7 @@ import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects, MarkView } from "./effects";
 import { Marshmallow } from "./marshmallow";
 import { joinBreaks } from "../text";
+import type { Quote } from "../quotes";
 import type { CharacterId } from "../types";
 import screenSvg from "./scenery/byobu.svg?raw";
 import tableSvg from "./scenery/zataku.svg?raw";
@@ -115,8 +116,8 @@ export interface Actions {
   plate(id: CharacterId): void;
   /** 上场: the character joins the cast and leaves the veranda. */
   cast(id: CharacterId): void;
-  /** The character's off-stage lines (台下台词), for its bubble. */
-  lines(id: CharacterId): { ja: string; zh: string }[];
+  /** One off-stage line, possibly waiting for its episode to load. */
+  drawQuote(id: CharacterId): Promise<Quote | undefined>;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -165,6 +166,8 @@ interface Actor {
   cast: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
   bubble?: HTMLElement;
+  /** Only the latest reaction of this actor can open a bubble. */
+  pendingQuote?: Promise<Quote | undefined>;
 }
 
 export class BackstageScene {
@@ -422,7 +425,11 @@ export class BackstageScene {
     // It can no longer be loaded or switched; it only disappears.
     this.loaded.delete(id);
     this.dispatch(id, { type: "exit" });
-    this.actors.get(id)?.root.setAttribute("data-leaving", "");
+    const actor = this.actors.get(id);
+    if (actor) {
+      actor.pendingQuote = undefined;
+      actor.root.setAttribute("data-leaving", "");
+    }
   }
 
   private remove(id: string): void {
@@ -981,10 +988,6 @@ export class BackstageScene {
   }
 
   /**
-   * A click on a figure: an off-stage line, an expression or motion its
-   * model offers, or another checked model (within the heavy budget).
-   */
-  /**
    * The "react" effect: what it looks like on the model shown now (a line,
    * an expression or motion it offers, another checked model). Whether a
    * click gets a reaction at all is the state machine's rule.
@@ -992,7 +995,9 @@ export class BackstageScene {
   private react(id: CharacterId): void {
     const scene = this.scene;
     const figure = this.figures.find((f) => f.id === id);
-    if (!scene || !figure) return;
+    const actor = this.actors.get(id);
+    if (!scene || !figure || !actor) return;
+    actor.pendingQuote = undefined;
     const choices = scene.choices(id);
     const change = switchLook([figure], this.visit.looks, this.isHeavy, {
       random: Math.random,
@@ -1005,12 +1010,17 @@ export class BackstageScene {
       },
       Math.random,
     );
-    this.actors.get(id)?.root.setAttribute("data-reaction", reaction);
+    actor.root.setAttribute("data-reaction", reaction);
     const pick = <T>(items: readonly T[]) =>
       items[Math.floor(Math.random() * items.length)]!;
     if (reaction === "line") {
-      const lines = this.actions.lines(id).filter((l) => l.ja || l.zh);
-      this.say(figure, lines.length ? pick(lines) : { ja: "……", zh: "" });
+      const request = this.actions.drawQuote(id);
+      actor.pendingQuote = request;
+      void request.then((quote) => {
+        if (this.actors.get(id)?.pendingQuote !== request) return;
+        actor.pendingQuote = undefined;
+        this.say(figure, quote ?? { ja: "……", zh: "" });
+      });
     } else if (reaction === "expression") {
       void scene.setState(id, pick(choices!.expressions).id).catch(() => {});
       // A passing expression: the face layer resets it after a while.

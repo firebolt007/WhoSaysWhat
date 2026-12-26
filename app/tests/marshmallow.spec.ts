@@ -157,7 +157,7 @@ async function showPicture(page: Page, base = true) {
         document.body.dataset.floated = id;
         return false;
       },
-      lines: () => [],
+      drawQuote: async () => undefined,
     });
     document.body.replaceChildren(scenery());
     scene.mount(document.body);

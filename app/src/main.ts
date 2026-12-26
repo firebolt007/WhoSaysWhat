@@ -1,5 +1,6 @@
 import "./style.css";
 import { Archive } from "./data";
+import { QuoteLibrary } from "./quotes";
 import { brandMark } from "./ui/brand";
 import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
@@ -85,6 +86,7 @@ const pageFromHash = (): Page =>
 class ReaderApp {
   archive = new Archive();
   data!: ReaderData;
+  private quotes = new QuoteLibrary(this.archive, () => this.data);
   page: Page = "home";
   mode: "text" | "stage" = "text";
   episode = 1;
@@ -345,7 +347,7 @@ class ReaderApp {
     try {
       const collection = this.collection();
       if (this.page === "home") {
-        // Nothing to load: the home page shows only saved data.
+        // Backstage prepares its lines separately without blocking the page.
       } else if (collection.type === "orig")
         this.episodeLines = await this.archive.load(this.episode);
       else
@@ -481,16 +483,7 @@ class ReaderApp {
         addToCast(this.data.settings, id);
         this.changed();
       },
-      // The character's 台下台词, from its own off-stage list.
-      lines: (id) => {
-        const pool = this.data.collections.find(
-          (c) => c.type === "pool" && c.owner === id,
-        );
-        return (pool?.lines ?? []).flatMap((lineId) => {
-          const line = this.data.userLines.find((l) => l.id === lineId);
-          return line ? [{ ja: line.ja, zh: line.zh }] : [];
-        });
-      },
+      drawQuote: (id) => this.quotes.draw(id),
     }));
     backstage.mount(host);
     const settings = this.data.settings;
@@ -510,6 +503,7 @@ class ReaderApp {
       Math.random,
     );
     const picked = appearing.filter((c) => visit.pick!.includes(c.id));
+    this.quotes.prepare(picked.map((c) => c.id));
     const isHeavy = (owner: string, modelId: string) =>
       HEAVY_KINDS.has(library.get(modelId, owner)?.kind ?? "");
     visit.looks = assignLooks(
@@ -567,7 +561,10 @@ class ReaderApp {
     document.body.dataset.view = this.page === "home" ? "home" : this.mode;
     root.replaceChildren();
     // The backstage visit ends when the home page is left.
-    if (this.page !== "home") this.backstage?.leave();
+    if (this.page !== "home") {
+      this.backstage?.leave();
+      this.quotes.clear();
+    }
     if (this.page === "home") {
       root.classList.remove("stage-mode");
       this.shown = [];
