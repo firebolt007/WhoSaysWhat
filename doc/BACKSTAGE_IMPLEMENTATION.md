@@ -188,7 +188,7 @@ action, reaction, reaction table.
 | 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
-| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | fill in and approve the reaction table, BACKSTAGE_BEHAVIOUR §2.8c (waking, repeated clicks, put down, hover) |
+| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | the reaction table's rows still to fill in, BACKSTAGE_BEHAVIOUR §2.8c (repeated clicks, put down, hover); the click rows are set and built |
 
 Step 5 is independent and can run beside 1–4 (it has a review loop with
 screenshots). Step 8 can come right after 4. Personality, needs,
@@ -226,12 +226,12 @@ in between:
    and on the backstage (through a figure's face: its marks and background
    patches, BACKSTAGE_BEHAVIOUR §2.8 "Faces"). The look on the page is not
    yet approved.
-7. Now: step 14, reactions to the user. Its reaction table first
-   ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)),
-   drafted with today's rules as its rows and filled in by hand; then
-   pieces 14a–14e. The table includes a click on a picture showing only
-   开心 or 认真 (once planned as states step C); until 14b a click on a
-   picture can show any state of its set.
+7. Now: step 14, reactions to the user. Its reaction table
+   ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table))
+   is filled in by hand; the click rows are built (14a–b, 2026-12-26).
+   Next 14c–14e, each after its rows. A click on a picture shows only 开心
+   or 认真 when a row asks for an expression (once planned as states step
+   C); the rows set by hand use faces instead.
 8. Then groups, which finish step 10b's group outcome (CHARACTER_PAGE_V2
    "Character groups"; v2 plan step 9). A new group's stacked chibis need
    step 7's `lie` pose.
@@ -728,7 +728,9 @@ backgrounds, for one review.
 
 - `avatar/pose.ts`: `FaceName` gains `speechless` (falls back to
   `neutral`), `smug` (falls back to `happy`) and `touched` (falls back to
-  `neutral`): eight face words.
+  `neutral`): eight face words. Later (user, 2026-12-26): `serious`
+  (borrows 认真), and `smug` falls back to `neutral`: nine face words; the
+  chibi's `serious` is a placeholder emoticon.
 - `avatar/faces.ts` (new, pure): the face map, from §2.8's face table.
   `FACES[face]` is the state the face borrows (`happy` → `'happy'`), its
   own entry (`sleepy`: `{ motion: 'none', effect: 'droop', symbol: 'zzz' }`,
@@ -1235,6 +1237,7 @@ face, BACKSTAGE_BEHAVIOUR §2.9). A reaction never adds a new kind of
 state: each lands in a part that already exists. Decisions inside it:
 
 - Does a click wake a sleeper, or does it start and keep sleeping?
+  Decided 2026-12-26: it wakes up, surprised.
 - Quick repeated clicks: how many, and what follows (for example
   `surprised`, then `angry`, then it walks away)?
 - Can a figure be put down onto furniture (put down at the table, it
@@ -1248,7 +1251,8 @@ motion table's `carried` row (step 4).
 **Changes**
 
 - `figures/reactions.ts` (new, pure): `REACTIONS` per species, rows of
-  `on` (the user action), `while` (activities, or `"any"`), `clicks`
+  `on` (the user action), `who` (characters by ID; none: everyone),
+  `while` (activities, or `"any"`), `clicks`
   (from this many quick clicks in a row, `REPEAT.within` apart), `at`
   (put down at a free place of this kind) and `does` (the reactions,
   each a weight and its parts). `reactionTo(rows, action, situation,
@@ -1258,17 +1262,21 @@ motion table's `carried` row (step 4).
   `clickWakes`); `stillWhileSpeaking`, `held` and `RULES.expression` stay
   as they are.
 - `figures/machine.ts`: the `click` event carries what the model can do
-  (`Can`), since the rules now choose. `update` applies the parts that
-  are the figure's own: an activity started as a bump's is (at once; a
-  sitter gets up first), a hop as a flourish, a face as a passing face
-  word (`express`). The others (a line, an expression, a motion, another
-  model) go to the scene in the `react` effect, which now carries the
-  chosen reaction. A count of quick clicks in `FigureState`. `grab`,
-  `put` and a new `hover` event ask the table too.
+  (`Can`) and whose figure it is, since the rules now choose. `update`
+  applies the parts that are the figure's own: an activity started as a
+  bump's is (a sitter or sleeper gets up first: a new `start` event waits
+  for the `out`), a hop as a flourish (only where the activity allows
+  hops), a face as a passing face word. The others (a line, an
+  expression, a motion, another model) go to the scene in the `react`
+  effect, which now carries the reaction as it happened (a hop or an
+  activity that could not start left out). A count of quick clicks in
+  `FigureState` (14c). `grab`, `put` and a new `hover` event ask the
+  table too (14d, 14e).
 - `home/scene.ts`: works out what the model can do before it sends a
-  click (moved out of `react`: its expressions, its motions, whether a
-  switch is possible now). `react` no longer chooses: it carries out the
-  parts it is given (the bubble, the expression, the motion, the switch).
+  click (moved out of `react`: its expressions, its motions; never a
+  switch, which is the tag's ⇄ button; a face word on every model).
+  `react` no longer chooses: it carries out the parts it is given (the
+  bubble, the expression, the motion).
 - For a picture, "an expression" is one of the states its situation
   allows (a click: 开心, 认真), kept only if the character's set has it: a
   reaction's `expression` list.
@@ -1279,30 +1287,39 @@ motion table's `carried` row (step 4).
 
 | Piece | What | On the page |
 | --- | --- | --- |
-| 14a | The changes above: the page reads the table; today's rules are its first rows | nothing changes; can come before the table is approved |
-| 14b | The approved click rows: faces, activities, hops; sleepers; a picture's click kept to 开心 and 认真 | yes |
+| 14a–b | The changes above: the page reads the table, with the click rows set by hand (faces, hops, lines, motions; sleepers wake). One piece, since the rows no longer copy the old clicks. Built 2026-12-26 | yes |
 | 14c | Quick repeated clicks: the count and its rows | yes |
 | 14d | Put down: a landing, and put down at a place | yes |
 | 14e | Hover, if decided | yes |
 
 **Tests.** Pure (`reactions.spec.ts`): every row names activities, faces
 and states that exist, and an activity that needs a place only in a `put`
-row at its kind; today's rules as rows give what `pickReaction` gives;
-the first row that fits decides (activities, quick clicks, a place); a
-part the model cannot do is left out; a picture keeps to the listed
-states; the weights hold. The rules are tested on rows of their own, so
-the table can be changed by hand. Later: repeated clicks follow their
-order; a sleeper reacts as decided. Page: a click still gets a line, an
-expression, a motion or a switch as today (14a); then what the approved
-rows say.
+row at its kind; equal weights give each possible reaction an equal share,
+in the row's order; `who` fits only its characters; the first row that
+fits decides (activities, quick clicks, a place); a part the model cannot
+do is left out; a picture keeps to the listed states; the weights hold.
+The rules are tested on rows of their own, so the table can be changed by
+hand. `figures.spec.ts`: a click's row decides and the scene is told what
+happened; a face for its time, a hop only where hops are allowed, an
+activity once the last has got out (at once with reduced motion), never
+while pinned or for a place's activity. Later: repeated clicks follow
+their order. Page: a click on a figure without lines says 「……」 (it may
+first show a face, or wake up), and Enter does the same; a click never
+switches the model.
 
 **Done when** the table is approved and recorded, handling reads clearly
 to the user, and the suite passes.
 
-**Built (2026-12-26): `figures/reactions.ts`, the table with today's
-click rules as its rows and `reactionTo`, with their tests.** The page
-does not read it yet (14a). Today's `Reaction` type in `machine.ts`
-became `ReactionKind` until 14a removes it.
+**Built (2026-12-26): 14a–b.** `figures/reactions.ts` (the table,
+`reactionTo`, `who`); in `machine.ts` the click case, the `start` event,
+`mayStart` (shared with the bump's `meet`), `Context.reactions` (tests
+give their own rows) and the `react` effect carrying the reaction;
+`pickReaction`, `ReactionKind`, `RULES.deaf` and `RULES.clickWakes` are
+gone. `home/scene.ts`: `canOf`, `react(id, reaction)`, and the test hook
+`data-reaction` (the parts in words, for example "line hop"). Found while
+testing: the page redraws a moment after the card closes, and a redraw
+moves the figures' buttons, which drops a figure's keyboard focus (older
+than step 14; the page tests focus again).
 
 ---
 

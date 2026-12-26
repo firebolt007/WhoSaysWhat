@@ -1174,24 +1174,36 @@ test("the tag's switch button changes to the next checked model; a click on the 
   const body = okita.getByRole("button", { name: "冲田", exact: true });
   const swap = okita.getByRole("button", { name: "给冲田换个模型" });
   await expect(swap).toBeHidden();
-  await body.hover();
-  await expect(swap).toBeVisible();
-  await swap.click();
+  // The tag shows on hover or keyboard focus (one rule). Focus here: figures
+  // stand where placed at random and may cover each other, a switch changes
+  // the figure's size under the pointer, and the page redraws a moment
+  // after the card closes, which drops focus (so focus until it holds).
+  await expect(async () => {
+    await body.focus();
+    await expect(swap).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
+  // Its click, whether or not the tag still shows by then.
+  const press = () => okita.locator(".backstage-switch").dispatchEvent("click");
+  await press();
   await expect.poll(model).not.toBe(first);
   // Two checked models: the next one is the first again.
-  await swap.click();
+  await press();
   await expect.poll(model).toBe(first);
 
-  // 坂本 has one checked model: no switch button, even on hover.
+  // 坂本 has one checked model: no switch button, even with his tag shown.
   const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
-  await sakamoto.getByRole("button", { name: "坂本", exact: true }).hover();
-  await expect(sakamoto.getByRole("button", { name: "在角色列表里找到坂本" })).toBeVisible();
+  const plate = sakamoto.getByRole("button", { name: "在角色列表里找到坂本" });
+  await expect(async () => {
+    await sakamoto.getByRole("button", { name: "坂本", exact: true }).focus();
+    await expect(plate).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
   await expect(sakamoto.locator(".backstage-switch")).toBeHidden();
 
-  // A click on the body: a line, an expression or a motion, never another model.
+  // A click on the body: whatever the reaction table picks, never another model.
   for (let i = 0; i < 6; i++) {
-    await body.click();
-    await expect(okita).toHaveAttribute("data-reaction", /^(line|expression|motion)$/);
+    await okita.locator(".backstage-body").dispatchEvent("click");
+    await expect(okita).toHaveAttribute("data-reaction", /\S/);
+    expect(await okita.getAttribute("data-reaction")).not.toContain("switch");
     expect(await model()).toBe(first);
   }
 });
@@ -1350,10 +1362,14 @@ test("a click on a figure says one of its off-stage lines; with none, 「……�
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
   const body = okita.getByRole("button", { name: "冲田", exact: true });
   await expect(okita).toHaveAttribute("data-render-state", "ready");
-  // Only the chibi, no lines: the only reaction is 「……」. (Figures stand
-  // where they were placed at random and may overlap: click its own button.)
-  await body.dispatchEvent("click");
-  await expect(okita.locator(".backstage-bubble")).toHaveText("……");
+  // No lines: a line is 「……」. A click picks by weight (the reaction table:
+  // a line, a face, a hop; asleep, it wakes), so click until it speaks.
+  // (Figures stand where they were placed at random and may overlap: click
+  // its own button.)
+  await expect(async () => {
+    await body.dispatchEvent("click");
+    await expect(okita.locator(".backstage-bubble")).toHaveText("……", { timeout: 300 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("冲田：……");
 
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
@@ -1362,10 +1378,16 @@ test("a click on a figure says one of its off-stage lines; with none, 「……�
   await page.getByRole("textbox", { name: "日文台词" }).fill("死んでください");
   await page.getByRole("textbox", { name: "中文翻译" }).fill("请去死吧");
   await page.getByRole("button", { name: "关上拉门" }).click();
-  // Enter on the focused figure works like a click.
-  await body.focus();
-  await page.keyboard.press("Enter");
-  await expect(okita.locator(".backstage-bubble")).toContainText("死んでください");
+  // Enter on the focused figure works like a click. (Focus again each time:
+  // the page redraws a moment after the card closes, and a redraw moves the
+  // figures' buttons, which drops their focus.)
+  await expect(async () => {
+    await body.focus();
+    await page.keyboard.press("Enter");
+    await expect(okita.locator(".backstage-bubble")).toContainText("死んでください", {
+      timeout: 300,
+    });
+  }).toPass({ timeout: 15_000 });
   await expect(okita.locator(".backstage-bubble small")).toHaveText("请去死吧");
 });
 

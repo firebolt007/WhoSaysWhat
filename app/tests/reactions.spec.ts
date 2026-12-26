@@ -6,7 +6,6 @@ import {
   MOTION,
   REACTIONS,
   RULES,
-  pickReaction,
   reactionTo,
   type Activity,
   type Can,
@@ -63,8 +62,8 @@ test("the reaction table names only activities, faces and states that exist", ()
     }
 });
 
-/** Today's click rules as rows: what the table starts with (guide step 14a). */
-const TODAY: ReactionRow[] = [
+/** The click rules before the table: nothing while leaving, gone or carried; otherwise one of four. */
+const EQUAL: ReactionRow[] = [
   { on: "click", while: ["exit", "gone", "carried"], does: [] },
   {
     on: "click",
@@ -80,19 +79,35 @@ const TODAY: ReactionRow[] = [
 const kindOf = (picked: Picked) =>
   picked.line ? "line" : picked.expression ? "expression" : picked.motion ? "motion" : "switch";
 
-test("today's click rules as rows: nothing while leaving, gone or carried; otherwise as pickReaction", () => {
+test("equal weights: each reaction its model can do gets an equal share of the rolls, in the row's order", () => {
   for (const activity of ["exit", "gone", "carried"] as Activity[])
-    expect(react(TODAY, "click", { activity })).toBeUndefined();
+    expect(react(EQUAL, "click", { activity })).toBeUndefined();
   for (const expression of [false, true])
     for (const motion of [false, true])
       for (const change of [false, true]) {
         const can = { ...nothing, expressions: expression ? ["wink"] : [], motions: motion, switch: change };
+        const possible = [
+          "line",
+          ...(expression ? ["expression"] : []),
+          ...(motion ? ["motion"] : []),
+          ...(change ? ["switch"] : []),
+        ];
         for (const roll of [0, 0.2, 0.4, 0.6, 0.8, 0.99])
-          // Asleep too: a click gets a reaction and it keeps sleeping.
-          expect(kindOf(react(TODAY, "click", { activity: "sleep" }, can, roll)!)).toBe(
-            pickReaction({ expression, motion, switch: change }, () => roll),
+          expect(kindOf(react(EQUAL, "click", { activity: "sleep" }, can, roll)!)).toBe(
+            possible[Math.floor(roll * possible.length)],
           );
       }
+});
+
+test("a row with `who` fits only those characters; one without fits everyone", () => {
+  const rows: ReactionRow[] = [
+    { on: "click", who: ["gintama:katsura"], while: "any", does: [{ weight: 1, face: "smug" }] },
+    { on: "click", while: "any", does: [{ weight: 1, face: "happy" }] },
+  ];
+  const face = (character?: string) => react(rows, "click", { activity: "idle", character })?.face;
+  expect(face("gintama:katsura")).toBe("smug");
+  expect(face("gintama:takasugi")).toBe("happy");
+  expect(face()).toBe("happy");
 });
 
 test("rows are read top to bottom: the first that fits what the user did and what the figure is doing decides", () => {

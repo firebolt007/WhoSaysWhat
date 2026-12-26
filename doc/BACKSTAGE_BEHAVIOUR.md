@@ -227,8 +227,8 @@ named in its motion table. Chain: `lie` → `sit` → `stand`; `walk` →
 `stand`.
 
 **Faces.** `neutral`, `happy`, `surprised`, `sleepy`, `angry`,
-`speechless` (falls back to `neutral`), `smug` (falls back to `happy`),
-`touched` (falls back to `neutral`). A
+`speechless`, `smug`, `touched` and `serious` (added 2026-12-26); each
+falls back to `neutral` (`smug` too, since 2026-12-26). A
 face word names a feeling and borrows a designed state, or has its own
 entry like `sleepy` (table below). Each model type shows the face its own
 way: the chibi draws its eyes and mouth
@@ -248,9 +248,14 @@ otherwise the designed one.
 | speechless | 无言 | none (still) | … (dots one by one) | flat, pale |
 | smug | 得意 | breath + puff | glint | sparkles |
 | touched | 感动 | none + jelly | — | — |
+| serious | 认真 | none + push | — | aura |
 | sleepy | — (its own entry) | none + droop | Zzz | — |
 
-A click on a model still picks from its own expressions. A picture's
+The chibi's `serious` is a placeholder emoticon (eyes set at a slant, a
+firm mouth) until its face is designed.
+
+What a click shows is the reaction table's (§2.8c): a face word, or the
+model's own expression or motion. A picture's
 expressions are its character's psychological states (the engine's
 `WhoSaysWhatDoc` states doc; `app/src/image/states.ts`), and on the
 backstage each situation allows only some of them: a click allows only
@@ -386,40 +391,52 @@ hops at these rates about every 1¾ minutes per figure.
 
 ### 2.8c Reaction table
 
-Drafted 2026-12-26 (guide step 14), to fill in by hand and approve. What
-a figure does back when the user does something to it. The rows are the
-same as `REACTIONS` in `app/src/figures/reactions.ts`; after a change on
-one side, the other is brought in line. The page does not read the table
-yet: until guide step 14a a click still goes through today's code, which
-the rows below copy. Characters only; the cat's rows come with guide step
-12.
+Drafted and set by hand 2026-12-26 (guide step 14); the click rows are
+built (14a–b). What a figure does back when the user does something to
+it. The rows are the same as `REACTIONS` in
+`app/src/figures/reactions.ts`; after a change on one side, the other is
+brought in line. Characters only; the cat's rows come with guide step 12.
 
-| When you | While | Only if | It does (weights) |
-| --- | --- | --- | --- |
-| click | `exit`, `gone`, `carried` (leaving, gone, carried) | — | nothing |
-| click | `sleep` | — | wakes up: `idle` + `surprised` 1 |
-| click | any (dozing too: it keeps dozing) | — | line 1 · expression 1 · motion 1 · switch 1 |
+| When you | Who | While | Only if | It does (weights) |
+| --- | --- | --- | --- | --- |
+| click | everyone | `exit`, `gone`, `carried` (leaving, gone, carried) | — | nothing |
+| click | everyone | `sleep` | — | wakes up: `idle` + `surprised` 1 |
+| click | 桂 | any | — | line + hop 1 · `happy` 0.7 · `surprised` 0.2 · `smug` 0.3 · motion 0.2 |
+| click | 高杉 | any | — | line + hop 1 · `happy` 0.1 · `surprised` 0.2 · `serious` 0.3 · motion 0.2 |
+| click | everyone else | any | — | line + hop 1 · `happy` 0.3 · `surprised` 0.2 · motion 0.2 |
 
-- **Top to bottom.** The first row whose "When you", "While" and "Only
-  if" fit decides. Rows that do nothing go first, and a row for more
-  quick clicks goes above one for fewer.
+- **Top to bottom.** The first row whose "When you", "Who", "While" and
+  "Only if" fit decides. Rows that do nothing go first, a character's own
+  row goes above the row for everyone, and a row for more quick clicks
+  goes above one for fewer.
+- **Who:** a character's own rows name it by ID (`gintama:katsura`); a
+  row without names is for everyone.
 - **One reaction per row, by weight,** among those the figure's model can
   do. The number after a reaction is its weight; weights are relative. A
   reaction can join several parts with "+", for example `angry` + line 2.
 - **Parts of a reaction:**
-  - a face word (§2.8 "Faces"), with its symbol and background (§2.9),
-    on every model that shows faces;
-  - an activity, started at once as a bump's is (§2.11): a sitting
+  - a face word (§2.8 "Faces") for its time, with its symbol and
+    background (§2.9), on every model: the chibi and pictures show the
+    face, and every model gets its symbol beside the head and its
+    background behind. While the activity has its own face (asleep:
+    `sleepy`), that face wins;
+  - an activity, started as a bump's is (§2.11): a sitting or sleeping
     figure gets up first. A free activity; one that needs a place only
-    when put down at a place of its kind;
-  - `hop`, the flourish;
+    when put down at a place of its kind. Not while pinned beside the
+    card;
+  - `hop`, the flourish: only where the activity allows hops (standing,
+    walking), and not with reduced motion; elsewhere it is left out;
   - `line`: one of its off-stage lines, 「……」 when it has none;
   - `expression`: one of its model's own expressions, for a while. A
     list, for example `expression [happy, serious]`, keeps a picture to
     those states, of those its set has; other models show any of theirs;
-  - `motion`: one of its model's own motions;
-  - `switch`: another of its checked models, within the heavy-model
-    budget.
+    the chibi has none. On the backstage a picture's expression shows
+    its movement and its symbol inside the picture, not its background;
+  - `motion`: one of its model's own motions (Live2D's; the chibi,
+    pictures and PNGTuber have none);
+  - `switch`: another of its checked models. A click never switches: the
+    tag's switch button (⇄) does (CHARACTER_PAGE_V2 §3), so this part is
+    always left out of a click.
 
   A part the model cannot do is left out, a reaction left with nothing is
   not picked, and a row with nothing left gets no reaction.
@@ -434,22 +451,16 @@ the rows below copy. Characters only; the cat's rows come with guide step
   carried figure looks (§2.8a `carried`); a drop on the lantern (it
   floats) and Escape (it goes back where it was picked up); after a
   put-down it stands for 1.2 s.
+- **Decided:** a click wakes a sleeper, surprised (2026-12-26); a dozer
+  keeps dozing. A bump into a sleeper (§2.11; §6, item 16) is still open.
 - **To fill in:**
-  - sleepers: does a click wake one (a reaction with the activity
-    `idle`)? A bump into a sleeper (§2.11; §6, item 16) can follow the
-    same answer;
   - quick clicks: how many, and what follows (for example `surprised`,
     then `angry`, then it walks off);
   - put down: a landing (a squash, a face), and whether put down at the
     table starts `table` (§6, item 11);
-  - hover: a small reaction, or none;
-  - the chibi: it has faces now but no expressions of its own, so a click
-    shows it a face only through a face part;
-  - a picture's click: only 开心 and 认真 (decided, §2.8 "Faces"):
-    `expression [happy, serious]`.
-- **When rows take effect** (guide step 14): 14a reads the table (these
-  rows: nothing changes on the page); 14b faces, activities, hops and the
-  picture's list; 14c quick clicks; 14d put; 14e hover.
+  - hover: a small reaction, or none.
+- **When rows take effect** (guide step 14): click rows now (14a–b);
+  quick clicks with 14c, put with 14d, hover with 14e.
 
 ### 2.9 Marks beside the head
 

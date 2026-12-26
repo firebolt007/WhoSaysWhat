@@ -9,7 +9,6 @@ import {
   clearOf,
   enterFigure,
   exitFigure,
-  pickReaction,
   pinFigure,
   sharedWidth,
   spotFor,
@@ -27,7 +26,10 @@ import {
   placeFigure,
   poseOf,
   stepFigure,
+  type Can,
   type FigureState,
+  type Reaction,
+  type ReactionRow,
 } from "../src/figures";
 
 const stage = { width: 1000, height: 600 };
@@ -273,18 +275,6 @@ test("a new character appears in a puff beside its card and stays", () => {
   expect([landed.x, landed.y]).toEqual([spot.x, spot.y]);
 });
 
-test("a click's reaction: a line always; expressions, motions or a switch when possible", () => {
-  const none = { expression: false, motion: false, switch: false };
-  for (const r of [0, 0.5, 0.99]) expect(pickReaction(none, sequence(r))).toBe("line");
-  const all = { expression: true, motion: true, switch: true };
-  expect([0, 0.3, 0.6, 0.9].map((r) => pickReaction(all, sequence(r)))).toEqual([
-    "line",
-    "expression",
-    "motion",
-    "switch",
-  ]);
-});
-
 // ---- The state machine --------------------------------------------------
 
 const zones = areas(stage);
@@ -304,15 +294,59 @@ const standing = (over: Partial<FigureState> = {}): FigureState => ({
   ...over,
 });
 
-test("a click gets a reaction, except while leaving; a sleeper reacts in its sleep", () => {
-  const click = { type: "click" } as const;
+/** A model that can do everything a click may ask (figures/reactions.ts `Can`). */
+const can: Can = { expressions: ["wink"], picture: false, motions: true, switch: true, faces: true };
+const click = { type: "click", can } as const;
+
+test("a click: the reaction table's first row that fits decides; the scene gets what happened", () => {
+  // The rules on rows of their own (the real table is set by hand).
+  const rows: ReactionRow[] = [
+    { on: "click", while: ["exit", "gone", "carried"], does: [] },
+    { on: "click", while: "any", does: [{ weight: 1, line: true }] },
+  ];
   for (const activity of ["idle", "walk", "sleep", "doze", "stay", "enter"] as const) {
-    const next = update({ body: standing({ activity }), voice: silent() }, click, context());
-    expect(next.effects).toEqual(["react"]);
+    const next = update({ body: standing({ activity }), voice: silent() }, click, context({ reactions: rows }));
+    expect(next.effects).toEqual([{ react: { line: true } }]);
     expect(next.body.activity).toBe(activity);
   }
-  for (const activity of RULES.deaf)
-    expect(update({ body: standing({ activity }), voice: silent() }, click, context()).effects).toEqual([]);
+  for (const activity of ["exit", "gone", "carried"] as const) {
+    const next = update({ body: standing({ activity }), voice: silent() }, click, context({ reactions: rows }));
+    expect(next.effects).toEqual([]);
+  }
+});
+
+test("a click's own parts: a face for its time, a hop where hops are allowed, an activity once the last has got out", () => {
+  const clickWith = (reaction: Reaction, body: FigureState, over = {}) =>
+    update(
+      { body, voice: silent() },
+      click,
+      context({ reactions: [{ on: "click", while: "any", does: [reaction] }], ...over }),
+    );
+  // A face: a passing face word for its time (the scene is told, for its hook).
+  const faced = clickWith({ weight: 1, face: "surprised" }, standing());
+  expect(faced.voice).toMatchObject({ face: RULES.expression, faceName: "surprised" });
+  expect(faced.effects).toEqual([{ react: { face: "surprised" } }]);
+  // A hop: standing, it hops; sitting, or with reduced motion, it is left out.
+  const hopped = clickWith({ weight: 1, flourish: "hop", line: true }, standing());
+  expect(hopped.body.flourish).toEqual({ kind: "hop", elapsed: 0 });
+  expect(hopped.effects).toEqual([{ react: { flourish: "hop", line: true } }]);
+  const seated = clickWith({ weight: 1, flourish: "hop", line: true }, standing({ activity: "sit" }));
+  expect(seated.body.flourish).toBeUndefined();
+  expect(seated.effects).toEqual([{ react: { line: true } }]);
+  expect(clickWith({ weight: 1, flourish: "hop" }, standing(), { still: true }).effects).toEqual([]);
+  // An activity: a sleeper gets up first (its out), then stands.
+  const asleep = standing({ activity: "sleep", elapsed: 1000, length: 30000 });
+  const woken = clickWith({ weight: 1, activity: "idle", face: "surprised" }, asleep);
+  expect(woken.body).toMatchObject({ activity: "sleep", pending: { type: "start", activity: "idle" } });
+  expect(woken.effects).toEqual([{ react: { activity: "idle", face: "surprised" } }]);
+  expect(update(woken, { type: "tick", dt: 1000 }, context()).body.activity).toBe("idle");
+  // With reduced motion, at once.
+  expect(clickWith({ weight: 1, activity: "idle" }, asleep, { still: true }).body.activity).toBe("idle");
+  // Never while pinned beside the card, nor an activity that needs a place.
+  const pinned = clickWith({ weight: 1, activity: "walk" }, standing({ activity: "stay", pinned: true }));
+  expect(pinned.body.activity).toBe("stay");
+  expect(pinned.effects).toEqual([]);
+  expect(clickWith({ weight: 1, activity: "table" }, standing()).body.activity).toBe("idle");
 });
 
 test("the voice and face count down with time, even when nothing may move", () => {
@@ -408,8 +442,9 @@ test("carrying: picked up, follows the pointer, put down inside its area or retu
   expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
   step(tick);
   expect([figure.body.x, figure.body.y]).toEqual([900, 40]);
-  // No reaction while carried, and others' room-making leaves it alone.
-  expect(step({ type: "click" }).effects).toEqual([]);
+  // No reaction while carried (the reaction table's first row), and
+  // others' room-making leaves it alone.
+  expect(step(click).effects).toEqual([]);
   step({ type: "clear", avoid: { x: 900, radius: 500 } });
   expect(figure.body.activity).toBe("carried");
   // Put down: kept inside the floor, standing still for a moment.

@@ -185,15 +185,16 @@ Start with the roster closed and the nameplates hidden. Hovering over the
 right-edge triangle previews the roster. Keep it open as the pointer moves
 into the list, then dismiss the preview on exit. Clicking or tapping the
 triangle opens the roster until dismissed. Keyboard focus also reveals a
-character’s nameplate and its separate cast control.
+character’s nameplate, its separate cast control and its switch button.
 
 | Target | Action |
 | --- | --- |
-| Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an off-stage line (「……」 when the list is empty), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
+| Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). Cast membership stays unchanged. |
 | Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
-| Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
+| Hover over a character | Reveal their nameplate, cast control and, with two or more checked models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
+| Switch button (⇄) after the cast control | Change to the next of the character's checked backstage models, in their order, going round; a heavy one only within the model pool (nothing happens when none can show). Temporary, like a random model change, and it never ends an encounter. |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
@@ -261,7 +262,7 @@ Live2D and PNGTuber models are heavy and share a pool:
 - These numbers are provisional.
 
 Pause random changes for the character whose card is open. Resume them when
-the card closes. Both spontaneous and body-click changes are temporary. They
+the card closes. Both spontaneous and switch-button changes are temporary. They
 leave the saved stage default and all line settings untouched.
 
 ### Floating window

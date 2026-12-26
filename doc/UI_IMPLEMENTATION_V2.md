@@ -265,8 +265,10 @@ focus. Keep the sign in place with or without the table. Hide it while
 the door is open. Use the same [creation dialog](CHARACTER_PAGE_V2.md#5-creating-a-character)
 as the roster footer.
 
-Hover or focus reveals a nameplate and a separate cast button. The name
-opens the roster at that row. The body triggers a temporary interaction.
+Hover or focus reveals a nameplate, a separate cast button and, with two
+or more checked models, a switch button (⇄, an icon alone with its name
+in its label). The name opens the roster at that row; the switch changes
+to the next checked model. The body triggers a temporary interaction.
 Scale backstage figures to 112% of their base drawing size. Anchor full-body
 figures at the feet and keep their heads below the lower rail at rest.
 During a drag, suppress the body click and mark the lantern with a dashed

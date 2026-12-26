@@ -7,8 +7,9 @@
 // closing, being sent away or called back, a resize, a bump into another
 // figure (./meeting.ts; the scene notices it). `update` returns the
 // next state and the effects for the scene to carry out (react, hush, reset
-// the face, remove). The rules live in `RULES` and in `update` only; how
-// each activity looks is in ./motion.ts.
+// the face, remove). The rules live in `RULES` and in `update` only; what a
+// click leads to is the reaction table (./reactions.ts); how each activity
+// looks is in ./motion.ts.
 
 import {
   BEHAVIOUR,
@@ -20,6 +21,7 @@ import {
 } from "./behaviour";
 import type { FaceName } from "../avatar/pose";
 import { FLOURISH_MOTION, MOTION } from "./motion";
+import { REACTIONS, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
 import { isPortrait, type Area, type Place, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 
@@ -525,32 +527,13 @@ export function stepFigure(
   return { ...state, elapsed };
 }
 
-/** Today's click reactions; the reaction table (./reactions.ts) replaces them in guide step 14a. */
-export type ReactionKind = "line" | "expression" | "motion" | "switch";
-/**
- * What a click on a figure does: an off-stage line (always possible: 「……」
- * without lines), an expression or a motion the model offers, or a switch
- * to another checked model. Equal chances among what is possible.
- */
-export function pickReaction(
-  can: { expression: boolean; motion: boolean; switch: boolean },
-  random: () => number,
-): ReactionKind {
-  const options: ReactionKind[] = ["line"];
-  if (can.expression) options.push("expression");
-  if (can.motion) options.push("motion");
-  if (can.switch) options.push("switch");
-  return options[Math.floor(random() * options.length)]!;
-}
-
 // ---- The state machine -------------------------------------------------
 
-/** Rules that decide how a figure answers events. Switches, so they can be tuned. */
+/**
+ * Rules that decide how a figure answers events. Switches, so they can be
+ * tuned. What a click leads to is the reaction table's (./reactions.ts).
+ */
 export const RULES = {
-  /** Activities in which a click gets no reaction. */
-  deaf: ["exit", "gone", "carried"] as readonly Activity[],
-  /** A click wakes a sleeping figure. Off: it reacts while asleep. */
-  clickWakes: false,
   /**
    * A figure going about its own life pauses while it speaks and while the
    * pointer or keyboard focus is on it (UI_IMPLEMENTATION_V2 "Half-body
@@ -581,8 +564,11 @@ export const silent = (): Voice => ({ speaking: 0, face: 0 });
 export type FigureEvent =
   /** Time passed. */
   | { type: "tick"; dt: number }
-  /** The user clicked the figure (or pressed Enter on it). */
-  | { type: "click" }
+  /**
+   * The user clicked the figure (or pressed Enter on it): what its model can
+   * do now and whose figure it is, for the reaction table (./reactions.ts).
+   */
+  | { type: "click"; can: Can; character?: string }
   /** Its reaction is a line: it speaks for a while. */
   | { type: "say"; text: string }
   /**
@@ -595,6 +581,11 @@ export type FigureEvent =
    * activity (BACKSTAGE_BEHAVIOUR.md §2.11): it starts now.
    */
   | { type: "meet"; activity: Activity }
+  /**
+   * Start this free activity now: a click's reaction's, waiting until what
+   * the figure was doing has got out (a sitter gets up first).
+   */
+  | { type: "start"; activity: Activity }
   /** Its card opened: it comes to the spot beside the card and stays. */
   | { type: "pin"; spot: { x: number; y: number } }
   /** Its card closed. */
@@ -620,8 +611,13 @@ export type FigureEvent =
 
 /** What the scene carries out after an event. */
 export type FigureEffect =
-  /** React to the click: a line, an expression, a motion or another model. */
-  | "react"
+  /**
+   * A click's reaction, as it happened (./reactions.ts): the scene carries
+   * out its line, expression, motion or switch; its face, hop and activity
+   * are already the figure's (a hop or an activity that could not start is
+   * left out).
+   */
+  | { react: Picked }
   /** The line is over: remove the bubble, stop speaking. */
   | "hush"
   /** The passing expression is over: back to the model's default. */
@@ -652,6 +648,8 @@ export interface Context {
    * kept.
    */
   places?: readonly Place[];
+  /** The reaction table's rows; missing: the characters' (`REACTIONS`). Tests give their own. */
+  reactions?: readonly ReactionRow[];
 }
 
 /**
@@ -729,6 +727,21 @@ type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
 
 /** Events that end what a figure is doing early; they wait for its `out`. */
 const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear", "meet"];
+
+/**
+ * Whether a bump or a click may start this activity now: only while the
+ * figure goes about its own life, and only a free activity that needs no
+ * place.
+ */
+function mayStart(body: FigureState, activity: Activity): boolean {
+  return (
+    RULES.free.includes(body.activity) &&
+    !body.pinned &&
+    !body.clearing &&
+    RULES.free.includes(activity) &&
+    !BEHAVIOUR.character[activity]?.at
+  );
+}
 
 /** How long an activity takes to get out of (a pose change); 0 for most. */
 function outOf(body: FigureState): number {
@@ -848,12 +861,38 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (body.activity === "gone") effects.push("gone");
       break;
     }
-    case "click":
-      if (RULES.deaf.includes(body.activity)) break;
-      if (body.activity === "sleep" && RULES.clickWakes)
-        body = { ...body, activity: "idle", elapsed: 0, length: 800, awake: 0 };
-      effects.push("react");
+    case "click": {
+      // The reaction table (./reactions.ts): the first row that fits, then
+      // a reaction by weight among those its model can do; none: nothing.
+      const picked = reactionTo(
+        context.reactions ?? REACTIONS.character,
+        "click",
+        { activity: body.activity, character: event.character },
+        event.can,
+        context.random,
+      );
+      if (!picked) break;
+      const done: Picked = { ...picked };
+      // Its own parts. A passing face for its time.
+      if (picked.face) voice = { ...voice, face: RULES.expression, faceName: picked.face };
+      // An activity starts as a bump's does, once what it was doing has got
+      // out (a sitter gets up first); not while busy or already doing it.
+      const activity = picked.activity;
+      if (activity && activity !== body.activity && !body.pending && mayStart(body, activity))
+        body =
+          !context.still && outOf(body) > 0
+            ? beginOut(body, { type: "start", activity })
+            : begin(body, activity, context.area, context.random, context.avoid, context.footprints);
+      else delete done.activity;
+      // A hop where the activity allows hops (standing, walking).
+      const kind = picked.flourish;
+      if (kind && !body.flourish && !context.still && flourishRate("character", body.activity, kind) > 0)
+        body = { ...body, flourish: { kind, elapsed: 0 } };
+      else delete done.flourish;
+      // The rest is the scene's: a line, an expression, a motion, a switch.
+      if (Object.keys(done).length) effects.push({ react: done });
       break;
+    }
     case "say":
       voice = { ...voice, speaking: speechLength(event.text) };
       break;
@@ -861,11 +900,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = { ...voice, face: RULES.expression, faceName: event.face };
       break;
     case "meet":
-      // Only while going about its own life, and only a free activity
-      // that needs no place.
-      if (!RULES.free.includes(body.activity) || body.pinned || body.clearing) break;
-      if (!RULES.free.includes(event.activity) || BEHAVIOUR.character[event.activity]?.at)
-        break;
+    case "start":
+      // A bump's activity, or a click's after its `out`.
+      if (!mayStart(body, event.activity)) break;
       body = begin(
         body,
         event.activity,

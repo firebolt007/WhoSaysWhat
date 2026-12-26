@@ -31,7 +31,6 @@ import {
   marksOf,
   poseOf,
   styleOf,
-  pickReaction,
   placeFigure,
   places,
   placesFor,
@@ -43,6 +42,7 @@ import {
   update,
   type Area,
   type Avoid,
+  type Can,
   type FigureEffect,
   type FigureEvent,
   type Voice,
@@ -52,6 +52,7 @@ import {
   type Meeter,
   type Meeting,
   type MeetingMemory,
+  type Picked,
   type Piece,
 } from "../figures";
 import type { FaceName, Pose } from "../avatar/pose";
@@ -366,7 +367,7 @@ export class BackstageScene {
     return count;
   }
   private carryOut(id: string, effect: FigureEffect): void {
-    if (effect === "react") this.react(id as CharacterId);
+    if (typeof effect === "object") this.react(id as CharacterId, effect.react);
     else if (effect === "hush") this.hush(id);
     else if (effect === "resetFace")
       void this.scene?.setState(id, null).catch(() => {});
@@ -774,10 +775,15 @@ export class BackstageScene {
       const root = element("div", "backstage-figure");
       root.hidden = true; // until the figure stands on the canvas
       root.dataset.id = figure.id;
-      // The body: a click (or Enter) gets a reaction.
+      // The body: a click (or Enter) gets a reaction (the reaction table).
       const body = button(
         "",
-        () => this.dispatch(figure.id, { type: "click" }),
+        () =>
+          this.dispatch(figure.id, {
+            type: "click",
+            can: this.canOf(figure.id),
+            character: figure.id,
+          }),
         "backstage-body",
       );
       const tag = element("div", "backstage-tag");
@@ -947,36 +953,51 @@ export class BackstageScene {
   }
 
   /**
-   * The "react" effect: what a click looks like on the model shown now (a
-   * line, an expression or motion it offers). Whether a click gets a
-   * reaction at all is the state machine's rule. A click never switches the
-   * model: the tag's switch button does (`switchModel`).
+   * What the model shown can do now, for a click (the reaction table): its
+   * own expressions (a picture's: its set's states) and motions. A click
+   * never switches the model (the tag's ⇄ button does), and every model
+   * shows a face word here (its symbol and background beside it).
    */
-  private react(id: CharacterId): void {
+  private canOf(id: CharacterId): Can {
+    const choices = this.scene?.choices(id);
+    const kind = this.figures.find((f) => f.id === id)?.model.kind;
+    return {
+      expressions: choices?.expressions.map((option) => option.id) ?? [],
+      picture: kind === "image",
+      motions: !!choices?.motions.length,
+      switch: false,
+      faces: true,
+    };
+  }
+
+  /**
+   * A click's reaction, as it happened (the "react" effect): the scene's
+   * parts are carried out here (a line, an expression, a motion, a switch);
+   * its face, hop and activity are already the figure's.
+   */
+  private react(id: CharacterId, reaction: Picked): void {
     const scene = this.scene;
     const figure = this.figures.find((f) => f.id === id);
     if (!scene || !figure) return;
-    const choices = scene.choices(id);
-    const reaction = pickReaction(
-      {
-        expression: !!choices?.expressions.length,
-        motion: !!choices?.motions.length,
-        switch: false,
-      },
-      Math.random,
-    );
-    this.actors.get(id)?.root.setAttribute("data-reaction", reaction);
+    // For tests: what the click led to.
+    this.actors.get(id)?.root.setAttribute("data-reaction", reactionWords(reaction));
     const pick = <T>(items: readonly T[]) =>
       items[Math.floor(Math.random() * items.length)]!;
-    if (reaction === "line") {
+    if (reaction.line) {
       const lines = this.actions.lines(id).filter((l) => l.ja || l.zh);
       this.say(figure, lines.length ? pick(lines) : { ja: "……", zh: "" });
-    } else if (reaction === "expression") {
-      void scene.setState(id, pick(choices!.expressions).id).catch(() => {});
-      // A passing expression: the face layer resets it after a while.
-      this.dispatch(id, { type: "express" });
-    } else if (reaction === "motion")
-      void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
+    }
+    if (reaction.expression?.length) {
+      void scene.setState(id, pick(reaction.expression)).catch(() => {});
+      // A passing expression: the face layer resets it after a while (a
+      // face word in the same reaction has already set that time).
+      if (!reaction.face) this.dispatch(id, { type: "express" });
+    }
+    if (reaction.motion) {
+      const motions = scene.choices(id)?.motions ?? [];
+      if (motions.length) void scene.playMotion(id, pick(motions).id).catch(() => {});
+    }
+    if (reaction.switch) this.switchModel(id);
   }
 
   /**
@@ -1148,6 +1169,24 @@ export class BackstageScene {
       this.actorFor(figure);
     }
   }
+}
+
+/**
+ * A click's reaction in words, for the test hook `data-reaction`: its parts
+ * in a fixed order, for example "line hop" or "activity:idle face:surprised".
+ */
+function reactionWords(reaction: Picked): string {
+  return [
+    reaction.line && "line",
+    reaction.expression && "expression",
+    reaction.motion && "motion",
+    reaction.switch && "switch",
+    reaction.face && `face:${reaction.face}`,
+    reaction.flourish,
+    reaction.activity && `activity:${reaction.activity}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** An SVG drawn at this size (its own aspect stretched), for a texture. */

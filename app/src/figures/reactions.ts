@@ -4,9 +4,9 @@
 // did and what the figure is doing decides; then one of its reactions is
 // picked by weight, among those the figure's model can do.
 //
-// Set by hand; keep the rows the same as the doc's table. Not read by the
-// page yet: until guide step 14a a click still goes through `pickReaction`
-// and `RULES` (./machine.ts), which the first rows copy.
+// Set by hand; keep the rows the same as the doc's table. Read on every
+// click by the figure's rules (./machine.ts `update`), with what its model
+// can do (`Can`, from the scene).
 
 import type { FaceName } from "../avatar/pose";
 import type { StateId } from "../image/states";
@@ -84,17 +84,19 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
   character: [
     // Leaving, gone or carried: a click does nothing.
     { on: "click", while: ["exit", "gone", "carried"], does: [] },
-    // Otherwise, whatever it is doing (asleep too: it keeps sleeping), one
-    // of these at equal chances, among those its model can do.
+    // Asleep: a click wakes it up, surprised (decided 2026-12-26).
+    { on: "click", while: ["sleep"], does: [{ weight: 1, activity: "idle", face: "surprised" }] },
+    // Otherwise, whatever it is doing: 桂, 高杉, then everyone else; one of
+    // these by weight, among those its model can do.
     {
       on: "click",
       who: ["gintama:katsura"],
       while: "any",
       does: [
         { weight: 1, line: true, flourish:"hop" },
-        { weight: 0.7, flourish:"hop", face: "happy" },
+        { weight: 0.7, face: "happy" },
         { weight: 0.2, face: "surprised" },
-        { weight: 0.2, face: "smug" },
+        { weight: 0.3, face: "smug" },
         { weight: 0.2, motion: true }
       ],
     },
@@ -104,9 +106,19 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       while: "any",
       does: [
         { weight: 1, line: true, flourish:"hop" },
-        { weight: 0.1, flourish:"hop", face: "happy" },
+        { weight: 0.1, face: "happy" },
         { weight: 0.2, face: "surprised" },
         { weight: 0.3, face: "serious" },
+        { weight: 0.2, motion: true }
+      ],
+    },
+    {
+      on: "click",
+      while: "any",
+      does: [
+        { weight: 1, line: true, flourish:"hop" },
+        { weight: 0.3, face: "happy" },
+        { weight: 0.2, face: "surprised" },
         { weight: 0.2, motion: true }
       ],
     },
@@ -126,7 +138,10 @@ export interface Can {
   motions: boolean;
   /** It can change to another checked model now. */
   switch: boolean;
-  /** It shows face words (the chibi, pictures). */
+  /**
+   * A face word shows on it. On the backstage every model does: the scene
+   * draws the face's symbol and background beside any model (§2.9).
+   */
   faces: boolean;
 }
 
@@ -134,6 +149,8 @@ export interface Can {
 export interface Situation {
   /** What it is doing. */
   activity: Activity;
+  /** Its character's ID, for a row's `who`. */
+  character?: string;
   /** A click: how many quick clicks in a row, this one included (1 when left out). */
   clicks?: number;
   /** Put down: the kind of the free place it was put down at, if any. */
@@ -175,6 +192,8 @@ export function reactionTo(
 function fits(row: ReactionRow, action: UserAction, situation: Situation): boolean {
   return (
     row.on === action &&
+    (row.who === undefined ||
+      (situation.character !== undefined && row.who.includes(situation.character))) &&
     (row.while === "any" || row.while.includes(situation.activity)) &&
     (situation.clicks ?? 1) >= (row.clicks ?? 1) &&
     (row.at === undefined || row.at === situation.at)
