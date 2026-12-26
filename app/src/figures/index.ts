@@ -7,10 +7,12 @@
 // size.ts: how big a figure is drawn.
 // machine.ts: the state machine (activities, events, effects, `update`).
 // motion.ts: how each activity looks (`MOTION`, `poseOf`).
+// spring.ts: a picture's damped tilt and stretch about its base.
 // styles.ts: overrides of the motion table per body and character.
 
 export * from "./room";
 export * from "./size";
 export * from "./machine";
 export * from "./motion";
+export * from "./spring";
 export * from "./styles";
