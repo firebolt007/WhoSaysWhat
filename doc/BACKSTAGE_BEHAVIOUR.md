@@ -54,15 +54,17 @@ positions stay as in [UI_IMPLEMENTATION_V2 "Half-body models"](UI_IMPLEMENTATION
 Consequences:
 
 - **Depth.** Floor figures and furniture are ordered by their foot line
-  (the y where each touches the floor). A figure whose feet are behind the
-  table's feet is drawn behind the table; the screen, near the front, hides
-  figures that pass behind it. Half bodies stay behind their piece as now.
-- **Where figures rest.** A free walk may pass behind a piece but never
-  ends inside a piece's footprint. The current single `Avoid` becomes a
-  list of places to keep clear (pinned figure, screen, table, sign).
-- **Furniture has uses.** Pieces offer activities at places (§2.6).
-  Later the screen may become the room's wing, where figures come out and
-  leave (§2.2).
+  (the y where each touches the floor). In the approved
+  [Book of Answers layout](ANSWER_BOOK.md#the-book-on-the-floor), the
+  paper lets figures behind the screen show through. The solid table
+  hides the lower edge of half-framed animated models.
+- **Walking and resting.** Keep resting positions clear of the furniture.
+  A figure may pass behind a piece. The proposed
+  [ground contact checks](ANSWER_BOOK.md#furniture-and-walking) also keep
+  the path clear of its base and account for the sloping screen.
+- **Furniture has uses.** The book in front of the screen opens
+  「答案之书」. The screen itself has no action. Possible future activities
+  at furniture are described in §2.6.
 - **Furniture is data.** Each piece is one entry in a table (drawing,
   position per composition, foot line, footprint, whether it hides half
   bodies, its places), so new pieces such as the stove and the bowl are

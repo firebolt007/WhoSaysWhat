@@ -31,6 +31,14 @@ The separate collection editor page (「我的台词集」) is merged into the r
 in text mode, even if the previous visit ended in stage mode. Home has no
 separate 「阅读页 →」 link.
 
+**Temporary visits from backstage.** Links in speech bubbles and the
+[Book of Answers](ANSWER_BOOK.md#text-attribution-and-navigation) share the
+same reader entry. Open the source in text mode, make the speaker the main
+character and highlight the line. Personal collections add their other
+speakers as usual. On return, restore the previous cast, dismissals,
+collection and episode. Save edits without persisting the temporary cast.
+Reload and browser Forward use the saved selection.
+
 **Reader navigation.** Keep 「銀魂台詞」, the caption `WHO SAYS WHAT / 銀魂` and
 the back link 「← 角色后台」. Both the brand and the back link return home with
 the current cast and collection preserved. Remove the old 「阅读」 and

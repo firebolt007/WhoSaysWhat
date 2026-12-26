@@ -113,13 +113,16 @@ the same visual weight as the strokes of its label.
 - **Below.** The open floor starts near 63% of the height. Keep roughly
   37% for the characters. Stagger feet in depth. Keep the tallest part of
   each resting full-body figure below the sliding door’s lower rail.
-- **Indoor foreground.** An angled two-panel screen enters from the left.
-  Use one hinge close to the viewer. Let the long, uninterrupted paper
-  panel recede towards the centre. Fold the shore motif with the paper.
-  Keep the timber frame slightly darker than the door lattice.
-- **Low table.** Place the table farther back on the indoor floor by the
-  right door. Its top sits above the highest corner of the foreground
-  screen in the picture. Use the same portrait scale behind both pieces.
+- **Folding screen.** A tall two-panel screen enters from the left.
+  Let the long panel recede towards the centre. Fold two broad bands of
+  shoreline with the translucent paper. Keep the timber frame opaque and
+  slightly darker than the door lattice. Leave floor visible in front.
+- **[Book of Answers](ANSWER_BOOK.md).** Lean a small indigo book against
+  the long panel. Match the book's straight edges, flat fills, thin rules
+  and short shadow to the timber and paper around it. Repeat the distant
+  peak and a few strips of water at the foot of the left page. Reserve the
+  right page for the slips, then the answer and its source.
+- **Low table.** Place the table on the indoor floor by the right door.
   Keep the tabletop bare, with an apricot lit plane and a shaded front edge.
   Leave floor visible between the legs and in front of the table, all the
   way to the 「＋ 新角色」 sign. Keep the centre open to the lake.
@@ -154,9 +157,8 @@ below both columns. See [scrolling within controls](UI_IMPLEMENTATION_V2.md#scro
 for mouse, touch and wheel behaviour.
 
 See [half-body models](UI_IMPLEMENTATION_V2.md#half-body-models) for the
-layer order and the [interactive preview](http://127.0.0.1:8765/?half=k,t).
-A cropped portrait has no floor shadow. Keep its lower edge behind the
-paper or solid tabletop at both ends of its walk.
+layer order. A half-framed animated model has no floor shadow. Keep its
+lower edge behind the solid tabletop at both ends of its walk.
 
 ## Chibi poses
 
@@ -300,7 +302,7 @@ is limited. Preview changes on the visible portrait.
 ## Drawing and control files
 
 - Home uses the [veranda](../prototype/palette/veranda.svg),
-  [folding screen](../prototype/palette/byobu.svg), [low table](../prototype/palette/zataku.svg),
+  [folding screen](ui-v2/answer-book/screen.svg), [low table](../app/src/home/scenery/zataku.svg),
   [curtain](../prototype/palette/noren.svg)
   and [figures](../prototype/palette/figures.svg).
   See the [home layout](../prototype/index.html), [screen styles](../prototype/palette/shoji.css),

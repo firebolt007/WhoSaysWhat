@@ -232,6 +232,11 @@ backstage, home, floating, avatars and reader specs pass.
 
 ## Step 2: Furniture as data, always present
 
+**Design update.** This step records the original two-cover layout.
+The approved [Book of Answers](ANSWER_BOOK.md#implementation-steps) moves
+the screen farther back and makes the paper translucent. Keep both furniture
+footprints and use only the table for half-body slots in the new layout.
+
 **Goal.** The screen and the table are in the room on every visit, drawn
 in depth order with the figures. Furniture becomes a table, so the stove
 and the bowl are later one entry each. (Design §2.1.)

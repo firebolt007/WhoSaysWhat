@@ -176,8 +176,9 @@ stage detaching and text selection retain their own gestures.
 Size the scene to `100dvh` so the sign stays in view on short screens.
 Set the scene container to `container-type: size`. One `cqw` is 1% of its
 width and one `cqh` is 1% of its height. Measure top offsets from the scene.
-Layer the landscape and veranda, half bodies, indoor furniture, floor figures,
-curtain controls and sliding door in that order.
+Draw the landscape and veranda first, then half bodies. Sort indoor
+furniture and floor figures together by foot line. Layer the book button,
+curtain controls and sliding door above the scene.
 The sizes below are SVG coordinate systems. Use the portrait composition
 on portrait screens up to 660 px wide or at a width-to-height ratio of
 9:10 or narrower. Keep the wide composition on landscape phones.
@@ -190,6 +191,7 @@ on portrait screens up to 660 px wide or at a width-to-height ratio of
 | Choices | Centred strip at top 18%, width 50%. Cast left, collection and Start right, equal halves. | Top 19.2%, width 70%. Cast above the collection and Start row. |
 | Right door | Top 2.143%, height 62.143%, width 27.7cqw, expose 5.7cqw | Same rails, width 66cqw, expose 9.5cqw |
 | 「＋ 新角色」 | Lower right on the floor, clear of the low table | Same corner, with room for the sign below the figures |
+| [「答案之书」](ANSWER_BOOK.md#layout-and-timing) | Lean against the screen, centred at 13.62% from the left and 9.5% above the floor edge | Centre at 20% from the left, 11% above the floor edge |
 | Activity area | Reserve the lower 37% for figures | Keep the same depth and stagger the feet |
 
 Up to 940px in the wide composition, stack utilities beside the left post
@@ -280,42 +282,33 @@ poses. Reuse the card's model and line controls.
 
 ### Half-body models
 
-| Desktop | Phone |
-| --- | --- |
-| ![A two-panel screen, a table by the right door and a new character sign](ui-v2/byobu.jpg) | ![Phone layout with a clear path between the screen and table](ui-v2/byobu-phone.jpg) |
-
-Open the [mixed cast preview](http://127.0.0.1:8765/?half=k,t). In the
-prototype, choose 模型 → ＋ → 图片 on a character card to try a local still.
-Check the lower-right box to show it backstage. A tile marked 「半身」 uses
-the screen or table. Files stay in memory until reload.
-
-The [screen](../prototype/palette/byobu.svg) and the
-[table](../prototype/palette/zataku.svg) are always in the room, also when
-all models are full-body. Put the first half body behind the screen and the
-second behind the table. Alternate between them for additional half bodies.
+The [approved room layout](ANSWER_BOOK.md#the-book-on-the-floor) replaces
+the earlier foreground screen in the home screenshots. Keep the
+[screen](ui-v2/answer-book/screen.svg) and
+[table](../app/src/home/scenery/zataku.svg) in the room even when all
+models are full-body. Static pictures use the floor with or without a base.
+Assign half-framed Live2D and PNGTuber models to the table in visit order.
 All dimensions below are percentages of the room.
 
 | Piece | Left × top, wide | Width × height, wide | Left × top, portrait | Width × height, portrait |
 | --- | --- | --- | --- | --- |
-| Folding screen | −4.6 × 79.5 | 35 × 16.4 | −4.6 × 79.5 | 43.5 × 11.8 |
+| Folding screen | −4.4 × 62.8 | 34 × 27 | −6 × 67 | 49 × 20.5 |
 | Low table | 74.6 × 74.8 | 21.6 × 8 | 64 × 74.8 | 33.7 × 7.2 |
 
 - Use the active model's [framing](READER_DATA_V2.md#model) to choose the
-  movement area. Draw the cropped portraits under the furniture. Order the
-  furniture and the full bodies by foot line (a piece's bottom edge, a
-  figure's feet): a full body behind a piece is under it, one in front is
-  over it. A free walk never ends where a piece would hide the feet (its
-  box, from its top to its foot line); it may pass through. Let pointer
-  events pass through the furniture.
-- **Screen.** Use two panels joined at a single hinge. Keep the
-  whole portrait within 26–96% of the screen width.
-  Include idle movement when finding its leftmost edge. Follow the slope
-  of the long leaf and bury the cut 9 SVG units below that edge.
+  movement area. Draw cropped animated models behind the tabletop. Order
+  floor figures and furniture by ground contact. See the proposed
+  [walking and depth checks](ANSWER_BOOK.md#furniture-and-walking) for
+  the screen's sloping base. Let pointer events pass through the screen
+  and table.
+- **Screen.** Keep both paper panels translucent and the single hinge
+  and frame solid. Leave the book's position clear when choosing where
+  figures come to rest. Give the book its own button and hit area.
 - **Table.** Keep the portrait within 10.5–87% of the table width.
   Align the cut 18% down the table artwork, inside the solid top. Leave
   the space between the legs clear. Keep the table in the rear on every
   screen size, with a strip of empty floor before the sign.
-- **Portrait size.** Use the same size behind both pieces. After scaling,
+- **Portrait size.** After scaling,
   fit each portrait within 12.54% of the room width and 17.47% of its height
   on desktop, or 23.07% and 15.68% in portrait. Use the shorter height
   limit on screens up to 370 px tall. For shared positions, cap each
@@ -518,7 +511,9 @@ resets sample edits. The app persists browser data as specified in
 - [ ] Create a character from the floor sign and check its card opens.
       Check the roster action opens the same dialog. Verify the sign
       stays clear of the table and remains reachable on a phone.
-- [ ] Drag each half body to both ends of its cover and into the aisle.
+- [ ] Open the book, select several slips and check that one speaker
+      answers. Follow a source link and return to the original cast.
+- [ ] Drag each half body to both ends of its tabletop slot and into the aisle.
       Check the cut stays hidden. Switch to a full body, return to the
       half body and resize. Check the floor shadow appears only on the floor.
 - [ ] Compare both people pickers. In 「祭りの夜」, deselect 高杉 and reopen.

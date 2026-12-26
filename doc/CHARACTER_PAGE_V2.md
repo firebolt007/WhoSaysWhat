@@ -66,8 +66,9 @@ The reader retains 「分享」 and 「导出这个台词集」 for the current 
 The Aa button beside 「属性开启」 opens the reader's display control with
 「原文」 and 「翻译」. Both start on and at least one must stay on. Save this
 preference for the backstage independently of each reader collection.
-It applies to the card's 「台下台词」 fields and all speech bubbles, including
-originals already on screen. If a line lacks the chosen language, show its
+It applies to the card's 「台下台词」 fields, the [Book of Answers](ANSWER_BOOK.md)
+and all speech bubbles, including originals already on screen.
+If a line lacks the chosen language, show its
 available text. New rows start with the selected fields. Changing the display
 preserves both texts and the remaining time on an active bubble.
 
@@ -205,9 +206,18 @@ character’s nameplate and its separate cast control.
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
+| Book leaning against the folding screen | Open [「答案之书」](ANSWER_BOOK.md). Select one or more name slips and press 「翻书」 for a single answer. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
 the on-screen instructions so it can be discovered through play.
+
+### Book of Answers
+
+The [approved design and implementation steps](ANSWER_BOOK.md) cover the
+book, the new translucent screen and the resulting change to half-body
+placement. The slips include eligible characters already on stage. Opening
+the book and choosing slips leave 「今天上场」 unchanged. A source link
+opens the same temporary reader visit as a speech bubble.
 
 ### Half-body models
 
@@ -229,17 +239,15 @@ The screen and the table are always in the room, whatever the framings.
 - **Full body.** Walk on the open floor with a contact shadow. Pass behind
   or in front of the furniture, but never come to rest where it hides the
   feet.
-- **Half body.** Keep the first cropped figure behind the angled folding
-  screen on the left and the second behind the low table on the right.
-  Alternate additional figures between these two positions. Keep both
-  pieces indoors and the centre clear. Omit foot shadows.
-- **Portrait size.** Use the same scale behind the screen and the table,
-  even though the table sits farther back. Keep the portrait size constant
-  while dragging. When several figures share one piece, fit each within
-  its share of the available width.
+- **Half body.** Use the solid tabletop on the right to hide the lower
+  edge of half-framed animated models. Omit foot shadows. The translucent
+  folding screen on the left lets passing figures show through.
+- **Portrait size.** Keep the portrait size constant while dragging.
+  When several figures share the table, fit each within its share of
+  the available width.
 - **Interaction.** Keep the nameplate and speech above the visible figure.
-  Drag along the screen or tabletop. Follow the slope of the paper edge
-  and keep the lower cut hidden at both ends. The pointer can still reach
+  Drag along the tabletop and keep the lower cut hidden at both ends.
+  The pointer can still reach
   another character or the lantern. A drop away from those targets keeps
   the figure behind its assigned piece. Escape cancels the move.
 - **Changing models.** Switch the model and its placement together.
