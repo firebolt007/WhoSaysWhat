@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
 
 test("the feet alternate with distance, keep contact and rest together after walking", async ({ page }) => {
   await page.goto("/data/manifest.json");
@@ -83,4 +83,113 @@ test("a spring moves the picture above its visible hem, even facing left", async
   expect(result.left).toEqual(result.right);
   expect(result.rest).toMatchObject({ x: 0, y: -45 });
   expect(result.off).toMatchObject({ x: 0, y: -40, hem: [0, 0] });
+});
+
+async function showPicture(page: Page, base = true) {
+  await page.goto("/data/manifest.json");
+  await page.evaluate(async (base) => {
+    const styles = "/src/style.css";
+    const libraryPath = "/src/avatar/library.ts";
+    const scenePath = "/src/home/scene.ts";
+    const sceneryPath = "/src/home/scenery.ts";
+    await import(styles);
+    const { AvatarLibrary } = await import(libraryPath);
+    const { BackstageScene } = await import(scenePath);
+    const { scenery } = await import(sceneryPath);
+    const library = await AvatarLibrary.open(new URL("/avatars/", location.href));
+    const model = library.get("site:takasugi:portrait");
+    const scene = new BackstageScene(library, {
+      canFloat: () => true,
+      float: async (id: string) => {
+        document.body.dataset.floated = id;
+        return false;
+      },
+      lines: () => [],
+    });
+    document.body.replaceChildren(scenery());
+    scene.mount(document.body);
+    Math.random = () => 0.7; // Stay idle between gestures.
+    scene.update([{
+      id: model.characterId, name: "高杉", color: "#333", model, models: [model.id],
+      noBaseModelIds: base ? [] : [model.id],
+    }]);
+  }, base);
+  const actor = page.locator(".backstage-figure");
+  await expect(actor).toHaveAttribute("data-render-state", "ready");
+  return actor;
+}
+
+test("the portrait pulls in place, only dragging the base can drop onto the lantern", async ({ page }) => {
+  const actor = await showPicture(page);
+  const handle = actor.locator(".backstage-base");
+  const lamp = page.locator(".lamp-target");
+  await expect(handle).toBeVisible();
+  const box = (await actor.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 25, y - 10);
+  await expect(actor).toHaveAttribute("data-pulling", "");
+  await expect(actor.locator(".backstage-tag")).toBeHidden();
+  await page.mouse.move(x, box.y + box.height + 30);
+  await expect(lamp).toBeHidden();
+  expect(await actor.boundingBox()).toEqual(box);
+  await page.mouse.up();
+  await expect(actor).not.toHaveAttribute("data-pulling");
+  await expect(actor).not.toHaveAttribute("data-reaction");
+
+  const bottom = (await handle.boundingBox())!;
+  expect(bottom.height).toBeGreaterThanOrEqual(24);
+  await page.mouse.move(x, bottom.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y);
+  await expect(actor).toHaveAttribute("data-carried", "");
+  await expect(lamp).toBeVisible();
+  const target = (await lamp.boundingBox())!;
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+  await expect(lamp).toHaveClass(/ready/);
+  await page.mouse.up();
+  await expect(page.locator("body")).toHaveAttribute("data-floated", "gintama:takasugi");
+  await expect(actor).not.toHaveAttribute("data-reaction");
+  await actor.locator(".backstage-body").press("Enter");
+  await expect(actor).toHaveAttribute("data-reaction", /\w+/);
+});
+
+test("Escape cancels a pull and reduced motion restores whole-picture carrying", async ({ page }) => {
+  const actor = await showPicture(page);
+  await expect(actor).toHaveAttribute("data-pullable", "");
+  const box = (await actor.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 25, y);
+  await expect(actor).toHaveAttribute("data-pulling", "");
+  await page.keyboard.press("Escape");
+  await expect(actor).not.toHaveAttribute("data-pulling");
+  await page.mouse.move(x, y);
+  await page.mouse.up();
+  await expect(actor).not.toHaveAttribute("data-reaction");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(actor.locator(".backstage-base")).toBeHidden();
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y);
+  await expect(actor).toHaveAttribute("data-carried", "");
+  await page.mouse.up();
+  await expect.poll(async () => (await actor.boundingBox())!.x).toBeCloseTo(box.x - 60, 0);
+});
+
+test("without a base the portrait still moves, and a short press still clicks", async ({ page }) => {
+  const actor = await showPicture(page, false);
+  const box = (await actor.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y);
+  await expect(actor).toHaveAttribute("data-carried", "");
+  await page.mouse.up();
+  await expect.poll(async () => (await actor.boundingBox())!.x).toBeCloseTo(box.x - 60, 0);
+  await expect(actor).not.toHaveAttribute("data-reaction");
+  await actor.locator(".backstage-body").click();
+  await expect(actor).toHaveAttribute("data-reaction", /\w+/);
 });

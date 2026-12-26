@@ -190,7 +190,8 @@ character’s nameplate and its separate cast control.
 | Target | Action |
 | --- | --- |
 | Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an off-stage line (「……」 when the list is empty), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
-| Drag the character body | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. |
+| Drag a picture above its marshmallow | Pull sideways to tilt the picture or vertically to stretch or compress it. The base stays in place. Release to let it rebound, or press Escape to cancel. |
+| Drag the marshmallow or any character without one | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. With reduced motion the entire picture works as a handle. |
 | Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |

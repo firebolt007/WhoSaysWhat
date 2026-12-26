@@ -843,11 +843,23 @@ h1.collection-title {
 .backstage-body {
   touch-action: none;
 }
-.backstage-figure[data-carried] .backstage-body {
-  cursor: grabbing;
+.backstage-base {
+  display: none;
 }
-.backstage-figure[data-carried] :is(.backstage-tag, .backstage-bubble) {
-  visibility: hidden;
+.backstage-figure[data-pullable] .backstage-base {
+  display: block;
+  position: absolute;
+  inset: auto 0 -4px;
+  height: min(45%, max(24px, 22%));
+  cursor: grab;
+}
+@media (pointer: coarse) {
+  .backstage-figure[data-pullable] .backstage-base {
+    height: min(45%, max(32px, 22%));
+  }
+}
+.backstage-figure:is([data-carried], [data-pulling]) :is(.backstage-body, .backstage-base) {
+  cursor: grabbing;
 }
 /* The lantern while a figure is carried: a fine dashed ring; over it,
    amber with 「松开以悬浮」. */
@@ -904,6 +916,9 @@ h1.collection-title {
 .backstage-figure:hover .backstage-tag,
 .backstage-figure:focus-within .backstage-tag {
   visibility: visible;
+}
+.backstage-figure:is([data-carried], [data-pulling]) :is(.backstage-tag, .backstage-bubble) {
+  visibility: hidden;
 }
 .backstage-figure[data-leaving],
 .backstage-figure[data-leaving] * {

@@ -12,7 +12,7 @@
 import { FLOURISH_MOTION, MOTION } from "./motion";
 import { isPortrait, type Area, type Stage } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
-import { SPRING_REST, updateSpring, type SpringState } from "./spring";
+import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from "./spring";
 
 /**
  * A kind of figure with its own tables (doc/BACKSTAGE_BEHAVIOUR.md §2.8):
@@ -98,6 +98,8 @@ export interface FigureState {
   travelled?: number;
   /** Motion of the current picture relative to its base, absent at rest. */
   spring?: SpringState;
+  /** Spring at the start of a pull. Pointer travel is measured from that instant. */
+  pullFrom?: SpringState;
   /** A flourish playing over the activity, and how far through it is. */
   flourish?: { kind: Flourish; elapsed: number };
   /**
@@ -505,6 +507,9 @@ export type FigureEvent =
   | { type: "resize"; scale?: { x: number; y: number }; modelChanged?: boolean }
   /** Its new model has another framing: it moves to the other area. */
   | { type: "reframe" }
+  /** Drag the picture while its base stays in place. */
+  | Extract<SpringEvent, { type: "pull" }>
+  | { type: "release"; cancelled?: boolean }
   /** A drag picked it up (only a figure going about its own life). */
   | { type: "grab" }
   /** Carried to this place (a half body only along its line). */
@@ -627,6 +632,9 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
   if (interrupts && result.body.activity !== before.activity && outOf(before) > 0)
     result = { ...figure, body: beginOut(before, event), effects: [] };
   let { body } = result;
+  // A directed move or departure can interrupt a pull, even during a shortened out.
+  if (body.pullFrom && (body.pending || body.activity !== before.activity || body.to !== before.to))
+    body = { ...body, pullFrom: undefined };
   // One impulse per route change. Resizing or replacing a model only refits it.
   if (
     context.canSpring && !context.still && before.to !== body.to &&
@@ -650,7 +658,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   const switched = event.type === "reframe" || (event.type === "resize" && event.modelChanged);
   if (!canSpring || switched) {
     if (body.activity === "spring") body = settled(body);
-    if (body.spring) body = { ...body, spring: undefined };
+    if (body.spring || body.pullFrom) body = { ...body, spring: undefined, pullFrom: undefined };
   }
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
@@ -661,7 +669,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   switch (event.type) {
     case "tick": {
       // Hovering and speaking pause free activities, but a push still settles.
-      if (body.spring) {
+      if (body.spring && !body.pullFrom) {
         const spring = updateSpring(body.spring, event);
         body = { ...body, spring: spring === SPRING_REST ? undefined : spring };
       }
@@ -672,6 +680,8 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         speaking: Math.max(0, voice.speaking - event.dt),
         face: Math.max(0, voice.face - event.dt),
       };
+      // The pointer owns the picture until release. Freeze the feet and any hop too.
+      if (body.pullFrom) break;
       // Getting out before a waiting event: then the event applies.
       if (body.pending) {
         const elapsed = body.elapsed + event.dt;
@@ -712,7 +722,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     }
     case "click":
-      if (RULES.deaf.includes(body.activity)) break;
+      if (body.pullFrom || RULES.deaf.includes(body.activity)) break;
       if (canSpring) body = { ...body, spring: pushPicture(body, FIGURE.push) };
       if (body.activity === "sleep" && RULES.clickWakes)
         body = { ...body, activity: "idle", elapsed: 0, length: 800 };
@@ -770,6 +780,19 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
     case "reframe":
       body = keepInside({ ...body, to: undefined, activity: "idle" }, context.area);
       break;
+    case "pull": {
+      if (!canSpring || body.pending || !(RULES.free.includes(body.activity) || body.activity === "stay"))
+        break;
+      const pullFrom = body.pullFrom ?? body.spring ?? SPRING_REST;
+      body = { ...body, pullFrom, spring: updateSpring(pullFrom, event) };
+      break;
+    }
+    case "release": {
+      if (!body.pullFrom) break;
+      const spring = event.cancelled ? body.pullFrom : body.spring;
+      body = { ...body, pullFrom: undefined, spring: spring === SPRING_REST ? undefined : spring };
+      break;
+    }
     case "grab":
       if (!RULES.free.includes(body.activity) || body.pinned) break;
       body = {

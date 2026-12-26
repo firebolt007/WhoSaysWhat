@@ -191,6 +191,48 @@ test("spring gives one upward push in place, settles and cannot immediately repe
   expect(end.body.spring).toBeUndefined();
 });
 
+test("a pull freezes a walk, tracks total travel, then rebounds on release", () => {
+  const ctx = context({ canSpring: true });
+  const body = standing({ activity: "walk", facing: -1, to: { x: 100, y: 500 }, travelled: 10 });
+  const start = { body, voice: { speaking: 50, face: 100 } };
+  const pull = { type: "pull", dx: 20, dy: -10, height: 100 } as const;
+  const held = update(start, pull, ctx);
+  const later = update(held, { type: "tick", dt: 1000 }, ctx);
+  expect(later.body).toEqual(held.body);
+  expect(later.effects).toEqual(["hush", "resetFace"]);
+  expect(update(later, { type: "click" }, ctx).effects).toEqual([]);
+  const moved = update(later, { ...pull, dx: 30, dy: 8 }, ctx);
+  expect(poseOf(moved.body, moved.voice, figure, false).spring).toEqual({ lean: 0.3, stretch: -0.08 });
+  const released = update(moved, { type: "release" }, ctx);
+  expect(released.body.pullFrom).toBeUndefined();
+  expect(released.body.spring).toBe(moved.body.spring);
+  const back = update(released, { type: "tick", dt: 260 }, ctx);
+  expect(back.body.spring!.lean.value).toBeLessThan(0);
+  expect(back.body.x).toBeLessThan(body.x);
+});
+
+test("cancelling restores the previous spring and switching models discards the pull", () => {
+  const ctx = context({ canSpring: true });
+  const start = { body: standing(), voice: silent() };
+  const pull = { type: "pull", dx: -25, dy: -15, height: 100 } as const;
+  const clicked = update(start, { type: "click" }, ctx);
+  const moving = update(clicked, { type: "tick", dt: 100 }, ctx);
+  const held = update(moving, pull, ctx);
+  expect(held.body.spring!.lean.value).toBeCloseTo(moving.body.spring!.lean.value - 0.25);
+  expect(update(held, { type: "release", cancelled: true }, ctx).body).toEqual(moving.body);
+  for (const off of [context(), { ...ctx, still: true }]) {
+    expect(update(start, pull, off).body.pullFrom).toBeUndefined();
+    expect(update(held, { type: "tick", dt: 1 }, off).body.pullFrom).toBeUndefined();
+  }
+  const switched = update(held, { type: "resize", modelChanged: true }, ctx);
+  expect(switched.body.pullFrom).toBeUndefined();
+  expect(switched.body.spring).toBeUndefined();
+  const asleep = update({ ...start, body: standing({ activity: "sleep" }) }, pull, ctx);
+  const leaving = update(asleep, { type: "exit" }, ctx);
+  expect(leaving.body.pullFrom).toBeUndefined();
+  expect(update(leaving, { type: "tick", dt: INTERRUPT_OUT }, ctx).body.activity).toBe("exit");
+});
+
 test("a click springs only the picture and settles even while hovered or speaking", () => {
   const ctx = context({ canSpring: true, held: true });
   const start = { body: standing(), voice: silent() };

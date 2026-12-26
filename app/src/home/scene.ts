@@ -196,6 +196,7 @@ export class BackstageScene {
   private laidOut = "";
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
+  private gesture?: { id: string; cancel: () => void };
   /** Figures dropped on the lantern: they leave at once, not walking. */
   private floated = new Set<string>();
   /** The lantern's dashed ring while a figure is carried. */
@@ -422,6 +423,7 @@ export class BackstageScene {
   }
 
   private remove(id: string): void {
+    if (this.gesture?.id === id) this.gesture.cancel();
     this.hush(id);
     this.bump(id);
     this.loaded.delete(id);
@@ -736,6 +738,13 @@ export class BackstageScene {
     if (!actor) return;
     const root = actor.root;
     root.hidden = false;
+    const pullable = canSpring && !this.reducedMotion.matches;
+    if (root.hasAttribute("data-pullable") !== pullable) {
+      root.toggleAttribute("data-pullable", pullable);
+      if (pullable) actor.body.setAttribute("aria-description", "拖动立绘可拉伸，拖动棉花糖可移动角色");
+      else actor.body.removeAttribute("aria-description");
+    }
+    root.toggleAttribute("data-pulling", !!state.pullFrom);
     root.style.width = `${width}px`;
     root.style.height = `${height}px`;
     root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
@@ -755,6 +764,10 @@ export class BackstageScene {
         () => this.dispatch(figure.id, { type: "click" }),
         "backstage-body",
       );
+      // One focusable button. Its lower strip gives the small base a larger drag target.
+      const handle = element("span", "backstage-base");
+      handle.setAttribute("aria-hidden", "true");
+      body.append(handle);
       const tag = element("div", "backstage-tag");
       const plate = button("", () => this.actions.plate(figure.id), "backstage-plate");
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
@@ -764,7 +777,7 @@ export class BackstageScene {
       const hold = (on: boolean) =>
         on ? this.held.add(figure.id) : this.held.delete(figure.id);
       body.addEventListener("pointerdown", (event) =>
-        this.press(figure.id, body, event),
+        this.press(figure.id, body, event, event.target === handle),
       );
       root.addEventListener("pointerenter", () => hold(true));
       root.addEventListener("pointerleave", () => hold(false));
@@ -791,55 +804,88 @@ export class BackstageScene {
 
   /**
    * Dragging a figure (CHARACTER_PAGE_V2 §3, UI_IMPLEMENTATION_V2 "Scene
-   * targets"): past a few pixels it is picked up and follows the pointer (a
+   * targets"): the press location selects pulling a picture or carrying
+   * the whole figure. Past a few pixels a carried figure follows the pointer (a
    * half body only along its line); released, it is put down there, inside
    * its area. While it is carried the lantern shows a dashed ring, amber
    * with 「松开以悬浮」 when the pointer is over it; a release there floats
    * the character. Escape or a cancelled pointer puts it back. The click
    * that ends a drag is dropped, so a drag never counts as a body click.
    */
-  private press(id: string, body: HTMLElement, down: PointerEvent): void {
-    if (down.button !== 0 || !down.isPrimary) return;
+  private press(id: string, body: HTMLElement, down: PointerEvent, onBase: boolean): void {
+    const placed = this.placed.get(id);
+    if (!placed || this.gesture || down.button !== 0 || !down.isPrimary) return;
+    const base = !onBase && !this.reducedMotion.matches ? placed.image?.base : undefined;
+    const height = placed.height + (base?.imageY ?? 0);
     const start = { x: down.clientX, y: down.clientY };
-    let carrying = false;
+    let dragging = false;
     let cancelled = false;
     let offset = { x: 0, y: 0 };
     const gesture = new AbortController();
     const options = { signal: gesture.signal };
     const mine = (event: PointerEvent) => event.pointerId === down.pointerId;
+    const pull = (event: PointerEvent) => {
+      if (this.placed.get(id) !== placed || placed.image?.base !== base) return;
+      this.dispatch(id, {
+        type: "pull",
+        dx: event.clientX - start.x,
+        dy: event.clientY - start.y,
+        height,
+      });
+    };
     // Set down (put, returned or floated). The click that ends the press
     // is swallowed; after Escape the press goes on until the release.
     const setDown = (how: "put" | "return" | "float") => {
+      if (!dragging) return;
+      dragging = false;
+      if (base) {
+        this.dispatch(id, { type: "release", cancelled: how === "return" });
+        return;
+      }
       this.showLamp(false);
-      if (!carrying) return;
-      carrying = false;
       this.actors.get(id)?.root.removeAttribute("data-carried");
       if (how === "float") this.float(id);
       this.dispatch(id, { type: how === "put" ? "put" : "return" });
     };
     const end = (how: "put" | "return" | "float") => {
       gesture.abort();
-      if (carrying || cancelled) swallowClick(body);
+      this.gesture = undefined;
+      if (dragging || cancelled) swallowClick(body);
       setDown(how);
     };
+    const cancel = () => end("return");
+    this.gesture = { id, cancel };
+    window.addEventListener("blur", cancel, options);
+    body.addEventListener("lostpointercapture", (event) => {
+      if (event.target === body && mine(event)) cancel();
+    }, options);
     document.addEventListener(
       "pointermove",
       (move) => {
         if (!mine(move) || cancelled) return;
-        const point = this.toScene(move);
-        if (!carrying) {
+        if (!dragging) {
           if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < DRAG.threshold)
             return;
-          this.dispatch(id, { type: "grab" });
-          const state = this.placed.get(id)?.state;
-          // Only a figure going about its own life can be picked up.
-          if (state?.activity !== "carried") return gesture.abort();
-          carrying = true;
-          const from = this.toScene(start);
-          offset = { x: state.x - from.x, y: state.y - from.y };
-          this.actors.get(id)?.root.setAttribute("data-carried", "");
-          this.showLamp(true);
+          if (this.placed.get(id) !== placed || (base && placed.image?.base !== base))
+            return cancel();
+          if (base) {
+            pull(move);
+            if (!placed.state.pullFrom) return cancel();
+          } else {
+            this.dispatch(id, { type: "grab" });
+            if (placed.state.activity !== "carried") return cancel();
+            const from = this.toScene(start);
+            offset = { x: placed.state.x - from.x, y: placed.state.y - from.y };
+            this.actors.get(id)?.root.setAttribute("data-carried", "");
+            this.showLamp(true);
+          }
+          dragging = true;
+          if (!body.hasPointerCapture(down.pointerId)) body.setPointerCapture(down.pointerId);
+        } else if (base && placed.state.pullFrom) {
+          pull(move);
         }
+        if (base) return;
+        const point = this.toScene(move);
         this.dispatch(id, {
           type: "carry",
           x: point.x + offset.x,
@@ -852,7 +898,9 @@ export class BackstageScene {
     document.addEventListener(
       "pointerup",
       (up) => {
-        if (mine(up)) end(carrying && this.overLamp(up) ? "float" : "put");
+        if (!mine(up)) return;
+        if (dragging && base && placed.state.pullFrom) pull(up);
+        end(dragging && !base && this.overLamp(up) ? "float" : "put");
       },
       options,
     );
@@ -864,7 +912,7 @@ export class BackstageScene {
     document.addEventListener(
       "keydown",
       (key) => {
-        if (key.key !== "Escape" || !carrying) return;
+        if (key.key !== "Escape" || !dragging) return;
         key.preventDefault();
         key.stopImmediatePropagation();
         cancelled = true;
@@ -1019,6 +1067,7 @@ export class BackstageScene {
 
   /** Rotate the heavy slots and switch a look when they are due. */
   private schedule(now: number): void {
+    if (this.gesture) return;
     const between = ([low, high]: readonly [number, number]) =>
       now + low + Math.random() * (high - low);
     this.due ??= {

@@ -109,6 +109,14 @@ keeps it simple:
   The usual click reaction still plays. The rebound settles even during
   speech or hover. Changing models, removing the base or enabling reduced
   motion clears it.
+- **Pull.** A drag starting on the picture holds its current spring and
+  pauses the activity. Total pointer travel relative to picture height
+  controls the tilt and stretch. Releasing lets the picture rebound.
+  Escape or a cancelled pointer restores the spring from the start of
+  the drag. The bottom strip around the marshmallow carries the whole
+  figure, including to the lantern. A drag retains its original action
+  when the pointer crosses the strip. With reduced motion, dragging
+  anywhere on the figure carries it.
 - **Spring activity.** On a marshmallow, 8 percentage points of the usual
   31% idle chance go to a bounce in place. The base smiles while the
   picture springs upwards and settles over 1.8 seconds. An immediate
