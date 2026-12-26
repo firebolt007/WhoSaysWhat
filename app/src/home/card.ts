@@ -14,7 +14,7 @@ import { button, element, iconButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openModal } from "../ui/overlay";
 import { composing, inlineField } from "../ui/text-field";
-import type { Character } from "../types";
+import type { Character, CharacterId, GroupId } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
 
@@ -66,7 +66,7 @@ export function renderCard(
     identity(app, character),
     colours(app, character),
     models(app, character),
-    offStage(app, character),
+    offStage(app, character.id),
     appearances(app, character),
   );
   card.append(top, body, footer(app, character));
@@ -247,18 +247,17 @@ function confirmDelete(app: HomeContext, model: AvatarModel) {
 }
 
 /**
- * 台下台词: the character's own lines, edited inline. Enter inserts the next
- * line, ＋ adds one at the end, ✕ deletes one; a line left empty is removed
- * when focus leaves it. Lines written here are 「原创」, said by the character.
+ * 台下台词: the lines of a character's (or a group's) own list, edited
+ * inline. Enter inserts the next line, ＋ adds one at the end, ✕ deletes
+ * one; a line left empty is removed when focus leaves it. Lines written
+ * here are 「原创」, said by the character (a group's by its members).
  */
-function offStage(app: HomeContext, character: Character): HTMLElement {
+export function offStage(app: HomeContext, owner: CharacterId | GroupId): HTMLElement {
   const section = element("section", "card-section card-lines");
   const heading = element("div", "card-heading");
   heading.append(element("h3", "", "台下台词"));
   section.append(heading);
-  const pool = app.data.collections.find(
-    (c) => c.type === "pool" && c.owner === character.id,
-  );
+  const pool = app.data.collections.find((c) => c.type === "pool" && c.owner === owner);
   if (!pool) return section;
   const focusLine = (id: string) =>
     requestAnimationFrame(() =>

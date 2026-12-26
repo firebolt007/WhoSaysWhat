@@ -12,8 +12,8 @@ import { openCreate } from "./manage";
 // a heading with ×, the rows scrolling between it and the fixed footer
 // (「新角色」). A row's portrait and name open the
 // character's card; its separate ＋ or − changes the cast. Groups follow
-// the characters in 「小组 N」 (guide step 10c), and hidden built-ins
-// collect in 「已隐藏 N」 at the end of the list.
+// the characters in 「小组 N」 (guide step 10c), each opening its card, and
+// hidden built-ins collect in 「已隐藏 N」 at the end of the list.
 
 export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
   const content = element("aside", "roster");
@@ -96,11 +96,24 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
     );
     entry.setAttribute("aria-expanded", String(view.groupsOpen));
     names.append(entry);
+    // Each group opens its card, as a character's row does.
     if (view.groupsOpen)
-      for (const group of groups)
-        names.append(
-          element("div", "roster-group", groupName(group, (id) => app.character(id)?.name)),
+      for (const group of groups) {
+        const name = groupName(group, (id) => app.character(id)?.name);
+        const open = button(
+          name,
+          () => {
+            view.card = group.id;
+            view.pinned = false;
+            view.highlight = null;
+            app.redraw();
+          },
+          "roster-group",
+          `打开${name}的小组卡`,
         );
+        open.setAttribute("aria-current", String(view.card === group.id));
+        names.append(open);
+      }
   }
   const hidden = app.hiddenCharacters();
   if (hidden.length) {

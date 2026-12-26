@@ -1212,14 +1212,16 @@ export class BackstageScene {
   /**
    * Each frame: an encounter ends once either member is no longer together
    * (its time is up, it was carried, pinned beside its card, sent on stage,
-   * or a click gave it an activity); meanwhile its bubble floats above the
-   * two, hidden while either speaks (the line's bubble takes the spot).
+   * or a click gave it an activity), or the two no longer form a group
+   * (deleted on its card); meanwhile its bubble floats above the two,
+   * hidden while either speaks (the line's bubble takes the spot).
    */
   private placeEncounters(): void {
     for (const [key, { pair, bubble }] of this.encounters) {
       const states = pair.map((id) => this.placed.get(id)?.state);
       const over = this.overPair(pair);
-      if (!over || !states.every((state) => state && inEncounter(state))) {
+      const together = states.every((state) => state && inEncounter(state));
+      if (!over || !together || !this.actions.grouped(pair[0], pair[1])) {
         this.endEncounter(key);
         continue;
       }

@@ -194,7 +194,7 @@ character’s nameplate, its separate cast control and its switch button.
 | Hover over a character | Reveal their nameplate, cast control and, with two or more models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
-| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved and never ends an encounter. |
+| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved. It does not end a group's encounter while the members show as two figures (see §3 "A member's own model takes priority"). |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
@@ -311,9 +311,9 @@ renamed member.
 bubble showing ♡ above them. There is no combined figure yet: the two
 figures and the bubble stand in for it (the default chibi stack needs a
 lying pose). A click on a member reacts as usual. Dragging one away,
-pinning it beside its card, sending it on stage or changing its model ends
-the encounter for both, and both go back to their own life. Neither bumps
-anyone else meanwhile.
+pinning it beside its card or sending it on stage ends the encounter for
+both: the other stands, and both go back to their own life. Switching a
+member's model (⇄) does not end it. Neither bumps anyone else meanwhile.
 
 **The roster.** After all the characters, one 「小组 N」 entry with an
 expand button lists every group, and a group opens its card. While
@@ -340,9 +340,12 @@ intact. A later bump's heart can create a fresh group.
 
 **A member's own model takes priority.** During an encounter the
 right-hand roster stays available. Clicking a member there opens their
-character card as usual. Changing that member's model (its switch button,
-or a model clicked on its card, §4) ends the encounter; the saved group
-and its lines remain intact.
+character card as usual (pinned beside its card, it leaves the
+encounter). Once a combined figure exists, changing a member's model (its
+switch button, or a model clicked on its card, §4) ends the encounter, so
+the member shows its own model; the saved group and its lines remain
+intact. Until then the two members are separate figures, and a switch
+leaves the encounter running.
 
 **Checks**
 
@@ -353,7 +356,8 @@ and its lines remain intact.
   again.
 - Open the group card from the roster, add a line, close it and open it
   again: the line is there.
-- During an encounter, change 桂's model: the encounter ends for both.
+- During an encounter, switch 桂's model (⇄): 桂 shows the new model and
+  the encounter carries on.
 - Drop a pair on the lantern (with the combined figure, later). Check that
   it floats as one figure, with no duplicates on the veranda.
 - Cancel deletion and verify that the group survives. Confirm deletion and

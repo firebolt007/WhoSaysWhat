@@ -237,10 +237,10 @@ in between:
    landing when put down, and hover rows, if wanted.
 8. Then groups, step 10c (designed 2026-12-26): a heart after a bump
    makes a group; they finish step 10b's group outcome (CHARACTER_PAGE_V2
-   "Character groups"; v2 plan step 9). 10c-1 and 10c-2 built
-   (2026-12-26): the heart and the roster's 「小组」. Next 10c-3, the
-   encounter, then 10c-4, the group card. The combined figure (the
-   stacked chibis) waits: it needs step 7's `lie` pose.
+   "Character groups"; v2 plan step 9). 10c-1 to 10c-3 built
+   (2026-12-26): the heart, the roster's 「小组」 and the encounter. Next
+   10c-4, the group card. The combined figure (the stacked chibis) waits:
+   it needs step 7's `lie` pose.
 9. Last: steps 11 and 12 (the world, the bowl, the cat).
 
 The chibi's walk (step 6) and step 7 wait for the chibi's design and come
@@ -1239,20 +1239,24 @@ the app.
 - Vocabulary and tables: the activity `together`. Its behaviour row: it
   lasts 10 s, then idle or walk; nothing else ever chooses it. Its motion
   row: `stand`, `neutral`, still. `canMeet` is false while together.
-- `figures/machine.ts`: an event `{ type: "together", length }` starts it
-  at once (like `meet`; a sitter gets up first). It is in `RULES.free`, so
-  a grab, or a click's activity, can end it.
+- `figures/machine.ts`: the bump's `meet` event, with the activity
+  `together`, starts it at once (a sitter gets up first); its 10 s come
+  from the behaviour row. It is in `RULES.free`, so a grab, or a click's
+  activity, can end it. With reduced motion its clock still runs, and it
+  ends into idle.
 - `home/scene.ts`, after a bump (`meet`, `carryOutMeeting`):
   - an ungrouped pair gets the heart: a page element above the pair,
     `actions.makeGroup(a, b)` on its click, removed when they part or
     after 6 s (`HEART`);
   - a grouped pair's "group" outcome starts the encounter: `together` for
     both, and the pink ♡ bubble above the two;
-  - the scene ends the encounter for both when either leaves `together`;
+  - the heart's click starts the pair's first encounter, in the scene;
+  - the scene ends the encounter for both when either leaves `together`:
+    the other stands (`start` with `idle`); the bubble hides while either
+    speaks;
   - `chooseMeeting(grouped, …)` gets the real answer (`actions.grouped`).
 - `main.ts`: the scene's actions `makeGroup` (creates and saves the group,
-  redraws, and, from 10c-3, has the scene start the first encounter) and
-  `grouped`.
+  redraws) and `grouped`.
 - `home/roster.ts`: the 「小组 N」 entry with its expand toggle, and the
   group rows.
 - `home/card.ts`: `renderGroupCard` (name, members, lines, delete);
@@ -1271,8 +1275,9 @@ the app.
 pair; its off-stage list. Rules: the `together` event, its end, and no
 bumps while together. `home.spec.ts`: a bump of an ungrouped pair shows
 the heart; clicking it lists 「桂x高杉」 under 「小组」, and the two stand
-together with the pink bubble for 10 s; a later bump shows no heart; the
-group card edits its lines and deletes the group.
+together with the pink bubble; carrying one away ends it for both; a
+later bump shows no heart, and at the group's chance the two stand
+together; the group card edits its lines and deletes the group.
 
 **Done when** the user can make a group from a bump, find it in the
 roster, open and edit it, and see its members meet as a group.
@@ -1290,6 +1295,21 @@ still has its face or activity, and the heart comes too; until 10c-3,
 encounter. The roster: 「小组 N」 between the characters and 「已隐藏」 (N
 counts the groups listed); `view.groupsOpen` shows each group's name. A
 group's row opens nothing until 10c-4.
+
+**Built (2026-12-26): 10c-3.** The look on the page is not yet approved.
+`together` in the vocabulary (`Activity`, `RULES.free`), its behaviour
+row (10 s; idle 50 · walk 50; no row leads to it) and motion row (stand,
+neutral, still); `meeting.ts` `canMeet` is false while together, and
+`inEncounter` (together, or about to be: a sitter getting up). The
+scene: `startEncounter` (from the group outcome and the heart's click),
+`placeEncounters` each frame, `endEncounter`; the bubble
+(`.backstage-together`, a pink pill with a tail and ♡, read as
+「桂和高杉在一起」) sits where the heart did, 6 px higher so its tail clears
+a figure's tag. The heart and the bubble share `overPair`. A member's
+switch (⇄) leaves the encounter running: the two show as separate
+figures until the combined figure exists. Found while testing: the page
+tests' `meetByHand` could press a figure already at its spot, a click
+whose line kept it from bumping; the spot now keeps away from it.
 
 ---
 

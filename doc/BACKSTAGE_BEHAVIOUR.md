@@ -298,7 +298,7 @@ and may be tuned later.
 | sleep | `lie` | `sleepy` | lean ~8°, only when shown standing | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `sleepy` | lean ~8°, only when shown standing | 300ms / 300ms |
 | stay | `stand` | `neutral` | still | — |
-| together (a group's encounter, step 10c) | `stand`, side by side with its partner | `neutral` | still; a pink bubble with ♡ above the two (drawn by the scene) | — |
+| together (a group's encounter, step 10c) | `stand`, side by side with its partner | `neutral` | still; a pink bubble with ♡ above the two (drawn by the scene), hidden while either speaks | — |
 | carried | `stand` | `neutral` (a grab reaction's face shows, §2.8c) | sway: a slight swing | — |
 | spring | `stand` | `surprised` | spring: the whole model bounces like a spring (squash down, stretch up, smaller bounces, settle), for every model like the other recipes; a fixed length, which is the activity's (~1.5s to start; numbers to tune); still with reduced motion | — |
 | leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
@@ -333,7 +333,7 @@ keeps the rules and the diagram generated from that file.
 | doze | 6–12 s | idle 55 · sit 30 · sleep 15 | awake ≥ 90 s | — |
 | sleep | 20–40 s | idle 60 · sit 40 | awake ≥ 90 s | — |
 | spring | fixed: its animation's length (§2.8a) | idle 80 · doze 20 | — | — |
-| together (step 10c) | 10 s | idle 50 · walk 50 | never chosen: a group's encounter starts it | — |
+| together (step 10c) | 10 s | idle 50 · walk 50 | never chosen: a group's encounter starts it; with reduced motion it still ends after 10 s, into idle | — |
 
 - **Weights** are relative; they need not add up to 100. When a guard
   blocks an option, the others share its chance.
@@ -548,8 +548,10 @@ who form no group also get a heart button (♡) above them, until they part
 (more than 1.5 figure widths across, or a quarter of the floor's depth;
 `HEART` in `home/scene.ts`) or for 6 s at most: clicking it makes them a
 group and starts its first encounter (guide step 10c). While `together`,
-a figure bumps into nobody. The faces and activities are set by hand in
-`meeting.ts`; a face or an activity with nothing listed is left out.
+a figure bumps into nobody. When either member leaves `together`, the
+encounter ends for both: the other stands (idle). The faces and
+activities are set by hand in `meeting.ts`; a face or an activity with
+nothing listed is left out.
 
 - **A bump's activity** starts at once (a sitting figure gets up first)
   and skips the behaviour table's rules: a doze from a bump can come

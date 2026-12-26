@@ -625,7 +625,8 @@ test("deleting a user character shows what it affects; its lines can go to anoth
   await page.getByRole("button", { name: "删除阿星" }).click();
   const confirm = page.getByRole("dialog", { name: "删除角色" });
   await expect(confirm).toContainText("0 个模型 · 0 句台下台词");
-  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星・桂", "阿星语录 · 2 句"]);
+  // Its groups by their names (「阿星x桂」), then where it speaks.
+  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星x桂", "阿星语录 · 2 句"]);
   await expect(confirm.getByRole("radio", { name: "不指定说话人" })).toBeChecked();
   // Choosing someone selects 「改给」.
   await confirm.getByRole("combobox", { name: "改给谁" }).selectOption({ label: "高杉" });
@@ -1174,6 +1175,95 @@ test("two characters who are already a group get no heart when they meet; at the
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "小组 1" }).click();
   await expect(page.locator(".roster-group")).toHaveText(["冲田x坂本"]);
+  // Deleted on its card during the encounter: the encounter ends for both.
+  await page.getByRole("button", { name: "打开冲田x坂本的小组卡" }).click();
+  await page.getByRole("button", { name: "删除小组冲田x坂本" }).click();
+  await expect(page.getByRole("img", { name: "冲田和坂本在一起" })).toBeVisible();
+  await page.getByRole("dialog", { name: "删除小组" }).getByRole("button", { name: "删除小组" }).click();
+  await expect(page.locator(".backstage-together")).toHaveCount(0);
+  await expect(okita).not.toHaveAttribute("data-activity", "together");
+  await expect(sakamoto).not.toHaveAttribute("data-activity", "together");
+});
+
+test("a group's card: opened from 小组, it shows the name and members, keeps its own lines, and 删除小组 asks first, counting them", async ({
+  page,
+}) => {
+  const key = "whosayswhat.reader.v2";
+  await page.goto("/");
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["gintama:okita", "gintama:sakamoto"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  }, key);
+  await page.reload();
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
+  const groupId: string = (await saved()).groups[0].id;
+  const card = page.getByRole("dialog", { name: "冲田x坂本 的小组卡" });
+  const openGroupCard = async () => {
+    await page.getByRole("button", { name: "人物栏", exact: true }).click();
+    const entry = page.getByRole("button", { name: "小组 1" });
+    if ((await entry.getAttribute("aria-expanded")) !== "true") await entry.click();
+    await page.getByRole("button", { name: "打开冲田x坂本的小组卡" }).click();
+    await expect(card).toBeVisible();
+  };
+  await openGroupCard();
+  await expect(card.locator(".card-name")).toHaveText("冲田x坂本");
+  await expect(card.getByRole("button", { name: "打开冲田的角色卡" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "打开坂本的角色卡" })).toBeVisible();
+  // No colour picker and no models until a combined figure exists.
+  await expect(card.locator(".card-colours, .card-models")).toHaveCount(0);
+  // Its own lines: written here, said by both members, still there after closing.
+  await expect(card.getByText("还没有台下台词")).toBeVisible();
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await card.getByRole("textbox", { name: "日文台词" }).fill("一緒だ");
+  await expect
+    .poll(async () => {
+      const data = await saved();
+      const pool = data.collections.find((c: { owner?: string }) => c.owner === groupId);
+      return data.userLines
+        .filter((line: { id: string }) => pool.lines.includes(line.id))
+        .map((line: { ja: string; speakerIds: string[] }) => [line.ja, ...line.speakerIds]);
+    })
+    .toEqual([["一緒だ", "gintama:okita", "gintama:sakamoto"]]);
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(card).toHaveCount(0);
+  await openGroupCard();
+  await expect(card.locator(".card-line-ja")).toHaveValue("一緒だ");
+  // A member opens its own card; back in the roster, the group opens again.
+  await card.getByRole("button", { name: "打开坂本的角色卡" }).click();
+  await expect(page.getByRole("dialog", { name: "坂本 的角色卡" })).toBeVisible();
+  await page.getByRole("button", { name: "返回人物栏" }).click();
+  await page.getByRole("button", { name: "打开冲田x坂本的小组卡" }).click();
+  await expect(card).toBeVisible();
+  // 删除小组 asks first, counting only what goes; cancelled, the group stays.
+  await card.getByRole("button", { name: "删除小组冲田x坂本" }).click();
+  const confirm = page.getByRole("dialog", { name: "删除小组" });
+  await expect(confirm).toContainText("删除小组「冲田x坂本」？");
+  await expect(confirm).toContainText("1 句台下台词");
+  await confirm.getByRole("button", { name: "关闭" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(card).toBeVisible();
+  expect((await saved()).groups).toHaveLength(1);
+  // Confirmed: the group, its list and its line go; the members keep their own lists.
+  await card.getByRole("button", { name: "删除小组冲田x坂本" }).click();
+  await confirm.getByRole("button", { name: "删除小组" }).click();
+  await expect(card).toHaveCount(0);
+  await expect.poll(async () => (await saved()).groups.length).toBe(0);
+  const after = await saved();
+  expect(after.collections.some((c: { owner?: string }) => c.owner === groupId)).toBe(false);
+  expect(after.userLines.some((line: { ja: string }) => line.ja === "一緒だ")).toBe(false);
+  for (const member of ["gintama:okita", "gintama:sakamoto"])
+    expect(
+      after.collections.some((c: { type: string; owner?: string }) => c.type === "pool" && c.owner === member),
+    ).toBe(true);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await expect(page.locator(".roster-groups")).toHaveCount(0);
 });
 
 test("the screen and the table are always in the room, in depth order with the figures", async ({

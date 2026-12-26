@@ -53,6 +53,7 @@ import {
 import {
   allCharacters,
   deleteCharacter,
+  isGroupId,
   type LineChoice,
   speakerColor,
   speakerNames,
@@ -535,18 +536,21 @@ class ReaderApp {
       ].map((m) => storedModelId(m.id));
     };
     const figures = picked.map((c) => ({ id: c.id, models: modelsOf(c.id) }));
+    // The open card's character, if a character's card is open (a group's
+    // card has no figure beside it).
+    const card = homeView.card && !isGroupId(homeView.card) ? homeView.card : null;
     // Each figure's own look; the open card's character claims a heavy slot first.
     visit.looks = assignLooks(figures, visit.looks, isHeavy, {
-      priority: homeView.card,
+      priority: card,
     });
     // The figure beside the open card shows the model last clicked on the
     // card (its heavy slot first, another figure's chibi standing in if
     // need be); once the card closes, its own look again.
-    if (visit.preview && visit.preview.id !== homeView.card) visit.preview = undefined;
+    if (visit.preview && visit.preview.id !== card) visit.preview = undefined;
     const preview = visit.preview;
     const shown = preview
       ? assignLooks(figures, new Map(visit.looks).set(preview.id, preview.look), isHeavy, {
-          priority: homeView.card,
+          priority: card,
         })
       : visit.looks;
     backstage.update(
@@ -565,7 +569,7 @@ class ReaderApp {
             ]
           : [];
       }),
-      homeView.card,
+      card,
       homeView.dropping,
     );
     homeView.dropping = null;

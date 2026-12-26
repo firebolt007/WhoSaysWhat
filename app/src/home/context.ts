@@ -5,6 +5,7 @@ import type {
   Character,
   CharacterId,
   Collection,
+  GroupId,
   ReaderData,
 } from "../types";
 
@@ -61,11 +62,13 @@ export interface HomeContext {
 
 /**
  * The page's own state, kept across redraws: whether the roster is pinned
- * open, which character's card is open, and whether 「已隐藏」 is expanded.
+ * open, which character's or group's card is open, and whether 「已隐藏」 is
+ * expanded.
  */
 export const view: {
   pinned: boolean;
-  card: CharacterId | null;
+  /** The open card: a character's, or a group's (guide step 10c). */
+  card: CharacterId | GroupId | null;
   hiddenOpen: boolean;
   /** 「小组 N」 expanded in the roster (guide step 10c). */
   groupsOpen: boolean;

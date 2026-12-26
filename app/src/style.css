@@ -1187,10 +1187,57 @@ h1.collection-title {
 .roster-unhide:hover {
   color: var(--ink);
 }
-/* A group under 「小组 N」: its name, 「桂x高杉」 (its card comes with 10c-4). */
+/* A group under 「小组 N」: its name, 「桂x高杉」; it opens the group's card. */
 .roster-group {
   padding: 0.5em var(--pad);
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--ink);
+  text-align: left;
+}
+.roster-group:hover:not(:disabled),
+.roster-group[aria-current="true"] {
+  background: #f8f2e5;
+}
+/* The group card (home/group-card.ts): the members' chibis side by side,
+   a little smaller than a character's portrait, and a button per member. */
+.group-portraits {
+  display: flex;
+  justify-content: center;
+}
+.card-identity .group-portraits .avatar-thumbnail {
+  width: clamp(56px, 9dvh, 96px);
+  height: clamp(56px, 9dvh, 96px);
+}
+.group-portraits .avatar-thumbnail + .avatar-thumbnail {
+  margin-left: -10px;
+}
+.group-member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.group-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25rem 0.75rem 0.25rem 0.35rem;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--character, var(--ink));
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+}
+.group-member .avatar-thumbnail {
+  width: 28px;
+  height: 28px;
+  font-size: 0.85rem;
+}
+.group-member .avatar-thumbnail:has(img) {
+  border-radius: 0;
+  background: none;
 }
 /* The heart above two characters who just met (guide step 10c). */
 .backstage-heart {
@@ -1899,20 +1946,24 @@ input.card-name:is(:hover, :focus) {
     padding-block: 0.23em;
   }
 }
-.modal:has(.create-character, .delete-character) {
+/* Deleting a character or a group (home/group-card.ts): the same dialog. */
+.modal:has(.create-character, .delete-character, .delete-group) {
   max-width: 480px;
 }
 .create-character,
-.delete-character {
+.delete-character,
+.delete-group {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
 }
 .create-character p,
-.delete-character p {
+.delete-character p,
+.delete-group p {
   margin: 0;
 }
-.delete-character .primary.danger {
+.delete-character .primary.danger,
+.delete-group .primary.danger {
   background: #b32a20;
   color: #fff !important;
 }
@@ -1941,7 +1992,8 @@ input.card-name:is(:hover, :focus) {
   gap: 0.75rem;
 }
 .confirm-panel .confirm-actions .primary,
-.delete-character .primary {
+.delete-character .primary,
+.delete-group .primary {
   margin-top: 0;
   align-self: flex-start;
 }
