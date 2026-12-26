@@ -724,6 +724,7 @@ export class BackstageScene {
       const face = pose.face;
       image.base.setFace(
         face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
+        pose.flip,
       );
     }
     placed.shadow.x = placed.shadowX * pose.flip;

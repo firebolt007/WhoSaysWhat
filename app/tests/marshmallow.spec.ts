@@ -55,9 +55,14 @@ test("a spring moves the picture above its visible hem, even facing left", async
     const picture = base.front.parent.children[1];
     const sample = (flip: number, spring?: { lean: number; stretch: number }) => {
       scene.pose("a", { lift: 0, lean: 0, squash: 1, fade: 1, flip, spring });
+      if (!base.front.destroyed) base.setFace("neutral", flip);
       const { x, y } = picture.toGlobal({ x: 50, y: 0 });
       const hem = [10, 70].map(x => picture.toGlobal({ x, y: 80 }).y);
-      return { x, y, hem, floor: base.front.destroyed ? null : base.front.toGlobal({ x: 0, y: 0 }).y };
+      if (base.front.destroyed) return { x, y, hem };
+      const floor = base.front.toGlobal({ x: 0, y: 0 }).y;
+      // The larger patch of daylight stays on the left when the portrait turns.
+      const litSide = base.front.children[0].toGlobal({ x: -12, y: -6 }).x;
+      return { x, y, hem, floor, litSide };
     };
     const push = { lean: 0.2, stretch: 0.1 };
     const right = sample(1, push);
@@ -74,6 +79,7 @@ test("a spring moves the picture above its visible hem, even facing left", async
   expect(result.right.y).toBeLessThan(result.rest.y);
   expect(result.right.hem).toEqual([-5, -5]);
   expect(result.right.floor).toBe(0);
+  expect(result.right.litSide).toBeLessThan(0);
   expect(result.left).toEqual(result.right);
   expect(result.rest).toMatchObject({ x: 0, y: -45 });
   expect(result.off).toMatchObject({ x: 0, y: -40, hem: [0, 0] });

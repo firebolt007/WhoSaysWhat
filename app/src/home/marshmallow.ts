@@ -7,8 +7,9 @@ const SUGAR = {
   height: 0.12,
   overlap: 0.02,
   overhang: 1.18,
-  cream: 0xfff0ea,
-  shade: 0xf0dddf,
+  cream: 0xffe4e1,
+  light: 0xfff0ec,
+  shade: 0xf5d3d4,
   paw: 0xffdfca,
   cheek: 0xf6bda9,
   ink: 0x264b5b,
@@ -17,22 +18,38 @@ const SUGAR = {
 
 export type MarshmallowFace = "neutral" | "happy" | "surprised" | "sleeping";
 
-/** A low cushion with a broad middle and two small puffs at each end. */
-function cushion(g: Graphics, width: number, height: number, colour: number): void {
+/** The portrait rests in a shallow dip between two higher, rounded puffs. */
+function cushion(g: Graphics, width: number, h: number, colour: number, bottom = 0): void {
   const w = width / 2;
-  const h = height;
   for (const side of [1, -1]) {
     const x = side * w;
     g.moveTo(0, -h)
-      .bezierCurveTo(0.26 * x, -h, 0.46 * x, -0.98 * h, 0.59 * x, -0.87 * h)
-      .bezierCurveTo(0.66 * x, -1.04 * h, 0.77 * x, -h, 0.82 * x, -0.82 * h)
-      .bezierCurveTo(0.91 * x, -1.03 * h, x, -0.74 * h, x, -0.46 * h)
-      .bezierCurveTo(x, -0.08 * h, 0.89 * x, 0, 0.8 * x, -0.1 * h)
-      .bezierCurveTo(0.7 * x, 0, 0.65 * x, 0, 0.57 * x, -0.08 * h)
-      .quadraticCurveTo(0.36 * x, 0, 0, 0)
+      .bezierCurveTo(0.13 * x, -h, 0.22 * x, -1.24 * h, 0.39 * x, -1.04 * h)
+      .bezierCurveTo(0.5 * x, -1.31 * h, 0.68 * x, -1.38 * h, 0.81 * x, -1.08 * h)
+      .bezierCurveTo(0.91 * x, -1.06 * h, x, -0.78 * h, x, -0.46 * h)
+      .bezierCurveTo(x, bottom - 0.13 * h, 0.84 * x, bottom + 0.03 * h, 0.7 * x, bottom - 0.13 * h)
+      .bezierCurveTo(0.6 * x, bottom, 0.45 * x, bottom, 0.34 * x, bottom - 0.09 * h)
+      .quadraticCurveTo(0.16 * x, bottom, 0, bottom)
       .closePath();
   }
   g.fill(colour);
+}
+
+/** Two flat patches of daylight on the upper-left slopes. */
+function highlights(g: Graphics, width: number, h: number): void {
+  const w = width / 2;
+  g.moveTo(-w, -0.46 * h)
+    .bezierCurveTo(-w, -0.78 * h, -0.91 * w, -1.06 * h, -0.81 * w, -1.08 * h)
+    .bezierCurveTo(-0.71 * w, -1.315 * h, -0.58 * w, -1.325 * h, -0.47 * w, -1.19 * h)
+    .quadraticCurveTo(-0.55 * w, -0.63 * h, -0.76 * w, -0.72 * h)
+    .quadraticCurveTo(-0.87 * w, -0.39 * h, -w, -0.46 * h)
+    .closePath()
+    .moveTo(0.44 * w, -0.87 * h)
+    .quadraticCurveTo(0.4 * w, -0.89 * h, 0.434 * w, -1.131 * h)
+    .bezierCurveTo(0.51 * w, -1.263 * h, 0.606 * w, -1.314 * h, 0.696 * w, -1.245 * h)
+    .quadraticCurveTo(0.62 * w, -0.71 * h, 0.44 * w, -0.87 * h)
+    .closePath()
+    .fill(SUGAR.light);
 }
 
 function drawFace(g: Graphics, size: number, height: number, face: MarshmallowFace): void {
@@ -108,7 +125,7 @@ export class Marshmallow {
       .fill({ color: SUGAR.shadow, alpha: 0.08 })
       .ellipse(0, 0, width * 0.45, height * 0.13)
       .fill({ color: SUGAR.shadow, alpha: 0.12 });
-    cushion(this.back, width * 0.96, height * 1.08, SUGAR.cream);
+    cushion(this.back, width * 0.96, height * 0.94, SUGAR.cream);
     this.width = width;
     this.height = height;
     // Keep the features legible on a small base, and inside a narrow one.
@@ -125,15 +142,16 @@ export class Marshmallow {
     return { width, height, imageY };
   }
 
-  setFace(face: MarshmallowFace): void {
+  setFace(face: MarshmallowFace, flip = this.body.scale.x): void {
+    // Cancel the portrait's mirror for the lit surface only. Feet still turn.
+    this.body.scale.x = flip;
     if (face === this.face) return;
     this.face = face;
     const { body, width, height } = this;
     body.clear();
     cushion(body, width, height, SUGAR.shade);
-    body.setTransform(1, 0, 0, 1, 0, -height * 0.12);
-    cushion(body, width, height * 0.88, SUGAR.cream);
-    body.resetTransform();
+    cushion(body, width, height, SUGAR.cream, -height * 0.11);
+    highlights(body, width, height);
     drawFace(body, this.size, height, face);
   }
 

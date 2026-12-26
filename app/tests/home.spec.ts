@@ -1049,8 +1049,9 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
     const pixels = ctx.getImageData(0, 0, 100, 10).data;
     let count = 0;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i]! > 250 && Math.abs(pixels[i + 1]! - 240) < 4 &&
-          Math.abs(pixels[i + 2]! - 234) < 4 && pixels[i + 3]! > 245) count++;
+      // The marshmallow's main fill (#ffe4e1), allowing for canvas rounding.
+      if (pixels[i]! > 250 && Math.abs(pixels[i + 1]! - 228) < 4 &&
+          Math.abs(pixels[i + 2]! - 225) < 4 && pixels[i + 3]! > 245) count++;
     }
     return count;
   });
