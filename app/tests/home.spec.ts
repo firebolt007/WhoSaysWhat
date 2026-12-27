@@ -1302,7 +1302,24 @@ test("a figure can be carried: put down where released, never a body click; Esca
   await expect.poll(x).toBeGreaterThan(0);
   // Rendering can finish while the entrance still prevents grabbing.
   await expect(takasugi).not.toHaveAttribute("data-activity", "enter");
-  const before = await x();
+  // A fast drag can reach pointerup before any movement is delivered.
+  // Choose clear ground near the centre, away from either piece.
+  const scene = (await page.locator(".backstage-layer").boundingBox())!;
+  const before = Math.round(scene.width * (await x() < scene.width / 2 ? 0.55 : 0.45));
+  const targetY = Math.round(scene.height * 0.7);
+  const body = takasugi.locator(".backstage-body");
+  const box = (await body.boundingBox())!;
+  const pointer = { pointerId: 42, isPrimary: true, button: 0 };
+  const clientX = box.x + box.width / 2;
+  const clientY = box.y + box.height / 2;
+  await body.dispatchEvent("pointerdown", { ...pointer, clientX, clientY });
+  await body.dispatchEvent("pointerup", {
+    ...pointer,
+    clientX: clientX + before - await x(),
+    clientY: clientY + targetY - Number(await takasugi.getAttribute("data-y")),
+  });
+  await expect.poll(x).toBe(before);
+  await expect.poll(async () => Number(await takasugi.getAttribute("data-y"))).toBe(targetY);
   // Figures stand where they were placed at random and may overlap: press
   // on a point of 高杉 that no other figure covers.
   const grab = await takasugi.evaluate((root) => {

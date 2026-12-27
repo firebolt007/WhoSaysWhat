@@ -894,47 +894,46 @@ export class BackstageScene {
     body.addEventListener("lostpointercapture", (event) => {
       if (event.target === body && mine(event)) cancel();
     }, options);
-    document.addEventListener(
-      "pointermove",
-      (move) => {
-        if (!mine(move) || cancelled) return;
-        if (!dragging) {
-          if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < DRAG.threshold)
-            return;
-          if (this.placed.get(id) !== placed || (base && placed.image?.base !== base))
-            return cancel();
-          if (base) {
-            pull(move);
-            if (!placed.state.pullFrom) return cancel();
-          } else {
-            this.dispatch(id, { type: "grab" });
-            if (placed.state.activity !== "carried") return cancel();
-            const from = this.toScene(start);
-            offset = { x: placed.state.x - from.x, y: placed.state.y - from.y };
-            this.actors.get(id)?.root.setAttribute("data-carried", "");
-            this.showLamp(true);
-          }
-          dragging = true;
-          if (!body.hasPointerCapture(down.pointerId)) body.setPointerCapture(down.pointerId);
-        } else if (base && placed.state.pullFrom) {
+    const moveFigure = (move: PointerEvent) => {
+      if (!mine(move) || cancelled) return;
+      if (!dragging) {
+        if (Math.hypot(move.clientX - start.x, move.clientY - start.y) < DRAG.threshold)
+          return;
+        if (this.placed.get(id) !== placed || (base && placed.image?.base !== base))
+          return cancel();
+        if (base) {
           pull(move);
+          if (!placed.state.pullFrom) return cancel();
+        } else {
+          this.dispatch(id, { type: "grab" });
+          if (placed.state.activity !== "carried") return cancel();
+          const from = this.toScene(start);
+          offset = { x: placed.state.x - from.x, y: placed.state.y - from.y };
+          this.actors.get(id)?.root.setAttribute("data-carried", "");
+          this.showLamp(true);
         }
-        if (base) return;
-        const point = this.toScene(move);
-        this.dispatch(id, {
-          type: "carry",
-          x: point.x + offset.x,
-          y: point.y + offset.y,
-        });
-        this.lamp.classList.toggle("ready", this.overLamp(move));
-      },
-      options,
-    );
+        dragging = true;
+        if (move.type === "pointermove" && !body.hasPointerCapture(down.pointerId))
+          body.setPointerCapture(down.pointerId);
+      } else if (base && placed.state.pullFrom) {
+        pull(move);
+      }
+      if (base) return;
+      const point = this.toScene(move);
+      this.dispatch(id, {
+        type: "carry",
+        x: point.x + offset.x,
+        y: point.y + offset.y,
+      });
+      this.lamp.classList.toggle("ready", this.overLamp(move));
+    };
+    document.addEventListener("pointermove", moveFigure, options);
     document.addEventListener(
       "pointerup",
       (up) => {
         if (!mine(up)) return;
-        if (dragging && base && placed.state.pullFrom) pull(up);
+        // A fast release may be the first event past the drag threshold.
+        moveFigure(up);
         end(dragging && !base && this.overLamp(up) ? "float" : "put");
       },
       options,
