@@ -1,6 +1,7 @@
-import type { CastSettings, Character, Collection, Languages, ReaderData } from "./types";
+import type { CastSettings, Character, CharacterId, Collection, GroupId, Languages, ReaderData } from "./types";
 import { normalizeCast } from "./cast";
 import { allCharacters, visibleCharacters } from "./characters";
+import { groupName } from "./groups";
 
 const KEY = "whosayswhat.reader.v2";
 export const defaultDisplay = () => ({ ja: true, zh: true, note: true });
@@ -18,12 +19,13 @@ export function newCollection(name: string): Collection {
   };
 }
 /** A character's off-stage list (台下台词). Found by `owner`, never by its ID. */
-export function newPool(character: Character): Collection {
+/** A character's or a group's off-stage list (台下台词), empty. */
+export function newPool(owner: { id: CharacterId | GroupId; name: string }): Collection {
   return {
     id: newId("c"),
     type: "pool",
-    owner: character.id,
-    name: `${character.name}的台下台词`,
+    owner: owner.id,
+    name: `${owner.name}的台下台词`,
     lines: [],
     notes: {},
     display: defaultDisplay(),
@@ -34,8 +36,8 @@ export function newPool(character: Character): Collection {
  * owners, create missing ones and merge duplicates into the first.
  */
 export function ensurePools(data: ReaderData, characters: Character[]): void {
-  // Groups own pools too; theirs are kept while the group exists. Creating a
-  // missing group pool comes with groups (step 9).
+  // Groups own pools too; theirs are kept while the group exists, and a
+  // group without one gets one (guide step 10c).
   const known = new Set<string>([
     ...characters.map((c) => c.id),
     ...data.groups.map((g) => g.id),
@@ -61,6 +63,12 @@ export function ensurePools(data: ReaderData, characters: Character[]): void {
     }
     data.collections = data.collections.filter((c) => !extra.includes(c));
   }
+  const names = new Map<string, string>(characters.map((c) => [c.id, c.name]));
+  for (const group of data.groups)
+    if (!data.collections.some((c) => c.type === "pool" && c.owner === group.id))
+      data.collections.push(
+        newPool({ id: group.id, name: groupName(group, (id) => names.get(id)) }),
+      );
 }
 // The first visit starts with an empty cast (doc/CHARACTER_PAGE_V2.md §1):
 // the user picks who goes on stage.
@@ -271,6 +279,19 @@ function validateCharacters(value: Record<string, unknown>) {
   )
     throw new Error("角色数据格式无效");
 }
+/**
+ * The card's backstage check marks are gone (2026-12-26: a figure shows its
+ * chibi until the switch button changes it): older saved data drops its
+ * `backstageModelIds`, and a built-in override left with nothing goes.
+ */
+export function dropBackstageChecks(data: ReaderData): void {
+  const old = (record: object) => delete (record as { backstageModelIds?: unknown }).backstageModelIds;
+  data.userCharacters.forEach(old);
+  data.builtinOverrides.forEach(old);
+  data.builtinOverrides = data.builtinOverrides.filter(
+    (o) => o.color !== undefined || o.defaultModelId !== undefined,
+  );
+}
 /** `builtins` are the site's characters; user characters come from saved data. */
 export function loadData(builtins: Character[]): {
   data: ReaderData;
@@ -281,6 +302,7 @@ export function loadData(builtins: Character[]): {
     const saved = localStorage.getItem(KEY);
     if (!saved) return { data: defaults };
     const data = validateData(JSON.parse(saved));
+    dropBackstageChecks(data);
     ensurePools(data, allCharacters(builtins, data));
     normalizeCast(
       data.settings,

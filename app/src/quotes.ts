@@ -1,6 +1,6 @@
 import { gintamaShown } from "./cast";
 import type { Archive } from "./data";
-import type { CharacterId, CustomLine, Line, ReaderData, ReadingUnit } from "./types";
+import type { CharacterId, CustomLine, GroupId, Line, ReaderData, ReadingUnit } from "./types";
 
 interface QuoteText {
   id: string;
@@ -102,18 +102,18 @@ function collectionQuote(
   return { id: lineId, speaker, source: "collection", collectionId, ja: line.ja, zh: line.zh };
 }
 
-function poolLineIds(data: ReaderData, speaker: CharacterId) {
-  return data.collections.find((c) => c.type === "pool" && c.owner === speaker)?.lines;
+function poolLineIds(data: ReaderData, owner: CharacterId | GroupId) {
+  return data.collections.find((c) => c.type === "pool" && c.owner === owner)?.lines;
 }
 
 /** Read the current pool on every draw, including after edits, undo or import. */
-function poolQuotes(data: ReaderData, speaker: CharacterId): PoolQuote[] {
-  const ids = poolLineIds(data, speaker);
+function poolQuotes(data: ReaderData, speaker: CharacterId, group?: GroupId): PoolQuote[] {
+  const ids = poolLineIds(data, group ?? speaker);
   if (!ids?.length) return [];
   const lines = new Map(data.userLines.map((line) => [line.id, line]));
   return ids.flatMap((id): PoolQuote[] => {
     const line = lines.get(id);
-    if (!line || !hasDialogue(line)) return [];
+    if (!line || !hasDialogue(line) || (group && !line.speakerIds.includes(speaker))) return [];
     const { ja, zh, copiedFrom } = line;
     return [{ id, speaker, source: "pool", ja, zh, copiedFrom }];
   });
@@ -252,12 +252,22 @@ export class QuoteLibrary {
   async draw(
     id: CharacterId,
     source: QuoteSource | "both" = "both",
+    group?: GroupId,
   ): Promise<Quote | undefined> {
     const state = this.state(id);
     const request = ++state.request;
     const automatic = originalSpeakers.has(id) ? "original" : "collection";
     const useAutomatic = source === "both" || source === automatic;
     const usePool = source === "both" || source === "pool";
+    // In a meeting, prefer this member's group lines and keep their personal buffer.
+    if (group && usePool) {
+      const lines = poolQuotes(this.getData(), id, group);
+      if (lines.length) {
+        const quote = pick(available(lines, state.recent, quoteIds), this.random);
+        this.remember(state, quote);
+        return quote;
+      }
+    }
     let pool = usePool ? poolQuotes(this.getData(), id) : [];
     if (useAutomatic) state.next ??= this.drawAutomatic(id, state);
     let quote: Quote | undefined;

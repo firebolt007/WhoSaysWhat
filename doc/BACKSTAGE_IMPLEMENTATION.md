@@ -54,9 +54,10 @@ app.stage
  └─ …
 ```
 
-- **Figure.** One per character on the veranda. Its checked models all
-  hang under the same figure, one at a time; a random model change replaces
-  `root` and `view` and keeps the figure, its place and its state.
+- **Figure.** One per character on the veranda. Its models all hang under
+  the same figure, one at a time; a model change (the switch button, the
+  card's preview) replaces `root` and `view` and keeps the figure, its
+  place and its state.
 - **Adapter.** One per model format, shared by everyone: `chibiAdapter`
   (`app/src/chibi/adapter.ts`) and `imageAdapter` (`app/src/image/adapter.ts`,
   which wraps the engine's image adapter: an image's expressions are its
@@ -82,7 +83,8 @@ app.stage
 - **Each frame** (`home/scene.ts` `tick`), for every figure:
   1. `dispatch(id, { type: "tick", dt })` → `update` → the new state is
      stored. Inside, `stepFigure` advances time or the walk; when an
-     activity ends, `next()` rolls `FIGURE.chances` for the next one.
+     activity ends, `next()` picks the next one from the behaviour table
+     (`choose` in `figures/behaviour.ts`).
   2. `apply(id)` positions the figure and calls `avatarScene.pose(id,
      { lift, facing, lean })` from `lift(state)` and `lean(state)`.
 
@@ -91,7 +93,7 @@ app.stage
 ### After these steps
 
 The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
-(draw). Three things are added.
+(draw). Five things are added.
 
 1. **The behaviour table** (`figures/behaviour.ts`), one per species. When
    an activity ends, `next()` looks up the current activity's row instead
@@ -105,6 +107,17 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
    places; a small room state (`world`) holds things like the bowl's food.
    The scene collects them each frame and passes them to `update` in the
    context; effects from one figure reach another through the scene.
+4. **Meetings** (`figures/meeting.ts`; step 10d). After the ticks, the
+   scene notices figures that start touching. A meeting (always for a
+   figure put down beside another, by chance otherwise) has both stand
+   `together` for a while; the scene keeps it, with its heart or pink
+   bubble, and ends it for both.
+5. **The reaction table** (`figures/reactions.ts`), one per species
+   (step 14). When the user clicks, picks up, puts down or hovers over a
+   figure, `update` looks up the first row that fits and picks one of its
+   reactions by weight, among those the model can do; the figure's own
+   parts (a face, an activity, a hop) change its state, the rest (a line,
+   an expression, a motion, a switch) go to the scene as an effect.
 
 ### Outer layer and inner layer
 
@@ -115,7 +128,7 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
 | Where | `root`, in `avatar/scene.ts`; one implementation | Inside the model: `instance.setPose(pose)`, optional, per adapter |
 | What | Lift, lean, squash, flip and fade on the root, silhouette on the model view | Legs, arms, head, eyes and mouth relative to the body |
 | Who has it | Every model | Models whose instance implements `setPose` (first: the chibi) |
-| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` | `pose`, `gait`, `stepRise`, `flip`, `lean`, `face`, `nod`, `breath` |
+| Reads | `lift`, `lean`, `squash`, `flip`, `fade`, `view` (for the silhouette) | `pose`, `gait`, `stepRise`, `face`, `phase`, `progress`, `view`, `nod`, `flip`, `lean` |
 
 - **Additive by default.** Both layers always run. The outer layer gives
   every model the same body rhythm; the inner layer adds detail where the
@@ -152,7 +165,8 @@ Approved on 2026-12-23. It lives in
 activities (character and cat), flourish, pose, view, phase, face, mark,
 voice, way, place, world, behaviour table, motion table, foot line, footprint;
 the pose fallback chain, the face precedence and what half bodies do. Add
-a name there before any code uses it.
+a name there before any code uses it. Added 2026-12-26 (step 14): user
+action, reaction, reaction table.
 
 ---
 
@@ -169,26 +183,32 @@ a name there before any code uses it.
 | 7 | [Inner layer: sit, lie, back view; silhouette](#step-7-inner-layer-sit-lie-back-view-silhouette) | 6 | silhouette colour |
 | 8 | [Arrivals and departures](#step-8-arrivals-and-departures) | 4 | — |
 | 8b | [Marks](#step-8b-marks) | 8 | look approval |
-| 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | approve the behaviour table |
-| 10 | [Places](#step-10-places) | 2, 9 | first places; capacity; half/full conflict |
+| 9 | [Behaviour table](#step-9-behaviour-table) | 3, 4 | — (approved 2026-12-25); 9b waits for BACKSTAGE_BEHAVIOUR §6, item 14 |
+| 10 | [Places](#step-10-places) | 2, 9 | — (decided 2026-12-26) |
+| 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
+| 10c | [Groups](#step-10c-groups) | 10b | — (decided 2026-12-26) |
+| 10d | [Meetings that last](#step-10d-meetings-that-last) | 10c | — (decided 2026-12-26; built 2026-12-27) |
+| 10e | [The group figure and group models](#step-10e-the-group-figure-and-group-models) | 10d | the defaults in step 10e; 10e-4 waits for step 7 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
-| 13 | [The stove and the room layout](#step-13-the-stove-and-the-room-layout) | 10 | layout; stove's use |
-| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | approve the reaction table (waking, repeated clicks, onto furniture) |
+| 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | — (rows set by hand and built 2026-12-26); a landing when put down, if wanted |
 
 Step 5 is independent and can run beside 1–4 (it has a review loop with
 screenshots). Step 8 can come right after 4. Personality, needs,
 persistence and an image inner layer are [later](#later), outside this
-order.
+order. Step 13 (the stove and the room layout) was dropped on
+2026-12-25; the other steps keep their numbers.
 
 Why this order: the split first, so every later step lands in its own
 file; the room as data before anything uses furniture; names before the
 code that uses them; the outer layer early, because it stops sliding on
 every model at once; the inner layer after the chibi exists in parts; the
 behaviour table before places, because places plug into it; the world and
-the cat on top of places; reactions last.
+the cat on top of places; reactions last. Changed 2026-12-26: reactions
+come before the world and the cat, which come last (the current order
+below).
 
-**Current order (2026-12-25).** The psychological states for pictures (the
+**Current order (2026-12-26).** The psychological states for pictures (the
 engine's `WhoSaysWhatDoc`, "Psychological states for image avatars") come
 in between:
 
@@ -196,11 +216,55 @@ in between:
    (`app/src/image/states.ts`). Done.
 2. States step B: pictures offer their owner's states as 表情 and no 动作
    (`app/src/image/adapter.ts`). Built.
-3. States step C: a backstage click on a picture shows only 开心 or 认真.
-   It comes before step 14, whose reaction table takes the rule over.
-4. Step 9, the behaviour table: the draft table waits for approval.
-5. Step 10, places: its decisions first.
-6. Later: the states' symbols and backgrounds, then steps 6–7 and 11–14.
+3. Step 9, the behaviour table
+   ([BACKSTAGE_BEHAVIOUR §2.8b](BACKSTAGE_BEHAVIOUR.md#28b-behaviour-table)):
+   approved; 9a built, 9b (the walk's `poof` way) waits for
+   BACKSTAGE_BEHAVIOUR §6, item 14.
+4. Step 10, places: decided (2026-12-26): the table's long side, its own
+   `table` activity; built, the look on the page not yet approved.
+5. Step 10b, meetings by chance: built; the look on the page is not yet
+   approved.
+6. Built (2026-12-25), reviewed in one commit: step 6b, then 6a's
+   emoticon faces, then the states' symbols and backgrounds, on the stage
+   and on the backstage (through a figure's face: its marks and background
+   patches, BACKSTAGE_BEHAVIOUR §2.8 "Faces"). The look on the page is not
+   yet approved.
+7. Step 14, reactions to the user: built (14a–e, 2026-12-26). Its
+   reaction table
+   ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table))
+   is set by hand; the most specific row wins. A click on a picture shows
+   only 开心 or 认真 when a row asks for an expression (once planned as
+   states step C); the rows set by hand use faces instead. Still open: a
+   landing when put down, and hover rows, if wanted.
+8. Then groups, step 10c (designed 2026-12-26): a heart after a bump
+   makes a group; they finish step 10b's group outcome (CHARACTER_PAGE_V2
+   "Character groups"; v2 plan step 9). Built (2026-12-26, 10c-1 to
+   10c-4): the heart, the roster's 「小组」, the encounter and the group
+   card; the look on the page is not yet approved. The combined figure
+   (the stacked chibis) waits: it needs step 7's `lie` pose.
+9. Then step 10d, meetings that last (decided 2026-12-26): a meeting has
+   both stand together for 5 s (a group's 15 s), then one walks away; a
+   figure put down beside another always meets it; wandering bumps meet
+   by chance; in a group's meeting, a member says the group's lines.
+   Built (10d-1 to 10d-4, 2026-12-26 and 27); the look on the page is not
+   yet approved. Next 10d-5 (decided 2026-12-27): two who form no group
+   `greet`, a group's members `together`, each with its own face.
+10. Then step 10e (decided in part 2026-12-27): group mode shows one
+    figure of the group, a placeholder picture for now, which dissolves
+    back into the two by the meeting rule; the stacked chibi (10e-4)
+    waits for step 7.
+11. Last: steps 11 and 12 (the world, the bowl, the cat).
+
+The chibi's walk (step 6) and step 7 wait for the chibi's design and come
+when it is ready.
+
+Decided (2026-12-25): step 10 comes after item 6; the chibi's walk and
+step 7 wait, since the chibi's look is still being designed. Until step 7
+a figure at a place only stands. Before step 10: its decisions
+(BACKSTAGE_BEHAVIOUR §6, item 8). Pictures stand on a base (§6, item 15),
+designed and built later; steps 10–12 assume every figure stands on the
+floor. Decided (2026-12-26): step 14 next, designed first; groups after
+it; steps 11 and 12 last.
 
 ---
 
@@ -222,11 +286,11 @@ unchanged.
 
 **Done (2026-12-23).** `cardWidth` and `spotFor` went to `machine.ts`, not
 `room.ts`: they need `FIGURE.card` and `sharedWidth`, and `room.ts` imports
-nothing, so there is no import cycle. Suite: 158 passed, 24 failed, 1
-skipped; the 24 fail the same way before step 1. Commit 5192081 took 冲田
-and 坂本 out of `app/public/characters.json`, and those tests use them.
-With the old list (`characters.json.old`) put back for the run, the
-backstage, home, floating, avatars and reader specs pass.
+nothing, so there is no import cycle.
+
+Home tests use 桂 and 高杉 from the published catalog. Tests that need
+two more figures off stage create a pair of user characters in browser
+storage before opening the scene.
 
 ---
 
@@ -238,8 +302,8 @@ the screen farther back and makes the paper translucent. Keep both furniture
 footprints and use only the table for half-body slots in the new layout.
 
 **Goal.** The screen and the table are in the room on every visit, drawn
-in depth order with the figures. Furniture becomes a table, so the stove
-and the bowl are later one entry each. (Design §2.1.)
+in depth order with the figures. Furniture becomes a table, so a new
+piece such as the bowl is later one entry. (Design §2.1.)
 
 **Changes**
 
@@ -390,16 +454,16 @@ sitting), its `out` plays first, shortened to at most ~150ms (design
 - `figures/motion.ts` (new, pure)
   - `MOTION[species][activity]`: `pose`, `in` and `out` lengths, an outer
     recipe with its numbers, an optional face override, an optional
-    `breath` for the inner layer.
+    `nod` for the inner layer.
     - Outer recipes: `still` (at rest: nothing), `step` (the walk's rise,
       rock and squash), `lean` (a fixed tilt, eased in and out), `sway`
       (carried), `fade` (arriving, leaving) and `jump` (crouch, lift and
       land). None of them breathes.
     - `lean` can be marked "only when the pose fell back": a sleeper that
       lies down does not also lean; one shown standing does.
-    - `breath: "slow"` (sleep): passed in `Pose.breath` to the inner layer,
-      which slows the model's own breathing. Models without an inner layer
-      ignore it.
+    - Asleep or dozing, the face is `sleepy`. Each model type shows it its
+      own way: the chibi's inner layer closes its eyes and slows its own
+      breathing; models without faces ignore it.
   - `FLOURISH_MOTION[kind]`: each flourish's length and outer numbers
     added on top of the activity's. A `hop` uses the same `jump` calculation
     with its own elapsed time, preserving the underlying gait.
@@ -463,7 +527,7 @@ sitting), its `out` plays first, shortened to at most ~150ms (design
   - Body styles: `stick`, `elizabeth` (Elizabeth waddles: more rock, less
     rise), chosen by the chibi's `base`; other models have none.
   - Character styles: keyed by character ID, for example
-    `{ "gintama:okita": { sleep: { face: "happy" } } }`. Empty unless the
+    `{ "gintama:katsura": { sleep: { face: "happy" } } }`. Empty unless the
     motion table approval adds one. Built-ins would name theirs in
     `app/public/characters.json` (a `style` field) only once there is
     one; user characters have none.
@@ -490,7 +554,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
 - No outer recipe breathes: idle and stay give exactly `lift 0`, `lean 0`,
   `squash 1` on the outer layer.
 - Sleep: `lean` when the pose fell back to `stand`, none when the model
-  lies down; `breath` is `slow`.
+  lies down; the face is `sleepy`.
 - A hop squashes before lifting and on landing; `pose` and `phase` stay
   the activity's during it.
 - A hop starts during an idle or a walk without changing the activity, its
@@ -502,7 +566,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
   ~150ms in `out`, then applies; a second event replaces it; `grab` does
   not wait; with `out: 0`, or still, it switches at once.
 - `next()` never returns `hop`.
-- Asleep shows `closed`; a passing face does not override it.
+- Asleep shows `sleepy`; a passing face does not override it.
 - Without `caps`, `sit` and `lie` fall back to `stand`.
 - Styles: a character style changes only the fields it names; a
   character style wins over a body style, which wins over the row; a
@@ -512,7 +576,7 @@ the height; rock ±2–4°; squash 3% per footfall; hop squash
 - `home.spec.ts`: a walking figure's `root` changes scale over a footfall
   (expose it through a test hook or a data attribute on the actor).
 
-**Docs.** CHARACTER_PAGE_V2 §3 "Random model changes", first paragraph:
+**Docs.** CHARACTER_PAGE_V2 §3 "Model changes" (then "Random model changes"), first paragraph:
 point to the design doc for movement.
 
 **Done when** the motion table is approved and recorded; every model kind
@@ -541,7 +605,7 @@ rhythm is tuned with the user; reduced motion is still; the suite passes.
   `recall` drop a waiting `pin` or `leave`. The wait uses the base row's
   `out`, not a styled one. A carried figure's clock runs (its sway).
 - `avatar/pose.ts`: `Poseable`, `Capabilities`, `isPoseable`,
-  `FACE_FALLBACK`, `Pose.breath`, `Pose.nod`. `Pose.face` missing means
+  `FACE_FALLBACK`, `Pose.nod`. `Pose.face` missing means
   the model's own current expression shows (a passing expression).
 - `avatar/scene.ts` `pose(id, pose)` applies the outer layer and calls
   `setPose`; `capabilities(id)`.
@@ -681,29 +745,95 @@ tests were run for this step; `chibi.spec.ts` parts test not added yet.
 
 ## Step 6: Inner layer: walk and faces
 
-**Goal.** The chibi moves its parts with the outer layer.
+**Goal.** The chibi moves its parts with the outer layer, and every model
+type shows the face words its own way (BACKSTAGE_BEHAVIOUR §2.8 "Faces").
+Split (2026-12-25) into 6b (the face map, pictures, weighted faces), 6a
+(the chibi's faces, simple emoticons for now) and, later with the chibi's
+design, the walk. Built in that order, followed by the states' symbols and
+backgrounds, for one review.
 
-**Changes**
+The sprite adapter uses `gait` and `stepRise` to alternate the feet and
+sleeves while keeping the supporting foot on the floor. The ticker handles
+breathing, blinking, speech and dozing. The `sleepy` face closes the eyes.
 
-- `chibi/adapter.ts` implements `Poseable` for standing, walking, sitting
-  and lying down. Standing and sitting share eight expressions. The
-  profile shows one eye, open or closed. Only neutral eyes blink.
-- `gait` alternates the feet and sleeves. `stepRise` lets the supporting
-  foot compensate for the stride while a hop lifts both feet.
-- The ticker handles breathing, blinking, speaking and dozing nods.
-- Breathing stays the adapter's: `setPose` only changes its parameters.
-  With `breath: "slow"` (asleep) the period lengthens and the amount
-  deepens, eased over a second so it does not jump; otherwise the
-  current 3.2s and 1.8%.
-- Elizabeth: the same contract with its own parts (feet by `gait`; faces
-  it can show).
+**6b: the face map, pictures, weighted faces**
 
-**Tests.** A chibi given `gait` 0.25 and 0.75 lifts opposite feet;
-`face: "closed"` closes the eyes and stops blinking; `breath: "slow"`
-lengthens the breathing period, and normal breathing returns after it.
+- `avatar/pose.ts`: `FaceName` gains `speechless` (falls back to
+  `neutral`), `smug` (falls back to `happy`) and `touched` (falls back to
+  `neutral`): eight face words. Later (user, 2026-12-26): `serious`
+  (borrows 认真), and `smug` falls back to `neutral`: nine face words; the
+  chibi's `serious` is a placeholder emoticon.
+- `avatar/faces.ts` (new, pure): the face map, from §2.8's face table.
+  `FACES[face]` is the state the face borrows (`happy` → `'happy'`), its
+  own entry (`sleepy`: `{ motion: 'none', effect: 'droop', symbol: 'zzz' }`,
+  no background), or `null` (`neutral`). `faceLook(face, set)` gives the
+  look: the owner's version of the state when the character's set has it
+  (`stateIn(set, id)`), otherwise the designed one (`STATES[id]`): its
+  movement (motion, effect), symbol and background. Read by the image
+  adapter (the movement) and by the backstage scene (the mark and the
+  background, step 8b's redesign).
+- `image/adapter.ts`: the image instance is `Poseable` for faces only
+  (`poses: stand, walk`, as without an inner layer; `views: front`;
+  `faces: all eight`). `setPose` reads
+  only `face` and plays `faceLook`'s movement (`setMotion`, `setEffect`)
+  when the face changes, never its symbol or background: the scene draws
+  those for every model. A face and a passing expression (a click, a
+  stage line) combine as `poseOf` already rules: the activity's face
+  wins; with no face in the pose, the expression shows.
+- Weighted faces: a motion row's or a style's `face` may be one word or
+  weights (`{ speechless: 4, angry: 1 }`). `update` draws one random
+  number when an activity starts and keeps it in `FigureState` (`roll`);
+  `poseOf` turns it into the face, so `poseOf` stays pure, the machine
+  needs no styles, and the face never flickers.
+- `figures/styles.ts` `CHARACTER_STYLES`: 高杉 carried
+  `{ speechless: 4, angry: 1 }`, spring `speechless`; 桂 carried and
+  spring `{ surprised: 1, smug: 1 }` (BACKSTAGE_BEHAVIOUR §2.8a, Styles).
 
-**Done when** a walking chibi steps in time with its rise and fall, and
-faces change; the suite passes.
+**6a: the chibi's faces (simple emoticons for now)**
+
+- `chibi/adapter.ts`: the instance is `Poseable` (`poses: stand, walk`,
+  as without an inner layer, the walk itself comes later; `views: front`;
+  `faces: all eight` for the user-made chibi; Elizabeth only `neutral`
+  and `sleepy` for now, closing her eyes). `setPose` sets the eyes and mouth
+  by `face` at once, drawn as simple emoticon strokes until the chibi's
+  face is designed: `neutral` the designed eyes and mouth, `happy` ^ ^,
+  `surprised` o o, `sleepy` – –, `angry` > <, `speechless` • • with a flat
+  mouth, `smug` ¬ ¬ with a one-sided smile, `touched` ; ;. Blinking pauses
+  while `sleepy`.
+- The adapter's own ticker keeps only breathing and blinking; neither
+  writes a property `setPose` writes. Breathing stays the adapter's:
+  `setPose` only changes its parameters. With face `sleepy` (asleep,
+  dozing) the period lengthens and the amount deepens, eased over a
+  second so it does not jump; otherwise the current 3.2s and 1.8%.
+- A passing face with a name: `express` may carry a face word, kept in
+  `Voice` beside its time; `poseOf` puts it in the pose while it lasts
+  (the activity's own face still wins). A meeting's face (step 10b) goes
+  this way, so a chibi shows it too.
+
+**Later, with the chibi's design:** the walk (`poses: stand, walk`; legs
+swing and arms counter-swing by `gait`) and Elizabeth's own parts (feet
+by `gait`; the faces it can show).
+
+**Tests.** `faceLook`: 高杉's `happy` is his own 开心 (ripple); a state his
+set lacks uses the designed one; `sleepy` is its own entry with no
+background; `neutral` is nothing. A picture given `surprised` plays 惊讶's
+movement and no symbol, and `neutral` returns it to its own motion; the
+activity's face wins over a passing expression. A weighted face stays the
+same through one activity, and over a seeded run 高杉's carried faces come
+out about 4 : 1. A chibi given `face: "sleepy"` closes its eyes, stops
+blinking and lengthens the breathing period, and normal breathing returns
+after it; every face word draws something on the chibi. Later, with the
+walk: a chibi given `gait` 0 and 0.5 has its legs on opposite sides.
+
+**Done when** faces change on the chibi and on pictures, the suite passes
+and the user approves the look; the walk's part, when a walking chibi
+steps in time with its rise and fall.
+
+**6b and 6a's faces built (2026-12-25), look not yet approved.** As
+above; the emoticons live in `chibi/faces.ts` (`emoticonFaces`, drawn once
+and hidden, shown one face at a time; `BLINKING`: only `neutral`,
+`surprised` and `speechless` blink). Tests: `faces.spec.ts`,
+`chibi-faces.spec.ts`, `image-adapter.spec.ts`.
 
 ---
 
@@ -848,6 +978,29 @@ asleep, and the suite passes.
 - Test hooks: `data-mark`, and `data-lean` beside `data-squash` and
   `data-lift`.
 
+**Redesign (2026-12-25), built with the states' symbols and backgrounds,
+look not yet approved.** Marks come from the face (BACKSTAGE_BEHAVIOUR §2.8
+"Faces", §2.9):
+
+- `marksOf(face, voice, set)` (`figures/motion.ts`) replaces `markOf`: the
+  symbol and the background of the look the figure's face borrows
+  (`faceLook`, step 6) in its character's set; no symbol while its bubble
+  shows. The rows lose `mark`, and `MarkName` gives way to the states'
+  symbol names.
+- `MarkView` is gone: the mark is the shared symbol drawing
+  (`image/symbols.ts` `SymbolView`, ported from the states prototype's
+  `markers.ts`), the same code the stage uses for a state's symbol. Only
+  the placement differs: beside the head on the side the figure faces
+  (`facing` × 32% of the drawn width, 92% of its height up, with `lift`),
+  about 21% of the figure's smaller side, outside the model, last in the
+  figure's container.
+- The face's background is a soft patch behind the figure
+  (`image/backgrounds.ts` `BackgroundView`, ported from `background.ts`),
+  first in the figure's container, so it sorts with the figure by its foot
+  line and never flips or squashes.
+- Test hooks: `data-mark` (the symbol) and `data-background` on the
+  actor. Reduced motion: both still (a single Z).
+
 ---
 
 ## Step 9: Behaviour table
@@ -865,23 +1018,32 @@ generated diagram; the exact numbers live only in `figures/behaviour.ts`.
 **Changes**
 
 - `figures/behaviour.ts`: `BEHAVIOUR[species][activity]` with
-  `duration: [min, max]`, `next: { activity: weight }`, `flourishes: {
+  `lasts: [min, max]`, `next: { activity: weight }`, `flourishes: {
   kind: rate per second }` (from step 4's `FLOURISHES`), `guard?` (pure:
   sleep only after a while awake). `at` is reserved for step 10. Directed
   activities stay event-driven in `machine.ts` and override free ones.
 - `next()` looks up the row: candidates from `next`, filtered by guards,
-  chosen by weight, duration drawn from the range. Replaces
+  chosen by weight, the length drawn from `lasts`. Replaces
   `FIGURE.chances`.
-- `placeFigure`: the starting activity from the table's long-run shares,
-  at a random point of its duration (some are already asleep on
-  arrival).
-- `Context` gains a scene-wide flourish allowance (at most one or two at
-  once).
+- `startFigure` (opening the page): the starting activity from the
+  table's long-run shares, at a random point of its length (some are
+  already asleep). `placeFigure` stays for figures that appear in a puff.
+- `Context` gains a scene-wide flourish allowance: `Context.flourishing`
+  (how many other figures play one now), at most
+  `FIGURE.flourishesAtOnce` (one).
+- A walk's way (BACKSTAGE_BEHAVIOUR §2.8a): `step`, as today, or `poof`. A
+  `poof` walk keeps the walk's start and end (`x, y` → `to`) but runs on
+  a fixed time, not the walking speed: it fades out with a puff at the
+  start (~0.4s), jumps to `to` facing its way, fades in with a puff at the
+  end (~0.4s), then `next()` as usual. The scene draws both puffs
+  (`puffAt`, step 8); the figure's depth, tag, bubble and marks jump with
+  it. Which models use which way is open (BACKSTAGE_BEHAVIOUR §6, item 14).
 - Base weights only. Personality and needs plug in [later](#later) as
   weight factors without changing this structure.
 
-**Starting shares** (provisional): resting 60–70%, walking 20–25%,
-flourishes 5–10%; naps 20–60s after a minute or two awake.
+**Starting shares** (simulated, BACKSTAGE_BEHAVIOUR §2.8b): desktop
+resting 68%, walking 23%, napping 8%, spring 0.2%; phone resting 82%,
+walking 9%, napping 9%; a hop about every 1¾ minutes per figure.
 
 **Tests.** Every free activity reachable, with a way out and positive
 weights; a seeded ~100k-tick run within the target shares; never outside
@@ -891,6 +1053,13 @@ the design doc.
 **Done when** the table is approved and recorded, the shares hold in the
 simulation, and the user agrees they look right on the page.
 
+**9a built (2026-12-25), look on the page not yet approved.** The table
+in `figures/behaviour.ts` (`BEHAVIOUR`, `choose`, `longRunShares`), naps
+only after `NAP_AFTER` awake, strolls of 8–30% of the width
+(`strollTo`), `startFigure`, the flourish allowance; `lie` is no longer
+an activity. 9b, the walk's `poof` way, waits for BACKSTAGE_BEHAVIOUR §6,
+item 14.
+
 ---
 
 ## Step 10: Places
@@ -898,40 +1067,45 @@ simulation, and the user agrees they look right on the page.
 **Goal.** Some activities happen only at a particular piece of furniture
 or figure.
 
-**Decisions first.** Which places come first (for example: sitting at the
-end of the table, sitting on the veranda edge with the back turned,
-peeking behind the screen); how many figures a place holds; what happens
-when half bodies use a piece that full bodies would use (suspend the
-places on that stretch, or put places only at the ends).
+**Decisions (2026-12-26).** The first places: the table's long side, split
+into two places, one figure each; a figure there stands behind the table
+(which hides its legs) and faces the viewer. A figure goes there for its
+own activity, `table` (BACKSTAGE_BEHAVIOUR §2.8b: 15–30 s, then idle 50 ·
+walk 30 · doze 20; idle → table 8), not as a kind of `sit`. Every figure
+is assumed to stand on the floor (pictures on a base, BACKSTAGE_BEHAVIOUR
+§6, item 15), so places need no half- or full-body rule. Until step 7 a
+figure at the table stands.
 
 **Changes**
 
-- `figures/room.ts`
-
-  ```ts
-  interface Place {
-    id: string;
-    host: { piece: string } | { figure: string };
-    spot(): { x: number; y: number };   // fixed on a piece; follows a figure
-    facing: 1 | -1; view: "front" | "back";
-    offers: { activity: Activity; for: Species[] }[];
-    capacity: number;
-    urgency?(world: World): number;     // step 11
-  }
-  ```
-
-  Pieces list their places in `PIECES`.
-- `figures/behaviour.ts`: a row may have `at: "<activity offered>"`. In
-  `next()`, an activity with `at` needs a free place offering it to the
-  figure's species; none means weight 0; found means weight × the place's
-  urgency (1 by default). Chosen: walk to `spot()`, remembering
-  `{ place, then }`; on arrival enter `then` with the place's facing and
-  view; on end release the place.
-- `figures/machine.ts`: `FigureState.place?`; a guard re-check each tick
-  (the place gone or moved away ends the activity).
-- `home/scene.ts` `tick`: before dispatching, build `Context.places`: every
-  place with its occupancy. A figure claims its place when it starts
-  walking there.
+- `figures/room.ts`: `Place` (`id`, `kind`, the piece it is on, its spot
+  as shares along the piece's long side and just behind its foot line,
+  `view: "front"`, `capacity: 1`, `for: ["character"]`); the table lists
+  its two places; `places(stage)` gives every place with its spot in
+  scene pixels, in both compositions. Places on a figure, `urgency` and
+  the world come with steps 11 and 12.
+- `figures/behaviour.ts`: the `table` row, `at: "table"`. A row's `at`
+  names the kind of place it needs (as `fill`'s `"bowl"`); `choose` leaves
+  it out unless a free place of that kind is offered.
+- `figures/machine.ts`: `Activity` gains `table`. `FigureState.place`: the
+  place it holds, walking there or using it. `Context.places`: the places
+  it may use (free ones, and its own). Starting an activity whose row has
+  `at` walks to a free place of that kind first; on arrival the activity
+  starts there, facing the viewer. The place is freed when the activity
+  ends or anything else starts (carried, pinned, making room, a bump);
+  its place gone ends the activity; at its place a figure follows the
+  place's spot (after a resize).
+- `figures/motion.ts`: the `table` row (`sit`, `neutral`, still, 300ms /
+  300ms).
+- `figures/meeting.ts`: a figure walking to its place does not bump, so it
+  keeps its place.
+- `home/scene.ts`: for each figure, `Context.places` from the furniture's
+  places, without those other figures hold. Until pictures have their
+  base, a half body is offered only the places on the piece it stands
+  behind, in the stretch it owns there, moved onto its line
+  (`placesOnLine`: as near across as its line allows, at the line's
+  height); it only slides, and the piece keeps hiding its cut. The screen
+  has no places.
 
 **Tests.** An `at` activity is never chosen without a free place; two
 figures never claim one place beyond its capacity; a figure ends the
@@ -940,6 +1114,494 @@ under the piece.
 
 **Done when** figures use the first places on their own and never crowd
 one.
+
+**Built (2026-12-26), look not yet approved.** As above: the table's two
+places at 30% and 70% across its long side, 55% down its height (behind
+its foot line, so it hides the feet); `places(stage)` and `placesFor(all,
+held, own)` and `placesOnLine(all, slot)` in `room.ts`; `keepPlace` in
+`machine.ts` (follows the spot; its place gone ends the activity, or drops
+it on the way); test hook `data-place`. A half body is wide (about 180px
+on a 1440px scene), so its line behind the table is short and the places
+come onto its line, a little inward of their spot. Tests: `places.spec.ts`
+(the two places in both compositions, one figure each, walking there and
+using it, letting go, the place gone or moved, a half body behind the
+table along its line and none behind the screen) and, in `home.spec.ts`,
+figures going to the table on their own, one per place. Until step 7 a figure at the table
+stands, so its head reaches above the floor's back edge; on opening the
+page nobody starts at the table (the long-run shares leave places out).
+
+---
+
+## Step 10b: Meetings by chance
+
+**Goal.** Two figures that bump into each other react: the group's
+encounter at its chance, otherwise a face or an activity
+(BACKSTAGE_BEHAVIOUR §2.11). No place, no line and no greeting activity:
+the scene notices the bump and tells each figure its part.
+
+**Changes**
+
+- `figures/meeting.ts` (pure): `MEETING` (reach, cooldown, the group's
+  chance, the outcome weights, and the faces and activities, set by
+  hand), `canMeet`, `touching`, `bumps` (a pair counts once when it starts
+  touching; cooldown; a figure bumps into one other at a time; a figure
+  checked for the first time bumps into nobody it already touches; the
+  touches of a figure in the user's hands, `Meeter.handled`, are not
+  remembered, so a figure put down beside another meets it once let be)
+  and `chooseMeeting` (nothing when neither list has anything).
+- `home/scene.ts`: after every figure's tick, `bumps` over the floor
+  figures (`free`: `canMeet`; `handled`: carried, or just put down until
+  the pointer leaves it, `justPut`; a figure in a half-body slot never
+  bumps until pictures have their base), keeping `MeetingMemory` from
+  frame to frame. For each pair, `chooseMeeting`, with whether the two form a
+  saved group (no until groups exist), then:
+  - face: each figure gets `{ type: "express", face }`, a passing face
+    with its word (step 6a): every model that shows faces shows it its own
+    way (a picture the state's movement, the chibi its emoticon), with its
+    symbol beside the head and its background behind (step 8b).
+  - activity: each figure gets `{ type: "meet", activity }`.
+  - group: the group's encounter, with the groups work.
+- `figures/machine.ts`: the `meet` event starts the given free activity
+  at once, its length from the behaviour table (`begin`, shared with
+  `next`; the table's guards are skipped). It interrupts like `pin`: a
+  sitting figure plays a short `out` first. Ignored while busy (carried,
+  pinned, making room, waiting for another event) and for an activity
+  that needs a place.
+
+**Tests.** `meeting.spec.ts`: the table names only faces that exist and
+free activities that need no place; touching across and in depth; one
+bump per touch, then the cooldown; only free figures, one other at a time;
+a figure that has just appeared bumps into nobody it already touches; a
+figure in the user's hands touches nobody until let be; the outcome
+shares; the `meet` event (starts at once, a sitter gets up first, never
+while busy or for a place's activity). `home.spec.ts`: over a visit, two
+figures bump and both show what it led to; a figure put down beside
+another meets it once the pointer leaves it.
+
+**Done when** two figures that bump react once, and the user agrees it
+looks right on the page.
+
+**Built (2026-12-25): `figures/meeting.ts`, the scene's part and the
+`meet` event, with their tests.** The look on the page is not yet
+approved. Fixed 2026-12-26: two figures put together by hand never met,
+because a bump needs a new touch while both are free, and the touch began
+while one was carried or under the pointer; the touches of a figure in
+the user's hands are no longer remembered.
+
+**Redesigned by step 10d (2026-12-26).** A bump no longer always leads to
+something at once: a meeting lasts, both stand `together`, and the face
+and activity outcomes give way to a face at the start of the meeting.
+
+---
+
+## Step 10c: Groups
+
+**Goal.** Two characters who bump into each other can become a group with
+one click on a heart. When a group's members meet again, they stay
+together for a while. The roster lists the groups, and a group opens a
+card like a character's.
+
+**Decided (user, 2026-12-26).**
+
+- A bump between two characters who form no group shows a heart button
+  above them, every time. Clicking it creates the group: saved, listed in
+  the roster, and named by its members' names joined with "x" (for
+  example 「桂x高杉」).
+- Once two characters form a group, their bumps show no heart.
+- A group's encounter lasts 10 s: the two stay together. No combined
+  figure for now: the two figures side by side, with a pink bubble above
+  them, stand in for it.
+- The roster: after all the characters, one 「小组 N」 entry; its expand
+  button lists every group, and a group opens its card, like a character
+  card.
+- This replaces CHARACTER_PAGE_V2's "only a deliberate overlapping drop
+  creates a group" and its temporary editor entry. A drop still works: a
+  figure put down next to another meets it (step 10b), and the heart
+  shows.
+
+**Details, decided (user, 2026-12-26; proposed defaults, the bubble
+changed).**
+
+1. The heart stays until the two part, or for 6 s at most.
+2. Clicking the heart also starts the group's first encounter at once.
+3. A later bump of a group's members leads to the encounter at the
+   group's chance (`MEETING.group`, now 50%); otherwise a face or an
+   activity, as now.
+4. The pink bubble shows a small heart (♡) only, not the group's name.
+5. During the encounter both stand still and a click reacts as usual.
+   Dragging one away, pinning it beside its card or sending it on stage
+   ends the encounter for both. Neither bumps anyone else meanwhile.
+6. The group card: its name (from the members, not editable), its members
+   (each opens its own card), the group's 台下台词 (edited as on a
+   character card) and 「删除小组」 (a confirmation counting its lines). No
+   colour picker (the members' colours blend); no models until a combined
+   figure exists.
+7. Groups of two for now; trios later.
+8. The name follows the roster's order of the members.
+9. While 「属性关闭」 hides a member, its groups are not listed (a hidden
+   built-in's groups stay inactive).
+
+**Changed by step 10d (2026-12-26).** The encounter becomes a meeting in
+group mode, 15 s like every meeting of a group; the heart shows for the
+whole meeting (not 6 s, nor until the two part), and its click starts
+group mode for a fresh 15 s; a later bump of a group's members meets by
+hand always and by chance otherwise, in group mode at the group's
+chance; in their meetings the members say the group's lines.
+
+**A group is neither an activity nor an event.** It is saved data
+(`ReaderData.groups`, like a character). Being together is an activity of
+each member, `together` (a new vocabulary word, added to
+BACKSTAGE_BEHAVIOUR §2.8 first), started by an event from the scene, as a
+bump's `meet` is. The heart's click is a user action the scene passes to
+the app.
+
+**Changes**
+
+- `app/src/groups.ts` (new, pure): `groupOf(groups, a, b)` (the group with
+  exactly these members), `createGroup(data, pair, order, name)`
+  (`group_<uuid>`, members in the roster's `order`, with its own off-stage
+  list; an existing group of the pair comes back unchanged),
+  `groupName(group, name)` ("桂x高杉"; never stored), `deleteGroup(data,
+  id)` (the group, its list and its lines).
+- `store.ts`: `newPool` for a group owner too, and `ensurePools` gives a
+  group without one its list (the existing code keeps a group's list while
+  the group exists).
+- Vocabulary and tables: the activity `together`. Its behaviour row: it
+  lasts 10 s, then idle or walk; nothing else ever chooses it. Its motion
+  row: `stand`, `neutral`, still. `canMeet` is false while together.
+- `figures/machine.ts`: the bump's `meet` event, with the activity
+  `together`, starts it at once (a sitter gets up first); its 10 s come
+  from the behaviour row. It is in `RULES.free`, so a grab, or a click's
+  activity, can end it. With reduced motion its clock still runs, and it
+  ends into idle.
+- `home/scene.ts`, after a bump (`meet`, `carryOutMeeting`):
+  - an ungrouped pair gets the heart: a page element above the pair,
+    `actions.makeGroup(a, b)` on its click, removed when they part or
+    after 6 s (`HEART`);
+  - a grouped pair's "group" outcome starts the encounter: `together` for
+    both, and the pink ♡ bubble above the two;
+  - the heart's click starts the pair's first encounter, in the scene;
+  - the scene ends the encounter for both when either leaves `together`:
+    the other stands (`start` with `idle`); the bubble hides while either
+    speaks;
+  - `chooseMeeting(grouped, …)` gets the real answer (`actions.grouped`).
+- `main.ts`: the scene's actions `makeGroup` (creates and saves the group,
+  redraws) and `grouped`.
+- `home/roster.ts`: the 「小组 N」 entry with its expand toggle, and the
+  group rows.
+- `home/group-card.ts` (new): `renderGroupCard` (name, members, lines,
+  delete); `home/card.ts` shares its off-stage list (`offStage`, for a
+  character or a group); `home/door.ts` tries the group card first;
+  `view.card` can hold a group; `main.ts` passes the backstage only a
+  character card's id (a group card has no figure beside it).
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10c-1 | `groups.ts` and a group's off-stage list, with tests | nothing |
+| 10c-2 | The heart after a bump creates the group; the roster's 「小组」 entry lists the groups | yes |
+| 10c-3 | The encounter: `together`, the pink bubble, the group outcome of later bumps | yes |
+| 10c-4 | The group card: its lines and 「删除小组」 | yes |
+
+**Tests.** `groups.spec.ts`: create, find, name and delete; one group per
+pair; its off-stage list. Rules: the `together` event, its end, and no
+bumps while together. `home.spec.ts`: a bump of an ungrouped pair shows
+the heart; clicking it lists 「桂x高杉」 under 「小组」, and the two stand
+together with the pink bubble; carrying one away ends it for both; a
+later bump shows no heart, and at the group's chance the two stand
+together; the group card edits its lines and deletes the group.
+
+**Done when** the user can make a group from a bump, find it in the
+roster, open and edit it, and see its members meet as a group.
+
+**Built (2026-12-26): 10c-1 and 10c-2.** The look on the page is not yet
+approved. `groups.ts` with `groups.spec.ts`; `store.ts` `newPool` and
+`ensurePools` for groups (`groups.ts` and `store.ts` import each other,
+as `characters.ts` and `store.ts` do). The heart: `HEART` in
+`home/scene.ts` (6 s at most; gone once the two are more than 1.5 figure
+widths apart across, or a quarter of the floor's depth). It floats 34 px
+above the higher head, with its hop, so it clears the tag (name, 上场, ⇄)
+that the figure just put down still shows. A bump of an ungrouped pair
+still has its face or activity, and the heart comes too; until 10c-3,
+`chooseMeeting` still gets `false`, and the heart's click starts no
+encounter. The roster: 「小组 N」 between the characters and 「已隐藏」 (N
+counts the groups listed); `view.groupsOpen` shows each group's name. A
+group's row opens nothing until 10c-4.
+
+**Built (2026-12-26): 10c-3.** The look on the page is not yet approved.
+`together` in the vocabulary (`Activity`, `RULES.free`), its behaviour
+row (10 s; idle 50 · walk 50; no row leads to it) and motion row (stand,
+neutral, still); `meeting.ts` `canMeet` is false while together, and
+`inEncounter` (together, or about to be: a sitter getting up). The
+scene: `startEncounter` (from the group outcome and the heart's click),
+`placeEncounters` each frame, `endEncounter`; the bubble
+(`.backstage-together`, a pink pill with a tail and ♡, read as
+「桂和高杉在一起」) sits where the heart did, 6 px higher so its tail clears
+a figure's tag. The heart and the bubble share `overPair`. A member's
+switch (⇄) leaves the encounter running: the two show as separate
+figures until the combined figure exists. Found while testing: the page
+tests' `meetByHand` could press a figure already at its spot, a click
+whose line kept it from bumping; the spot now keeps away from it.
+
+**Built (2026-12-26): 10c-4.** The look on the page is not yet approved.
+`home/group-card.ts`: the header 「小组卡」; the members' chibis side by
+side, the name and 「你结成的小组 · 保存在这个浏览器」; 成员, a button per
+member opening its card; 台下台词; 「删除小组」, whose confirmation reads
+「删除小组「桂x高杉」？…」 with 「N 句台下台词」 and has the delete-character
+look; confirmed, the card closes. The card's accent mixes the two members'
+colours (`color-mix`). A group's row in the roster opens it; a group with
+a hidden member has no card. Deleting a group during its encounter ends
+the encounter. The delete-character dialog names a character's groups
+「AxB」 too.
+
+---
+
+## Step 10d: Meetings that last
+
+**Goal.** A meeting is something that lasts: the two stand together for a
+while, each with a face, then one walks away. A figure the user puts
+down beside another always meets it, at once; figures that bump while
+wandering meet only sometimes (BACKSTAGE_BEHAVIOUR §2.11, redesigned). In
+a group's meeting, the members say the group's lines.
+
+**Decided (user, 2026-12-26).**
+
+- A bump leads to a meeting: always by hand (a figure put down next to
+  another, at once, even with the pointer still on it and within the
+  cooldown), by chance while wandering (`MEETING.chance`, 30%);
+  otherwise the two pass by.
+- A meeting lasts 5 s for two who form no group and 15 s for a group,
+  in either mode (`MEETING.lasts`): both stand `together`, side by side,
+  and each shows a face at the start. The activity outcome goes.
+- Two who form no group: the heart, for the whole meeting. Its click makes
+  them a group and starts group mode for a fresh 15 s.
+- A group: group mode at the group's chance (`MEETING.group`, 50%), with
+  the pink ♡ bubble; otherwise only the faces, and deleting the group then
+  changes nothing.
+- Group lines: each is said by one member, chosen with speaker chips in
+  the group card; a new line goes to the other member than the line
+  above, the first to the first member. In any meeting of the group (both
+  modes), a member whose click reaction is a line says one of the group's
+  lines it says; with none there, one of its own. Outside a meeting, its
+  own lines only.
+- The end: one, at random, walks away (keeping clear of the other's spot),
+  the other stands. Earlier, for both, when either is dragged away,
+  pinned, sent on stage or given an activity by a click, or when the
+  group is deleted during group mode. With reduced motion it ends on
+  time and nobody walks.
+- Members of a meeting bump nobody: a third figure passes by.
+- Put down beside a sleeper or a busy figure, a figure meets nobody.
+- The activity keeps its name, `together` (the body's part); "meeting" is
+  the pair's, kept by the scene.
+- Decided 2026-12-27: two who form no group `greet`, a group's members
+  (in group mode or not) stand `together`. Each activity has its own
+  motion row, so the two kinds of meeting can show different faces, set
+  by hand (one face or several by weight); both start `neutral`.
+
+**Changes**
+
+- `figures/meeting.ts`:
+  - `MEETING`: `reach`, `cooldown` (by chance only), `chance` (0.3),
+    `lasts` (`{ ungrouped: 5_000, grouped: 15_000 }`), `group` (0.5) and
+    `faces`; `outcomes` and `activities` go.
+  - `Meeting`: `{ group: boolean; faces: [FaceName?, FaceName?] }`.
+  - `chooseMeeting({ grouped, byHand }, random)`: none for a wandering
+    bump that misses the chance, else a meeting, in group mode at the
+    group's chance.
+  - `bumps`: a `Meeter` just put down (`byHand`) touches at once, even
+    with either figure under the pointer, and skips the cooldown;
+    carried (`handled`), it still touches nobody. A figure under the
+    pointer or keyboard focus (`held`) keeps a touch it had but starts
+    none until it is let be.
+  - `inEncounter` becomes `inMeeting`.
+- `figures/machine.ts`, `figures/behaviour.ts`: `together` stays free (a
+  grab, a click's activity end it) but never ends on its own, like
+  `stay`; its behaviour row and the reduced-motion clock go (the scene's
+  clock ends it).
+- `home/scene.ts`: one map, `meetings` (the pair, `group`, `until` and
+  its mark: the heart, the pink bubble or none), replaces `hearts` and
+  `encounters`; the bump memory is now `touches`:
+  - on a bump: `chooseMeeting`, then `startMeeting`: both get `meet`
+    with `together`, and `express` with their faces; the mark; `until`
+    from `MEETING.lasts` (grouped or not);
+  - each frame, `placeMeetings`: a member that left `together` ends it,
+    and the other stands (`start` with `idle`); past `until`, one at
+    random walks away (`start` with `walk`, avoiding the other's spot)
+    and the other stands; in group mode, the group deleted ends it;
+    otherwise the mark goes above the two (`overPair`), the bubble hidden
+    while either speaks;
+  - the heart's click: `makeGroup`, then group mode: the bubble replaces
+    the heart, `until` 15 s on;
+  - the put-down: the figure is `byHand` for its bumps in the next frame
+    (`dropped`, replacing `justPut`);
+  - `HEART` becomes `MARK`, with only `above`;
+  - `react`: a member in a meeting passes its partner to `lines`.
+- `main.ts`: `grouped` and `makeGroup` unchanged; the action `lines(id,
+  partner?)`: with a partner it forms a group with, the group's lines
+  `id` says, else its own.
+- `home/card.ts` `offStage(app, owner, members?)`: for a group, speaker
+  chips on each line (`setSpeakers`, `lines.ts`); a new line goes to the
+  other member than the line above, the first to the first member.
+- `lines.ts` `newLineSpeakers(data, collection, after?)`: a group's new
+  line gets one member, the one after whoever says the line above
+  (`insertCustom` passes `after`).
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10d-1 | A meeting lasts (5 s, a group's 15 s): `together` for every pair, the faces, the heart or the bubble for the whole meeting, the walk away at the end | yes |
+| 10d-2 | A figure put down beside another always meets it, at once | yes |
+| 10d-3 | Wandering bumps meet only by chance | yes |
+| 10d-4 | Group lines: one speaker each, chosen in the group card; said by that member in the group's meetings | yes |
+| 10d-5 | `greet` for two who form no group, `together` for a group: each its own motion row and face | yes |
+
+**Tests.** `meeting.spec.ts`: `chooseMeeting` by hand always, by chance at
+its share, group mode at the group's chance, a face each; `bumps` by hand
+at once and within the cooldown, never while carried; put down beside a
+busy figure, nothing, then or once it is free; a figure under the pointer
+starts no touch but keeps one it had; `together` never ends on its own. Rules for the end: who walks and who stands. `lines`
+or `groups` specs: a group's new line gets one member, the next the
+other. `home.spec.ts` (the meeting's time with `page.clock`): put down
+beside another, the heart shows at once, without moving the pointer, and
+goes after 5 s with one walking away; its click turns it into the pink
+bubble for 15 s; carrying one away ends the meeting for both; members of
+a meeting bump nobody; the group card's speaker chips; in a group's
+meeting a member says the group's line, after it its own.
+
+**Done when** meetings read on the page as the user designed them: a
+drop always meets, the heart stays for the meeting, a meeting ends with
+one walking away, and a group's members say its lines when they meet.
+
+**Built (2026-12-26): 10d-1.** The look on the page is not yet approved.
+As in the changes above: `MEETING.lasts`, `Meeting`, `chooseMeeting`
+(every bump still meets), `inMeeting`; `together` waits for the scene;
+the scene's `meetings` (`Ongoing`), `startMeeting`, `markMeeting`,
+`placeMeetings`, `endMeeting` and `MARK`. Found while testing, older than
+10d: during a quick drag the figure lags a frame behind the pointer, so
+the pointer leaves it early and is over the other figure at the drop. The
+dropped figure then stayed "just put down" for good (the pointer never
+left it again), and the other, under the pointer, had its touch recorded
+while it could not meet, so no meeting came. Fixed with `held` (above)
+and by marking a figure just put down only while the pointer is over it.
+
+**Built (2026-12-26): 10d-2.** `Meeter.byHand` and the scene's
+one-frame `dropped`; `handled` means carried only. A by-hand pair
+ignores the pointer for both figures and the cooldown; a busy partner
+(asleep, at a place, in a meeting, speaking) still meets nobody, then or
+when it is free again.
+
+**Built (2026-12-27): 10d-3.** `MEETING.chance` (0.3) and
+`chooseMeeting({ grouped, byHand }, random)`; the scene tells it whether
+either figure was just put down. A wandering bump that misses still
+starts the pair's cooldown (`bumps` records it), so the two do not try
+again at every brush. The page test of wandering meetings puts nobody on
+stage, so all four figures wander and more pairs bump.
+
+**Built (2026-12-27): 10d-4.** `newLineSpeakers` with `after` (the
+members take turns); the group card's speaker chips (`offStage` with the
+members, `speakersOf`: the reader's speaker discs, a member's initial,
+the speaker ringed); `main.ts` `lines(id, partner?)` (the group's lines
+the member says, only non-empty ones, else its own); the scene's
+`partnerOf`. Only a click's line comes from the group's lines; how the
+combined figure (later) speaks is still open.
+
+**10d-5 (decided 2026-12-27, not built).** A new activity `greet` beside
+`together`:
+- `figures/machine.ts`: `greet` in `Activity` and `RULES.free`, held
+  until told like `together` (`stepFigure`).
+- `figures/motion.ts`: its row (`stand`, `neutral`, still); `together`'s
+  row stays, its face now a group's own.
+- `figures/meeting.ts`: `canMeet` and `inMeeting` take both activities
+  (one list of meeting activities).
+- `home/scene.ts`: `startMeeting` sends `meet` with `greet` or
+  `together`, by whether the two form a group; the heart's click switches
+  the two to `together` with group mode.
+- Tests: the meeting activities in the rule tests; the page tests'
+  `together` checks for two who form no group become `greet`.
+
+---
+
+## Step 10e: The group figure and group models
+
+**Goal.** In group mode the two characters' figures make way for one
+figure of the group, with a model of its own: for now a placeholder
+picture; later the stacked chibi and models the user adds
+(CHARACTER_PAGE_V2 "Character groups").
+
+**Decided (user, 2026-12-26 and 27).**
+
+- In group mode the two figures disappear and the group figure stands in
+  for them. It follows the meeting rule: after its 15 s it disappears,
+  the two reappear side by side, and one walks away.
+- No pink bubble with the group figure.
+- For now its model is a placeholder picture.
+- A group's meeting without group mode stays two figures standing
+  `together` (10d-5); two who form no group `greet`.
+
+**Defaults, to confirm (proposed 2026-12-27).**
+
+1. The group figure stands still (`together`) for its 15 s.
+2. The members are set aside: hidden, frozen in `together`, out of bumps
+   and clicks; they reappear where the group figure stands.
+3. The placeholder picture is drawn for the site: two silhouettes and a
+   ♡, a whole body on a transparent background. Nothing is fetched from
+   the web.
+4. Clicking the group figure: one of the group's lines, whoever says it;
+   with none, 「……」.
+5. Dragging it ends group mode: the two reappear where it is put down and
+   stand. Dropped on the lantern, the same for now; floating the group
+   comes later (CHARACTER_PAGE_V2 "Floating window").
+6. Opening a member's card, sending a member on stage, hiding a member
+   (「属性关闭」) or deleting the group: the group figure splits first.
+7. A puff when it appears and when it goes.
+
+**Changes**
+
+- Group models (`avatar/library.ts`, `public/avatars/`):
+  - the placeholder picture (`group/placeholder.png`) and its catalog
+    entry (`site:group:placeholder`, kind `image`, owner `group`: every
+    group's);
+  - a group's models: `list(groupId)` gives the placeholder; the group's
+    default (`chibi`, the group chibi) resolves to it until the group
+    chibi exists.
+- `main.ts`: the scene action `groupFigure(a, b)` (the group's id, its
+  name, its blended colour, its model); `lines` for a group id: the
+  group's lines, whoever says them.
+- `home/scene.ts`:
+  - the meeting record holds the group figure (`Ongoing.figure`);
+  - `combine(pair)` when group mode starts (at the group's chance, or
+    after the heart's click): the members are set aside, and the group
+    figure is placed at their midpoint and loaded (the existing loading
+    path, its id the group's), standing `together`;
+  - `split(pair)` when group mode ends: the group figure goes and the
+    members reappear side by side at its spot; on time, one walks away;
+  - the group figure's tag: its name (opening the group card), no 上场,
+    no ⇄; it stays out of the bump check.
+- Later: the stacked group chibi (`chibi/`, after step 7's `lie` pose)
+  as the group's default model; models the user adds to a group (the
+  group card's models section; deleting a group deletes them).
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10e-1 | Group models: the placeholder picture, its catalog entry, a group's models in the library | nothing yet |
+| 10e-2 | The swap: the group figure in group mode, and back into the two | yes |
+| 10e-3 | The group figure's click, drag and lantern | yes |
+| 10e-4 | The stacked group chibi as the default model (after step 7) | yes |
+| 10e-5 | Models the user adds to a group, in the group card | yes |
+
+**Tests.** The library: a group's models and its default.
+`home.spec.ts` (the meeting's time with `page.clock`): group mode hides
+the two and shows one figure with the group's id and a picture model;
+after 15 s it is gone, the two are back, and one walks off; deleting the
+group, or opening a member's card, splits it at once; a click on it says
+a group line; a drag splits it where it is put down.
+
+**Done when** group mode shows the group figure and the meeting dissolves
+back into the two, as the user designed it.
 
 ---
 
@@ -965,8 +1627,7 @@ bowl: its food drops at random; a character refills it.
   interact effects.
 - Vocabulary: `fill`, `eat`.
 
-**Decision first.** Where the bowl stands in both compositions (step 13
-may move it).
+**Decision first.** Where the bowl stands in both compositions.
 
 **Tests.** Food never below 0 or above 1; `fill` raises it; urgency rises
 as food falls; only one character refills at a time.
@@ -1006,80 +1667,131 @@ it eats only with food; a character pets only a cat that is present.
 
 ---
 
-## Step 13: The stove and the room layout
-
-**Goal.** Add the stove and settle where every piece stands.
-
-**Decisions first.** The layout in both compositions, sketched in the
-prototype and approved (a suggestion: the stove at the back left by the
-left door, the bowl on the floor at the front right between the table and
-the sign). What the stove is for: decoration, the source of food before
-filling the bowl, or cooking that others gather round.
-
-**Changes**
-
-- `PIECES.stove`, its drawing, its places as decided.
-- Move the bowl if the layout says so.
-- Prototype, ART_DIRECTION_V2 "Composition", UI_IMPLEMENTATION_V2 updated
-  together.
-
-**Done when** the layout is approved in both compositions and the pieces
-match it.
-
----
-
 ## Step 14: Reactions to the user
 
 **Goal.** Figures answer handling, by one table instead of scattered
 switches.
 
-**Approve the table first.** Before any code, draft the reaction table
-with the user and get it approved. Each row: when the user does something
-(click, quick repeated clicks, pick up, put down, put down at a place,
-hover or focus) while the figure is in an activity (or any free one), it
-reacts with one or more of: an activity, a flourish, a face, a line, a
-mark, the model's own motion, another model; with weights where there is a
-choice. A reaction never adds a new kind of state: each lands in a part
-that already exists. Decisions inside it:
+**The table first.** The reaction table is
+[BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table),
+the same rows as `REACTIONS` in `figures/reactions.ts`; the user fills it
+in by hand and approves it before it changes what figures do (from 14b).
+Each row: when the user does something (click, quick repeated clicks,
+pick up, put down, put down at a place, hover or focus) while the figure
+is in some activities (or any), one of its reactions follows, by weight.
+A reaction is one or more parts: a face, an activity, a hop, a line, the
+model's own expression or motion, another model (a mark comes with its
+face, BACKSTAGE_BEHAVIOUR §2.9). A reaction never adds a new kind of
+state: each lands in a part that already exists. Decisions inside it:
 
 - Does a click wake a sleeper, or does it start and keep sleeping?
+  Decided 2026-12-26: it wakes up, surprised.
 - Quick repeated clicks: how many, and what follows (for example
-  `surprised`, then `cross`, then it walks away)?
-- Can a figure be put down onto furniture (put down at the table end, it
-  sits)? Today a drop only targets another figure (groups) or the lantern.
+  `surprised`, then `angry`, then it walks away)? Decided 2026-12-26: the
+  rows set by hand (from the 4th, for everyone and for 高杉).
+- Can a figure be put down onto furniture (put down at the table, it
+  starts `table`)? Decided 2026-12-26: yes, at a free place there. A drop
+  onto another figure comes with groups.
+- Hover: a small reaction, or none? None for now (no hover rows).
 
-Record the approved rows in BACKSTAGE_BEHAVIOUR.md beside the vocabulary;
-the exact weights live only in code. How `carried` looks (dangling, face
-`surprised`) is not here: it is the motion table's `carried` row (step 4).
+How `carried` looks is not here: it is the motion table's `carried` row
+(step 4), with no face of its own since 2026-12-26, so a grab row's face
+shows while the figure is carried.
 
 **Changes**
 
-- `figures/reactions.ts` (new, pure): `REACTIONS[species][event]`, rows
-  with `while` (activities), the reaction parts and weights.
-  `reactionTo(event, state, can, random)` picks a row and returns the
-  parts. It replaces `pickReaction` and the click switches in `RULES`
-  (`deaf`, `clickWakes`); `stillWhileSpeaking` and `held` stay as they
-  are.
-- `figures/machine.ts`: `update` applies the parts: an activity through
-  the usual change (with the interruption rule), a flourish, a face, a
-  mark; a line, a motion or another model as effects for the scene, as
-  today (`react` carries the chosen parts).
-- A count of recent clicks in `FigureState`, for repeated clicks.
+- `figures/reactions.ts` (new, pure): `REACTIONS` per species, rows of
+  `on` (the user action), `who` (characters by ID; none: everyone),
+  `while` (activities, or `"any"`), `clicks`
+  (from this many quick clicks in a row, `REPEAT.within` apart), `at`
+  (put down at a free place of this kind) and `does` (the reactions,
+  each a weight and its parts). `reactionTo(rows, action, situation,
+  can, random)`: the most specific row that fits (`moreSpecific`: more
+  quick clicks, then a place, then named activities, then a character's
+  own; the order of rows does not matter), then a reaction by weight
+  among those the model can do (`Can`); a part it cannot do is left out.
+  `NO_REACTION`, a fixed rule: leaving, gone or carried, a click or hover
+  gets nothing. It replaces `pickReaction` and the click switches in
+  `RULES` (`deaf`, `clickWakes`); `stillWhileSpeaking`, `held` and
+  `RULES.expression` stay as they are.
+- `figures/machine.ts`: the `click` event carries what the model can do
+  (`Can`) and whose figure it is, since the rules now choose. `update`
+  applies the parts that are the figure's own: an activity started as a
+  bump's is (a sitter or sleeper gets up first: a new `start` event waits
+  for the `out`), a hop as a flourish (only where the activity allows
+  hops), a face as a passing face word. The others (a line, an
+  expression, a motion, another model) go to the scene in the `react`
+  effect, which now carries the reaction as it happened (a hop or an
+  activity that could not start left out); `applyReaction` does this for
+  every action. 14c: `FigureState.clicks` (how many quick clicks, the
+  time since the last; forgotten after `REPEAT.within`), counted on each
+  click and passed to the table. 14d: `grab` and `put` carry `Can` and the
+  character too; `grab` asks the grab rows for what it was doing (a face
+  shows while carried); `put` finds a free place near the feet
+  (`room.ts` `placeNear`, `PUT_REACH` 60 px) for a row's `at`, and a row
+  starting that place's activity starts it right there, holding the
+  place (`beginAt`). 14e: a new `hover` event asks the hover rows.
+- `home/scene.ts`: works out what the model can do before it sends a
+  click, a grab, a put-down or a hover (moved out of `react`: its
+  expressions, its motions; never a switch, which is the tag's ⇄ button;
+  a face word on every model); a hover is sent when the pointer or focus
+  first comes onto a figure. `react` no longer chooses: it carries out the
+  parts it is given (the bubble, the expression, the motion).
 - For a picture, "an expression" is one of the states its situation
-  allows (a click: 开心, 认真), kept only if the character's set has it.
-  States step C builds the click's list first; the reaction table takes it
-  over.
-- Put down at a place, if decided: the place under the pointer offering a
-  free activity to the figure's species (step 10) starts it.
+  allows (a click: 开心, 认真), kept only if the character's set has it: a
+  reaction's `expression` list.
+- Put down at a place: the free place near the figure's feet, of the
+  row's `at` kind, starts its activity there (step 10).
 
-**Tests.** Pure: every row's activities and parts exist in the
-vocabulary; a click in a `while` activity always reacts, outside never;
-the weights hold over a seeded run; repeated clicks follow their order;
-a sleeper reacts as decided. Page: a click still gets a line, an
-expression, a motion or a switch as today; a put-down squashes.
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 14a–b | The changes above: the page reads the table, with the click rows set by hand (faces, hops, lines, motions; sleepers wake). One piece, since the rows no longer copy the old clicks. Built 2026-12-26 | yes |
+| 14c | Quick repeated clicks: the count and its rows. Built 2026-12-26 | yes |
+| 14d | Grab and put down: their rows, and put down at a place. Built 2026-12-26; the landing (a squash) not built, if wanted | yes |
+| 14e | Hover: its rows (none yet). Built 2026-12-26 | none until a hover row |
+
+**Tests.** Pure (`reactions.spec.ts`): every row names activities, faces
+and states that exist, and an activity that needs a place only in a `put`
+row at its kind; equal weights give each possible reaction an equal share,
+in the row's order; `who` fits only its characters; the most specific row
+that fits wins, whatever the order; the fixed rule (leaving, gone,
+carried); no two rows of the real table tie; a part the model cannot do
+is left out; a picture keeps to the listed states; the weights hold. The
+rules are tested on rows of their own, so the table can be changed by
+hand. `figures.spec.ts`: a click's row decides and the scene is told what
+happened; a face for its time, a hop only where hops are allowed, an
+activity once the last has got out (at once with reduced motion), never
+while pinned or for a place's activity; quick clicks counted and
+forgotten in time; a grab row's face while carried; put down at a free
+place, its activity starts there, elsewhere the plain put row; hover
+rows. Page: a click on a figure without lines says 「……」 (it may first
+show a face, or wake up), and Enter does the same; a click never switches
+the model; a figure put down at the table sits there, and away from it
+simply stands.
 
 **Done when** the table is approved and recorded, handling reads clearly
 to the user, and the suite passes.
+
+**Built (2026-12-26): 14a–b.** `figures/reactions.ts` (the table,
+`reactionTo`, `who`); in `machine.ts` the click case, the `start` event,
+`mayStart` (shared with the bump's `meet`), `Context.reactions` (tests
+give their own rows) and the `react` effect carrying the reaction;
+`pickReaction`, `ReactionKind`, `RULES.deaf` and `RULES.clickWakes` are
+gone. `home/scene.ts`: `canOf`, `react(id, reaction)`, and the test hook
+`data-reaction` (the parts in words, for example "line hop"). Found while
+testing: the page redraws a moment after the card closes, and a redraw
+moves the figures' buttons, which drops a figure's keyboard focus (older
+than step 14; the page tests focus again).
+
+**Built (2026-12-26): 14c–e, and the most specific row wins.** The
+reaction table's rows set by hand (clicks, grab, put; no hover rows);
+`reactions.ts` `moreSpecific`, `NO_REACTION`; `machine.ts`
+`FigureState.clicks`, `applyReaction`, `beginAt`, the `grab`, `put` and
+`hover` cases; `room.ts` `placeNear`; the scene sends grab, put-down and
+hover with `canOf`. With the user's own change, `carried` shows no face
+of its own, and 高杉's and 桂's carried faces became their grab rows.
 
 ---
 
@@ -1094,7 +1806,7 @@ Not in the order above; each fits without changing the structure.
 - **Character styles in use.** Which characters get which overrides (a
   different face, mark or rhythm for an activity). Faces only one
   character has (Okita's sleep mask, a nose bubble): the name joins the
-  vocabulary with its fallback (`mask` → `closed`), only that character's
+  vocabulary with its fallback (`mask` → `sleepy`), only that character's
   chibi draws it and lists it in `Poseable.faces`, every other model falls
   back. Choosing a style on the card for user characters. Mapping an
   activity to a model's own expression (a Live2D "sleepy") goes with

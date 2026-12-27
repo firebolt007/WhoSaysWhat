@@ -40,7 +40,7 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
   await page.keyboard.press("ArrowRight");
   await expect(slips.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialog.locator(".book-caption")).toHaveText("桂、高杉");
+  await expect(dialog.locator(".book-caption")).toHaveText("桂 · 高杉");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
   await expect(dialog.locator(".book-caption")).toHaveText("高杉");
@@ -63,7 +63,7 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
 test("a blank book has a close button and no inactive picker", async ({ page }) => {
   const data = initialData([]);
   data.settings.showGintama = false;
-  createCharacter(data, "没有台词", "#2f556b")!.backstageModelIds = [];
+  createCharacter(data, "没有台词", "#2f556b");
   await visit(page, data);
   await cover(page).click();
   const dialog = book(page);
@@ -76,12 +76,11 @@ test("a blank book has a close button and no inactive picker", async ({ page }) 
   await expect(cover(page)).toBeFocused();
 });
 
-test("only eligible slips appear in roster order, including a user with no backstage model", async ({ page }) => {
+test("only eligible slips appear in roster order, including a user with a personal collection", async ({ page }) => {
   const data = initialData([]);
   data.settings.backstageLanguages = { ja: false, zh: true };
   data.hiddenBuiltins.push("gintama:katsura" as CharacterId);
   const user = createCharacter(data, "小樱", "#bc637a")!;
-  user.backstageModelIds = [];
   const other = createCharacter(data, "小雨", "#2f556b")!;
   const spring = newCollection("春天");
   data.collections.push(spring);
@@ -117,7 +116,6 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   data.settings.showGintama = false;
   for (const name of ["一", "二", "三", "四", "五", "六", "七", "八"]) {
     const user = createCharacter(data, name, "#bc637a")!;
-    user.backstageModelIds = [];
     const pool = data.collections.find(c => c.owner === user.id)!;
     insertCustom(data, pool, undefined, [user.id]).zh = "回答" + name;
   }
@@ -144,7 +142,7 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await expect(slips.last()).toBeFocused();
   await expect(slips.last()).toBeInViewport();
   await page.keyboard.press("Space");
-  await expect(dialog.locator(".book-caption")).toHaveText("一、八");
+  await expect(dialog.locator(".book-caption")).toHaveText("一 · 八");
   expect(await turn.boundingBox()).toEqual(start);
   await page.setViewportSize({ width: 568, height: 320 });
   await expect(dialog.getByRole("button", { pressed: true })).toHaveCount(2);

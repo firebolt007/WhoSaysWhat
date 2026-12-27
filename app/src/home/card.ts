@@ -1,7 +1,6 @@
 import { openAvatarImport } from "../avatar-ui/import";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import type { AvatarModel } from "../avatar/library";
-import { backstageModels, HEAVY_KINDS } from "../backstage";
 import { addToCast, removeFromCast } from "../cast";
 import {
   appearsIn,
@@ -9,26 +8,25 @@ import {
   renameCharacter,
   setColor,
   setDefaultModel,
-  toggleBackstage,
   toggleImageBase,
 } from "../characters";
-import { storedModelId } from "../chibi/id";
-import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
+import { insertCustom, isEmptyCustom, removeLines, setField, setSpeakers } from "../lines";
 import { backstageLanguages } from "../store";
 import { lineLanguages } from "../text";
 import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
-import { closeOverlay, notify, openModal } from "../ui/overlay";
+import { closeOverlay, openModal } from "../ui/overlay";
 import { composing, inlineField } from "../ui/text-field";
-import type { Character } from "../types";
+import type { Character, CharacterId, CustomLine, GroupId } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
 
 // The character card (CHARACTER_PAGE_V2.md §4): the right-hand panel with the
 // name, origin, local storage notice, colour palette, models, the off-stage
 // lines (台下台词) and 「出现在」. A model tile clicked once becomes the
-// character's default for the reader's stage; its check mark puts it on the
-// backstage (CHARACTER_PAGE_V2 §4). 上场 / 下场 changes the cast. A built-in
+// character's default for the reader's stage (CHARACTER_PAGE_V2 §4); on the
+// backstage a figure changes its model only with the switch button on its
+// tag. 上场 / 下场 changes the cast. A built-in
 // can be hidden; a user character can be deleted (manage.ts).
 
 const KINDS: Record<string, string> = {
@@ -71,7 +69,7 @@ export function renderCard(
     identity(app, character),
     colours(app, character),
     models(app, character),
-    offStage(app, character),
+    offStage(app, character.id),
     appearances(app, character),
   );
   card.append(top, body, footer(app, character));
@@ -173,9 +171,9 @@ function colours(app: HomeContext, character: Character): HTMLElement {
 
 function models(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section");
-  // A tile sets the stage default; its own check puts it backstage.
+  // A tile sets the stage default and shows the model beside the card.
   const heading = element("h3", "", "模型");
-  heading.title = "点一下设为默认（舞台用它）· 勾选的在后台出现";
+  heading.title = "点一下设为默认（舞台用它），旁边的角色也换上看看";
   const row = element("div", "card-heading card-model-heading");
   row.append(heading);
   section.append(row);
@@ -200,11 +198,9 @@ function models(app: HomeContext, character: Character): HTMLElement {
   }
   const choose = (modelId: string) => {
     setDefaultModel(app.data, character.id, modelId);
+    app.previewModel(character.id, modelId);
     app.changed();
   };
-  // Heavy models share the backstage pool (backstage.ts).
-  const isHeavy = (owner: string, modelId: string) =>
-    HEAVY_KINDS.has(library?.get(modelId, owner)?.kind ?? "");
   const tiles = element("div", "card-models");
   dragScroll(tiles, "x");
   const tile = (model: AvatarModel | undefined) => {
@@ -243,23 +239,6 @@ function models(app: HomeContext, character: Character): HTMLElement {
           tiles.scrollLeft = wrap.offsetLeft + wrap.offsetWidth - tiles.clientWidth;
       });
     }
-    // The backstage check mark, independent of the default.
-    const saved = storedModelId(id);
-    const checked = backstageModels(character).includes(saved);
-    const check = button(
-      "",
-      () => {
-        const result = toggleBackstage(app.data, character.id, id, isHeavy);
-        if (result === "full")
-          notify("太多人啦：后台最多选 8 个 Live2D 或 PNGTuber 模型，先取消几个吧");
-        else app.changed();
-      },
-      "card-model-check",
-      `${label}在后台出现`,
-    );
-    check.setAttribute("aria-pressed", String(checked));
-    if (checked) check.append(icon("check"));
-    wrap.append(check);
     // Models the user added can be deleted; site models and the chibi stay.
     if (model?.source === "local")
       wrap.append(
@@ -308,18 +287,23 @@ function confirmDelete(app: HomeContext, model: AvatarModel) {
 }
 
 /**
- * 台下台词: the character's own lines, edited inline. Enter inserts the next
- * line, ＋ adds one at the end, ✕ deletes one; a line left empty is removed
- * when focus leaves it. Lines written here are 「原创」, said by the character.
+ * 台下台词: the lines of a character's (or a group's) own list, edited
+ * inline. Enter inserts the next line, ＋ adds one at the end, ✕ deletes
+ * one; a line left empty is removed when focus leaves it. Lines written
+ * here are 「原创」, said by the character; a group's by one of its
+ * `members` each, picked with speaker chips (a new line goes to the other
+ * member than the line above).
  */
-function offStage(app: HomeContext, character: Character): HTMLElement {
+export function offStage(
+  app: HomeContext,
+  owner: CharacterId | GroupId,
+  members?: readonly Character[],
+): HTMLElement {
   const section = element("section", "card-section card-lines");
   const heading = element("div", "card-heading");
   heading.append(element("h3", "", "台下台词"));
   section.append(heading);
-  const pool = app.data.collections.find(
-    (c) => c.type === "pool" && c.owner === character.id,
-  );
+  const pool = app.data.collections.find((c) => c.type === "pool" && c.owner === owner);
   if (!pool) return section;
   const focusLine = (id: string) =>
     requestAnimationFrame(() =>
@@ -340,6 +324,7 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
     if (!line) continue;
     const row = element("div", "card-line");
     row.dataset.id = id;
+    if (members) row.append(speakersOf(app, line, members));
     const field = (name: "ja" | "zh", label: string, placeholder: string) => {
       const input = element("input", `card-line-${name}`);
       input.value = line[name];
@@ -393,6 +378,37 @@ function offStage(app: HomeContext, character: Character): HTMLElement {
   );
   section.append(list);
   return section;
+}
+
+/** A group's line: which member says it, one chip each (as in the reader). */
+function speakersOf(
+  app: HomeContext,
+  line: CustomLine,
+  members: readonly Character[],
+): HTMLElement {
+  const chips = element("div", "speaker-chips card-line-speakers");
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "说话角色");
+  const press = (speaker: CharacterId) =>
+    chips
+      .querySelectorAll<HTMLElement>(".speaker-chip")
+      .forEach((chip, i) => chip.setAttribute("aria-pressed", String(members[i]!.id === speaker)));
+  for (const member of members) {
+    const chip = button(
+      member.name.slice(0, 1),
+      () => {
+        setSpeakers(app.data, line.id, [member.id]);
+        app.persist();
+        press(member.id);
+      },
+      "speaker-chip",
+      member.name,
+    );
+    chip.style.setProperty("--character", member.color);
+    chips.append(chip);
+  }
+  press(line.speakerIds[0] ?? members[0]!.id);
+  return chips;
 }
 
 /** 「出现在」: read-only labels; only the top picker selects a collection. */

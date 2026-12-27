@@ -154,7 +154,7 @@ function drawFace(look: ChibiLook, profile: boolean) {
 
   let previous: FaceName | undefined;
   function setFace(request: FaceName) {
-    const face = profile && request !== "closed" ? "neutral" : request;
+    const face = profile && request !== "sleepy" ? "neutral" : request;
     if (face === previous) return;
     previous = face;
     for (const { eye, side } of pupils) drawEye(eye.clear(), face, bird, side);
@@ -193,12 +193,12 @@ function drawEye(g: Graphics, face: FaceName, bird: boolean, side: number) {
   const b = RIG.elizabeth.eyes;
   switch (face) {
     case "happy":
-    case "closed": {
+    case "sleepy": {
       const y = face === "happy" ? 2 : -1;
       g.moveTo(-w, y).quadraticCurveTo(0, -y * (bird ? 6 : 5), w, y).stroke(pen);
       return;
     }
-    case "cross":
+    case "angry":
       g.moveTo(side * w, -w).lineTo(-side * w, 0).lineTo(side * w, w).stroke(pen);
       return;
     case "smug":
@@ -239,7 +239,7 @@ function drawMouth(g: Graphics, face: FaceName) {
     case "serious":
       g.moveTo(-4, 1).lineTo(4, 1).stroke(pen);
       break;
-    case "cross":
+    case "angry":
       g.moveTo(-5, 2).quadraticCurveTo(0, -5, 5, 2).stroke(pen);
       break;
     case "smug":

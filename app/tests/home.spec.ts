@@ -1,10 +1,100 @@
-import { expect, test } from "./fixtures";
-import { furniture, groundAt } from "../src/figures";
+import { expect, test, type Locator, type Page } from "./fixtures";
+import { furniture, groundAt, places } from "../src/figures";
 import { SITE_NAME } from "../src/ui/brand";
 import { castKatsuraTakasugi, castMenu } from "./cast";
 
+/** Where a backstage figure's feet are, in the scene (its test hooks). */
+async function feetOf(figure: Locator) {
+  return {
+    x: Number(await figure.getAttribute("data-x")),
+    y: Number(await figure.getAttribute("data-y")),
+  };
+}
+/**
+ * Carry a backstage figure so its feet land at `to` (scene pixels), pressing
+ * a point of it no other figure covers (they stand where placed at random
+ * and may overlap). Wait for its feet to be known first.
+ */
+async function carryTo(page: Page, figure: Locator, to: { x: number; y: number }) {
+  const from = await feetOf(figure);
+  const grab = await figure.evaluate((root) => {
+    const body = root.querySelector(".backstage-body")!;
+    const r = body.getBoundingClientRect();
+    for (let fy = 0.5; fy > 0.05; fy -= 0.1)
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === body) return { x, y };
+      }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + dx / 2, grab.y + dy / 2, { steps: 4 });
+  await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 4 });
+  await page.mouse.up();
+}
+
+/**
+ * Make two standing figures meet by hand (guide step 10d): `still` is put
+ * down away from `mover`, then `mover` right beside it (they meet at once),
+ * and the pointer leaves.
+ */
+async function meetByHand(page: Page, mover: Locator, still: Locator) {
+  for (const figure of [mover, still])
+    await expect.poll(async () => (await feetOf(figure)).x).toBeGreaterThan(0);
+  const width = page.viewportSize()!.width;
+  const start = await feetOf(mover);
+  const at = await feetOf(still);
+  let x = start.x < width / 2 ? width * 0.7 : width * 0.3;
+  // Far enough to be a carry: a press that hardly moves is a click, and a
+  // click's line keeps a figure from bumping (it is speaking).
+  if (Math.abs(at.x - x) < 40) x += x < width / 2 ? 80 : -80;
+  const spot = { x, y: at.y };
+  await carryTo(page, still, spot);
+  await expect.poll(async () => Math.abs((await feetOf(still)).x - spot.x)).toBeLessThan(5);
+  const beside = await feetOf(still);
+  await carryTo(page, mover, { x: beside.x + 20, y: beside.y });
+  await page.mouse.move(5, 5);
+  await expect(mover).toHaveAttribute("data-meeting", /./);
+}
+
+/**
+ * Press a backstage figure's switch button (⇄) until it shows a model of
+ * this kind: a figure shows its chibi until switched (backstage.ts).
+ */
+async function switchTo(figure: Locator, kind: string) {
+  await expect(async () => {
+    if ((await figure.getAttribute("data-model-kind")) !== kind)
+      await figure.locator(".backstage-switch").dispatchEvent("click");
+    await expect(figure).toHaveAttribute("data-model-kind", kind, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+}
+
 // These tests read with 桂 and 高杉 in the cast.
 test.beforeEach(({ page }) => castKatsuraTakasugi(page));
+
+/** Two user characters for tests that need a pair off stage while the cast reads. */
+async function addPair(page: Page) {
+  await page.evaluate(async () => {
+    const source = "/src/characters.ts";
+    const { createCharacter } = await import(source);
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    for (const [id, name, color] of [
+      ["ch_green", "青禾", "#b55335"],
+      ["ch_white", "白露", "#467264"],
+    ]) {
+      const character = createCharacter(data, name, color);
+      const pool = data.collections.find((c: { owner?: string }) => c.owner === character.id);
+      character.id = id;
+      pool.owner = id;
+    }
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+}
 
 test("home shows the cast; 开始！ opens the reader in text mode; back and brand return home", async ({
   page,
@@ -114,34 +204,32 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await expect(chips).toHaveText([/高杉/, /桂/]);
   await expect(chips.first()).toContainText("主视角");
 
-  await page.getByRole("button", { name: "请冲田上场" }).click();
-  await expect(chips).toHaveText([/高杉/, /桂/, /冲田/]);
   // In the roster, and in the menu a name opens.
-  await expect(page.getByRole("button", { name: "让冲田下场" })).toHaveCount(1);
-  await page.locator(".cast-chip").filter({ hasText: "冲田" }).click();
+  await expect(page.locator(".roster-row").getByRole("button", { name: "让桂下场" })).toHaveCount(1);
+  await page.locator(".cast-chip").filter({ hasText: "桂" }).click();
   const menu = page.locator(".cast-menu");
   await expect(menu.getByRole("button", { name: /当主视角$/ })).toHaveText([
     /高杉.*主视角/,
     /桂/,
-    /冲田/,
   ]);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 
   await castMenu(page, "让高杉下场");
-  await expect(chips).toHaveText([/桂/, /冲田/]);
+  await expect(chips).toHaveText([/桂/]);
   await expect(chips.first()).toContainText("主视角");
 
   await page.reload();
-  await expect(chips).toHaveText([/桂/, /冲田/]);
+  await expect(chips).toHaveText([/桂/]);
 
   await page.getByRole("button", { name: "开始！", exact: true }).click();
-  await expect(page.locator(".mini-avatar")).toHaveText(["桂", "冲"]);
+  await expect(page.locator(".mini-avatar")).toHaveText(["桂"]);
 });
 
 test("the picker filters by the cast chosen by hand; a collection adds its speakers until dismissed", async ({
   page,
 }) => {
+  await addPair(page);
   await page.goto("/");
   await page.evaluate(() => {
     const key = "whosayswhat.reader.v2";
@@ -155,9 +243,9 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
       source: "custom",
     });
     data.userLines.push(
-      line("U_1", "gintama:okita"),
+      line("U_1", "ch_green"),
       line("U_2", "gintama:katsura"),
-      line("U_3", "gintama:sakamoto"),
+      line("U_3", "ch_white"),
     );
     const collection = (id: string, name: string, lines: string[]) => ({
       id,
@@ -168,8 +256,8 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
       display: { ja: true, zh: true, note: false },
     });
     data.collections.push(
-      collection("c_okita", "冲田日记", ["U_1", "U_2"]),
-      collection("c_sakamoto", "坂本集", ["U_3"]),
+      collection("c_green", "青禾日记", ["U_1", "U_2"]),
+      collection("c_white", "白露集", ["U_3"]),
     );
 
     localStorage.setItem(key, JSON.stringify(data));
@@ -182,15 +270,15 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await picker.click();
   await expect(menu.locator(".menu-item")).toHaveText([
     /原作台词/,
-    /冲田日记/,
+    /青禾日记/,
     "＋ 新建台词集",
   ]);
-  await menu.getByRole("button", { name: /冲田日记/ }).click();
-  await expect(picker).toHaveText("冲田日记");
-  await expect(chips).toHaveText([/桂/, /高杉/, /冲田/]);
+  await menu.getByRole("button", { name: /青禾日记/ }).click();
+  await expect(picker).toHaveText("青禾日记");
+  await expect(chips).toHaveText([/桂/, /高杉/, /青禾/]);
   await expect(chips.last()).toHaveClass(/added/);
 
-  await castMenu(page, "让冲田下场");
+  await castMenu(page, "让青禾下场");
   await expect(chips).toHaveText([/桂/, /高杉/]);
   await page.reload();
   await expect(chips).toHaveText([/桂/, /高杉/]);
@@ -200,22 +288,22 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await menu.getByRole("button", { name: /原作台词/ }).click();
   await expect(chips).toHaveText([/桂/, /高杉/]);
   await picker.click();
-  await menu.getByRole("button", { name: /冲田日记/ }).click();
-  await expect(chips).toHaveText([/桂/, /高杉/, /冲田/]);
+  await menu.getByRole("button", { name: /青禾日记/ }).click();
+  await expect(chips).toHaveText([/桂/, /高杉/, /青禾/]);
 
   // Starring an added member makes it one chosen by hand.
-  await castMenu(page, "让冲田当主视角");
+  await castMenu(page, "让青禾当主视角");
   await picker.click();
   await menu.getByRole("button", { name: /原作台词/ }).click();
-  await expect(chips).toHaveText([/冲田.*主视角/, /桂/, /高杉/]);
+  await expect(chips).toHaveText([/青禾.*主视角/, /桂/, /高杉/]);
 
   // The reader shows the collection's title without a dropdown.
   await picker.click();
-  await menu.getByRole("button", { name: /冲田日记/ }).click();
+  await menu.getByRole("button", { name: /青禾日记/ }).click();
   await page.getByRole("button", { name: "开始！", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "台词集名称", exact: true }),
-  ).toHaveValue("冲田日记");
+  ).toHaveValue("青禾日记");
   await expect(page.locator(".reader-header .collection-menu")).toHaveCount(0);
 
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
@@ -312,6 +400,7 @@ test("backstage Aa changes the editable fields without losing the other language
 test("the sliding door: hover previews, a click pins, Escape shuts; the card spans the window", async ({
   page,
 }) => {
+  await addPair(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const pull = page.getByRole("button", { name: "人物栏", exact: true });
@@ -345,16 +434,16 @@ test("the sliding door: hover previews, a click pins, Escape shuts; the card spa
 
   // The card: from the top of the window to the bottom, the handle on its
   // rails; 上场 keeps it open; ← goes back to the roster at its row.
-  await list.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
+  await list.getByRole("button", { name: "打开青禾的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "青禾 的角色卡" });
   expect(await card.boundingBox()).toMatchObject({ y: 0, height: 800 });
   const handle = (await pull.boundingBox())!;
   expect(handle.y).toBeGreaterThan(16);
   expect(handle.y + handle.height).toBeLessThan(800 * 0.65);
-  await card.getByRole("button", { name: "请冲田上场" }).click();
-  await expect(card.getByRole("button", { name: "让冲田下场" })).toBeVisible();
+  await card.getByRole("button", { name: "请青禾上场" }).click();
+  await expect(card.getByRole("button", { name: "让青禾下场" })).toBeVisible();
   await card.getByRole("button", { name: "返回人物栏" }).click();
-  await expect(page.locator(".roster-row.highlight")).toContainText("冲田");
+  await expect(page.locator(".roster-row.highlight")).toContainText("青禾");
   await page.getByRole("button", { name: "关上拉门" }).click();
   await expect(list).toBeHidden();
   await expect(sign).toBeVisible();
@@ -614,7 +703,8 @@ test("deleting a user character shows what it affects; its lines can go to anoth
   await page.getByRole("button", { name: "删除阿星" }).click();
   const confirm = page.getByRole("dialog", { name: "删除角色" });
   await expect(confirm).toContainText("0 个模型 · 0 句台下台词");
-  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星・桂", "阿星语录 · 2 句"]);
+  // Its groups by their names (「阿星x桂」), then where it speaks.
+  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星x桂", "阿星语录 · 2 句"]);
   await expect(confirm.getByRole("radio", { name: "不指定说话人" })).toBeChecked();
   // Choosing someone selects 「改给」.
   await confirm.getByRole("combobox", { name: "改给谁" }).selectOption({ label: "高杉" });
@@ -697,69 +787,28 @@ test("the card's Q版 tile shows the chibi in the character's colour", async ({
   await expect(face.locator("img")).toHaveCount(1);
 });
 
-test("the card's check marks put models on the backstage; 上场 / 下场 changes the cast", async ({
+test("the card's model tiles set the default, with no backstage check marks; 上场 / 下场 changes the cast", async ({
   page,
 }) => {
+  await addPair(page);
   await page.goto("/");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
-  const check = card.getByRole("button", { name: "Q版在后台出现" });
-  await expect(check).toHaveAttribute("aria-pressed", "true");
-  await check.click();
-  await expect(check).toHaveAttribute("aria-pressed", "false");
-  const saved = () =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
-    );
-  expect((await saved()).builtinOverrides).toEqual([
-    { id: "gintama:okita", backstageModelIds: [] },
-  ]);
-  // The default is a separate setting.
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "青禾 的角色卡" });
+  // A figure changes its model with the switch button on its tag instead.
+  await expect(card.locator(".card-model-check")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /在后台出现/ })).toHaveCount(0);
   await expect(
     card.getByRole("button", { name: "Q版（Q版）" }),
   ).toHaveAttribute("aria-pressed", "true");
 
-  await card.getByRole("button", { name: "请冲田上场" }).click();
-  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /冲田/]);
-  await card.getByRole("button", { name: "让冲田下场" }).click();
+  await card.getByRole("button", { name: "请青禾上场" }).click();
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /青禾/]);
+  await card.getByRole("button", { name: "让青禾下场" }).click();
   await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/]);
 });
 
-test("「太多人啦」 refuses a ninth heavy model on the backstage", async ({
-  page,
-}) => {
-  // Nine PNGTuber models for 桂 from the site catalog (not loaded here).
-  await page.route("**/avatars/catalog.json", (route) =>
-    route.fulfill({
-      json: {
-        models: Array.from({ length: 9 }, (_, i) => ({
-          id: `site:k-heavy-${i}`,
-          characterId: "gintama:katsura",
-          name: `重${i}`,
-          kind: "pngtuber",
-          file: "none.zip",
-        })),
-      },
-    }),
-  );
-  await page.goto("/");
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
-  for (let i = 0; i < 8; i++)
-    await card.getByRole("button", { name: `重${i}在后台出现` }).click();
-  const ninth = card.getByRole("button", { name: "重8在后台出现" });
-  await ninth.click();
-  await expect(page.locator("#toast")).toContainText("太多人啦");
-  await expect(ninth).toHaveAttribute("aria-pressed", "false");
-  // Unchecking one makes room.
-  await card.getByRole("button", { name: "重0在后台出现" }).click();
-  await ninth.click();
-  await expect(ninth).toHaveAttribute("aria-pressed", "true");
-});
-
-test("the veranda shows checked characters off the cast; 下场 brings one back; 「属性关闭」", async ({
+test("the veranda shows the characters off the cast; 下场 brings one back; 「属性关闭」", async ({
   page,
 }) => {
   await page.goto("/");
@@ -767,25 +816,18 @@ test("the veranda shows checked characters off the cast; 下场 brings one back;
   const figures = page.locator(".backstage-figure:not([data-leaving])");
   const names = () =>
     figures.evaluateAll((items) => items.map((item) => item.dataset.name));
-  // 桂 and 高杉 are on stage (the cast): the others stand backstage.
-  await expect.poll(names).toEqual(["冲田", "坂本"]);
+  // Both built-ins are on stage.
+  await expect.poll(names).toEqual([]);
+  await castMenu(page, "让高杉下场");
   await expect(figures.first()).toHaveAttribute("data-render-state", "ready");
   await expect(figures.first()).toHaveAttribute("data-model-kind", "chibi");
-  await castMenu(page, "让高杉下场");
-  await expect.poll(names).toEqual(["冲田", "坂本", "高杉"]);
-
-  // Nothing checked: not on the veranda.
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  await page.getByRole("button", { name: "Q版在后台出现" }).click();
-  await expect.poll(names).toEqual(["坂本", "高杉"]);
-  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect.poll(names).toEqual(["高杉"]);
 
   // A user character stays when Gintama characters are hidden.
   await page.getByRole("button", { name: "＋ 新角色" }).click();
   await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
   await page.getByRole("button", { name: "放进后台" }).click();
-  await expect.poll(names).toEqual(["坂本", "高杉", "小樱"]);
+  await expect.poll(names).toEqual(["高杉", "小樱"]);
   await page.getByRole("button", { name: "关上拉门" }).click();
   // The switch sits beside 导入 / 导出全部; its label names the state.
   const on = page.locator(".home-utility").getByRole("switch", { name: "属性开启" });
@@ -849,20 +891,16 @@ test("「属性关闭」 hides the Gintama characters and the original everywher
   await expect(page.locator(".collection-menu .menu-item").first()).toHaveText(/原作台词/);
 });
 
-test("a checked heavy model is drawn backstage within the budget", async ({
+test("a heavy model switched to is drawn backstage within the budget", async ({
   page,
 }) => {
   test.setTimeout(60000);
   await page.goto("/");
   await castMenu(page, "让桂下场");
-  await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
-  // Only the PNGTuber checked for 桂.
-  await card.getByRole("button", { name: "pngtuber0在后台出现" }).click();
-  await card.getByRole("button", { name: "Q版在后台出现" }).click();
+  // 桂 shows his chibi until his switch button takes him to the PNGTuber.
   const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
-  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+  await switchTo(katsura, "pngtuber");
   // Loading the site's PNGTuber package takes ~10 s alone, more in a full run.
   await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 40000 });
 });
@@ -870,6 +908,7 @@ test("a checked heavy model is drawn backstage within the budget", async ({
 test("a model is drawn at import: its thumbnail and framing are there before it is shown", async ({
   page,
 }) => {
+  await addPair(page);
   const records = () =>
     page.evaluate(
       () =>
@@ -891,8 +930,8 @@ test("a model is drawn at import: its thumbnail and framing are there before it 
     );
   await page.goto("/");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "冲田 的角色卡" });
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "青禾 的角色卡" });
   await card.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
@@ -931,7 +970,7 @@ test("a model is drawn at import: its thumbnail and framing are there before it 
   );
   await page.reload();
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
   await expect(
     page.getByRole("button", { name: /^layered-package（/ }).locator("img"),
   ).toHaveCount(1, { timeout: 15000 });
@@ -948,6 +987,7 @@ const positions = (page: import("@playwright/test").Page) =>
 test("figures move about the veranda; reduced motion keeps them still", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.goto("/");
   await castMenu(page, "让高杉下场");
   await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
@@ -955,9 +995,14 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
     /\d/,
   );
   const before = await positions(page);
-  await expect
-    .poll(async () => (await positions(page)).join(" "), { timeout: 20000 })
-    .not.toBe(before.join(" "));
+  // Figures rest most of the time (the behaviour table): let the visit run
+  // until one of them walks.
+  let moved = false;
+  for (let i = 0; i < 40 && !moved; i++) {
+    await page.clock.runFor(4000);
+    moved = (await positions(page)).join(" ") !== before.join(" ");
+  }
+  expect(moved).toBe(true);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
@@ -975,6 +1020,8 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
 test("a walking figure steps: its squash and lift change as it goes; reduced motion keeps them at rest", async ({
   page,
 }) => {
+  test.setTimeout(45000);
+  await addPair(page);
   await page.goto("/");
   await castMenu(page, "让高杉下场");
   const figures = page.locator(".backstage-figure");
@@ -1008,6 +1055,7 @@ test("a walking figure steps: its squash and lift change as it goes; reduced mot
 });
 
 test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page }) => {
+  await addPair(page);
   test.setTimeout(90000);
   await page.clock.install();
   await page.goto("/");
@@ -1025,8 +1073,577 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
     asleep = (await states()).some((s) => s.activity === "sleep" || s.activity === "doze");
   }
   expect(asleep).toBe(true);
+  // Asleep: the Zzz; awake, never (a face may show its own symbol).
   for (const { activity, mark } of await states())
-    expect(mark).toBe(activity === "sleep" || activity === "doze" ? "zzz" : undefined);
+    if (activity === "sleep" || activity === "doze") expect(mark).toBe("zzz");
+    else expect(mark).not.toBe("zzz");
+});
+
+test("figures go to the table on their own, one per place, and stay there a while", async ({ page }) => {
+  await addPair(page);
+  test.setTimeout(180000);
+  await page.clock.install();
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
+  const states = () =>
+    figures.evaluateAll((nodes) =>
+      nodes.map((n) => ({ ...(n as HTMLElement).dataset })),
+    );
+  // Let the visit run until someone sits at the table (figures/room.ts places).
+  let seated: Record<string, string | undefined> | undefined;
+  for (let i = 0; i < 150 && !seated; i++) {
+    await page.clock.runFor(4000);
+    const now = await states();
+    const held = now.map((s) => s.place).filter(Boolean);
+    expect(new Set(held).size).toBe(held.length);
+    seated = now.find((s) => s.activity === "table");
+  }
+  expect(seated?.place).toMatch(/^table-(left|right)$/);
+  // It stays where the place is.
+  const at = `${seated!.x},${seated!.y}`;
+  await page.clock.runFor(3000);
+  const later = (await states()).find((s) => s.id === seated!.id)!;
+  if (later.activity === "table") expect(`${later.x},${later.y}`).toBe(at);
+});
+
+test("figures that bump while wandering meet: both stand together, under the heart", async ({ page }) => {
+  await addPair(page);
+  test.setTimeout(240000);
+  // Nobody on stage: every character wanders backstage, so more pairs bump
+  // (a wandering bump meets only at MEETING.chance; a miss cools the pair).
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.settings.main = null;
+    data.settings.others = [];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.clock.install();
+  await page.goto("/");
+  const figures = page.locator(".backstage-figure");
+  await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
+  // Let the visit run until two figures meet (figures/meeting.ts); no saved groups.
+  const meeting = page.locator('.backstage-figure[data-meeting="meeting"]');
+  for (let i = 0; i < 300 && (await meeting.count()) < 2; i++) await page.clock.runFor(4000);
+  const count = await meeting.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  for (const id of await meeting.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.id!)))
+    await expect(page.locator(`.backstage-figure[data-id="${id}"]`)).toHaveAttribute("data-activity", "greet");
+  // One heart per meeting: none of them form a group.
+  await expect(page.locator(".backstage-heart")).toHaveCount(count / 2);
+});
+
+test("a figure put down beside another meets it at once, the pointer still on it, and again within the cooldown", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  // Standing still, so only the drags move them.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  const feet = feetOf;
+  const carry = (figure: Locator, to: { x: number; y: number }) => carryTo(page, figure, to);
+  // Standing on the canvas: their feet are known.
+  for (const figure of [green, white])
+    await expect.poll(async () => (await feet(figure)).x).toBeGreaterThan(0);
+  // 白露 first, away from 青禾: put down, he stands there, going about his life.
+  const width = page.viewportSize()!.width;
+  const start = await feet(green);
+  const at = await feet(white);
+  let x = start.x < width / 2 ? width * 0.7 : width * 0.3;
+  // Far enough to be a carry, not a click (whose line would keep him from meeting).
+  if (Math.abs(at.x - x) < 40) x += x < width / 2 ? 80 : -80;
+  const spot = { x, y: at.y };
+  await carry(white, spot);
+  await expect.poll(async () => Math.abs((await feet(white)).x - spot.x)).toBeLessThan(5);
+  // 青禾 put down right beside him: they meet at once, the pointer still on 青禾.
+  const beside = await feet(white);
+  await carry(green, { x: beside.x + 20, y: beside.y });
+  await expect(green).toHaveAttribute("data-meeting", "meeting");
+  await expect(white).toHaveAttribute("data-meeting", "meeting");
+  // Two who form no group greet each other.
+  await expect(green).toHaveAttribute("data-activity", "greet");
+  await expect(white).toHaveAttribute("data-activity", "greet");
+  await expect(page.getByRole("button", { name: "让青禾和白露结成小组" })).toBeVisible();
+  // Over (5 s); carried off and put down beside him again, well within the
+  // cooldown: by hand, they meet again.
+  await page.clock.runFor(5_500);
+  await expect(green).not.toHaveAttribute("data-meeting", /./);
+  await carry(green, { x: beside.x + (beside.x < width / 2 ? 300 : -300), y: beside.y });
+  await expect.poll(async () => Math.abs((await feet(green)).x - beside.x)).toBeGreaterThan(200);
+  await carry(green, { x: beside.x + 20, y: beside.y });
+  await expect(green).toHaveAttribute("data-meeting", "meeting");
+  await expect(white).toHaveAttribute("data-meeting", "meeting");
+});
+
+test("a meeting of two who form no group ends after its 5 s: the heart goes, one walks away, the other stands", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  // Standing still while they are put together; moving again for the end.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  await meetByHand(page, green, white);
+  await expect(page.getByRole("button", { name: "让青禾和白露结成小组" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Its time runs out: the heart goes with it.
+  for (let i = 0; i < 30 && (await green.getAttribute("data-meeting")) !== null; i++)
+    await page.clock.runFor(250);
+  await expect(green).not.toHaveAttribute("data-meeting", /./);
+  await expect(white).not.toHaveAttribute("data-meeting", /./);
+  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Its activities reported: one walks off, the other stands.
+  await page.clock.runFor(300);
+  const activities = [await green.getAttribute("data-activity"), await white.getAttribute("data-activity")];
+  expect(activities.sort()).toEqual(["idle", "walk"]);
+});
+
+test("a figure put down at the table sits there, holding the place (the reaction table)", async ({ page }) => {
+  await addPair(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect.poll(async () => (await feetOf(green)).x).toBeGreaterThan(0);
+  // The table's left place, in the scene (figures/room.ts `places`).
+  const box = (await page.locator(".home-scene").boundingBox())!;
+  const left = places({ width: box.width, height: box.height }).find((p) => p.id === "table-left")!;
+  await carryTo(page, green, { x: left.x + 10, y: left.y });
+  await expect(green).toHaveAttribute("data-activity", "table");
+  await expect(green).toHaveAttribute("data-place", "table-left");
+  // Put down away from the table, and away from 白露 (put down beside him
+  // it would meet him, BACKSTAGE_BEHAVIOUR §2.11): it simply stands.
+  const white = await feetOf(page.locator('.backstage-figure[data-id="ch_white"]'));
+  const away = Math.abs(white.x - box.width * 0.3) > box.width * 0.2 ? 0.3 : 0.6;
+  await carryTo(page, green, { x: box.width * away, y: (await feetOf(green)).y + 120 });
+  await expect(green).toHaveAttribute("data-activity", "idle");
+  await expect(green).not.toHaveAttribute("data-place", /./);
+});
+
+test("two characters who meet and form no group get a heart; clicking it makes them a group, listed under 小组, and they stand together", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // No group yet: the roster lists none.
+  await expect(page.locator(".roster-groups")).toHaveCount(0);
+  await meetByHand(page, green, white);
+  // The heart above them, named in the roster's order.
+  const heart = page.getByRole("button", { name: "让青禾和白露结成小组" });
+  await expect(heart).toBeVisible();
+  // Two who form no group greet each other; the heart's click makes them
+  // a group, standing together.
+  await expect(green).toHaveAttribute("data-activity", "greet");
+  await heart.click();
+  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Group mode at once, for a fresh 15 s (past the 5 s of two who form no
+  // group): the group figure, a picture for now, stands in for the two,
+  // who are set aside (guide step 10e); no pink bubble.
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("data-model-kind", "image");
+  await expect(group).toHaveAttribute("data-activity", "together");
+  await expect(green).toBeHidden();
+  await expect(white).toBeHidden();
+  await expect(green).toHaveAttribute("data-meeting", "group");
+  await expect(page.locator(".backstage-together")).toHaveCount(0);
+  await page.clock.runFor(6_000);
+  await expect(group).toBeVisible();
+  // Carried away, the group figure ends group mode: the two are back where
+  // it is put down, and stand.
+  const width = page.viewportSize()!.width;
+  const feet = await feetOf(group);
+  const to = { x: feet.x > width / 2 ? width * 0.3 : width * 0.7, y: feet.y };
+  await carryTo(page, group, to);
+  await expect(group).toHaveCount(0);
+  await expect(green).toBeVisible();
+  await expect(white).toBeVisible();
+  await expect(green).not.toHaveAttribute("data-meeting", /./);
+  await expect.poll(async () => Math.abs((await feetOf(green)).x - to.x)).toBeLessThan(width * 0.1);
+  await expect(green).toHaveAttribute("data-activity", "idle");
+  await expect(white).toHaveAttribute("data-activity", "idle");
+  // Saved, with its own off-stage list, and listed under 「小组 1」.
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!),
+  );
+  expect(saved.groups).toHaveLength(1);
+  expect(saved.groups[0].memberIds).toEqual(["ch_green", "ch_white"]);
+  expect(
+    saved.collections.filter((c: { owner?: string }) => c.owner === saved.groups[0].id),
+  ).toHaveLength(1);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  const entry = page.getByRole("button", { name: "小组 1" });
+  await expect(entry).toHaveAttribute("aria-expanded", "false");
+  await entry.click();
+  await expect(page.getByRole("button", { name: "小组 1" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".roster-group")).toHaveText(["青禾x白露"]);
+});
+
+test("two characters who are already a group get no heart when they meet; at the group's chance they stand together", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["ch_green", "ch_white"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // Every roll low while they meet: the group's chance (MEETING.group) comes up.
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, green, white);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  await expect(page.getByRole("button", { name: "让青禾和白露结成小组" })).toHaveCount(0);
+  await expect(green).toHaveAttribute("data-meeting", "group");
+  // Group mode: the group figure stands in for the two (guide step 10e).
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(green).toBeHidden();
+  await expect(white).toBeHidden();
+  await expect(green).toHaveAttribute("data-activity", "together");
+  await expect(white).toHaveAttribute("data-activity", "together");
+  // A group's meeting lasts 15 s: still on past 6 s.
+  await page.clock.runFor(6_000);
+  await expect(group).toBeVisible();
+  // Listed (its off-stage list made when the data loaded).
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "小组 1" }).click();
+  await expect(page.locator(".roster-group")).toHaveText(["青禾x白露"]);
+  // Deleted on its card during group mode: the group figure splits back
+  // into the two, who stand.
+  await page.getByRole("button", { name: "打开青禾x白露的小组卡" }).click();
+  await page.getByRole("button", { name: "删除小组青禾x白露" }).click();
+  await expect(group).toHaveCount(1);
+  await page.getByRole("dialog", { name: "删除小组" }).getByRole("button", { name: "删除小组" }).click();
+  await expect(group).toHaveCount(0);
+  await expect(green).not.toHaveAttribute("data-activity", "together");
+  await expect(white).not.toHaveAttribute("data-activity", "together");
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+});
+
+test("group mode: the group figure stands in for the two for 15 s, then goes; the two come back beside its spot and one walks away", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  // Standing still while they are put together; moving again for the end.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["ch_green", "ch_white"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // Every roll low while they meet: group mode.
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, green, white);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("data-name", "青禾x白露");
+  await expect(group).toHaveAttribute("data-framing", "full");
+  // Its tag (shown on hover): the name opens the group's card; a group is
+  // never cast.
+  await expect(group.locator(".backstage-plate")).toHaveAttribute("aria-label", "打开青禾x白露的小组卡");
+  await expect(group.locator(".backstage-cast")).toHaveAttribute("hidden", "");
+  const at = await feetOf(group);
+  // Its 15 s run out, motion on: it goes; the two are back, side by side
+  // where it stood, and one walks off.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (let i = 0; i < 80 && (await group.count()) > 0; i++) await page.clock.runFor(250);
+  await expect(group).toHaveCount(0);
+  await expect(green).toBeVisible();
+  await expect(white).toBeVisible();
+  for (const member of [green, white])
+    expect(Math.abs((await feetOf(member)).x - at.x)).toBeLessThan(160);
+  await page.clock.runFor(300);
+  const activities = [await green.getAttribute("data-activity"), await white.getAttribute("data-activity")];
+  expect(activities.sort()).toEqual(["idle", "walk"]);
+});
+
+test("the group figure: a click says one of the group's lines; carried, it shows no lantern ring, and dropped there it splits like any drop", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  // A group 青禾x白露 with one line, said by 白露.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const group = `group_${crypto.randomUUID()}`;
+    const line = `U_${crypto.randomUUID()}`;
+    data.groups = [{ id: group, memberIds: ["ch_green", "ch_white"], defaultModelId: "chibi" }];
+    data.userLines.push({ id: line, kind: "dialogue", speakerIds: ["ch_white"], ja: "ふたりで行こう", zh: "一起去吧", source: "custom" });
+    data.collections.push({
+      id: `c_${crypto.randomUUID()}`,
+      type: "pool",
+      owner: group,
+      name: "青禾x白露的台下台词",
+      lines: [line],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // Every roll low from here: group mode, and a click's reaction is a line.
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, green, white);
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toHaveAttribute("data-render-state", "ready");
+  await group.locator(".backstage-body").click();
+  await expect(group.locator(".backstage-bubble")).toContainText("ふたりで行こう");
+  // Carried over the lantern: no ring; dropped there, it splits where it lands.
+  const grab = await group.locator(".backstage-body").evaluate((body) => {
+    const r = body.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height * 0.6 };
+  });
+  const lamp = await page.evaluate(() => {
+    const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 20, grab.y, { steps: 2 });
+  await expect(group).toHaveAttribute("data-carried", "");
+  await expect(page.locator(".lamp-target")).toBeHidden();
+  await page.mouse.move(lamp.x, lamp.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(group).toHaveCount(0);
+  await expect(green).toBeVisible();
+  await expect(white).toBeVisible();
+  await expect(green).toHaveAttribute("data-activity", "idle");
+  await expect(white).toHaveAttribute("data-activity", "idle");
+});
+
+test("the group figure's placeholder picture is in the site catalog, owned by every group", async ({ page }) => {
+  const catalog = await (await page.request.get("/avatars/catalog.json")).json();
+  const placeholder = catalog.models.find((model: { id: string }) => model.id === "site:group:placeholder");
+  expect(placeholder).toMatchObject({ characterId: "group", kind: "image", file: "group/placeholder.png" });
+  const picture = await page.request.get(`/avatars/${placeholder.file}`);
+  expect(picture.ok()).toBe(true);
+  expect(picture.headers()["content-type"]).toContain("image/png");
+});
+
+test("a group's card: opened from 小组, it shows the name and members, keeps its own lines, and 删除小组 asks first, counting them", async ({
+  page,
+}) => {
+  await addPair(page);
+  const key = "whosayswhat.reader.v2";
+  await page.goto("/");
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["ch_green", "ch_white"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  }, key);
+  await page.reload();
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
+  const groupId: string = (await saved()).groups[0].id;
+  const card = page.getByRole("dialog", { name: "青禾x白露 的小组卡" });
+  const openGroupCard = async () => {
+    await page.getByRole("button", { name: "人物栏", exact: true }).click();
+    const entry = page.getByRole("button", { name: "小组 1" });
+    if ((await entry.getAttribute("aria-expanded")) !== "true") await entry.click();
+    await page.getByRole("button", { name: "打开青禾x白露的小组卡" }).click();
+    await expect(card).toBeVisible();
+  };
+  await openGroupCard();
+  await expect(card.locator(".card-name")).toHaveText("青禾x白露");
+  await expect(card.getByRole("button", { name: "打开青禾的角色卡" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "打开白露的角色卡" })).toBeVisible();
+  // No colour picker and no models until a combined figure exists.
+  await expect(card.locator(".card-colours, .card-models")).toHaveCount(0);
+  // Its own lines, written here, each said by one member (its chips): the
+  // first by 青禾, the next by 白露, in turns; still there after closing.
+  await expect(card.getByText("还没有台下台词")).toBeVisible();
+  const said = () =>
+    saved().then((data) => {
+      const pool = data.collections.find((c: { owner?: string }) => c.owner === groupId);
+      return data.userLines
+        .filter((line: { id: string }) => pool.lines.includes(line.id))
+        .map((line: { ja: string; speakerIds: string[] }) => [line.ja, ...line.speakerIds]);
+    });
+  const rows = card.locator(".card-line");
+  const chip = (row: number, member: string) =>
+    rows.nth(row).getByRole("button", { name: member, exact: true });
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await rows.nth(0).getByRole("textbox", { name: "日文台词" }).fill("一緒だ");
+  await expect(chip(0, "青禾")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(0, "白露")).toHaveAttribute("aria-pressed", "false");
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await rows.nth(1).getByRole("textbox", { name: "日文台词" }).fill("うん");
+  await expect(chip(1, "白露")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(said).toEqual([["一緒だ", "ch_green"], ["うん", "ch_white"]]);
+  // A chip gives the line to the other member.
+  await chip(1, "青禾").click();
+  await expect(chip(1, "青禾")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(1, "白露")).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(said).toEqual([["一緒だ", "ch_green"], ["うん", "ch_green"]]);
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(card).toHaveCount(0);
+  await openGroupCard();
+  await expect(card.locator(".card-line-ja").nth(0)).toHaveValue("一緒だ");
+  await expect(card.locator(".card-line-ja").nth(1)).toHaveValue("うん");
+  // A member opens its own card; back in the roster, the group opens again.
+  await card.getByRole("button", { name: "打开白露的角色卡" }).click();
+  await expect(page.getByRole("dialog", { name: "白露 的角色卡" })).toBeVisible();
+  await page.getByRole("button", { name: "返回人物栏" }).click();
+  await page.getByRole("button", { name: "打开青禾x白露的小组卡" }).click();
+  await expect(card).toBeVisible();
+  // 删除小组 asks first, counting only what goes; cancelled, the group stays.
+  await card.getByRole("button", { name: "删除小组青禾x白露" }).click();
+  const confirm = page.getByRole("dialog", { name: "删除小组" });
+  await expect(confirm).toContainText("删除小组「青禾x白露」？");
+  await expect(confirm).toContainText("2 句台下台词");
+  await confirm.getByRole("button", { name: "关闭" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(card).toBeVisible();
+  expect((await saved()).groups).toHaveLength(1);
+  // Confirmed: the group, its list and its line go; the members keep their own lists.
+  await card.getByRole("button", { name: "删除小组青禾x白露" }).click();
+  await confirm.getByRole("button", { name: "删除小组" }).click();
+  await expect(card).toHaveCount(0);
+  await expect.poll(async () => (await saved()).groups.length).toBe(0);
+  const after = await saved();
+  expect(after.collections.some((c: { owner?: string }) => c.owner === groupId)).toBe(false);
+  expect(after.userLines.some((line: { ja: string }) => ["一緒だ", "うん"].includes(line.ja))).toBe(false);
+  for (const member of ["ch_green", "ch_white"])
+    expect(
+      after.collections.some((c: { type: string; owner?: string }) => c.type === "pool" && c.owner === member),
+    ).toBe(true);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await expect(page.locator(".roster-groups")).toHaveCount(0);
+});
+
+test("in a meeting of a group, a member says the group's lines it says, else its own; after the meeting, its own", async ({
+  page,
+}) => {
+  await addPair(page);
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  // A group 青禾x白露 whose list has one line, said by 青禾.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const group = `group_${crypto.randomUUID()}`;
+    const line = `U_${crypto.randomUUID()}`;
+    data.groups = [{ id: group, memberIds: ["ch_green", "ch_white"], defaultModelId: "chibi" }];
+    data.userLines.push({ id: line, kind: "dialogue", speakerIds: ["ch_green"], ja: "一緒だ", zh: "在一起", source: "custom" });
+    data.collections.push({
+      id: `c_${crypto.randomUUID()}`,
+      type: "pool",
+      owner: group,
+      name: "青禾x白露的台下台词",
+      lines: [line],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // Every roll high while they meet: not group mode, so both stay in view
+  // (in group mode the group figure would stand in for them).
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.9;
+  });
+  await meetByHand(page, green, white);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  await expect(green).toHaveAttribute("data-meeting", "meeting");
+  await expect(green).toHaveAttribute("data-activity", "together");
+  // Every roll low from here: a click's reaction is a line, the first one.
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  // (Clicked in place: the two overlap, so a pointer click could land on the other.)
+  await green.locator(".backstage-body").dispatchEvent("click");
+  await expect(green.locator(".backstage-bubble")).toContainText("一緒だ");
+  // 白露 says none of the group's: one of his own.
+  await white.locator(".backstage-body").dispatchEvent("click");
+  await expect(white.locator(".backstage-bubble")).toBeVisible();
+  await expect(white.locator(".backstage-bubble")).not.toContainText("一緒だ");
+  // After the meeting (a group's lasts 15 s), 青禾 says his own.
+  await page.clock.runFor(16_000);
+  await expect(green).not.toHaveAttribute("data-meeting", /./);
+  await green.locator(".backstage-body").dispatchEvent("click");
+  await expect(green.locator(".backstage-bubble")).toBeVisible();
+  await expect(green.locator(".backstage-bubble")).not.toContainText("一緒だ");
 });
 
 test("the screen and the table are always in the room, in depth order with the figures", async ({
@@ -1094,10 +1711,6 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "bust.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  const picture = page.getByRole("button", { name: "bust在后台出现" });
-  const chibi = page.getByRole("button", { name: "Q版在后台出现" });
-  await picture.click();
-  await chibi.click();
   await expect(actor).toHaveAttribute("data-model-kind", "image");
   await expect(actor).toHaveAttribute("data-render-state", "ready");
   await expect(actor).toHaveAttribute("data-framing", "full");
@@ -1132,7 +1745,6 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
   await expect(actor).toHaveAttribute("data-framing", "full");
   await expect(actor).not.toHaveAttribute("data-piece");
   await expect(tile).toHaveAttribute("aria-pressed", "true");
-  await expect(picture).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "开启底座" }).press("Enter");
   await expect(cloud).toBeVisible();
   await expect.poll(creamPixels).toBeGreaterThan(100);
@@ -1140,23 +1752,27 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
   await page.setViewportSize({ width: 980, height: 720 });
   await expect.poll(async () => (await actor.boundingBox())!.width).toBeLessThan(width);
   await expect.poll(creamPixels).toBeGreaterThan(100);
-  await chibi.click();
-  await picture.click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
   await expect(actor).toHaveAttribute("data-model-kind", "chibi");
   await expect(actor).toHaveAttribute("data-render-state", "ready");
   await expect.poll(creamPixels).toBeLessThan(10);
-
-  // The built-in image has no stored edge. It gets measured when first shown.
-  await page.getByRole("button", { name: "立绘0在后台出现" }).click();
-  await chibi.click();
-  await expect(actor).toHaveAttribute("data-model-kind", "image");
-  await expect(actor).toHaveAttribute("data-render-state", "ready");
-  await expect.poll(creamPixels).toBeGreaterThan(10);
 });
 
-test("over the visit a figure switches among its checked models, but not while its card is open", async ({
+test("a site picture uses the floor when switched from the chibi", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
+  await castMenu(page, "让高杉下场");
+  await switchTo(takasugi, "image");
+  await expect(takasugi).toHaveAttribute("data-framing", "full");
+  await expect(takasugi).not.toHaveAttribute("data-piece");
+  await expect(takasugi).toHaveAttribute("data-render-state", "ready");
+});
+
+test("over the visit a figure keeps its model: only its switch button changes it", async ({
   page,
 }) => {
+  await addPair(page);
   await page.clock.install();
   await page.goto("/");
   await castMenu(page, "让高杉下场");
@@ -1169,74 +1785,191 @@ test("over the visit a figure switches among its checked models, but not while i
       new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
     );
   });
-  // 高杉 has two checked models: the chibi and a picture.
+  // 青禾 gets a second model, a picture.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
     .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
   await page.getByRole("button", { name: "导入并使用", exact: true }).click();
-  await page.getByRole("button", { name: "pose在后台出现" }).click();
-  const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
-  await expect(takasugi).toHaveAttribute("data-render-state", "ready");
-  const model = () => takasugi.getAttribute("data-model-id");
-  const shown = await model();
-
-  // The card is open: 高杉 is pinned, nobody else can switch.
-  await page.clock.fastForward(100_000);
-  await page.clock.runFor(500);
-  expect(await model()).toBe(shown);
-
   await page.getByRole("button", { name: "关上拉门" }).click();
-  await page.clock.fastForward(100_000);
-  await page.clock.runFor(500);
-  await expect.poll(model).not.toBe(shown);
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  // His chibi, until switched: never on its own, however long the visit.
+  await expect(green).toHaveAttribute("data-model-kind", "chibi");
+  const model = () => green.getAttribute("data-model-id");
+  const shown = await model();
+  for (let i = 0; i < 3; i++) {
+    await page.clock.fastForward(100_000);
+    await page.clock.runFor(500);
+    expect(await model()).toBe(shown);
+  }
+  await green.locator(".backstage-switch").dispatchEvent("click");
+  await expect(green).toHaveAttribute("data-model-kind", "image");
+});
+
+test("the tag's switch button changes to the next model; a click on the body never does", async ({
+  page,
+}) => {
+  await addPair(page);
+  // Standing still, so the pointer can stay on a figure.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(80, 120);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#b55335";
+    context.fillRect(20, 10, 40, 80);
+    return Array.from(
+      new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()),
+    );
+  });
+  // 青禾 gets a second model, a picture; 白露 has only his chibi.
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
+  await page.getByRole("button", { name: "添加模型" }).click();
+  await page
+    .getByLabel("模型文件", { exact: true })
+    .setInputFiles({ name: "pose.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  await page.getByRole("button", { name: "导入并使用", exact: true }).click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
+
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  // The card's preview over: his own look, the chibi.
+  await expect(green).toHaveAttribute("data-model-kind", "chibi");
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  const model = () => green.getAttribute("data-model-id");
+  const first = await model();
+  const body = green.getByRole("button", { name: "青禾", exact: true });
+  const swap = green.getByRole("button", { name: "给青禾换个模型" });
+  await expect(swap).toBeHidden();
+  // The tag shows on hover or keyboard focus (one rule). Focus here: figures
+  // stand where placed at random and may cover each other, a switch changes
+  // the figure's size under the pointer, and the page redraws a moment
+  // after the card closes, which drops focus (so focus until it holds).
+  await expect(async () => {
+    await body.focus();
+    await expect(swap).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
+  // Its click, whether or not the tag still shows by then.
+  const press = () => green.locator(".backstage-switch").dispatchEvent("click");
+  await press();
+  await expect.poll(model).not.toBe(first);
+  // Two models: the next one is the first again.
+  await press();
+  await expect.poll(model).toBe(first);
+
+  // 白露 has one model: no switch button, even with his tag shown.
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  const plate = white.getByRole("button", { name: "在角色列表里找到白露" });
+  await expect(async () => {
+    await white.getByRole("button", { name: "白露", exact: true }).focus();
+    await expect(plate).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
+  await expect(white.locator(".backstage-switch")).toBeHidden();
+
+  // A click on the body: whatever the reaction table picks, never another model.
+  for (let i = 0; i < 6; i++) {
+    await green.locator(".backstage-body").dispatchEvent("click");
+    await expect(green).toHaveAttribute("data-reaction", /\S/);
+    expect(await green.getAttribute("data-reaction")).not.toContain("switch");
+    expect(await model()).toBe(first);
+  }
+});
+
+test("a model clicked on the card shows on the figure beside it, drawn on top; closing the card brings its own model back", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让桂下场");
+  const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+
+  // Beside the card, 桂 is drawn on top of every other figure.
+  const depth = (figure: Locator) =>
+    figure.evaluate((node) => Number((node as HTMLElement).style.zIndex));
+  const others = page.locator('.backstage-figure:not([data-id="gintama:katsura"]):not([data-leaving])');
+  await expect(others).not.toHaveCount(0);
+  await expect.poll(() => depth(katsura)).toBeGreaterThan(10_000);
+  for (const other of await others.all())
+    expect(await depth(other)).toBeLessThan(await depth(katsura));
+
+  // A tile: the stage default, and shown on the figure while the card is
+  // open. His picture is a half body, but beside the card it stands as a
+  // whole body, in front, not behind the furniture.
+  const picture = card.getByRole("button", { name: "立绘0（图片）" });
+  await picture.click();
+  await expect(picture).toHaveAttribute("aria-pressed", "true");
+  await expect(katsura).toHaveAttribute("data-model-kind", "image");
+  await expect(katsura).toHaveAttribute("data-framing", "full");
+  await expect(katsura).not.toHaveAttribute("data-piece", /./);
+  await expect.poll(() => depth(katsura)).toBeGreaterThan(10_000);
+  // Closed: his own look again (the chibi, never switched).
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
+
+  // Showing the picture again, the switch button goes on from it, and that stays.
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  await picture.click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "image");
+  await katsura.locator(".backstage-switch").dispatchEvent("click");
+  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
+  await page.getByRole("button", { name: "关上拉门" }).click();
+  await expect(katsura).toHaveAttribute("data-model-kind", "pngtuber");
 });
 
 test("hovering a figure shows its nameplate and 上场; the nameplate finds its roster row", async ({
   page,
 }) => {
+  await addPair(page);
   // Standing still, so the pointer can stay on a figure.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
-  const plate = okita.getByRole("button", { name: "在角色列表里找到冲田" });
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  const plate = green.getByRole("button", { name: "在角色列表里找到青禾" });
   await expect(plate).toBeHidden();
-  await okita.getByRole("button", { name: "冲田", exact: true }).hover();
+  await green.getByRole("button", { name: "青禾", exact: true }).hover();
   await expect(plate).toBeVisible();
-  await expect(plate).toHaveText("冲田");
+  await expect(plate).toHaveText("青禾");
   // Moving onto the tag keeps it open.
   await plate.hover();
   await plate.click();
   const row = page.locator(".roster-row.highlight");
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("冲田");
+  await expect(row).toContainText("青禾");
   // Closing the roster clears the highlight.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await expect(page.locator(".roster-row.highlight")).toHaveCount(0);
 
-  // 上场 from the tag: 冲田 joins the cast and leaves the veranda.
-  await okita.getByRole("button", { name: "冲田", exact: true }).hover();
-  await okita.getByRole("button", { name: "请冲田上场" }).click();
-  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /冲田/]);
-  await expect(okita).toHaveCount(0);
+  // 上场 from the tag: 青禾 joins the cast and leaves the veranda.
+  await green.getByRole("button", { name: "青禾", exact: true }).hover();
+  await green.getByRole("button", { name: "请青禾上场" }).click();
+  await expect(page.locator(".cast-chip")).toHaveText([/桂/, /高杉/, /青禾/]);
+  await expect(green).toHaveCount(0);
 });
 
 test("keyboard: focusing a figure shows its tag, and Tab reaches the nameplate and 上场", async ({
   page,
 }) => {
+  await addPair(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
-  await okita.getByRole("button", { name: "冲田", exact: true }).focus();
-  await expect(okita.getByRole("button", { name: "在角色列表里找到冲田" })).toBeVisible();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await green.getByRole("button", { name: "青禾", exact: true }).focus();
+  await expect(green.getByRole("button", { name: "在角色列表里找到青禾" })).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(okita.getByRole("button", { name: "在角色列表里找到冲田" })).toBeFocused();
+  await expect(green.getByRole("button", { name: "在角色列表里找到青禾" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(okita.getByRole("button", { name: "请冲田上场" })).toBeFocused();
+  await expect(green.getByRole("button", { name: "请青禾上场" })).toBeFocused();
 });
 
 test("a figure called back appears in a puff where it stands; one sent on stage disappears in place", async ({
@@ -1364,28 +2097,39 @@ test("a figure can be carried: put down where released, never a body click; Esca
 test("a click on a figure says one of its off-stage lines; with none, 「……」", async ({
   page,
 }) => {
+  await addPair(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
-  const body = okita.getByRole("button", { name: "冲田", exact: true });
-  await expect(okita).toHaveAttribute("data-render-state", "ready");
-  // Only the chibi, no lines: the only reaction is 「……」. (Figures stand
-  // where they were placed at random and may overlap: click its own button.)
-  await body.dispatchEvent("click");
-  await expect(okita.locator(".backstage-bubble")).toHaveText("……");
-  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("冲田：……");
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const body = green.getByRole("button", { name: "青禾", exact: true });
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  // No lines: a line is 「……」. A click picks by weight (the reaction table:
+  // a line, a face, a hop; asleep, it wakes), so click until it speaks.
+  // (Figures stand where they were placed at random and may overlap: click
+  // its own button.)
+  await expect(async () => {
+    await body.dispatchEvent("click");
+    await expect(green.locator(".backstage-bubble")).toHaveText("……", { timeout: 300 });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("青禾：……");
 
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开冲田的角色卡" }).click();
+  await page.getByRole("button", { name: "打开青禾的角色卡" }).click();
   await page.getByRole("button", { name: "加一句台下台词" }).click();
   await page.getByRole("textbox", { name: "日文台词" }).fill("死んでください");
   await page.getByRole("textbox", { name: "中文翻译" }).fill("请去死吧");
   await page.getByRole("button", { name: "关上拉门" }).click();
-  // Enter on the focused figure works like a click.
-  await body.focus();
-  await page.keyboard.press("Enter");
-  await expect(okita.locator(".backstage-bubble")).toContainText("死んでください");
-  await expect(okita.locator(".backstage-bubble small")).toHaveText("请去死吧");
+  // Enter on the focused figure works like a click. (Focus again each time:
+  // the page redraws a moment after the card closes, and a redraw moves the
+  // figures' buttons, which drops their focus.)
+  await expect(async () => {
+    await body.focus();
+    await page.keyboard.press("Enter");
+    await expect(green.locator(".backstage-bubble")).toContainText("死んでください", {
+      timeout: 300,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(green.locator(".backstage-bubble small")).toHaveText("请去死吧");
 });
 
 test("a new character drops onto the spot beside its card", async ({ page }) => {
@@ -1401,7 +2145,7 @@ test("a new character drops onto the spot beside its card", async ({ page }) => 
   expect(scene!.x + Number(await sakura.getAttribute("data-x"))).toBeLessThan(card!.x);
 });
 
-test("the card remembers which images have clouds, even when unchecked or no longer selected", async ({ page }) => {
+test("the card remembers which images have clouds, even after changing the default", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -1435,7 +2179,6 @@ test("the card remembers which images have clouds, even when unchecked or no lon
   await expect(local).toHaveAttribute("aria-pressed", "true");
   await expect(local.locator(".card-model-cloud")).toHaveCount(0);
   await expect(site.locator(".card-model-cloud")).toBeVisible();
-  await expect(page.getByRole("button", { name: "layer2在后台出现" })).toHaveAttribute("aria-pressed", "false");
   await click("删除模型 layer2");
   await click("删除模型");
   await expect(local).toHaveCount(0);

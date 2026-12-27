@@ -90,14 +90,14 @@ test("the adapter alternates feet, reuses drawings and keeps a closed face throu
       const steps = [stride(0.25), stride(0.75), stride(0.25, -1)];
       const resting = model.setPose({ ...pose, pose: "stand" });
       const feetReset = leg.y === y && leg.rotation === 0;
-      const sit = { ...pose, pose: "sit", face: "closed", nod: true, breath: "slow" };
+      const sit = { ...pose, pose: "sit", face: "sleepy", nod: true };
       const seated = model.setPose(sit);
       const sitting = active();
       const head = sitting.children[1];
       tick!({ deltaMS: 2600 });
       const closed = head.children.every((part: { scale: { y: number } }) => part.scale.y === 1);
       const nod = head.rotation > 0;
-      const lying = model.setPose({ ...pose, pose: "lie", face: "closed" });
+      const lying = model.setPose({ ...pose, pose: "lie", face: "sleepy" });
       const prone = active();
       model.setPose(sit);
       model.setReducedMotion(true);
@@ -143,7 +143,7 @@ test("the standing and knee-hug drawings share eight faces and return to neutral
           return renderer.extract.canvas({ target: view, frame: region }).toDataURL();
         };
         const first = render("neutral");
-        const images = ["neutral", "happy", "surprised", "closed", "cross", "serious", "touched", "smug"].map(render);
+        const images = ["neutral", "happy", "surprised", "sleepy", "angry", "serious", "touched", "smug"].map(render);
         const restored = render("neutral") === first;
         let support = false;
         if (back) {

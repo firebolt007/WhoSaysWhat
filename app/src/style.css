@@ -917,7 +917,8 @@ h1.collection-title {
   visibility: hidden;
 }
 .backstage-plate,
-.backstage-cast {
+.backstage-cast,
+.backstage-switch {
   padding: 0.15rem 0.5rem;
   border: 1px solid #fffc;
   border-radius: 3px;
@@ -929,6 +930,12 @@ h1.collection-title {
 .backstage-plate {
   border-left: 3px solid var(--character, var(--ink));
   font-weight: 700;
+}
+/* An icon alone: as tall as the others, a little narrower. */
+.backstage-switch {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.35rem;
 }
 /* A line said backstage: Japanese above the smaller translation. */
 .backstage-bubble {
@@ -1199,6 +1206,115 @@ h1.collection-title {
 .roster-unhide:hover {
   color: var(--ink);
 }
+/* A group under 「小组 N」: its name, 「桂x高杉」; it opens the group's card. */
+.roster-group {
+  padding: 0.5em var(--pad);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.roster-group:hover:not(:disabled),
+.roster-group[aria-current="true"] {
+  background: #f8f2e5;
+}
+/* The group card (home/group-card.ts): the members' chibis side by side,
+   a little smaller than a character's portrait, and a button per member. */
+.group-portraits {
+  display: flex;
+  justify-content: center;
+}
+.card-identity .group-portraits .avatar-thumbnail {
+  width: clamp(56px, 9dvh, 96px);
+  height: clamp(56px, 9dvh, 96px);
+}
+.group-portraits .avatar-thumbnail + .avatar-thumbnail {
+  margin-left: -10px;
+}
+.group-member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.group-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25rem 0.75rem 0.25rem 0.35rem;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--character, var(--ink));
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+}
+.group-member .avatar-thumbnail {
+  width: 28px;
+  height: 28px;
+  font-size: 0.85rem;
+}
+.group-member .avatar-thumbnail:has(img) {
+  border-radius: 0;
+  background: none;
+}
+/* The heart above two characters meeting who form no group (guide step
+   10d): its click makes them a group. */
+.backstage-heart {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 95000;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid #fffc;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #ffe3ec, #ffc7d9);
+  box-shadow: 0 2px 8px #c0406a33;
+  color: #c0406a;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.backstage-heart:hover {
+  background: linear-gradient(140deg, #ffd3e1, #ffb3cb);
+}
+/* Group mode (guide step 10d): a pink bubble with ♡ above the two, where
+   the heart was; a bubble, not a button. Raised by its tail, so the tail
+   clears a figure's tag. */
+.backstage-together {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 95000;
+  display: grid;
+  place-items: center;
+  min-width: 2.8rem;
+  height: 2.05rem;
+  margin-top: -6px;
+  padding: 0 0.65rem;
+  border-radius: 1.025rem;
+  background: linear-gradient(140deg, #ffe3ec, #ffc7d9);
+  box-shadow: 0 2px 8px #c0406a33;
+  color: #c0406a;
+  font-size: 1.2rem;
+  line-height: 1;
+  pointer-events: none;
+}
+/* Its tail, pointing down at the two. */
+.backstage-together::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  border: 6px solid transparent;
+  border-top-color: #ffc7d9;
+  transform: translateX(-50%);
+}
 .roster-actions {
   display: flex;
   flex: none;
@@ -1432,29 +1548,7 @@ input.card-name:is(:hover, :focus) {
   color: #fff;
   font-size: var(--size-tiny);
 }
-.card-model-check {
-  position: absolute;
-  right: 4px;
-  bottom: 5px;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 1px solid var(--primary);
-  border-radius: 2px;
-  background: var(--float);
-  color: #fff;
-}
-.card-model-check[aria-pressed="true"] {
-  background: var(--primary);
-}
-.card-model-check .glyph {
-  width: 12px;
-  height: 12px;
-}
-/* Delete an added model: a small square at the tile's top left, the twin of
-   the backstage check at its bottom right. */
+/* Delete an added model: a small square at the tile's top left. */
 .card-model-delete {
   position: absolute;
   top: 5px;
@@ -1554,6 +1648,12 @@ input.card-name:is(:hover, :focus) {
 .card-line-zh:not(:only-child) {
   color: var(--muted);
   font-size: var(--size-meta);
+}
+/* A group's line: who says it (home/card.ts), before the texts. */
+.card-line-speakers {
+  flex: none;
+  padding: 0;
+  gap: 6px;
 }
 .card-line-remove {
   flex: none;
@@ -1912,20 +2012,24 @@ input.card-name:is(:hover, :focus) {
     padding-block: 0.23em;
   }
 }
-.modal:has(.create-character, .delete-character) {
+/* Deleting a character or a group (home/group-card.ts): the same dialog. */
+.modal:has(.create-character, .delete-character, .delete-group) {
   max-width: 480px;
 }
 .create-character,
-.delete-character {
+.delete-character,
+.delete-group {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
 }
 .create-character p,
-.delete-character p {
+.delete-character p,
+.delete-group p {
   margin: 0;
 }
-.delete-character .primary.danger {
+.delete-character .primary.danger,
+.delete-group .primary.danger {
   background: #b32a20;
   color: #fff !important;
 }
@@ -1954,7 +2058,8 @@ input.card-name:is(:hover, :focus) {
   gap: 0.75rem;
 }
 .confirm-panel .confirm-actions .primary,
-.delete-character .primary {
+.delete-character .primary,
+.delete-group .primary {
   margin-top: 0;
   align-self: flex-start;
 }

@@ -34,13 +34,6 @@ An image's states are the exception: they are designed states with their own
 icons (below).
 The engine calls these options `emotions`; the reader's library exposes `states`.
 Live2D states are declared expressions, not motion animations. PNGTuber states use
-<<<<<<< HEAD
-source IDs such as `state:1`. An image has no expression selector, but offers
-motion presets in this order: **breath, inflate, elastic, shock wave, explosion, shatter**
-(and **No deformation** to turn effects off). Reactions play once and return to breathing. **默认** restores the baseline expression or the
-model's imported motion behavior; an image defaults to Breath unless configured
-otherwise. Models without extra expressions can still offer motion choices.
-=======
 source IDs such as `state:1`. An image's expressions are its owner's
 psychological states (`app/src/image/states.ts`: the `usercustomed`, `katsura` or
 `takasugi` set), each played as a base motion plus an effect; an image offers no
@@ -48,7 +41,6 @@ motions. **默认** restores the baseline expression or the model's imported mot
 behavior; for an image that is its own motion, the engine's breath unless
 configured otherwise. Models without extra expressions can still offer motion
 choices.
->>>>>>> v2
 
 ## Resolution and storage
 

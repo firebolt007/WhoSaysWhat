@@ -5,17 +5,21 @@ import { AvatarScene } from "../avatar/scene";
 import {
   BACKSTAGE,
   HEAVY_KINDS,
-  rotatePool,
-  switchLook,
+  nextLook,
   type IsHeavy,
 } from "../backstage";
-import { button, element, tool } from "../ui/dom";
+import { button, element, tool, iconButton } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
 import {
+  MEETING,
+  NO_MEETINGS,
   areas,
   avoidAround,
   depthAt,
+  bumps,
+  canMeet,
+  chooseMeeting,
   enterFigure,
   figureScale,
   walkArea,
@@ -23,31 +27,44 @@ import {
   halfLimit,
   halfScale,
   halfSlots,
-  markOf,
+  inMeeting,
+  marksOf,
   poseOf,
   styleOf,
-  pickReaction,
   placeFigure,
+  places,
+  placesFor,
+  placesOnLine,
+  sharedWidth,
+  startFigure,
   silent,
   spotFor,
   update,
   type WalkArea,
   type Avoid,
+  type Can,
   type FigureEffect,
   type FigureEvent,
   type Voice,
   type FigureState,
   type Body,
   type HalfSlot,
+  type Meeter,
+  type Meeting,
+  type MeetingMemory,
+  type Picked,
   type Piece,
 } from "../figures";
 import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
-import { Effects, MarkView } from "./effects";
+import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
 import type { CharacterId, Languages } from "../types";
+import { BackgroundView } from "../image/backgrounds";
+import { setOf, type BackgroundName, type SymbolName } from "../image/states";
+import { SymbolView } from "../image/symbols";
 import screenSvg from "./scenery/byobu.svg?raw";
 import tableSvg from "./scenery/zataku.svg?raw";
 
@@ -64,29 +81,28 @@ import tableSvg from "./scenery/zataku.svg?raw";
 // bodies share the solid tabletop (halfSlots), which hides the cut.
 // Figures going about their own life pause
 // while hovered, focused or speaking.
-// Over the visit, figures switch among their checked models and the heavy
-// slots rotate (backstage.ts; the card's figure is left alone).
+// A figure shows its chibi until the switch button on its tag changes its
+// model (backstage.ts `nextLook`); nothing changes a model on its own.
 // Each figure is a state machine (figures/machine.ts `update`): this file
 // turns what happens (time, clicks, the card, the cast) into events, and
 // carries out the effects `update` returns. It never changes a figure's state itself.
 // Over the canvas, each figure has an actor of page elements that follows
 // it: an invisible body button (focusable) and a tag above the head with
-// the nameplate and 上场, shown on hover or keyboard focus. Figures that
+// the nameplate, 上场 and the switch (⇄), shown on hover or keyboard focus. Figures that
 // arrive during the visit appear in a puff where they will stand; figures
-// that leave (sent on stage, unchecked) disappear in a puff where they are,
+// that leave (sent on stage, hidden) disappear in a puff where they are,
 // then are removed (home/effects.ts draws the puff; reduced motion: a short
 // fade). The open card's character comes into view beside the card and
 // stays there (others keep clear); a new character appears in a puff
-// there. A click on a figure
-// gets a reaction: an off-stage line in a bubble, an expression or motion,
-// or another checked model. Nothing here is saved.
+// there. A click on a figure gets a reaction from the reaction table
+// (figures/reactions.ts). Nothing here is saved.
 
 export interface Figure {
   id: CharacterId;
   name: string;
   color: string;
   model: AvatarModel;
-  /** Its checked models, as saved: what it may switch to. */
+  /** Its character's models, as saved, in the card's order: what its switch button goes through. */
   models: string[];
   /** Images have a base by default, independently of the backstage checks. */
   noBaseModelIds?: readonly string[];
@@ -96,10 +112,13 @@ export interface Figure {
 export interface Visit {
   /** The capacity pick, when there are more figures than places. */
   pick?: CharacterId[];
-  /** Each figure's current look, as a saved model ID. */
+  /** Each figure's current look, as a saved model ID (the switch button's choice). */
   looks: Map<string, string>;
-  /** When each figure last got a heavy slot (the scene's clock). */
-  turns: Map<string, number>;
+  /**
+   * The model last clicked on the open card (saved ID): the figure beside
+   * the card shows it while the card is open, then its own look again.
+   */
+  preview?: { id: string; look: string };
 }
 
 /** What the figures' controls do (main.ts). */
@@ -116,8 +135,18 @@ export interface Actions {
   /** 上场: the character joins the cast and leaves the veranda. */
   cast(id: CharacterId): void;
   /** One off-stage line, possibly waiting for its episode to load. */
-  drawQuote(id: CharacterId): Promise<Quote | undefined>;
+  drawQuote(id: CharacterId, partner?: CharacterId): Promise<Quote | undefined>;
   openQuote(quote: ReaderQuote): void;
+  /** Whether two characters form a group (groups.ts). */
+  grouped(a: CharacterId, b: CharacterId): boolean;
+  /** The heart: make two characters a group, saved and listed in the roster. */
+  makeGroup(a: CharacterId, b: CharacterId): void;
+  /**
+   * The figure of the group two characters form (guide step 10e): its id is
+   * the group's, its model the group's (a placeholder picture for now).
+   * None when they form no group or there is no model for it.
+   */
+  groupFigure(a: CharacterId, b: CharacterId): Figure | undefined;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -154,10 +183,31 @@ const STRIDE = 0.4;
  * foot line) and whole bodies (at their feet), in one order; a carried
  * figure on top.
  */
-const DEPTH = { half: -20000, carried: 100000 } as const;
+const DEPTH = { half: -20000, pinned: 90000, carried: 100000 } as const;
 const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tableSvg };
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
+/**
+ * A meeting's mark (guide step 10d), the heart (two who form no group) or
+ * the pink ♡ bubble (group mode), floats `above` px over the higher head:
+ * clear of the tag (name, 上场, ⇄) that shows on a figure just put down,
+ * as high as a line's bubble.
+ */
+const MARK = { above: 34 } as const;
+
+/** A meeting going on (guide step 10d), kept by the scene, which sees both figures. */
+interface Ongoing {
+  /** The two, in the roster's order. */
+  pair: [CharacterId, CharacterId];
+  /** Group mode: the pink ♡ bubble. */
+  group: boolean;
+  /** When it ends, on the ticker's clock (ms). */
+  until: number;
+  /** Above the two: the heart (no group yet), the bubble (group mode), or none. */
+  mark?: HTMLElement;
+  /** In group mode, the group figure standing in for the two (guide step 10e). */
+  figure?: string;
+}
 
 interface Bubble {
   node: HTMLElement;
@@ -170,6 +220,8 @@ interface Actor {
   body: HTMLButtonElement;
   plate: HTMLButtonElement;
   cast: HTMLButtonElement;
+  /** The tag's switch button (⇄), shown when its character has two models or more. */
+  swap: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
   bubble?: Bubble;
   /** Only the latest reaction of this actor can open a bubble. */
@@ -187,8 +239,11 @@ export class BackstageScene {
   private figures: Figure[] = [];
   /** Puffs and other effects beside the figures (home/effects.ts). */
   private effects?: Effects;
-  /** The mark beside each figure's head, while it has one. */
-  private marks = new Map<string, MarkView>();
+  /**
+   * Beside each figure's head the symbol, and behind it the background, of
+   * its face (design §2.9), once it has had one.
+   */
+  private marks = new Map<string, { symbol: SymbolView; background: BackgroundView }>();
   /** Each figure's chibi body design, read when its model loads. */
   private bodies = new Map<string, Body | undefined>();
   /** The model each figure has loaded (or is loading). */
@@ -208,6 +263,11 @@ export class BackstageScene {
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
   private gesture?: { id: string; cancel: () => void };
+  /**
+   * Figures just put down: by hand for their bumps in the next frame
+   * (figures/meeting.ts `bumps`), so one put down beside another meets it.
+   */
+  private dropped = new Set<string>();
   /** Figures dropped on the lantern: they leave at once, not walking. */
   private floated = new Set<string>();
   /** The lantern's dashed ring while a figure is carried. */
@@ -215,13 +275,26 @@ export class BackstageScene {
   private size = { width: 0, height: 0 };
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private disposed = false;
-  /** The figure whose card is open: not switched or rotated. */
+  /** The figure whose card is open. */
   private pinned: string | null = null;
-  /** When the next rotation and the next switch are due (the scene's clock). */
-  private due?: { rotation: number; switching: number };
+  /** The meetings going on, by pair (in the roster's order). */
+  private meetings = new Map<string, Ongoing>();
+  /** Who touched whom in the last frame, and the pairs cooling down (figures/meeting.ts). */
+  private touches: MeetingMemory = NO_MEETINGS;
+  /** The ticker's clock at the last frame (ms), for what happens between frames. */
+  private now = 0;
+  /**
+   * Group figures standing in for their two members in group mode (guide
+   * step 10e), by the group's id: not in main's list of figures.
+   */
+  private groupFigures = new Map<string, Figure>();
+  /** Members set aside while their group figure stands in for them: hidden, frozen. */
+  private aside = new Set<string>();
+  /** Where a group figure appears once loaded, and whom it stands in for. */
+  private spawns = new Map<string, { x: number; y: number; pair: [CharacterId, CharacterId] }>();
   private isHeavy: IsHeavy = (owner, id) =>
     HEAVY_KINDS.has(this.library.get(id, owner)?.kind ?? "");
-  visit: Visit = { looks: new Map(), turns: new Map() };
+  visit: Visit = { looks: new Map() };
 
   constructor(
     private library: AvatarLibrary,
@@ -254,8 +327,9 @@ export class BackstageScene {
     if (dropping) this.dropping = dropping;
     if (pinned !== this.pinned) this.repin(pinned);
     const ids = new Set<string>(figures.map((f) => f.id));
+    // Group figures are the scene's own, not in main's list.
     for (const id of [...this.loaded.keys()])
-      if (!ids.has(id)) this.leaveScene(id);
+      if (!ids.has(id) && !this.groupFigures.has(id)) this.leaveScene(id);
     for (const figure of figures) {
       // A figure called back while it was leaving turns round.
       if (this.placed.has(figure.id)) this.dispatch(figure.id, { type: "recall" });
@@ -267,16 +341,6 @@ export class BackstageScene {
     }
     // Even an empty veranda has opened. Its first later arrival gets a puff.
     this.begun = true;
-    // A heavy look given on entering counts as just having had its turn.
-    for (const figure of figures) {
-      const look = this.visit.looks.get(figure.id);
-      if (
-        look &&
-        this.isHeavy(figure.id, look) &&
-        !this.visit.turns.has(figure.id)
-      )
-        this.visit.turns.set(figure.id, performance.now());
-    }
   }
 
   /** Leaving the home page: release every model and forget the visit. */
@@ -284,8 +348,13 @@ export class BackstageScene {
     for (const id of new Set([...this.loaded.keys(), ...this.placed.keys()]))
       this.remove(id);
     this.figures = [];
-    this.visit = { looks: new Map(), turns: new Map() };
-    this.due = undefined;
+    this.visit = { looks: new Map() };
+    this.touches = NO_MEETINGS;
+    this.dropped.clear();
+    for (const key of [...this.meetings.keys()]) this.endMeeting(key);
+    this.groupFigures.clear();
+    this.aside.clear();
+    this.spawns.clear();
     this.begun = false;
     this.arriving.clear();
     this.effects?.clear();
@@ -339,13 +408,38 @@ export class BackstageScene {
       still: this.reducedMotion.matches,
       avoid,
       held: this.held.has(id),
+      flourishing: this.flourishingBesides(id),
+      places: this.placesOf(id, placed),
     });
     placed.state = next.body;
     placed.voice = next.voice;
     for (const effect of next.effects) this.carryOut(id, effect);
   }
+  /**
+   * The places a figure may use (guide step 10): the furniture's, without
+   * those the other figures hold. A half body, until pictures have their
+   * base, only those on the piece it stands behind, along its line (the
+   * table's; the screen has none).
+   */
+  private placesOf(id: string, placed: Placed) {
+    const held = [...this.placed]
+      .filter(([other]) => other !== id)
+      .map(([, figure]) => figure.state.place?.id);
+    const all = places(this.stage());
+    const half = placed.framing === "half";
+    const slot = half ? this.slotOf(id) : undefined;
+    if (half && !slot) return [];
+    return placesFor(slot ? placesOnLine(all, slot) : all, held, placed.state.place?.id);
+  }
+  /** How many other figures are playing a flourish now (one at a time in the room). */
+  private flourishingBesides(id: string): number {
+    let count = 0;
+    for (const [other, placed] of this.placed)
+      if (other !== id && placed.state.flourish) count++;
+    return count;
+  }
   private carryOut(id: string, effect: FigureEffect): void {
-    if (effect === "react") this.react(id as CharacterId);
+    if (typeof effect === "object") this.react(id as CharacterId, effect.react);
     else if (effect === "hush") this.hush(id);
     else if (effect === "resetFace")
       void this.scene?.setState(id, null).catch(() => {});
@@ -357,28 +451,44 @@ export class BackstageScene {
    * figure's container, at the top of the drawing on the side it faces;
    * kept above the model when the model is replaced.
    */
-  private drawMark(
-    id: string, figure: Container, name: "zzz" | undefined, lift: number, layout?: PoseLayout,
+  private drawMarks(
+    id: string,
+    figure: Container,
+    { symbol, background }: { symbol?: SymbolName; background?: BackgroundName },
+    lift: number,
+    layout?: PoseLayout,
   ): void {
-    let mark = this.marks.get(id);
-    if (mark && mark.name !== name) {
-      mark.destroy();
-      this.marks.delete(id);
-      mark = undefined;
-    }
     const placed = this.placed.get(id);
-    if (!name || !placed) return;
-    if (!mark || mark.view.destroyed) {
-      mark = new MarkView(name);
-      this.marks.set(id, mark);
+    const drawing = this.scene?.drawing(id);
+    let marks = this.marks.get(id);
+    if (!marks && !symbol && !background) return;
+    if (!marks || marks.symbol.destroyed) {
+      marks = { symbol: new SymbolView(), background: new BackgroundView() };
+      this.marks.set(id, marks);
     }
-    if (figure.children.at(-1) !== mark.view) figure.addChild(mark.view);
+    if (!placed || !drawing) return;
+    const still = this.reducedMotion.matches;
+    // The symbol above the model, the background under everything of the
+    // figure's (kept so after a model switch); neither flips or squashes.
+    if (figure.children.at(-1) !== marks.symbol) figure.addChild(marks.symbol);
+    if (figure.children[0] !== marks.background) figure.addChildAt(marks.background, 0);
     const { width, height } = layout ?? placed;
     const headX = layout?.headX ?? 0;
     const facing = headX ? Math.sign(headX) : placed.state.facing;
-    const size = Math.max(8, placed.width * 0.12);
-    mark.view.position.set(headX || facing * width * 0.32, -height - lift - size * 0.3);
-    mark.draw(performance.now(), size, facing, this.reducedMotion.matches);
+    const size = Math.min(placed.width, placed.height) * 0.21;
+
+    marks.symbol.still = still;
+    marks.symbol.set(symbol ?? null);
+    marks.symbol.scale.set(size / 100);
+    marks.symbol.position.set(
+      headX || facing * width * 0.32,
+      -height - lift - size * 0.3,
+    );
+
+    marks.background.still = still;
+    marks.background.set(background ?? null);
+    marks.background.size(width, height);
+    marks.background.position.set(0, -height / 2);
   }
   /** A puff at a figure's feet, as wide as it is drawn. */
   private puffAt(id: string): void {
@@ -434,10 +544,19 @@ export class BackstageScene {
     this.loaded.delete(id);
     this.placed.delete(id);
     this.bodies.delete(id);
-    this.marks.get(id)?.destroy();
+    const marks = this.marks.get(id);
+    for (const view of marks ? [marks.symbol, marks.background] : [])
+      if (!view.destroyed) view.destroy({ children: true });
     this.marks.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
+    this.dropped.delete(id);
+    this.aside.delete(id);
+    this.groupFigures.delete(id);
+    this.spawns.delete(id);
+    // Its meeting ends; the other stands.
+    for (const [key, { pair }] of this.meetings)
+      if (pair.includes(id as CharacterId)) this.endMeeting(key);
     this.actors.get(id)?.root.remove();
     this.actors.delete(id);
     this.scene?.removeAvatar(id);
@@ -541,13 +660,22 @@ export class BackstageScene {
       // A new figure: it appears in a puff beside its card (just created)
       // or where it will stand (arrived during the visit), or is simply
       // there (on entering the page).
-      const at = placeFigure(area, Math.random);
-      placed.state =
-        this.dropping === id
+      const spawn = this.spawns.get(id);
+      const at = spawn || this.dropping === id || this.arriving.has(id)
+        ? placeFigure(area, Math.random)
+        : startFigure(area, Math.random, movementOf(placed));
+      placed.state = spawn
+        ? { ...at, x: spawn.x, y: spawn.y, activity: "together", length: 0 }
+        : this.dropping === id
           ? enterFigure({ ...at, ...spotFor(stage, area), pinned: true }, still)
           : this.arriving.has(id)
             ? enterFigure(at, still)
             : at;
+      if (spawn) {
+        for (const member of spawn.pair) this.aside.add(member);
+        this.spawns.delete(id);
+        if (!still) this.puffAt(id);
+      }
       if (placed.state.activity === "enter" && !still) this.puffAt(id);
     }
     if (this.dropping === id) this.dropping = null;
@@ -620,6 +748,7 @@ export class BackstageScene {
   private tick = (ticker: Ticker): void => {
     const scene = this.scene;
     if (!scene || !this.host.isConnected) return;
+    this.now = ticker.lastTime;
     const stage = scene.size;
     this.layout(scene);
     // While a card is open, the others keep clear of its figure's spot.
@@ -634,10 +763,14 @@ export class BackstageScene {
       this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned ? undefined : avoid);
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
+      const marks = this.marks.get(id);
+      marks?.symbol.update(dt);
+      marks?.background.update(dt);
     }
+    this.meet(ticker.lastTime);
+    this.placeMeetings(ticker.lastTime);
     this.effects?.step(dt);
     this.report(ticker.lastTime);
-    this.schedule(ticker.lastTime);
   };
 
   /**
@@ -723,7 +856,10 @@ export class BackstageScene {
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
     const y = slot?.area.top ?? state.y;
     const carried = state.activity === "carried";
+    figure.visible = !this.aside.has(id);
+    const front = !slot && state.pinned && id === this.pinned;
     figure.zIndex = carried ? DEPTH.carried
+      : front ? DEPTH.pinned
       : slot ? DEPTH.half + y
       : depthAt(this.furnishings, state, placed.floor.radius);
     const { canWalk, canSpring } = movementOf(placed);
@@ -757,19 +893,19 @@ export class BackstageScene {
       image.base.setGait(pose.gait, state.flourish ? 0 : pose.lift);
       const face = pose.face;
       image.base.setFace(
-        back ? "back" : face === "closed" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
+        back ? "back" : face === "sleepy" ? "sleeping" : face === "surprised" || face === "happy" ? face : "neutral",
       );
     }
     placed.shadow.x = placed.shadowX * pose.flip;
     const up = pose.lift;
     const shadowScale = 1 - up / 60;
     placed.shadow.scale.set(shadowScale * (layout ? w / width : 1), shadowScale);
-    this.drawMark(id, figure, markOf(state, placed.voice, { styles }), up, layout);
+    this.drawMarks(id, figure, marksOf(pose.face, placed.voice, setOf(id)), up, layout);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
     if (!actor) return;
     const root = actor.root;
-    root.hidden = false;
+    root.hidden = !figure.visible;
     const pullable = canSpring && !this.reducedMotion.matches;
     if (root.hasAttribute("data-pullable") !== pullable) {
       root.toggleAttribute("data-pullable", pullable);
@@ -793,10 +929,15 @@ export class BackstageScene {
       const root = element("div", "backstage-figure");
       root.hidden = true; // until the figure stands on the canvas
       root.dataset.id = figure.id;
-      // The body: a click (or Enter) gets a reaction.
+      // The body: a click (or Enter) gets a reaction (the reaction table).
       const body = button(
         "",
-        () => this.dispatch(figure.id, { type: "click" }),
+        () =>
+          this.dispatch(figure.id, {
+            type: "click",
+            can: this.canOf(figure.id),
+            character: figure.id,
+          }),
         "backstage-body",
       );
       // One focusable button. Its lower strip gives the small base a larger drag target.
@@ -806,11 +947,23 @@ export class BackstageScene {
       const tag = element("div", "backstage-tag");
       const plate = button("", () => this.actions.plate(figure.id), "backstage-plate");
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
-      tag.append(plate, cast);
+      // The switch: an icon alone; its name is in its label.
+      const swap = iconButton("switch", "", () => this.switchModel(figure.id), "backstage-switch");
+      tag.append(plate, cast, swap);
       root.append(body, tag);
       // Under the pointer or holding focus, the figure pauses.
-      const hold = (on: boolean) =>
-        on ? this.held.add(figure.id) : this.held.delete(figure.id);
+      const hold = (on: boolean) => {
+        if (on) {
+          // Coming onto it (not yet held): the reaction table's hover rows.
+          if (!this.held.has(figure.id))
+            this.dispatch(figure.id, {
+              type: "hover",
+              can: this.canOf(figure.id),
+              character: figure.id,
+            });
+          this.held.add(figure.id);
+        } else this.held.delete(figure.id);
+      };
       body.addEventListener("pointerdown", (event) =>
         this.press(figure.id, body, event, event.target === handle),
       );
@@ -820,11 +973,11 @@ export class BackstageScene {
       root.addEventListener("focusout", (event) => {
         if (!root.contains(event.relatedTarget as Node)) hold(false);
       });
-      actor = { root, body, plate, cast };
+      actor = { root, body, plate, cast, swap };
       this.actors.set(figure.id, actor);
       this.actorsLayer.append(root);
     }
-    const { root, body, plate, cast } = actor;
+    const { root, body, plate, cast, swap } = actor;
     root.removeAttribute("data-leaving");
     root.dataset.name = figure.name;
     root.dataset.modelId = figure.model.id;
@@ -832,8 +985,17 @@ export class BackstageScene {
     root.style.setProperty("--character", figure.color);
     body.setAttribute("aria-label", figure.name);
     plate.textContent = figure.name;
-    plate.setAttribute("aria-label", `在角色列表里找到${figure.name}`);
+    // A group figure's nameplate opens the group's card; a group is never cast.
+    const group = this.groupFigures.has(figure.id);
+    plate.setAttribute(
+      "aria-label",
+      group ? `打开${figure.name}的小组卡` : `在角色列表里找到${figure.name}`,
+    );
+    cast.hidden = group;
     cast.setAttribute("aria-label", `请${figure.name}上场`);
+    swap.hidden = figure.models.length < 2;
+    swap.setAttribute("aria-label", `给${figure.name}换个模型`);
+    swap.title = "换个模型";
     return actor;
   }
 
@@ -880,7 +1042,15 @@ export class BackstageScene {
       this.showLamp(false);
       this.actors.get(id)?.root.removeAttribute("data-carried");
       if (how === "float") this.float(id);
-      this.dispatch(id, { type: how === "put" ? "put" : "return" });
+      // Put down: the reaction table's put rows (at a place, its activity).
+      this.dispatch(
+        id,
+        how === "put"
+          ? { type: "put", can: this.canOf(id as CharacterId), character: id }
+          : { type: "return" },
+      );
+      // Put down: by hand for its bumps in the next frame.
+      if (how === "put") this.dropped.add(id);
     };
     const end = (how: "put" | "return" | "float") => {
       gesture.abort();
@@ -905,12 +1075,14 @@ export class BackstageScene {
           pull(move);
           if (!placed.state.pullFrom) return cancel();
         } else {
-          this.dispatch(id, { type: "grab" });
+          this.dispatch(id, { type: "grab", can: this.canOf(id as CharacterId), character: id });
           if (placed.state.activity !== "carried") return cancel();
           const from = this.toScene(start);
           offset = { x: placed.state.x - from.x, y: placed.state.y - from.y };
           this.actors.get(id)?.root.setAttribute("data-carried", "");
-          this.showLamp(true);
+          // A group figure does not float yet (guide step 10e): no ring, so
+          // a drop on the lantern is a drop like any other.
+          this.showLamp(!this.groupFigures.has(id));
         }
         dragging = true;
         if (move.type === "pointermove" && !body.hasPointerCapture(down.pointerId))
@@ -999,53 +1171,336 @@ export class BackstageScene {
   }
 
   /**
-   * The "react" effect: what it looks like on the model shown now (a line,
-   * an expression or motion it offers, another checked model). Whether a
-   * click gets a reaction at all is the state machine's rule.
+   * What the model shown can do now, for the reaction table: its
+   * own expressions (a picture's: its set's states) and motions. A click
+   * never switches the model (the tag's ⇄ button does), and every model
+   * shows a face word here (its symbol and background beside it).
    */
-  private react(id: CharacterId): void {
+  private canOf(id: CharacterId): Can {
+    const choices = this.scene?.choices(id);
+    const kind = this.figures.find((f) => f.id === id)?.model.kind;
+    return {
+      expressions: choices?.expressions.map((option) => option.id) ?? [],
+      picture: kind === "image",
+      motions: !!choices?.motions.length,
+      switch: false,
+      faces: true,
+    };
+  }
+
+  /**
+   * A reaction (to a click, a grab, a put-down, a hover), as it happened
+   * (the "react" effect): the scene's
+   * parts are carried out here (a line, an expression, a motion, a switch);
+   * its face, hop and activity are already the figure's.
+   */
+  private react(id: CharacterId, reaction: Picked): void {
     const scene = this.scene;
-    const figure = this.figures.find((f) => f.id === id);
+    // A character's figure, or a group figure (its lines: the group's).
+    const figure = this.figures.find((f) => f.id === id) ?? this.groupFigures.get(id);
     const actor = this.actors.get(id);
     if (!scene || !figure || !actor) return;
     actor.pendingQuote = undefined;
-    const choices = scene.choices(id);
-    const change = switchLook([figure], this.visit.looks, this.isHeavy, {
-      random: Math.random,
-    });
-    const reaction = pickReaction(
-      {
-        expression: !!choices?.expressions.length,
-        motion: !!choices?.motions.length,
-        switch: change.size > 0,
-      },
-      Math.random,
-    );
-    actor.root.setAttribute("data-reaction", reaction);
+    // For tests: what the click led to.
+    actor.root.setAttribute("data-reaction", reactionWords(reaction));
     const pick = <T>(items: readonly T[]) =>
       items[Math.floor(Math.random() * items.length)]!;
-    if (reaction === "line") {
-      const request = this.actions.drawQuote(id);
+    if (reaction.line) {
+      const request = this.actions.drawQuote(id, this.partnerOf(id));
       actor.pendingQuote = request;
       void request.then((quote) => {
         if (this.actors.get(id)?.pendingQuote !== request) return;
         actor.pendingQuote = undefined;
         this.say(figure, quote ?? { ja: "……", zh: "" });
       });
-    } else if (reaction === "expression") {
-      void scene.setState(id, pick(choices!.expressions).id).catch(() => {});
-      // A passing expression: the face layer resets it after a while.
-      this.dispatch(id, { type: "express" });
-    } else if (reaction === "motion")
-      void scene.playMotion(id, pick(choices!.motions).id).catch(() => {});
-    else this.change(change, this.scene!.ticker.lastTime);
+    }
+    if (reaction.expression?.length) {
+      void scene.setState(id, pick(reaction.expression)).catch(() => {});
+      // A passing expression: the face layer resets it after a while (a
+      // face word in the same reaction has already set that time).
+      if (!reaction.face) this.dispatch(id, { type: "express" });
+    }
+    if (reaction.motion) {
+      const motions = scene.choices(id)?.motions ?? [];
+      if (motions.length) void scene.playMotion(id, pick(motions).id).catch(() => {});
+    }
+    if (reaction.switch) this.switchModel(id);
+  }
+
+  /**
+   * The tag's switch button: the figure takes the next of its models that
+   * can show now (`nextLook`); nothing when none can (its other
+   * models heavy, and no heavy slot free).
+   */
+  private switchModel(id: CharacterId): void {
+    const figure = this.figures.find((f) => f.id === id);
+    if (!figure || !this.scene) return;
+    const shown = this.figures.filter((f) => this.placed.has(f.id));
+    // Showing the card's preview: it goes on from there, and the preview ends.
+    const preview = this.visit.preview?.id === id ? this.visit.preview.look : undefined;
+    const looks = preview ? new Map(this.visit.looks).set(id, preview) : this.visit.looks;
+    const next = nextLook(figure, shown, looks, this.isHeavy);
+    if (preview && next.size) this.visit.preview = undefined;
+    this.change(next);
+  }
+
+  /**
+   * Meetings (BACKSTAGE_BEHAVIOUR §2.11, guide step 10d): whole bodies whose
+   * feet just started touching meet. A half body stays on its line behind
+   * the furniture and never bumps (until pictures have a base).
+   */
+  private meet(now: number): void {
+    const stage = this.stage();
+    const floor = areas(stage).floor;
+    const meeters: Meeter[] = [];
+    for (const [id, placed] of this.placed)
+      if (placed.framing !== "half" && !this.aside.has(id))
+        meeters.push({
+          id,
+          x: placed.state.x,
+          y: placed.state.y,
+          free: canMeet(placed.state, placed.voice),
+          // Carried: its touches start once it is put down.
+          handled: placed.state.activity === "carried",
+          // Just put down: it meets one it touches at once.
+          byHand: this.dropped.has(id),
+          // Under the pointer or focus: no new touch until it is let be.
+          held: this.held.has(id),
+        });
+    const { pairs, memory } = bumps(
+      meeters,
+      { width: sharedWidth(stage), depth: floor.bottom - floor.top },
+      this.touches,
+      now,
+    );
+    this.touches = memory;
+    for (const [a, b] of pairs as [CharacterId, CharacterId][]) {
+      const grouped = this.actions.grouped(a, b);
+      // By hand always; while wandering only by chance: otherwise they pass
+      // by (and cool down, so they do not try again at every brush).
+      const byHand = this.dropped.has(a) || this.dropped.has(b);
+      const meeting = chooseMeeting({ grouped, byHand }, Math.random);
+      if (meeting) this.startMeeting(a, b, meeting, grouped, now);
+    }
+    // A put-down is by hand for one frame only.
+    this.dropped.clear();
+  }
+  /**
+   * A meeting starts: both stand side by side (a sitter gets up first), two
+   * who form no group `greet`, a group's members `together`, each with its
+   * face, for 5 s, a group's 15 s (`MEETING.lasts`); above them the heart
+   * (two who form no group) or, in group mode, the pink ♡ bubble.
+   */
+  private startMeeting(
+    a: CharacterId,
+    b: CharacterId,
+    meeting: Meeting,
+    grouped: boolean,
+    now: number,
+  ): void {
+    const pair = this.inOrder(a, b);
+    const key = pair.join("|");
+    if (this.meetings.has(key)) return;
+    const activity = grouped ? "together" : "greet";
+    for (const id of pair) this.dispatch(id, { type: "meet", activity });
+    // The faces come in the bump's order.
+    [a, b].forEach((id, i) => {
+      const face = meeting.faces[i];
+      if (face) this.dispatch(id, { type: "express", face });
+    });
+    const ongoing: Ongoing = {
+      pair,
+      group: meeting.group,
+      until: now + (grouped ? MEETING.lasts.grouped : MEETING.lasts.ungrouped),
+    };
+    this.meetings.set(key, ongoing);
+    if (ongoing.group) this.combine(ongoing);
+    this.markMeeting(ongoing, grouped);
+  }
+  /**
+   * A meeting's mark, made anew: the heart for two who form no group (its
+   * click makes them one: group mode, for a fresh 15 s), the bubble in group
+   * mode, none otherwise. The test hook `data-meeting` says which kind.
+   */
+  private markMeeting(ongoing: Ongoing, grouped: boolean): void {
+    ongoing.mark?.remove();
+    ongoing.mark = undefined;
+    const [a, b] = ongoing.pair;
+    const names = `${this.nameOf(a)}和${this.nameOf(b)}`;
+    if (!grouped)
+      ongoing.mark = button(
+        "♡",
+        () => {
+          if (this.meetings.get(ongoing.pair.join("|")) !== ongoing) return;
+          this.actions.makeGroup(a, b);
+          // A group now: from greeting to standing together.
+          for (const id of ongoing.pair) this.dispatch(id, { type: "meet", activity: "together" });
+          ongoing.group = true;
+          ongoing.until = this.now + MEETING.lasts.grouped;
+          this.combine(ongoing);
+          this.markMeeting(ongoing, true);
+        },
+        "backstage-heart",
+        `让${names}结成小组`,
+      );
+    // The bubble only without a group figure (no model for it).
+    else if (ongoing.group && !ongoing.figure) {
+      ongoing.mark = element("div", "backstage-together", "♡");
+      ongoing.mark.setAttribute("role", "img");
+      ongoing.mark.setAttribute("aria-label", `${names}在一起`);
+    }
+    if (ongoing.mark) {
+      ongoing.mark.style.transform = this.overPair(ongoing.pair) ?? "";
+      this.actorsLayer.append(ongoing.mark);
+    }
+    for (const id of ongoing.pair)
+      this.actors.get(id)?.root.setAttribute("data-meeting", ongoing.group ? "group" : "meeting");
+  }
+  /** The other member of the meeting a figure is in, if it is in one. */
+  private partnerOf(id: string): CharacterId | undefined {
+    for (const { pair } of this.meetings.values())
+      if (pair.includes(id as CharacterId)) return pair[0] === id ? pair[1] : pair[0];
+    return undefined;
+  }
+  /** Two characters in the roster's order (the figures'), as their group is named. */
+  private inOrder(a: CharacterId, b: CharacterId): [CharacterId, CharacterId] {
+    const order = this.figures.map((figure) => figure.id as string);
+    return [a, b].sort((x, y) => order.indexOf(x) - order.indexOf(y)) as [CharacterId, CharacterId];
+  }
+  private nameOf(id: string): string {
+    return this.figures.find((figure) => figure.id === id)?.name ?? "";
+  }
+  /**
+   * Each frame: a meeting ends for both when either member left `together`
+   * (carried, pinned beside its card, sent on stage, a click's activity) or
+   * is gone, and in group mode when the two no longer form a group (deleted
+   * on its card); after its time, one walks away. Meanwhile its mark floats
+   * above the two, the bubble hidden while either speaks (the line's bubble
+   * takes the spot).
+   */
+  private placeMeetings(now: number): void {
+    for (const [key, ongoing] of this.meetings) {
+      const { pair, mark } = ongoing;
+      const over = this.overPair(pair);
+      const met = pair.every((id) => {
+        const state = this.placed.get(id)?.state;
+        return !!state && inMeeting(state);
+      });
+      // In group mode its group figure, once it stands there, must stay in
+      // the meeting too. While it is carried the meeting waits, its time
+      // too; put down, it ends there, and the two come back at that spot.
+      const figure = ongoing.figure ? this.placed.get(ongoing.figure)?.state : undefined;
+      if (figure?.activity === "carried") continue;
+      const stays = !figure || inMeeting(figure);
+      if (!over || !met || !stays || (ongoing.group && !this.actions.grouped(pair[0], pair[1]))) {
+        this.endMeeting(key);
+        continue;
+      }
+      if (now >= ongoing.until) {
+        this.endMeeting(key, true);
+        continue;
+      }
+      if (!mark) continue;
+      mark.style.transform = over;
+      if (ongoing.group) {
+        const speaking = pair.some((id) => (this.placed.get(id)?.voice.speaking ?? 0) > 0);
+        mark.style.visibility = speaking ? "hidden" : "";
+      }
+    }
+  }
+  /**
+   * A meeting ends: its mark goes, and a group figure splits back into the
+   * two. On time, one of the two, at random, walks away, keeping clear of
+   * the other's spot, and the other stands (with reduced motion both
+   * stand); otherwise each still in it stands.
+   */
+  private endMeeting(key: string, onTime = false): void {
+    const ongoing = this.meetings.get(key);
+    if (!ongoing) return;
+    this.meetings.delete(key);
+    ongoing.mark?.remove();
+    this.split(ongoing);
+    const { pair } = ongoing;
+    const walker =
+      onTime && !this.reducedMotion.matches ? pair[Math.random() < 0.5 ? 0 : 1] : undefined;
+    for (const id of pair) {
+      this.actors.get(id)?.root.removeAttribute("data-meeting");
+      const state = this.placed.get(id)?.state;
+      if (!state || !inMeeting(state)) continue;
+      const other = this.placed.get(pair[0] === id ? pair[1] : pair[0]);
+      if (id === walker && other)
+        this.dispatch(id, { type: "start", activity: "walk" }, avoidAround(other.state, this.stage()));
+      else this.dispatch(id, { type: "start", activity: "idle" });
+    }
+  }
+  /**
+   * Group mode with a group figure (guide step 10e): the group's figure is
+   * loaded to stand in for the two at their midpoint; once it stands there
+   * (`stand`), they are set aside, with a puff. Without a figure for the
+   * group (no model), the two stay, under the pink bubble.
+   */
+  private combine(ongoing: Ongoing): void {
+    if (ongoing.figure) return;
+    const [a, b] = ongoing.pair;
+    const figure = this.actions.groupFigure(a, b);
+    const one = this.placed.get(a);
+    const two = this.placed.get(b);
+    if (!figure || !one || !two || this.placed.has(figure.id) || this.loaded.has(figure.id)) return;
+    ongoing.figure = figure.id;
+    this.groupFigures.set(figure.id, figure);
+    this.spawns.set(figure.id, {
+      x: (one.state.x + two.state.x) / 2,
+      y: (one.state.y + two.state.y) / 2,
+      pair: ongoing.pair,
+    });
+    this.load(figure);
+    this.actorFor(figure);
+  }
+  /**
+   * A group figure goes (in a puff), and its two members come back side by
+   * side where it stood (guide step 10e). One still loading is dropped.
+   */
+  private split(ongoing: Ongoing): void {
+    const id = ongoing.figure;
+    if (!id) return;
+    ongoing.figure = undefined;
+    const placed = this.placed.get(id);
+    if (placed) {
+      const apart = sharedWidth(this.stage()) * 0.4;
+      ongoing.pair.forEach((member, i) => {
+        const x = placed.state.x + (i === 0 ? -apart : apart);
+        this.dispatch(member, { type: "appear", x, y: placed.state.y });
+      });
+      if (!this.reducedMotion.matches) this.puffAt(id);
+    }
+    for (const member of ongoing.pair) {
+      this.aside.delete(member);
+      if (this.placed.has(member)) this.apply(member);
+    }
+    this.remove(id);
+  }
+  /**
+   * Where a meeting's mark goes: between the two, `MARK.above` px over the
+   * higher head with its hop, where its tag would sit. None while either
+   * is not drawn.
+   */
+  private overPair(pair: readonly string[]): string | undefined {
+    const [one, two] = pair.map((id) => this.placed.get(id));
+    const drawn = pair.map((id) => this.scene?.drawing(id));
+    if (!one || !two || !drawn[0] || !drawn[1]) return undefined;
+    const top = Math.min(
+      one.state.y - one.height - (one.pose?.lift ?? 0),
+      two.state.y - two.height - (two.pose?.lift ?? 0),
+    );
+    const x = (one.state.x + two.state.x) / 2;
+    return `translate(${x}px, ${top - MARK.above}px) translate(-50%, -100%)`;
   }
 
   /** Change a visible bubble in place without drawing another line or restarting speech. */
   setLanguages(languages: Languages): void {
     if (this.languages.ja === languages.ja && this.languages.zh === languages.zh) return;
     this.languages = { ...languages };
-    for (const figure of this.figures) {
+    for (const figure of [...this.figures, ...this.groupFigures.values()]) {
       const bubble = this.actors.get(figure.id)?.bubble;
       if (bubble) this.writeBubble(figure, bubble);
     }
@@ -1104,17 +1559,24 @@ export class BackstageScene {
       actor.root.dataset.x = String(Math.round(placed.state.x));
       actor.root.dataset.y = String(Math.round(placed.state.y));
       actor.root.dataset.activity = placed.state.activity;
-      const mark = this.marks.get(id);
-      if (mark) actor.root.dataset.mark = mark.name;
+      if (placed.state.place) actor.root.dataset.place = placed.state.place.id;
+      else delete actor.root.dataset.place;
+      const marks = this.marks.get(id);
+      const symbol = marks?.symbol.shown;
+      if (symbol) actor.root.dataset.mark = symbol;
       else delete actor.root.dataset.mark;
+      const background = marks?.background.shown;
+      if (background) actor.root.dataset.background = background;
+      else delete actor.root.dataset.background;
       // For tests: the outer layer's squash and lift this frame.
       if (placed.pose) {
         actor.root.dataset.squash = placed.pose.squash.toFixed(3);
         actor.root.dataset.lift = placed.pose.lift.toFixed(1);
         actor.root.dataset.lean = placed.pose.lean.toFixed(3);
       }
-      actor.root.dataset.framing = placed.framing;
-      const piece = placed.framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
+      const framing = placed.framing;
+      actor.root.dataset.framing = framing;
+      const piece = framing === "half" ? this.slotOf(id)?.piece.kind : undefined;
       if (piece) actor.root.dataset.piece = piece;
       else delete actor.root.dataset.piece;
     }
@@ -1125,37 +1587,10 @@ export class BackstageScene {
     if (actor) actor.root.dataset.renderState = state;
   }
 
-  /** Rotate the heavy slots and switch a look when they are due. */
-  private schedule(now: number): void {
-    if (this.gesture) return;
-    const between = ([low, high]: readonly [number, number]) =>
-      now + low + Math.random() * (high - low);
-    this.due ??= {
-      rotation: between(BACKSTAGE.rotation),
-      switching: between(BACKSTAGE.switching),
-    };
-    const options = { pinned: this.pinned, random: Math.random };
-    const shown = this.figures.filter((f) => this.placed.has(f.id));
-    if (now >= this.due.rotation) {
-      this.due.rotation = between(BACKSTAGE.rotation);
-      this.change(
-        rotatePool(shown, this.visit.looks, this.visit.turns, this.isHeavy, options),
-        now,
-      );
-    }
-    if (now >= this.due.switching) {
-      this.due.switching = between(BACKSTAGE.switching);
-      this.change(switchLook(shown, this.visit.looks, this.isHeavy, options), now);
-    }
-  }
-
   /** New looks: remembered for the visit and loaded through the queue. */
-  private change(changes: Map<CharacterId, string>, now: number): void {
+  private change(changes: Map<CharacterId, string>): void {
     for (const [id, look] of changes) {
-      const before = this.visit.looks.get(id);
       this.visit.looks.set(id, look);
-      if (this.isHeavy(id, look) && !(before && this.isHeavy(id, before)))
-        this.visit.turns.set(id, now);
       const figure = this.figures.find((f) => f.id === id);
       const model = this.library.get(look, id) ?? this.library.get("chibi", id);
       if (!figure || !model) continue;
@@ -1166,13 +1601,30 @@ export class BackstageScene {
   }
 }
 
-/** Apply the same preference on first load, automatic model switches and card edits. */
+/** Apply the same preference on first load, model switches and card edits. */
 function syncBase(image: NonNullable<Placed["image"]>, figure?: Figure): boolean {
   const enabled = !!image.edge && !figure?.noBaseModelIds?.includes(image.id);
   if (enabled === !!image.base) return false;
   image.base?.destroy();
   image.base = enabled ? new Marshmallow() : undefined;
   return true;
+}
+/**
+ * A reaction in words, for the test hook `data-reaction`: its parts
+ * in a fixed order, for example "line hop" or "activity:idle face:surprised".
+ */
+function reactionWords(reaction: Picked): string {
+  return [
+    reaction.line && "line",
+    reaction.expression && "expression",
+    reaction.motion && "motion",
+    reaction.switch && "switch",
+    reaction.face && `face:${reaction.face}`,
+    reaction.flourish,
+    reaction.activity && `activity:${reaction.activity}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** An SVG drawn at this size (its own aspect stretched), for a texture. */

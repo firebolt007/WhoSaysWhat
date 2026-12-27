@@ -4,6 +4,7 @@ import {
   type LineChoice,
 } from "../characters";
 import { selectCollection } from "../cast";
+import { groupName } from "../groups";
 import { newCollection } from "../store";
 import { button, element } from "../ui/dom";
 import { closeOverlay, openModal } from "../ui/overlay";
@@ -134,15 +135,7 @@ export function confirmDeleteCharacter(app: HomeContext, character: Character) {
     panel.append(element("p", "", "一起删除的小组："));
     const list = element("ul", "delete-list");
     for (const group of impact.groups)
-      list.append(
-        element(
-          "li",
-          "",
-          group.memberIds
-            .map((id) => app.character(id)?.name ?? "未知角色")
-            .join("・"),
-        ),
-      );
+      list.append(element("li", "", groupName(group, (id) => app.character(id)?.name)));
     panel.append(list);
   }
   let choice: LineChoice = { kind: "unassign" };

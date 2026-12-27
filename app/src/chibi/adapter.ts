@@ -17,6 +17,8 @@ const ENTRY = "chibi.json";
 
 const MOTION = {
   breathe: { period: 3200, amount: 0.018 },
+  /** Sleepy: slower, deeper breathing, eased in and out over `ease` ms. */
+  sleepy: { period: 5200, amount: 0.028, ease: 1000 },
   blink: { min: 2600, max: 5200, length: 140 },
   speak: { period: 300, lift: 5 },
 };
@@ -122,7 +124,7 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     }
     const { parts } = current;
     face = pose?.face ?? "neutral";
-    if (name === "lie" && face !== "closed") face = "neutral";
+    if (name === "lie" && face !== "sleepy") face = "neutral";
     parts.setFace(face);
     if (name === "stand") {
       step(parts, look, stand.layout.height, !reduced && target === "walk" ? pose : undefined);
@@ -144,7 +146,7 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     }
     time += dt;
     // Keep the phase continuous when going to sleep or waking up.
-    slow = Math.max(0, Math.min(1, slow + (pose?.breath === "slow" ? dt : -dt) / 1000));
+    slow = Math.max(0, Math.min(1, slow + (face === "sleepy" ? dt : -dt) / 1000));
     breathPhase += dt * Math.PI * 2 / (MOTION.breathe.period * (1 + slow));
     const breath = Math.sin(breathPhase) * MOTION.breathe.amount * (1 + 0.45 * slow);
     body.scale.set(1 - breath / 2, 1 + breath);
@@ -169,7 +171,7 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     height: RIG.height,
     poses: ["stand", "walk", "sit", "lie"],
     views: ["front"],
-    faces: ["neutral", "happy", "surprised", "closed", "cross", "serious", "touched", "smug"],
+    faces: ["neutral", "happy", "surprised", "sleepy", "angry", "serious", "touched", "smug"],
     setPose(value) {
       pose = value;
       select();

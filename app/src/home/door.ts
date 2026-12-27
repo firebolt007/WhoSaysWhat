@@ -2,22 +2,23 @@ import { button, element, svgPath } from "../ui/dom";
 import { hoverIntent } from "../ui/gestures";
 import { renderCard } from "./card";
 import { type HomeContext, view } from "./context";
+import { renderGroupCard } from "./group-card";
 import { renderRoster } from "./roster";
 
 // The sliding door on the right (doc/UI_IMPLEMENTATION_V2.md "Sliding roster
 // and character card"): a paper screen on the veranda's rails with the
 // vertical 「人物」 handle always showing. Hovering the handle for 160ms
 // previews the roster, leaving the door dismisses the preview; a click pins
-// it (any click inside pins it too). Opening a character replaces the roster
-// with the card, from the top of the window to the bottom. × or Escape
-// closes the door, ← goes back to the roster.
+// it (any click inside pins it too). Opening a character (or a group)
+// replaces the roster with its card, from the top of the window to the
+// bottom. × or Escape closes the door, ← goes back to the roster.
 
 const PREVIEW_DELAY = 160;
 /** The door's slide (style.css .sliding-door). */
 const SLIDE = 350;
 
 export function renderDoor(app: HomeContext): HTMLElement {
-  const card = renderCard(app, () => close());
+  const card = renderGroupCard(app, () => close()) ?? renderCard(app, () => close());
   const content = card ?? renderRoster(app, () => close());
   content.id = "character-list";
   content.classList.add("door-content");

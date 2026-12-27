@@ -6,9 +6,10 @@
 //
 // The outer layer (every model) gets the numbers: lift, lean, squash, flip,
 // fade. The inner layer (models that can: the chibi from guide step 6) gets
-// the names: pose, face, breath, nod. Breathing belongs to each model, so
-// no outer recipe breathes (BACKSTAGE_IMPLEMENTATION.md, "Outer layer and
-// inner layer").
+// the names: pose, face, nod. Breathing belongs to each model, so no outer
+// recipe breathes (BACKSTAGE_IMPLEMENTATION.md, "Outer layer and inner
+// layer"); a model shows a `sleepy` face its own way, the chibi with slower
+// breathing.
 
 import {
   FACE_FALLBACK,
@@ -20,6 +21,8 @@ import {
   type PoseName,
   type ViewName,
 } from "../avatar/pose";
+import { faceLook } from "../avatar/faces";
+import type { BackgroundName, SetName, SymbolName } from "../image/states";
 import type { Activity, FigureState, Flourish, Species, Voice } from "./machine";
 
 const DEGREE = Math.PI / 180;
@@ -67,6 +70,22 @@ export type Outer =
   /** Carried: a slight swing, ±`angle` every `period` ms. */
   | { recipe: "sway"; angle: number; period: number }
   /**
+   * Bouncing like a spring over `length` ms: `bounces` bounces, each
+   * `decay` as big as the one before, the first `height` × the drawn height
+   * high; a crouch to `squash` before each and on each landing, a stretch
+   * to `stretch` leaving the ground. The activity lasts `length` (the
+   * behaviour table reads it), so a style should not change it.
+   */
+  | {
+      recipe: "spring";
+      length: number;
+      bounces: number;
+      height: number;
+      decay: number;
+      squash: number;
+      stretch: number;
+    }
+  /**
    * Appearing (`in`) or disappearing (`out`) in a puff, over the whole
    * activity: fades, and grows from (or sinks to) `squash`. With reduced
    * motion, the fade only.
@@ -74,22 +93,18 @@ export type Outer =
   | { recipe: "fade"; way: "in" | "out"; squash: number };
 
 /**
- * A symbol beside a figure's head, the same for every model, drawn by the
- * scene (home/effects.ts), never by the model (design §2.9).
+ * A face for an activity: one word, or words by weight (`{ speechless: 4,
+ * angry: 1 }`), picked once when the activity starts (`FigureState.roll`).
  */
-export type MarkName = "zzz";
+export type FaceChoice = FaceName | Partial<Record<FaceName, number>>;
 
 /** One row of the motion table. */
 export interface MotionRow {
   pose: PoseName;
   /** Back views use the same silhouette on all models. */
   view?: ViewName;
-  /** Shown beside the head while in this activity. */
-  mark?: MarkName;
   /** Overrides any passing face (the body wins). */
-  face?: FaceName;
-  /** For the inner layer: slow the model's own breathing. */
-  breath?: "slow";
+  face?: FaceChoice;
   /** For the inner layer: the head nods. */
   nod?: boolean;
   /** Getting into and out of it: a pose change (0: none). */
@@ -118,6 +133,16 @@ const WALK: Outer = {
   ease: 0.2,
 };
 const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
+/** The spring's bounce (numbers to tune); its length is the activity's. */
+export const SPRING = {
+  recipe: "spring",
+  length: 1500,
+  bounces: 3,
+  height: 0.12,
+  decay: 0.55,
+  squash: 0.82,
+  stretch: 1.18,
+} as const satisfies Outer;
 
 /** The motion table (BACKSTAGE_BEHAVIOUR.md §2.8a). */
 export const MOTION: { character: Record<Activity, MotionRow> } = {
@@ -127,20 +152,28 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
+    spring: { pose: "stand", face: "surprised", in: 0, out: 0, outer: SPRING },
+    // At the bowl (guide step 11), where its look is designed.
+    fill: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    // A meeting of two who form no group (guide step 10d): still beside the
+    // other; the scene draws the heart above the two. Its face is to set by
+    // hand, apart from `together`'s.
+    greet: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    // A group's meeting (guide step 10d): still beside its partner; in group
+    // mode the scene draws the pink ♡ bubble above the two. A group's own face.
+    together: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
+    // At the table's long side, facing the viewer behind it (guide step 10).
+    table: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     sleep: {
       pose: "lie",
-      face: "closed",
-      mark: "zzz",
-      breath: "slow",
+      face: "sleepy",
       in: 400,
       out: 400,
       outer: ASLEEP,
     },
     doze: {
       pose: "sit",
-      face: "closed",
-      mark: "zzz",
-      breath: "slow",
+      face: "sleepy",
       nod: true,
       in: 300,
       out: 300,
@@ -149,7 +182,7 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     stay: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     carried: {
       pose: "stand",
-      face: "surprised",
+      face: "neutral",
       in: 0,
       out: 0,
       outer: { recipe: "sway", angle: 3 * DEGREE, period: 1600 },
@@ -233,6 +266,18 @@ export function resolveFace(face: FaceName, caps: Capabilities = PLAIN): FaceNam
   return current ?? undefined;
 }
 
+/**
+ * The face a choice gives for this activity: the word itself, or the one
+ * `roll` (0–1, drawn when the activity started) falls on among the weights.
+ */
+export function pickFace(choice: FaceChoice | undefined, roll: number): FaceName | undefined {
+  if (choice === undefined || typeof choice === "string") return choice;
+  const options = (Object.entries(choice) as [FaceName, number][]).filter(([, weight]) => weight > 0);
+  let left = roll * options.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [face, weight] of options) if ((left -= weight) < 0) return face;
+  return options.at(-1)?.[0];
+}
+
 /** The row for this activity, with the figure's styles laid over it. */
 export function rowOf(activity: Activity, figure: Pick<Figure, "species" | "styles">): MotionRow {
   const species = figure.species ?? "character";
@@ -257,17 +302,22 @@ function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progre
 }
 
 /**
- * The mark beside a figure's head: its activity's, except while its speech
- * bubble shows (they would share the space above the head). Kept out of
- * `Pose`: the model never sees it.
+ * What a figure shows outside its model (design §2.9): beside its head the
+ * symbol, and behind it the background, of the look its face borrows
+ * (avatar/faces.ts) in its character's set; every model gets them. No
+ * symbol while its speech bubble shows (they would share the space above
+ * the head). Kept out of `Pose`: the model never sees them.
  */
-export function markOf(
-  state: FigureState,
+export function marksOf(
+  face: FaceName | undefined,
   voice: Voice,
-  figure: Pick<Figure, "species" | "styles"> = {},
-): MarkName | undefined {
-  if (voice.speaking > 0) return undefined;
-  return rowOf(state.activity, figure).mark;
+  set: SetName,
+): { symbol?: SymbolName; background?: BackgroundName } {
+  const look = face && faceLook(face, set);
+  return {
+    ...(voice.speaking <= 0 && look?.symbol && { symbol: look.symbol }),
+    ...(look?.background && { background: look.background }),
+  };
 }
 
 /** This frame's pose for a figure: the activity, the flourish and the face together. */
@@ -280,8 +330,11 @@ export function poseOf(
   const row = rowOf(state.activity, figure);
   const glide = state.activity === "walk" && figure.canWalk === false;
   const pose = resolvePose(glide ? "stand" : row.pose, figure.caps);
-  // The body's face wins; otherwise a passing expression shows, then the row's.
-  const face = row.face && (row.face !== "neutral" || voice.face <= 0) ? row.face : undefined;
+  // The body's own face wins; otherwise a passing face shows while it lasts:
+  // its word (a bump), or none, so the model's own expression shows (a
+  // click); then the row's.
+  const own = pickFace(row.face, state.roll ?? 0);
+  const face = own && own !== "neutral" ? own : voice.face > 0 ? voice.faceName : own;
   const base: Pose = {
     lift: 0,
     lean: 0,
@@ -293,7 +346,6 @@ export function poseOf(
     phase: "loop",
     progress: 0,
     ...(face && { face: resolveFace(face, figure.caps) }),
-    ...(row.breath && { breath: row.breath }),
     ...(row.nod && { nod: true }),
   };
   // Reduced motion: a neutral pose; nothing moves, appearing only fades.
@@ -380,6 +432,14 @@ function outer(
       pose.squash = recipe.squash + (1 - recipe.squash) * ease(pose.fade);
       return;
     }
+    case "spring": {
+      // Each bounce smaller than the last; at the end it stands still.
+      const t = clamp01(state.elapsed / recipe.length) * recipe.bounces;
+      const i = Math.min(recipe.bounces - 1, Math.floor(t));
+      const size = recipe.decay ** i;
+      jumpPhase(pose, recipe, t - i, 0.2, 0.8, recipe.height * figure.height, size);
+      return;
+    }
   }
 }
 
@@ -387,18 +447,30 @@ function outer(
 function jump(pose: Pose, motion: JumpMotion, elapsed: number, figureHeight: number): void {
   const { takeoff, landing, length, height } = motion;
   if (elapsed >= length) return;
+  const rise = typeof height === "number"
+    ? height
+    : Math.min(height.max, Math.max(height.min, height.rise * figureHeight));
+  jumpPhase(pose, motion, elapsed / length, takeoff / length, landing / length, rise);
+}
+
+/** Shared crouch, rise and landing for a hop, a base jump or one spring cycle. */
+function jumpPhase(
+  pose: Pose,
+  motion: Pick<JumpMotion, "squash" | "stretch">,
+  elapsed: number,
+  takeoff: number,
+  landing: number,
+  height: number,
+  size = 1,
+): void {
   if (elapsed >= takeoff && elapsed < landing) {
     const air = (elapsed - takeoff) / (landing - takeoff);
-    const rise = typeof height === "number"
-      ? height
-      : Math.min(height.max, Math.max(height.min, height.rise * figureHeight));
-    pose.lift += Math.sin(air * Math.PI) * rise;
-    // Stretched as it leaves the ground, round again at the top.
-    pose.squash *= 1 + (motion.stretch - 1) * Math.max(0, 1 - air * 2);
+    pose.lift += Math.sin(air * Math.PI) * height * size;
+    pose.squash *= 1 + (motion.stretch - 1) * size * Math.max(0, 1 - air * 2);
     return;
   }
-  const compression = elapsed < takeoff ? elapsed / takeoff : (elapsed - landing) / (length - landing);
-  pose.squash *= 1 - (1 - motion.squash) * Math.sin(compression * Math.PI);
+  const compression = elapsed < takeoff ? elapsed / takeoff : (elapsed - landing) / (1 - landing);
+  pose.squash *= 1 - (1 - motion.squash) * size * Math.sin(compression * Math.PI);
 }
 
 /** How much is shown while appearing or disappearing, 0–1. */

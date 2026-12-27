@@ -6,6 +6,7 @@ import type {
   Character,
   CharacterId,
   Collection,
+  GroupId,
   ReaderData,
 } from "../types";
 
@@ -54,16 +55,26 @@ export interface HomeContext {
   exportAll(): void;
   /** Put the backstage scene into this redraw's page (main.ts decides who). */
   showBackstage(host: HTMLElement): void;
+  /**
+   * A model clicked on the open card: the figure beside the card shows it
+   * until the card closes (then its own look again). Takes effect with the
+   * next redraw.
+   */
+  previewModel(id: CharacterId, modelId: string): void;
 }
 
 /**
  * The page's own state, kept across redraws: whether the roster is pinned
- * open, which character's card is open, and whether 「已隐藏」 is expanded.
+ * open, which character's or group's card is open, and whether 「已隐藏」 is
+ * expanded.
  */
 export const view: {
   pinned: boolean;
-  card: CharacterId | null;
+  /** The open card: a character's, or a group's (guide step 10c). */
+  card: CharacterId | GroupId | null;
   hiddenOpen: boolean;
+  /** 「小组 N」 expanded in the roster (guide step 10c). */
+  groupsOpen: boolean;
   /** The row reached from a backstage nameplate. */
   highlight: CharacterId | null;
   /** A character just created: it drops into the scene. */
@@ -72,6 +83,7 @@ export const view: {
   pinned: false,
   card: null,
   hiddenOpen: false,
+  groupsOpen: false,
   highlight: null,
   dropping: null,
 };

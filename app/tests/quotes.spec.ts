@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures";
 import { buildCollectionIndex, drawOriginal, QuoteLibrary } from "../src/quotes";
 import { initialData, newCollection, newPool } from "../src/store";
 import { createCharacter } from "../src/characters";
+import { createGroup } from "../src/groups";
 import { insertCustom } from "../src/lines";
 import { resolveReading } from "../src/reading";
 import type { Character, CharacterId, Line, ReadingView } from "../src/types";
@@ -135,6 +136,29 @@ function withPool(speaker = katsura) {
   }
   return data;
 }
+
+test("a meeting prefers the member's group lines without consuming the prepared original", async () => {
+  const data = withPool(takasugi);
+  const pair = [katsura, takasugi] as const;
+  const group = createGroup(data, pair, pair, (id) => id);
+  const pool = data.collections.find((c) => c.owner === group.id)!;
+  const lineInGroup = insertCustom(data, pool, undefined, [katsura]);
+  lineInGroup.zh = "一起走吧";
+  const archive = archiveOf([line("original")]);
+  const quotes = new QuoteLibrary(archive, () => data, first);
+  quotes.prepare(pair);
+  expect(await quotes.draw(katsura, "both", group.id)).toMatchObject({
+    source: "pool", speaker: katsura, id: lineInGroup.id,
+  });
+  expect(await quotes.draw(takasugi, "both", group.id)).toMatchObject({
+    source: "pool", speaker: takasugi, id: "mine",
+  });
+  expect(await quotes.draw(group.id as string as CharacterId)).toMatchObject({
+    source: "pool", id: lineInGroup.id,
+  });
+  expect(archive.loads).toEqual([1]);
+  expect(await quotes.draw(katsura)).toMatchObject({ source: "original", id: "original" });
+});
 
 test("the original filters never remove a sound deliberately saved in the card", async () => {
   const data = withPool();

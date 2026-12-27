@@ -94,6 +94,14 @@ which changes mesh vertices) plus an optional effect on top (`setEffect`: hop,
 swell, sink and so on); neither invents a character rig or facial expressions.
 `null` (默认) restores the imported preset (breath unless configured) and removes
 the effect. Stored packages that still name Puppet, Float or Jelly read as breath.
+The app draws the state's other two layers: its symbol inside the picture
+(`app/src/image/symbols.ts`, beside the head or on the chest) and its
+background behind the picture's slot on the stage
+(`app/src/image/backgrounds.ts`, drawn by `avatar/scene.ts` from the
+instance's `background`). On the backstage an image also takes a pose's face
+word (`Poseable`, `app/src/avatar/faces.ts`): the face's movement plays
+instead of the expression while it lasts, and the backstage draws the face's
+symbol and background beside the model.
 An image no longer reacts to speaking or follows the pointer. If a spritesheet
 was supplied via `ImportOptions.imageAnimation.spritesheet`, frame playback
 remains independent of

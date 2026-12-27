@@ -11,10 +11,22 @@ export type PoseName = "stand" | "walk" | "sit" | "lie";
 export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
 export type PhaseName = "in" | "loop" | "out";
-/** The chibi's eye and mouth shapes; other models ignore them. */
+/**
+ * A feeling the face shows (doc/BACKSTAGE_BEHAVIOUR.md §2.8 "Faces"). Each
+ * model type chooses its look: the chibi draws its eyes and mouth
+ * (`sleepy`: closed eyes), a picture plays the movement of the state the
+ * face borrows (avatar/faces.ts); a model with no faces ignores them.
+ */
 export type FaceName =
-  | "neutral" | "happy" | "surprised" | "closed" | "cross"
-  | "serious" | "touched" | "smug";
+  | "neutral"
+  | "happy"
+  | "surprised"
+  | "sleepy"
+  | "angry"
+  | "speechless"
+  | "serious"
+  | "smug"
+  | "touched";
 
 /** The next pose to try when a model cannot show one; `stand` is last. */
 export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
@@ -25,19 +37,23 @@ export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
 };
 /**
  * The next face to try when a model cannot show one; `neutral` is last.
- * The shared faces have no other fallback; a face only one character has
- * (later) would go here, for example `mask` → `closed`.
+ * `smug` falls back to `happy`, the others straight to `neutral`; a face
+ * only one character has (later) would go here, for example `mask` →
+ * `sleepy`.
  */
 export const FACE_FALLBACK: Readonly<Record<FaceName, FaceName | null>> = {
   happy: "neutral",
   surprised: "neutral",
-  closed: "neutral",
-  cross: "neutral",
+  sleepy: "neutral",
+  angry: "neutral",
+  speechless: "neutral",
   serious: "neutral",
   touched: "neutral",
   smug: "neutral",
   neutral: null,
 };
+/** Every face word, for a model that can show them all. */
+export const FACE_NAMES = Object.keys(FACE_FALLBACK) as readonly FaceName[];
 
 /**
  * One frame of a model. The outer layer reads `lift` to `fade`; the inner
@@ -67,8 +83,6 @@ export interface Pose {
   stepRise?: number;
   /** Missing: the model's own current expression shows. */
   face?: FaceName;
-  /** Slow the model's own breathing (asleep). */
-  breath?: "slow";
   /** The head nods slowly (dozing). */
   nod?: boolean;
 }

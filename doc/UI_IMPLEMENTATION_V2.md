@@ -218,8 +218,8 @@ a long collection title before its chevron.
    collection in text mode. Keep import, backup and the browser storage
    reminder available before any choice.
 
-Show only eligible backstage figures with checked models. Exclude cast
-members, hidden characters and anyone currently floating. 「属性开启 /
+Show every character as a backstage figure except cast members, hidden
+characters and anyone currently floating. 「属性开启 /
 属性关闭」 sits beside import and export and applies to the whole site
 (CHARACTER_PAGE_V2.md §1).
 
@@ -267,18 +267,22 @@ focus. Keep the sign in place with or without the table. Hide it while
 the door is open. Use the same [creation dialog](CHARACTER_PAGE_V2.md#5-creating-a-character)
 as the roster footer.
 
-Hover or focus reveals a nameplate and a separate cast button. The name
-opens the roster at that row. The body triggers a temporary interaction.
+Hover or focus reveals a nameplate, a separate cast button and, with two
+or more models, a switch button (⇄, an icon alone with its name in its
+label). The name opens the roster at that row; the switch changes to the
+character's next model. The body triggers a temporary interaction.
 Scale backstage figures to 112% of their base drawing size. Anchor full-body
 figures at the feet. The lower rail marks the back edge of the floor.
 During a drag, suppress the body click and mark the lantern with a dashed
 ring. Show amber and 「松开以悬浮」 on entry. Clear feedback on release
 or cancellation. The lantern accepts individuals and groups.
 
-A deliberate overlap creates a pair or trio. Later encounters reveal the
-existing group's edit entry, including natural meetings. Keep this gesture
-undocumented in the UI. Use the blended member colour and stacked lying
-poses. Reuse the card's model and line controls.
+Groups: the heart shown during a meeting creates a pair (trios later);
+the roster's 「小组」 lists the groups, each opening a group card
+([character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg)).
+Leave it unexplained in the UI. Use the blended member colour; stacked
+lying poses for the combined figure, later. The group card reuses the
+card's line controls.
 
 ### Half-body models
 

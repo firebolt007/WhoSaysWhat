@@ -40,6 +40,24 @@ export interface Avoid {
   radius: number;
 }
 
+/**
+ * A spot on a piece that offers an activity (design §2.6, guide step 10):
+ * a behaviour row whose `at` is this `kind` happens only here.
+ */
+export interface PlaceSpec {
+  /** Unique: a figure claims a place by its id. */
+  id: string;
+  /** What it is for: a behaviour row's `at` (figures/behaviour.ts). */
+  kind: string;
+  /** Who may use it. */
+  for: readonly ("character" | "cat")[];
+  /** How many figures it holds at once. */
+  capacity: number;
+  /** Where the figure stands, as shares of its piece: across, and down (1: the foot line). */
+  at: readonly [number, number];
+  /** The side it shows: facing the viewer, or turned away (with step 7). */
+  view: "front" | "back";
+}
 /** Each ground shape is a segment or a convex polygon in SVG view-box
  * coordinates. Use separate segments for folds, excluding painted shadows. */
 export interface PieceSpec {
@@ -51,6 +69,7 @@ export interface PieceSpec {
   cover?: { from: number; to: number; cut: number };
   /** Leave a prop at this fraction of the width clear of resting figures. */
   reserve?: number;
+  places?: readonly PlaceSpec[];
 }
 
 export const PIECES: readonly PieceSpec[] = [
@@ -83,6 +102,10 @@ export const PIECES: readonly PieceSpec[] = [
       ],
     ],
     cover: { from: 0.105, to: 0.87, cut: 0.18 },
+    places: [
+      { id: "table-left", kind: "table", for: ["character"], capacity: 1, at: [0.3, 0.55], view: "front" },
+      { id: "table-right", kind: "table", for: ["character"], capacity: 1, at: [0.7, 0.55], view: "front" },
+    ],
   },
 ];
 
@@ -172,6 +195,62 @@ export function furniture(stage: Stage): Piece[] {
   });
 }
 
+/** A place in scene pixels: where a figure stands to use it. */
+export interface Place extends Omit<PlaceSpec, "at"> {
+  /** The piece it is on. */
+  piece: PieceKind;
+  x: number;
+  y: number;
+}
+/** Every place on the furniture, as drawn in this scene. */
+export function places(stage: Stage): Place[] {
+  const pieces = furniture(stage);
+  return PIECES.flatMap((spec, i) =>
+    (spec.places ?? []).map(({ at: [across, down], ...place }) => ({
+      ...place,
+      piece: spec.kind,
+      x: pieces[i]!.left + pieces[i]!.width * across,
+      y: pieces[i]!.top + pieces[i]!.height * down,
+    })),
+  );
+}
+/**
+ * The places one figure may use: those with room left by the others
+ * (`held`: the place each other figure holds), and its own (`own`).
+ */
+export function placesFor(
+  all: readonly Place[],
+  held: readonly (string | undefined)[],
+  own?: string,
+): Place[] {
+  return all.filter(
+    (place) => place.id === own || held.filter((id) => id === place.id).length < place.capacity,
+  );
+}
+
+/** How near its feet a place must be for a figure put down there to be at it (px). */
+export const PUT_REACH = 60;
+/**
+ * Where a figure was put down (guide step 14d): the place nearest its feet,
+ * within `PUT_REACH`, of those it may use (`placesFor`); none further away.
+ */
+export function placeNear(
+  all: readonly Place[],
+  feet: { x: number; y: number },
+  reach: number = PUT_REACH,
+): Place | undefined {
+  let near: Place | undefined;
+  let nearest = reach;
+  for (const place of all) {
+    const distance = Math.hypot(place.x - feet.x, place.y - feet.y);
+    if (distance <= nearest) {
+      near = place;
+      nearest = distance;
+    }
+  }
+  return near;
+}
+
 /** How big a half body may be: a share of the room's width and height. */
 export function halfLimit(stage: Stage): { width: number; height: number } {
   const limit = isPortrait(stage) ? ROOM.half.portrait : ROOM.half.wide;
@@ -205,6 +284,18 @@ export function halfSlots(stage: Stage, count: number, furnishings = furniture(s
     if (left > right) left = right = start + share / 2;
     return { piece, area: { left, right, top: cut, bottom: cut }, width };
   });
+}
+
+/** Project reachable places onto a half body’s stretch of the tabletop. */
+export function placesOnLine(all: readonly Place[], slot: HalfSlot): Place[] {
+  const { left, right, top } = slot.area;
+  const half = slot.width / 2;
+  return all
+    .filter(
+      (place) =>
+        place.piece === slot.piece.kind && place.x >= left - half && place.x <= right + half,
+    )
+    .map((place) => ({ ...place, x: Math.min(right, Math.max(left, place.x)), y: top }));
 }
 
 /** Frontmost ground edge at x. Beyond the ends, use the nearest end

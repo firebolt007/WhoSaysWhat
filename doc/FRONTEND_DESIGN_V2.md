@@ -515,7 +515,7 @@ Dragging a portrait out of its slot detaches that character into the floating wi
 While floating, the slot shows nothing for that character ([floating window](FLOATING.md)).
 On the [character page](CHARACTER_PAGE_V2.md#character-groups-easter-egg),
 drop a character or group on the lantern to float it. Dragging elsewhere
-moves figures around the scene or brings them together for a group encounter.
+moves figures around the scene; put down next to another, a character meets it.
 
 #### End of playback
 

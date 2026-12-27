@@ -7,7 +7,7 @@ import type {
 // Psychological states: the expressions a picture offers (the engine's
 // WhoSaysWhatDoc, "Psychological states for image avatars"). A state is a
 // base motion and an optional effect, both played by the engine, plus a
-// symbol and a background that the app draws (not drawn yet). Every set is
+// symbol and a background that the app draws (symbols.ts, backgrounds.ts). Every set is
 // complete: it lists every state it has, in picker order, and nothing is
 // looked up elsewhere. An id means the same state in every set. 默认 (no
 // state) is the plain picture, so there is no "neutral".

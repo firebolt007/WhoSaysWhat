@@ -19,6 +19,8 @@ import type {
   AvatarInstance,
 } from 'untitled-pixi-live2d-engine/avatar'
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
+import { hasStateLayers } from '../image/adapter'
+import { BackgroundView } from '../image/backgrounds'
 import { avatarFormats } from './formats'
 import { isPoseable, type Capabilities, type Pose, type PoseLayout } from './pose'
 
@@ -240,6 +242,31 @@ export class AvatarScene {
       instance.root.filters = [filter]
     }
   }
+  // The stage's backgrounds (the engine's WhoSaysWhatDoc, "Psychological
+  // states for image avatars"): each picture's expression background, behind
+  // its slot and under every model, fading out around it (image/backgrounds.ts).
+  private backgroundLayer = new Container()
+  private backgrounds = new Map<string, BackgroundView>()
+  private drawBackgrounds = (ticker: Ticker): void => {
+    for (const [id, instance] of this.instances) {
+      const { avatar, root } = instance
+      const name = hasStateLayers(avatar) ? avatar.background : undefined
+      let view = this.backgrounds.get(id)
+      if (!name && !view) continue
+      if (!view) {
+        view = new BackgroundView(hasStateLayers(avatar) ? avatar.picture : undefined)
+        this.backgrounds.set(id, view)
+        this.backgroundLayer.addChild(view)
+      }
+      const factor = avatar.view.scale.x
+      view.still = this.reducedMotion.matches
+      view.set(name ?? null)
+      view.size(avatar.width * factor, avatar.height * factor)
+      view.position.set(root.x, root.y - (avatar.height * factor) / 2)
+      view.visible = !!name && root.visible
+      view.update(ticker.deltaMS)
+    }
+  }
   private reducedMotion: MediaQueryList
   private onReducedMotion = (): void => {
     for (const { avatar } of this.instances.values())
@@ -281,6 +308,11 @@ export class AvatarScene {
     })
     scene.app.stage.sortableChildren = true
     scene.app.ticker.add(scene.ease)
+    if (scene.options.placement === 'slots') {
+      scene.backgroundLayer.zIndex = -100000
+      scene.app.stage.addChild(scene.backgroundLayer)
+      scene.app.ticker.add(scene.drawBackgrounds)
+    }
     if (scene.viewWindow !== window) scene.app.stage.eventMode = 'none'
     host.append(scene.app.canvas)
     scene.observer.observe(host)
@@ -443,6 +475,8 @@ export class AvatarScene {
   }
   removeAvatar(id: string): void {
     this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1)
+    this.backgrounds.get(id)?.destroy({ children: true })
+    this.backgrounds.delete(id)
     this.instances.get(id)?.dispose()
     this.instances.delete(id)
     this.slots.delete(id)

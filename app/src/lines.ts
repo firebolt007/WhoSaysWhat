@@ -163,17 +163,23 @@ export function sortLines(collection: Collection, lineOf: LineOf): boolean {
 }
 
 /**
- * Who says a new line in this collection: a pool's owner (a group's members;
- * a group never speaks), otherwise the main character.
+ * Who says a new line in this collection: a pool's owner; in a group's pool
+ * one member (a group never speaks), the one after whoever says the line
+ * above (`after`), so the members take turns, the first member for the
+ * first line (CHARACTER_PAGE_V2 "Group lines"); otherwise the main character.
  */
 export function newLineSpeakers(
-  data: Pick<ReaderData, "groups" | "settings">,
+  data: Pick<ReaderData, "groups" | "settings" | "userLines">,
   collection: Collection,
+  after?: string,
 ): CharacterId[] {
   const owner = collection.owner;
   if (!owner) return data.settings.main ? [data.settings.main] : [];
   if (!isGroupId(owner)) return [owner];
-  return [...(data.groups.find((g) => g.id === owner)?.memberIds ?? [])];
+  const members = data.groups.find((g) => g.id === owner)?.memberIds ?? [];
+  const above = after ? data.userLines.find((l) => l.id === after)?.speakerIds[0] : undefined;
+  const next = members[(members.indexOf(above as CharacterId) + 1) % members.length];
+  return next ? [next] : [];
 }
 /**
  * A new line's speaker in the reader (FRONTEND_DESIGN_V2 §3.5): the other
@@ -201,7 +207,7 @@ export function insertCustom(
   data: ReaderData,
   collection: Collection,
   after?: string,
-  speakerIds: CharacterId[] = newLineSpeakers(data, collection),
+  speakerIds: CharacterId[] = newLineSpeakers(data, collection, after),
 ): CustomLine {
   const line: CustomLine = {
     id: newId("U"),

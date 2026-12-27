@@ -142,7 +142,7 @@ Scroll long menus vertically within the dropdown. Keep the curtain fixed.
    the original.
 
 For example, with 桂 as main and 高杉 also chosen manually, both 「高杉语录」
-and 「阿星的江户日记」 qualify. A collection featuring only 冲田 does not.
+and 「阿星的江户日记」 qualify. A collection featuring only 青禾 does not.
 
 | Selection | Manual cast | Automatic additions | Cast shown |
 | --- | --- | --- | --- |
@@ -173,12 +173,11 @@ anchored at the feet anywhere from the lower door rail to the front of the floor
 
 ### Who appears
 
-1. The veranda shows every character that has at least one model checked
-   for the backstage (§4 Models) and is **not** in 「今天上场」. Cast members
-   have gone on stage, so they never appear on the veranda, including
-   characters added by the current collection. Adding a character to the
-   cast sends it off the veranda; removing it brings it back. A character
-   with nothing checked never appears. Hidden built-ins never appear.
+1. The veranda shows every character that is **not** in 「今天上场」. Cast
+   members have gone on stage, so they never appear on the veranda,
+   including characters added by the current collection. Adding a
+   character to the cast sends it off the veranda; removing it brings it
+   back. Hidden built-ins never appear.
    A character in the floating window appears there instead of on the veranda.
 2. There is no random guest draw. A capacity remains only as a safety cap:
    above it, pick at random once per visit. The capacity will be set after
@@ -195,16 +194,18 @@ Start with the roster closed and the nameplates hidden. Hovering over the
 right-edge triangle previews the roster. Keep it open as the pointer moves
 into the list, then dismiss the preview on exit. Clicking or tapping the
 triangle opens the roster until dismissed. Keyboard focus also reveals a
-character’s nameplate and its separate cast control.
+character’s nameplate, its separate cast control and its switch button.
 
 | Target | Action |
 | --- | --- |
-| Click the character body | Trigger a random interaction such as a change to another of the character's checked models (within the model pool), an [off-stage line](#off-stage-lines-and-appearances), or a supported expression or motion. A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). A random model change is temporary and never ends an encounter. Cast membership stays unchanged. |
+| Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). In a meeting of a group, a member first draws from the group’s lines assigned to them, then from their personal sources (§3 Group lines). The combined figure draws from the whole group list. Cast membership stays unchanged. |
 | Drag a picture above its marshmallow | Pull sideways to tilt the picture or vertically to stretch or compress it. The base stays in place. Release to let it rebound, or press Escape to cancel. |
-| Drag the marshmallow or any character without one | Move the character within the scene. Drop onto another character to create or edit a group, or onto the hanging lantern to open a floating window. With reduced motion the entire picture works as a handle. |
-| Hover over a character | Reveal just their nameplate and cast control. Keep them visible while the pointer moves onto either control. |
+| Drag the marshmallow or a character without one | With reduced motion the entire picture works as a handle. Move the character within the scene. Picked up and put down, it reacts by the reaction table (a face; put down at a free place at the table, it sits there). Put down next to another character, the two meet at once (§3 Character groups); the heart shows if they form no group yet. Drop it onto the hanging lantern to open a floating window. |
+| Heart (♡) above two characters in a meeting | Make them a group (§3 Character groups): listed under 「小组」 in the roster; the meeting goes on in group mode, under the pink ♡ bubble, for a fresh 15 s. |
+| Hover over a character | Reveal their nameplate, cast control and, with two or more models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
+| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved. It does not end a meeting while the members show as two figures (see §3 "A member's own model takes priority"). |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 | Book leaning against the folding screen | Open [「答案之书」](ANSWER_BOOK.md). Select one or more name slips and press 「翻书」 for a single answer. |
 
@@ -222,7 +223,7 @@ opens the same temporary reader visit as a speech bubble.
 ### Half-body models
 
 Use the framing of the **model currently on display**. A character can have
-both full-body and half-body models checked. Apply the same rule to a
+both full-body and half-body models. Apply the same rule to a
 combined group's own model. The chibi and default stack are full-body.
 Images, both imported and supplied with the site, also use the floor.
 Each image has an optional marshmallow base, on by default. It follows
@@ -235,6 +236,7 @@ dragged and glides into place when a card opens or it needs to make room.
 Live2D and PNGTuber models still use their
 measured framing.
 The screen and the table are always in the room, whatever the framings.
+Beside the open card a half body stands in front as a whole body until the card closes.
 
 - **Full body.** Walk on the open floor with a contact shadow. Pass behind
   or in front of the furniture, but never come to rest where it hides the
@@ -259,38 +261,36 @@ These rules apply only to the backstage scene. They leave the stage default,
 reader layout and cast membership unchanged. See [model framing](READER_DATA_V2.md#model)
 and the [desktop and phone examples](UI_IMPLEMENTATION_V2.md#half-body-models).
 
-### Random model changes
+### Model changes
 
-Characters walk, idle, sleep, doze, speak and hop. How each activity
+Characters walk, idle, sit, sleep, doze, spring, speak and hop. How each activity
 looks (stepping instead of sliding, hops with squash and stretch) is in
 [BACKSTAGE_BEHAVIOUR.md](BACKSTAGE_BEHAVIOUR.md) §2.3 and §2.8a. A figure
-never crosses the scene's edges: arriving (back from the cast, newly
-checked, back from the floating window, a new character beside its card)
-it appears in a puff where it stands; leaving (sent on stage, unchecked,
-hidden) it disappears in a puff where it is (§2.2). They can also
-occasionally change appearance **during the visit**. Each character switches
-at random among the models checked for the backstage (§4 Models). With one
-checked model, it keeps that model.
+never crosses the scene's edges: arriving (back from the cast, back from
+the floating window, a new character beside its card) it appears in a puff
+where it stands; leaving (sent on stage, hidden) it disappears in a puff
+where it is (§2.2).
 
-**Model pool.** The chibi and image models are light and switch freely.
-Live2D and PNGTuber models are heavy and share a pool:
+A figure shows its chibi until its switch button (⇄) changes the model; a
+model never changes on its own. The switch button goes through all the
+character's models (§4 Models) and the figure keeps the one it reaches for
+the visit. A model clicked on the open card shows on the figure beside the
+card while the card is open (§4 Models). Decided 2026-12-26: the card's
+backstage check marks and the random changes are gone.
 
-- All characters together may check at most 8 heavy models. Checking another
-  is refused with 「太多人啦」 until the user unchecks a heavy model.
-- At most 3 heavy models are loaded at once. Over time the pool rotates
-  through every checked heavy model: one active model is released and the
-  next waiting one loads, so the active set slides (a, b, c → b, c, d).
+**Model pool.** The chibi and image models are light. Live2D and PNGTuber
+models are heavy and share a pool:
+
+- At most 3 heavy models are loaded at once. The switch button skips a
+  heavy model while no slot is free.
 - The character whose card is open has priority for a slot while the card is
-  open; the others take turns.
+  open; another figure shows its chibi meanwhile if need be.
 - Load one model at a time. A character keeps its current look until the new
   model is ready.
-- A character whose checked models are all heavy and none is loaded shows its
-  chibi meanwhile, even if the chibi is unchecked.
 - These numbers are provisional.
 
-Pause random changes for the character whose card is open. Resume them when
-the card closes. Both spontaneous and body-click changes are temporary. They
-leave the saved stage default and all line settings untouched.
+Model changes are temporary. They leave the saved stage default and all
+line settings untouched.
 
 ### Floating window
 
@@ -300,7 +300,7 @@ Passing over the lantern alone has no effect. Escape cancels the drag.
 A lantern drop never triggers a body click or creates a group.
 
 - **Single character.** When members appear separately, only the dragged
-  character floats. End any encounter involving that character.
+  character floats. End any meeting involving that character.
 - **Combined group.** Drag the pair or trio as one figure, whether it shows
   the default stack or a custom group model. The whole group shares one
   window. Hide the temporary editor entry while the group floats.
@@ -311,97 +311,108 @@ A lantern drop never triggers a body click or creates a group.
 - **Replacement and close.** A new drop replaces the current character or
   group in the same window. Return the previous figure to the veranda on
   replacement or close. Restore the combined group if all members are still
-  visible and no other encounter is active. Otherwise return eligible members
+  visible and none is in another meeting. Otherwise return eligible members
   separately. Keep the saved group, its models and its lines.
 - **Failure.** If the browser cannot open the window, leave the figure and
-  any encounter in place and show a brief message.
+  any meeting in place and show a brief message.
 
 The reader keeps its existing drag gesture.
 
 ### Character groups (Easter egg)
 
-Groups persist between visits. Only a deliberate overlapping drop can create
-a group. Once it exists, any encounter between its members reveals a temporary
-editing entry in the right-hand roster. Keep individual entries available.
-The cast, viewpoint, collection and guest selection stay unchanged.
+Groups persist between visits. Decided 2026-12-26
+([BACKSTAGE_IMPLEMENTATION step 10c](BACKSTAGE_IMPLEMENTATION.md#step-10c-groups)):
+a group is made with the heart shown during a meeting. Redesigned
+2026-12-26 ([step 10d](BACKSTAGE_IMPLEMENTATION.md#step-10d-meetings-that-last)):
+a meeting lasts.
 
-| Encounter | No saved group | Group already exists |
+| Meeting | No saved group | Group already exists |
 | --- | --- | --- |
-| Drag and drop to overlap | Create the group and reveal its editor entry. | Reveal the same group's editor entry in either drag order. |
-| Characters meet while wandering | Continue separately without creating a group. | Reveal the editor entry whether the members merge or stay separate. |
+| Two characters meet ([BACKSTAGE_BEHAVIOUR §2.11](BACKSTAGE_BEHAVIOUR.md#211-meetings)): always when one is put down next to the other, at once; by chance when they bump while wandering | For 5 s they stand together, each with a face, under a heart button (♡); then one walks away. Clicking the heart creates the group, lists it in the roster and starts group mode for a fresh 15 s. | No heart; for 15 s, with a group's own faces (BACKSTAGE_BEHAVIOUR §2.8a, `together`; two who form no group `greet`). At the group's chance, group mode: the pink ♡ bubble; otherwise only their faces. |
 
-**Group size.** A group has two or three members. A drop counts only the
-dragged character and the topmost body under the pointer.
+**Group size.** Two members for now; trios later.
 
-- Dropping a character onto another character makes or reveals a pair.
-- Dropping a third character onto a pair's stack makes or reveals a trio.
-  The trio is a separate group from the pair, with its own models and lines.
-- Dropping onto a trio's stack ends the drag without creating anything.
-- A trio's natural encounter needs all three members together, for example
-  the third member reaching the pair's stack.
+**The name.** The members' names joined with "x", in the roster's order
+(「桂x高杉」). It is not stored and cannot be edited: it follows a
+renamed member.
 
-**Creating and editing.** Pause the dragged character's movement and random
-model changes during the drag. Suppress the normal click interaction. Cancel
-or release away from both the lantern and other characters to end the drag
-without opening anything.
+**Group mode.** A group's meeting in group mode (at the group's chance,
+or after the heart's click) shows the group figure (BACKSTAGE_IMPLEMENTATION
+step 10e): the two figures disappear with a puff and one figure of the
+group stands in for them for its 15 s, for now a placeholder picture
+(the default chibi stack needs a lying pose; models of the group's own
+come later). Like every meeting it ends after its time: the group figure
+disappears, the two reappear side by side, and one walks away. A click on
+the group figure says one of the group's lines (§3 Group lines); dragging
+it, opening a member's card, sending a member on stage or deleting the
+group ends it at once: the two reappear and stand. Until the group figure
+is built, group mode shows a pink bubble with ♡ above the two standing
+side by side, a click on a member reacts as usual, and switching a
+member's model (⇄) does not end it. Neither bumps anyone else meanwhile. A group's meeting without group mode looks
+like any meeting, with no heart, for its 15 s; deleting the group then
+changes nothing.
 
-A deliberate drop holds the members together while the user accesses the
-roster. Opening the group editor during either kind of encounter keeps it
-open until dismissed. Closing the editor releases the members. Hide the entry
-when the encounter ends. There is no permanent group list, create button or
-tutorial.
+**The roster.** After all the characters, one 「小组 N」 entry with an
+expand button lists every group, and a group opens its card. While
+「属性关闭」 hides a member, its groups are not listed.
 
-A new group can appear immediately using the [default chibi stack](ART_DIRECTION_V2.md#chibi-poses).
-The editor manages the group's own models and off-stage lines. Blend the
-members' current colours automatically and omit the colour picker.
+**The group card.** Like a character card, headed 「小组卡」: the members'
+chibis side by side, the group's name (from its members) and
+「你结成的小组 · 保存在这个浏览器」; its members, a button each opening its
+own card; the group's own off-stage lines (台下台词), each with its
+speaker; 「删除小组」 at the foot. No colour picker: the members' colours
+blend. No models yet: the group figure is a placeholder picture until
+the stacked chibi and models the user adds (BACKSTAGE_IMPLEMENTATION step
+10e), and no figure stands beside the card.
 
-**Group lines.** Lines are added to the group's list only in the group editor.
-「台下」 in the reader adds a shared line to each member's own list, never to
-a group's. When the group speaks in the scene, it picks at random from its
-own lines and its members' off-stage lines. It only shows a member's line:
-the group editor neither lists nor edits it, and no copy is made. With no
-lines anywhere, the group says 「……」.
+**Group lines.** Lines are added to the group's list only in the group card.
+Each is said by one member, picked with the speaker chips on the line
+(桂 | 高杉): a new line goes to the other member than the line above, the
+first line to the first member. 「台下」 in the reader adds a shared line to
+each member's own list, never to a group's. During a meeting of the two, a
+member first draws from the group lines assigned to that member. If the
+list has no matching dialogue, use the usual personal sources described in
+§4 Speaking backstage. A combined figure can draw any line from the group
+list. An empty draw shows 「……」.
 
 **Deleting a group.** A group is never a speaker, so its lines exist only in
 its own list. The confirmation only counts what will go, for example
-「删除小组？ 2 个模型 · 5 句台下台词」, with no choice about affected lines.
-Confirming 「删除小组」 removes the group, its models and its lines. Both
-individual characters and their data remain intact. A later deliberate
-overlap can create a fresh group.
+「删除小组？ 5 句台下台词」, with no choice about affected lines.
+Confirming 「删除小组」 removes the group and its lines (and its models,
+once groups have them), and the card closes; a meeting in group mode
+ends. Both individual characters and their data remain intact. A later
+meeting's heart can create a fresh group.
 
-**Free movement.** At each natural encounter of a saved group, reveal the
-entry and randomly choose the visual outcome once. Either show a single group
-model briefly or leave the members visible separately. Let them resume
-wandering when the encounter ends.
-
-**A member's own model takes priority.** During an encounter the right-hand
-roster stays available. Clicking a member there opens their character card as
-usual, and the encounter continues while the card is open. Changing that
-member's checked backstage models in the card (§4) ends the encounter:
-
-- clear any combined display and release the members;
-- hide the temporary group entry;
-- do not retrigger until the members separate and meet again.
-
-The saved group, its models and its lines remain intact.
+**A member's own model takes priority.** During a meeting the
+right-hand roster stays available. Clicking a member there opens their
+character card as usual (pinned beside its card, it leaves the
+meeting). Once a combined figure exists, changing a member's model (its
+switch button, or a model clicked on its card, §4) ends the meeting, so
+the member shows its own model; the saved group and its lines remain
+intact. Until then the two members are separate figures, and a switch
+leaves the meeting running.
 
 **Checks**
 
-- Let 桂 and 高杉 meet before discovery. No group or editor entry appears.
-- Drag 桂 onto 高杉, add a group model and a line, then close the editor.
-  Verify that the entry disappears. Drag 高杉 onto 桂 to recover the same data.
-- Let the same pair meet naturally. Verify the editing entry appears for
-  both visual outcomes and can open the same saved group.
-- During an encounter, open 桂's card from the roster. The group stays
-  together. Choose another model for 桂. 桂 appears in that model, the
-  members separate and the entry disappears. Verify that the group and its
-  content return on the next encounter.
-- Drop a pair and then a trio on the lantern. Check that each floats as one
-  figure, with no duplicates on the veranda. Switch to a solo character or
-  close the window and verify that the group returns with its models and lines.
+- Put 桂 down next to 高杉. The heart shows at once, without moving the
+  pointer; clicking it lists 「桂x高杉」 under 「小组」, and the two stand
+  together with the pink ♡ bubble for 15 s; then one walks away.
+- Leave a meeting of two who form no group alone: after 5 s one walks
+  away, and the heart goes.
+- In the group card, add a line for 桂: the chips show 桂; the next line
+  goes to 高杉. Let 桂 and 高杉 meet and click 桂 until it speaks: it says
+  the group's line; after the meeting, one of its own.
+- Put them together again: no heart; at the group's chance the pink
+  bubble, otherwise only their faces.
+- Open the group card from the roster, add a line, close it and open it
+  again: the line is there.
+- During a meeting, switch 桂's model (⇄): 桂 shows the new model and
+  the meeting carries on.
+- Drop a pair on the lantern (with the combined figure, later). Check that
+  it floats as one figure, with no duplicates on the veranda.
 - Cancel deletion and verify that the group survives. Confirm deletion and
-  verify that both characters keep their own models and lines. Subsequent
-  natural encounters leave them separate until the group is created again.
+  verify that both characters keep their own models and lines. Their next
+  meeting shows the heart again.
 
 ## 4. Character card
 
@@ -434,22 +445,25 @@ There is no 「恢复默认」 (reset) or 「复制角色」 (duplicate).
 ### Models
 
 Scroll model tiles horizontally in a single row. Dragging the row leaves
-both the default and backstage checks unchanged. Click a model tile to save it as that character's stage default, which the
-reader uses. Highlight the default tile with a border. There is no separate
-model star. The cast star still controls the main character.
+the default unchanged. Click a model tile to save it as that character's
+stage default, which the reader uses. Highlight the default tile with a
+border. There is no separate model star. The cast star still controls the
+main character.
 
 When the selected tile is an image, show 「关闭底座」 or 「开启底座」 beside
 「模型」. The button changes only that image's backstage base. Show a small
 cream-pink cloud under each enabled image thumbnail, including unselected
-images. The setting is independent of the backstage check and survives
+images. The setting is independent of the stage default and survives
 switching models. Chibi, Live2D and PNGTuber tiles have no base control.
 
-A small check mark at the bottom right of each tile turns that model on or off
-for the backstage, independently of the default. A character may have several
-models checked and switches between them backstage (§3 Random model changes).
-By default only the chibi is checked. With nothing checked, the character does
-not appear on the veranda. Checking a heavy model may be refused with
-「太多人啦」 (§3 Model pool).
+A clicked tile also shows that model on the figure beside the card while
+the card is open: drawn in front of everything, a half body standing as a
+whole body. Closing the card brings back the figure's own model (its chibi,
+or what its switch button chose). Pressing the figure's switch button
+meanwhile goes on from the shown model, and that one stays. A model added
+with 「导入并使用」 shows the same way. There are no backstage check marks
+(removed 2026-12-26): on the veranda a figure changes its model only with
+its switch button (§3 Model changes).
 
 Keep the chibi available permanently. The add control supports images or frame
 sequences, PNGTuber and Live2D. If the saved default is deleted, fall back to

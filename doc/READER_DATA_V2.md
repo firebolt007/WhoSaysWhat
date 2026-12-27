@@ -68,12 +68,11 @@ interface Character {
   id: CharacterId
   origin: "builtin" | "user"
   name: string                    // required; the displayed name
-  aliases: string[]               // matching only, never displayed: "沖田", "ヅラ", "高杉(たかすぎ)"
+  aliases: string[]               // matching only, never displayed: "桂小太郎", "ヅラ", "高杉(たかすぎ)"
   color: string                   // "#7c5cff"; assigned from a palette, avoiding colours in use
   defaultModelId: ModelId         // one of this character's own models, or "chibi" (the default)
-  backstageModelIds: ModelId[]    // checked for the backstage; default ["chibi"]; [] = not on the veranda
   noBaseModelIds?: ModelId[]      // images whose backstage base is off, omitted when empty
-  chibi?: {                       // how the chibi is drawn; missing: a figure in a long robe
+  chibi?: {                       // how the chibi is drawn; missing: a rounded figure with a scarf
     base: "elizabeth" | "stick"
     outfit?: string               // Elizabeth's costume, such as "katsura"; unknown or missing: plain Elizabeth
   }
@@ -126,7 +125,11 @@ showing characters and collections. Screens read the cast through
 hidden main) and the selection through `shownCollectionId` (none for the
 original); changes go to the saved settings. Data saved with the earlier,
 backstage-only `showGintamaGuests` keeps its value. Who is on the veranda
-follows `backstageModelIds` and the cast; there is no random guest draw.
+follows the cast alone (everyone off it appears); there is no random guest
+draw. Which model a figure shows is never saved: its chibi, until its switch
+button changes it for the visit. The card's backstage check marks and their
+`backstageModelIds` were removed on 2026-12-26; data saved before drops the
+field when it loads, and a built-in override left with nothing goes.
 
 Keep discovered groups in the browser. Identify a group by its set of
 distinct, stable member IDs, independent of names, position or drag order.
@@ -135,17 +138,19 @@ Give it a stable ID for its own models and off-stage lines. The group ID
 is a `GroupId`, never a `CharacterId`, so code that expects a character cannot
 receive a group. It can own model records and a pool collection, the only
 places that accept either type.
-A group's pool lines have the members as `speakerIds`, as for a line they say
-together. The group ID is never a speaker. 「台下」 never adds to a group's
-pool. When the group speaks backstage, it may also pick a line from a
-member's pool at random. That line is read in place and never copied. Derive the
+A group's pool line names one member as its `speakerIds`: the member who
+says it during the group's meetings. The group ID is never a speaker.
+「台下」 never adds to a group's pool. A member with no line in the group's
+pool says one of its own, read in place and never copied. Derive the
 group colour from the members' current colours without a manual override.
-Only an intentional overlapping drop creates a group. An existing group's
-temporary editor entry appears on both deliberate and natural encounters,
-independent of the random choice to show a combined model. Changing a
-member's checked backstage models on its character card ends the encounter
-and clears the temporary entry. Keep the saved group ID, models and lines. Only explicit confirmed deletion removes the group.
-Keep encounter state in memory only. See
+Only the heart shown during two characters' meeting creates a group
+(2026-12-26), two members for now; it gets its own off-stage list at once.
+Its name is not stored: the members' names joined with "x". The roster
+lists every group under 「小组」. Once a combined figure exists, changing a
+member's model (its switch button, or a model clicked on its card) ends its
+meeting; until then a switch leaves the meeting running. Keep the saved
+group ID, models and lines. Only explicit confirmed deletion removes the group.
+Keep meeting state in memory only. See
 [character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg).
 
 ### Built-in override
@@ -155,7 +160,6 @@ interface CharacterOverride {
   id: CharacterId                 // a built-in ID
   color?: string
   defaultModelId?: ModelId
-  backstageModelIds?: ModelId[]   // missing: ["chibi"]
   noBaseModelIds?: ModelId[]      // same as for a user character
   voice?: { blip?: string; pitch?: number }
 }
@@ -419,9 +423,8 @@ Collections have no default model of their own. Model changes in the reader
 belong to individual lines. Resolve inheritance in reading order for each
 speaker, even when playback starts in the middle.
 
-If a default model is deleted, `defaultModelId` falls back to `"chibi"`, and the
-model is removed from `backstageModelIds`. Remove any deleted model from
-`noBaseModelIds` as well. A new picture starts with its base enabled.
+If a default model is deleted, `defaultModelId` falls back to `"chibi"`.
+Remove deleted pictures from `noBaseModelIds`. A new picture starts with its base enabled.
 
 ## Storage
 
@@ -516,7 +519,7 @@ character IDs.
 
 - **Importing shared characters.** What to do when an imported character has the same ID as one already here, or the same name with a different ID. Possible fields: `revision` to tell which copy is newer, and `forkedFrom` for a copy kept beside the original.
 - **Undo for character deletion.** Planned for the next iteration; v2 relies on the confirmation dialog.
-- **Names per language (`names: { ja, zh, en }`) and furigana `reading`.** The nameplate always shows `name`. Spellings such as 沖田 go in `aliases`, so the subtitles still match. Add these as optional fields if nameplates need to follow the displayed language.
+- **Names per language (`names: { ja, zh, en }`) and furigana `reading`.** The nameplate always shows `name`. Spellings such as 桂小太郎 go in `aliases`, so the subtitles still match. Add these as optional fields if nameplates need to follow the displayed language.
 - **Emotion labels per character (`笑`, `怒`) that each model maps to its own expressions.** Only needed once script import exists.
 - **Chinese text for original annotations.** The dataset has no translations for them.
 

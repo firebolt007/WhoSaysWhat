@@ -6,7 +6,7 @@ import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
 import { backstageLanguages, loadData, saveData } from "./store";
 import { FloatingAvatarController } from "./avatar-ui/floating";
-import { AvatarLibrary } from "./avatar/library";
+import { AvatarLibrary, GROUP_PLACEHOLDER } from "./avatar/library";
 import type { AvatarStage } from "./avatar-ui/stage";
 import {
   removeModelReferences,
@@ -40,12 +40,13 @@ import {
   shownCast,
   shownCollectionId,
 } from "./cast";
+import { storedModelId } from "./chibi/id";
+import { createGroup, groupName, groupOf } from "./groups";
 import { renderHome } from "./home/index";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
 import {
   assignLooks,
-  backstageModels,
   HEAVY_KINDS,
   whoAppears,
   withinCapacity,
@@ -53,6 +54,7 @@ import {
 import {
   allCharacters,
   deleteCharacter,
+  isGroupId,
   type LineChoice,
   speakerColor,
   speakerNames,
@@ -461,7 +463,8 @@ class ReaderApp {
   /**
    * The backstage scene for this redraw (CHARACTER_PAGE_V2 §3): who is on the
    * veranda and which model each shows, decided by backstage.ts; the visit
-   * keeps its random choices across redraws.
+   * keeps its choices (the capacity pick, the switch button's looks) across
+   * redraws.
    */
   showBackstage(host: HTMLElement) {
     const library = this.avatarLibrary;
@@ -482,11 +485,18 @@ class ReaderApp {
             },
           );
       },
-      // The nameplate opens the roster at the character's row.
+      // The nameplate opens the roster at the character's row; a group
+      // figure's opens the group's card (guide step 10e).
       plate: (id) => {
-        homeView.card = null;
-        homeView.pinned = true;
-        homeView.highlight = id;
+        if (isGroupId(id)) {
+          homeView.card = id;
+          homeView.pinned = false;
+          homeView.highlight = null;
+        } else {
+          homeView.card = null;
+          homeView.pinned = true;
+          homeView.highlight = id;
+        }
         this.redraw();
       },
       // 上场: on stage, so off the veranda.
@@ -494,8 +504,41 @@ class ReaderApp {
         addToCast(this.data.settings, id);
         this.changed();
       },
-      drawQuote: (id) => this.quotes.draw(id),
+      drawQuote: (id, partner) => {
+        const group = partner ? groupOf(this.data.groups, id, partner) : undefined;
+        return this.quotes.draw(id, "both", group?.id);
+      },
       openQuote: (quote) => this.openQuote(quote),
+      // Groups (guide step 10c): the heart after a bump makes one.
+      grouped: (a, b) => !!groupOf(this.data.groups, a, b),
+      // The group figure (guide step 10e): the group's id, its name, the
+      // members' colours blended, and its model: the placeholder picture
+      // until groups have models of their own.
+      groupFigure: (a, b) => {
+        const group = groupOf(this.data.groups, a, b);
+        const model = library.get(GROUP_PLACEHOLDER);
+        if (!group || !model) return undefined;
+        const [one, two] = group.memberIds.map((id) => this.character(id));
+        return {
+          id: group.id as string as CharacterId,
+          name: groupName(group, (id) => this.character(id)?.name),
+          color:
+            one && two
+              ? `color-mix(in oklab, ${one.color}, ${two.color})`
+              : (one ?? two)?.color ?? "#888888",
+          model,
+          models: [model.id],
+        };
+      },
+      makeGroup: (a, b) => {
+        createGroup(
+          this.data,
+          [a, b],
+          this.characters().map((c) => c.id),
+          (id) => this.character(id)?.name,
+        );
+        this.changed();
+      },
     }));
     backstage.mount(host);
     const settings = this.data.settings;
@@ -519,16 +562,37 @@ class ReaderApp {
     this.quotes.prepare(picked.map((c) => c.id));
     const isHeavy = (owner: string, modelId: string) =>
       HEAVY_KINDS.has(library.get(modelId, owner)?.kind ?? "");
-    visit.looks = assignLooks(
-      picked.map((c) => ({ id: c.id, models: backstageModels(c) })),
-      visit.looks,
-      isHeavy,
-      { priority: homeView.card, random: Math.random },
-    );
+    // Each character's models in the card's order (the chibi first), as
+    // saved: what its switch button goes through.
+    const modelsOf = (id: CharacterId) => {
+      const all = library.list(id);
+      return [
+        ...all.filter((m) => m.source === "chibi"),
+        ...all.filter((m) => m.source !== "chibi"),
+      ].map((m) => storedModelId(m.id));
+    };
+    const figures = picked.map((c) => ({ id: c.id, models: modelsOf(c.id) }));
+    // The open card's character, if a character's card is open (a group's
+    // card has no figure beside it).
+    const card = homeView.card && !isGroupId(homeView.card) ? homeView.card : null;
+    // Each figure's own look; the open card's character claims a heavy slot first.
+    visit.looks = assignLooks(figures, visit.looks, isHeavy, {
+      priority: card,
+    });
+    // The figure beside the open card shows the model last clicked on the
+    // card (its heavy slot first, another figure's chibi standing in if
+    // need be); once the card closes, its own look again.
+    if (visit.preview && visit.preview.id !== card) visit.preview = undefined;
+    const preview = visit.preview;
+    const shown = preview
+      ? assignLooks(figures, new Map(visit.looks).set(preview.id, preview.look), isHeavy, {
+          priority: card,
+        })
+      : visit.looks;
     backstage.update(
       picked.flatMap((c) => {
         const model =
-          library.get(visit.looks.get(c.id), c.id) ?? library.get("chibi", c.id);
+          library.get(shown.get(c.id), c.id) ?? library.get("chibi", c.id);
         return model
           ? [
               {
@@ -536,13 +600,13 @@ class ReaderApp {
                 name: c.name,
                 color: c.color,
                 model,
-                models: backstageModels(c),
+                models: figures.find((f) => f.id === c.id)!.models,
                 noBaseModelIds: c.noBaseModelIds,
               },
             ]
           : [];
       }),
-      homeView.card,
+      card,
       homeView.dropping,
     );
     homeView.dropping = null;
@@ -575,6 +639,10 @@ class ReaderApp {
       return { ...this.data, settings };
     // The collection selected backstage may have been deleted in the reader.
     return { ...this.data, settings: { ...settings, collectionId: "orig", castDismissed: [] } };
+  }
+  /** A model clicked on the open card: the figure beside the card shows it (showBackstage). */
+  previewModel(id: CharacterId, modelId: string) {
+    if (this.backstage) this.backstage.visit.preview = { id, look: storedModelId(modelId) };
   }
   /** 「开始！」: the selected collection in text mode. */
   start(focusId?: string) {

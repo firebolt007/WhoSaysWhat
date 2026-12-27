@@ -4,15 +4,29 @@
 // (its activity, and a flourish played over it) and the voice and face (a
 // line being said, a passing expression). Everything that happens to a figure is
 // an event passed to `update`: time passing, a click, the card opening or
-// closing, being sent away or called back, a resize. `update` returns the
+// closing, being sent away or called back, a resize, a bump into another
+// figure (./meeting.ts; the scene notices it). `update` returns the
 // next state and the effects for the scene to carry out (react, hush, reset
-// the face, remove). The rules live in `RULES` and in `update` only; how
-// each activity looks is in ./motion.ts.
+// the face, remove). The rules live in `RULES` and in `update` only; what a
+// click leads to is the reaction table (./reactions.ts); how each activity
+// looks is in ./motion.ts.
 
-import { BOUNCE, FLOURISH_MOTION, MOTION } from "./motion";
 import {
-  findPath, freePath, isPortrait, nearestFreePoint, pointIn,
-  type Avoid, type Point, type Stage, type WalkArea,
+  BEHAVIOUR,
+  BOUNCE_DURATION,
+  type Movement,
+  NAP_AFTER,
+  choose,
+  flourishRate,
+  isNap,
+  longRunShares,
+} from "./behaviour";
+import type { FaceName } from "../avatar/pose";
+import { BOUNCE, FLOURISH_MOTION, MOTION } from "./motion";
+import { NO_REACTION, REACTIONS, REPEAT, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
+import {
+  findPath, freePath, isPortrait, nearestFreePoint, placeNear, pointIn,
+  type Area, type Avoid, type Place, type Point, type Stage, type WalkArea,
 } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
 import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from "./spring";
@@ -24,27 +38,48 @@ import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from ".
 export type Species = "character" | "cat";
 
 /**
- * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8).
- * Free: "idle", "walk", "bounce", "sit", "lie", "sleep" (lying down), "doze"
- * (sitting, nodding).
+ * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8). Free, chosen by the
+ * behaviour table (./behaviour.ts): "idle", "walk", "sit", "sleep" (lying
+ * down), "doze" (sitting, nodding), "spring" (whole figure) and
+ * "bounce" (a picture on its base). At a
+ * place only (./room.ts `places`): "table" (the table's long side, guide
+ * step 10), "fill" (the bowl, guide step 11; never chosen before there is
+ * one).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
- * held by the pointer (a drag) until it is put down. End: "gone".
- * Place activities ("fill", "pet") and the cat's come with their steps.
+ * held by the pointer (a drag) until it is put down; "greet" and
+ * "together", a meeting's (guide step 10d): two who form no group greet, a
+ * group's members stand together, each beside the other; free like those
+ * of the table (a grab or a click's activity ends them), started by the
+ * scene's `meet` event and ended by its `start`, never on their own (the
+ * meeting activities, `MEETING_ACTIVITIES`). End: "gone".
+ * "pet" and the cat's activities come with their steps.
  */
 export type Activity =
   | "idle"
   | "walk"
   | "bounce"
-  | "sit"
   | "lie"
+  | "sit"
   | "sleep"
   | "doze"
+  | "spring"
+  | "table"
+  | "fill"
+  | "greet"
+  | "together"
   | "enter"
   | "exit"
   | "stay"
   | "carried"
   | "gone";
+
+/**
+ * A meeting's activities (guide step 10d): `greet` for two who form no
+ * group, `together` for a group's members.
+ */
+export const MEETING_ACTIVITIES: readonly Activity[] = ["greet", "together"];
+export const isMeeting = (activity: Activity): boolean => MEETING_ACTIVITIES.includes(activity);
 
 /** A short movement over an activity, which it does not change (§2.8). */
 export type Flourish = "hop";
@@ -60,8 +95,7 @@ export const FIGURE = {
   push: { lean: 2.4, stretch: 1.2 },
   /** The jump finishes before the picture's spring settles. */
   bounce: {
-    chance: 0.08,
-    length: 1800,
+    length: BOUNCE_DURATION,
     impulses: [
       { at: BOUNCE.takeoff, lean: 0.8, stretch: 2.5 },
       { at: BOUNCE.landing, lean: 0, stretch: -1.6 },
@@ -69,15 +103,8 @@ export const FIGURE = {
   },
   /** Appearing or disappearing in a puff; a plain fade with reduced motion. */
   puff: { length: 400, still: 150 },
-  idle: [1800, 5200],
-  sleep: [6000, 14000],
-  doze: [4000, 9000],
-  /**
-   * How likely each next activity is after one ends (the old hop share
-   * spread over the rest; sleep's split with doze). Replaced by the
-   * behaviour table in guide step 9.
-   */
-  chances: { walk: 0.62, idle: 0.31, sleep: 0.04, doze: 0.03 },
+  /** At most this many flourishes play at once in the room. */
+  flourishesAtOnce: 1,
   /**
    * The open card (style.css .sliding-door.carded): the door's exposed strip
    * (cqw, wide and portrait) plus min(87cqw, clamp(340px, 27cqw, 430px)),
@@ -115,6 +142,27 @@ export interface FigureState {
   /** A flourish playing over the activity, and how far through it is. */
   flourish?: { kind: Flourish; elapsed: number };
   /**
+   * How long it has been awake: the time not napping since its last nap
+   * ended (naps need `NAP_AFTER`, ./behaviour.ts).
+   */
+  awake?: number;
+  /**
+   * A number from 0 to 1 drawn when the activity started: a face given by
+   * weight is picked with it (./motion.ts `pickFace`), so it stays the same
+   * until the activity ends.
+   */
+  roll?: number;
+  /**
+   * The place it holds (./room.ts `places`): on its way there to start
+   * `activity`, or using it. Others see it taken.
+   */
+  place?: { id: string; activity: Activity };
+  /**
+   * Quick clicks in a row (./reactions.ts `REPEAT`): how many, and the time
+   * since the last one (ms); forgotten once the next would come too late.
+   */
+  clicks?: { count: number; since: number };
+  /**
    * An event waiting for the activity's shortened `out` to end (an
    * interruption), and that `out`'s length (./motion.ts reads it).
    */
@@ -122,14 +170,6 @@ export interface FigureState {
   out?: number;
 }
 
-/**
- * Which flourishes each activity allows, and how often (per second).
- * Moves into the behaviour table in guide step 9.
- */
-export const FLOURISHES: Partial<Record<Activity, Partial<Record<Flourish, number>>>> = {
-  idle: { hop: 1 / 50 },
-  walk: { hop: 1 / 120 },
-};
 /** An interruption plays at most this much of the activity's `out`. */
 export const INTERRUPT_OUT = 150;
 
@@ -222,8 +262,49 @@ export function placeFigure(
     facing: random() < 0.5 ? -1 : 1,
     activity: "idle",
     elapsed: 0,
-    length: between(random, FIGURE.idle),
+    length: between(random, BEHAVIOUR.character.idle!.lasts!),
   };
+}
+
+/** How long a stroll takes in this area, shortest and longest (ms). */
+function strollTime(area: Area): [number, number] {
+  const width = area.right - area.left;
+  const [low, high] = BEHAVIOUR.character.walk!.distance!;
+  return [((low * width) / FIGURE.speed) * 1000, ((high * width) / FIGURE.speed) * 1000];
+}
+
+/**
+ * A figure already going about its life when the page opens (design §2.2):
+ * an activity drawn from the behaviour table's long-run shares, partway
+ * through, so some are already asleep.
+ */
+export function startFigure(
+  area: WalkArea,
+  random: () => number,
+  movement: Movement = {},
+): FigureState {
+  const placed = placeFigure(area, random);
+  const shares = Object.entries(longRunShares("character", strollTime(area), movement)) as [
+    Activity,
+    number,
+  ][];
+  let roll = random();
+  let activity: Activity = "idle";
+  for (const [candidate, share] of shares)
+    if ((roll -= share) < 0) {
+      activity = candidate;
+      break;
+    }
+  // A napper has been awake long enough; the others some way towards it.
+  const awake = isNap(activity) ? NAP_AFTER : random() * NAP_AFTER;
+  if (activity === "walk") {
+    return follow({ ...placed, awake }, strollPath(placed, area, random));
+  }
+  const length = between(random, BEHAVIOUR.character[activity]!.lasts!);
+  const elapsed = random() * length;
+  const body = { ...placed, activity, length, awake, roll: random() };
+  if (activity === "bounce") body.spring = advancePicture(body, elapsed);
+  return { ...body, elapsed };
 }
 
 /**
@@ -316,7 +397,30 @@ function walkInertia(before: FigureState, after: FigureState): FigureState {
   return { ...after, spring };
 }
 
-/** What comes after an activity ends: chosen by `FIGURE.chances`. */
+/** Try the table's stroll distance on either side before widening the search. */
+function strollPath(from: Point, area: WalkArea, random: () => number, avoid?: Avoid) {
+  const width = area.right - area.left;
+  const [low, high] = BEHAVIOUR.character.walk!.distance!;
+  for (let i = 0; i < 6; i++) {
+    const distance = between(random, [low * width, high * width]);
+    const y = between(random, [area.top, area.bottom]);
+    for (const side of random() < 0.5 ? [-1, 1] : [1, -1]) {
+      const x = from.x + side * distance;
+      if (avoid && Math.abs(x - avoid.x) < avoid.radius) continue;
+      if (area.reserved?.some(r => x > r.left && x < r.right && y >= r.top && y <= r.bottom))
+        continue;
+      const route = findPath(area, from, { x, y });
+      if (route) return route;
+    }
+  }
+  return freePath(area, from, random, avoid);
+}
+
+/**
+ * What comes after an activity ends: chosen by the behaviour table, from
+ * what the free places offer (`places`). Arrived at its place, the activity
+ * it came for starts there.
+ */
 function next(
   state: FigureState,
   area: WalkArea,
@@ -324,13 +428,34 @@ function next(
   canWalk: boolean,
   canSpring: boolean,
   avoid?: Avoid,
+  places: readonly Place[] = [],
 ): FigureState {
   // A pinned figure that arrived, or landed, stays.
   if (state.pinned)
     return { ...state, activity: "stay", elapsed: 0, length: 0, to: undefined, waypoints: undefined };
-  const { walk, idle, sleep } = FIGURE.chances;
-  // Skip the walk interval while preserving the other activities' relative weights.
-  const roll = canWalk ? random() : walk + random() * (1 - walk);
+  if (state.place && state.activity === "walk") {
+    return beginAt(state, state.place, random);
+  }
+  const offered = new Set(
+    places.filter((place) => place.for.includes("character")).map((place) => place.kind),
+  );
+  const activity = choose("character", state, random, offered, { canWalk, canSpring });
+  return begin(state, activity, area, random, avoid, places);
+}
+
+/**
+ * A free activity starting now: a walk gets a stroll's end, the others a
+ * length drawn from the behaviour table; one at a place (`at`) walks to a
+ * free place of its kind first, holding it.
+ */
+function begin(
+  state: FigureState,
+  activity: Activity,
+  area: WalkArea,
+  random: () => number,
+  avoid?: Avoid,
+  places: readonly Place[] = [],
+): FigureState {
   const base = {
     ...state,
     elapsed: 0,
@@ -340,20 +465,24 @@ function next(
     travelled: 0,
     pending: undefined,
     out: undefined,
+    place: undefined,
+    // Waking from a nap: the time awake starts again.
+    awake: isNap(state.activity) && !isNap(activity) ? 0 : state.awake,
   };
-  if (roll < walk)
-    return follow(base, freePath(area, state, random, avoid));
-  if (roll < walk + idle) {
-    // Split the idle interval only for pictures on a base. No consecutive bounces.
-    const bounce = FIGURE.bounce;
-    if (canSpring && state.activity !== "bounce" && roll >= walk + idle - bounce.chance) {
-      return { ...base, activity: "bounce", length: bounce.length };
+  const kind = BEHAVIOUR.character[activity]?.at;
+  if (kind) {
+    const free = places.filter((place) => place.kind === kind && place.for.includes("character"));
+    const start = Math.floor(random() * free.length);
+    for (let i = 0; i < free.length; i++) {
+      const place = free[(start + i) % free.length]!;
+      const route = findPath(area, state, nearestFreePoint(area, place));
+      if (route) return follow({ ...base, place: { id: place.id, activity } }, route);
     }
-    return { ...base, activity: "idle", length: between(random, FIGURE.idle) };
+    return begin(state, "idle", area, random);
   }
-  if (roll < walk + idle + sleep)
-    return { ...base, activity: "sleep", length: between(random, FIGURE.sleep) };
-  return { ...base, activity: "doze", length: between(random, FIGURE.doze) };
+  if (activity === "walk") return follow(base, strollPath(state, area, random, avoid));
+  const lasts = BEHAVIOUR.character[activity]?.lasts ?? BEHAVIOUR.character.idle!.lasts!;
+  return { ...base, activity, length: between(random, lasts) };
 }
 
 /** Advance the activity by dt milliseconds, carrying unused travel over corners. */
@@ -365,8 +494,11 @@ export function stepFigure(
   avoid?: Avoid,
   canWalk = true,
   canSpring = false,
+  places: readonly Place[] = [],
 ): FigureState {
-  if (state.activity === "gone" || state.activity === "stay") return state;
+  // Held until told: gone, beside the card, or in a meeting (the scene ends it).
+  if (state.activity === "gone" || state.activity === "stay" || isMeeting(state.activity))
+    return state;
   if (state.activity === "walk" && state.to) {
     let travel = (walkSpeed(state) * dt) / 1000;
     while (state.to) {
@@ -381,7 +513,7 @@ export function stepFigure(
       };
       const at = { ...state, ...state.to };
       if (!state.waypoints?.length)
-        return next(at, area, random, canWalk, canSpring, avoid);
+        return next(at, area, random, canWalk, canSpring, avoid, places);
       travel -= distance;
       const [to, ...rest] = state.waypoints;
       state = {
@@ -394,42 +526,41 @@ export function stepFigure(
   if (elapsed >= state.length)
     return state.activity === "exit"
       ? { ...state, elapsed: state.length, activity: "gone" }
-      : next(state, area, random, canWalk, canSpring, avoid);
+      : next(state, area, random, canWalk, canSpring, avoid, places);
   return { ...state, elapsed };
-}
-
-export type Reaction = "line" | "expression" | "motion" | "switch";
-/**
- * What a click on a figure does: an off-stage line (always possible: 「……」
- * without lines), an expression or a motion the model offers, or a switch
- * to another checked model. Equal chances among what is possible.
- */
-export function pickReaction(
-  can: { expression: boolean; motion: boolean; switch: boolean },
-  random: () => number,
-): Reaction {
-  const options: Reaction[] = ["line"];
-  if (can.expression) options.push("expression");
-  if (can.motion) options.push("motion");
-  if (can.switch) options.push("switch");
-  return options[Math.floor(random() * options.length)]!;
 }
 
 // ---- The state machine -------------------------------------------------
 
-/** Rules that decide how a figure answers events. Switches, so they can be tuned. */
+/**
+ * Rules that decide how a figure answers events. Switches, so they can be
+ * tuned. What a click leads to is the reaction table's (./reactions.ts).
+ */
 export const RULES = {
-  /** Activities in which a click gets no reaction. */
-  deaf: ["exit", "gone", "carried"] as readonly Activity[],
-  /** A click wakes a sleeping figure. Off: it reacts while asleep. */
-  clickWakes: false,
   /**
    * A figure going about its own life pauses while it speaks and while the
    * pointer or keyboard focus is on it (UI_IMPLEMENTATION_V2 "Half-body
    * models"). Walks to the card, departures and drops carry on.
    */
   stillWhileSpeaking: true,
-  free: ["idle", "walk", "bounce", "sit", "lie", "sleep", "doze"] as readonly Activity[],
+  /**
+   * Going about its own life: a grab or a click's activity may end these.
+   * `greet` and `together` too, though only the scene starts and ends them.
+   */
+  free: [
+    "idle",
+    "walk",
+    "sit",
+    "sleep",
+    "doze",
+    "spring",
+    "bounce",
+    "lie",
+    "table",
+    "fill",
+    "greet",
+    "together",
+  ] as readonly Activity[],
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
@@ -439,7 +570,13 @@ export const RULES = {
 /** The voice and face layer: time left on a line and on an expression. */
 export interface Voice {
   speaking: number;
+  /** How long a passing face still shows (ms). */
   face: number;
+  /**
+   * The passing face's word (a bump's face), while it shows; none: the
+   * model's own expression shows instead (a click).
+   */
+  faceName?: FaceName;
 }
 export const silent = (): Voice => ({ speaking: 0, face: 0 });
 
@@ -447,12 +584,29 @@ export const silent = (): Voice => ({ speaking: 0, face: 0 });
 export type FigureEvent =
   /** Time passed. */
   | { type: "tick"; dt: number; holdSpeech?: boolean }
-  /** The user clicked the figure (or pressed Enter on it). */
-  | { type: "click" }
+  /**
+   * The user clicked the figure (or pressed Enter on it): what its model can
+   * do now and whose figure it is, for the reaction table (./reactions.ts).
+   */
+  | { type: "click"; can: Can; character?: string }
   /** Its reaction is a line: it speaks for a while. */
   | { type: "say"; text: string }
-  /** Its reaction is an expression: it passes after a while. */
-  | { type: "express" }
+  /**
+   * A passing face: the model's own expression (a click), or a face word
+   * (a bump), which passes after a while.
+   */
+  | { type: "express"; face?: FaceName }
+  /**
+   * A meeting starts (BACKSTAGE_BEHAVIOUR.md §2.11): this free activity,
+   * `together`, now (a sitter gets up first).
+   */
+  | { type: "meet"; activity: Activity }
+  /**
+   * Start this free activity now: a click's reaction's, waiting until what
+   * the figure was doing has got out (a sitter gets up first); or the
+   * scene's, as a meeting ends: `idle` to stand, `walk` to walk away.
+   */
+  | { type: "start"; activity: Activity }
   /** Its card opened: it comes to the spot beside the card and stays. */
   | { type: "pin"; spot: { x: number; y: number } }
   /** Its card closed. */
@@ -470,19 +624,38 @@ export type FigureEvent =
   /** Drag the picture while its base stays in place. */
   | Extract<SpringEvent, { type: "pull" }>
   | { type: "release"; cancelled?: boolean }
-  /** A drag picked it up (only a figure going about its own life). */
-  | { type: "grab" }
+  /**
+   * A drag picked it up (only a figure going about its own life). With what
+   * its model can do and whose figure it is, the reaction table's grab rows.
+   */
+  | { type: "grab"; can?: Can; character?: string }
   /** Carried to this place (a half body only along its line). */
   | { type: "carry"; x: number; y: number }
-  /** Put down where it is, kept inside its area. */
-  | { type: "put" }
+  /**
+   * Put down where it is, kept inside its area. With what its model can do
+   * and whose figure it is, the reaction table's put rows: put down at a
+   * free place, a row may start the place's activity right there.
+   */
+  | { type: "put"; can?: Can; character?: string }
+  /** The pointer or keyboard focus came onto it: the reaction table's hover rows. */
+  | { type: "hover"; can: Can; character?: string }
   /** The drag was cancelled, or ended on the lantern: back where it was. */
-  | { type: "return" };
+  | { type: "return" }
+  /**
+   * Comes back into view here, at once, keeping what it does: a member set
+   * aside while its group figure stood in for it (guide step 10e).
+   */
+  | { type: "appear"; x: number; y: number };
 
 /** What the scene carries out after an event. */
 export type FigureEffect =
-  /** React to the click: a line, an expression, a motion or another model. */
-  | "react"
+  /**
+   * A click's reaction, as it happened (./reactions.ts): the scene carries
+   * out its line, expression, motion or switch; its face, hop and activity
+   * are already the figure's (a hop or an activity that could not start is
+   * left out).
+   */
+  | { react: Picked }
   /** The line is over: remove the bubble, stop speaking. */
   | "hush"
   /** The passing expression is over: back to the model's default. */
@@ -493,33 +666,42 @@ export type FigureEffect =
   | "gone";
 
 /** What `update` needs to know about the figure's surroundings. */
-export interface Context {
+export interface Context extends Movement {
   /** The figure's own area (the floor, or the line for a half body). */
   area: WalkArea;
   random: () => number;
   /** Reduced motion: nothing walks; arrivals and departures are instant. */
   still: boolean;
-  /** Free walks only. The card can still position the figure or move it aside. */
-  canWalk: boolean;
-  /** The current model has a spring-capable base. */
-  canSpring: boolean;
   /** A place kept clear while another figure is pinned there. */
   avoid?: Avoid;
   /** The pointer or keyboard focus is on the figure. */
   held?: boolean;
+  /** How many flourishes the room's other figures are playing now. */
+  flourishing?: number;
+  /**
+   * The places it may use (./room.ts `placesFor`): those with room left by
+   * the others, and its own. Missing: nothing known, so a place it holds is
+   * kept.
+   */
+  places?: readonly Place[];
+  /** The reaction table's rows; missing: the characters' (`REACTIONS`). Tests give their own. */
+  reactions?: readonly ReactionRow[];
 }
 
 /**
  * A flourish plays to its end; a new one may start at any moment of an
- * activity that allows it, at its rate per second, whatever the frame rate.
- * Not while still, held or speaking, nor on the way to the card or making
- * room for it.
+ * activity that allows it (the behaviour table), at its rate per second,
+ * whatever the frame rate. Not while still, held or speaking, nor on the
+ * way to the card or making room for it; not while an expression shows
+ * (开心 already hops); and only while the room has room for one more
+ * (`FIGURE.flourishesAtOnce`).
  */
 function flourishes(
   body: FigureState,
   dt: number,
   context: Context,
   paused: boolean,
+  expressing: boolean,
 ): FigureState {
   if (body.flourish) {
     const { kind } = body.flourish;
@@ -529,18 +711,44 @@ function flourishes(
       flourish: elapsed >= FLOURISH_MOTION[kind].length ? undefined : { kind, elapsed },
     };
   }
-  if (context.still || paused || body.pinned || body.clearing) return body;
-  for (const [kind, rate] of Object.entries(FLOURISHES[body.activity] ?? {}))
-    if (context.random() < 1 - Math.exp((-rate! * dt) / 1000))
-      return { ...body, flourish: { kind: kind as Flourish, elapsed: 0 } };
+  if (context.still || paused || expressing || body.pinned || body.clearing) return body;
+  if ((context.flourishing ?? 0) >= FIGURE.flourishesAtOnce) return body;
+  for (const kind of Object.keys(FLOURISH_MOTION) as Flourish[]) {
+    const rate = flourishRate("character", body.activity, kind);
+    if (rate > 0 && context.random() < 1 - Math.exp((-rate * dt) / 1000))
+      return { ...body, flourish: { kind, elapsed: 0 } };
+  }
   return body;
+}
+
+/**
+ * A figure holding a place, each frame: at its place it follows the
+ * place's spot (a resize moves it); on its way there, it heads for where
+ * the spot is now. Its place gone, using it ends; on its way, it walks on
+ * without one.
+ */
+function keepPlace(body: FigureState, context: Context): FigureState {
+  const place = context.places!.find((candidate) => candidate.id === body.place!.id);
+  const using = body.activity === body.place!.activity;
+  if (!place) {
+    const released = { ...body, place: undefined };
+    return using
+      ? next(released, context.area, context.random, context.canWalk ?? true,
+          !!context.canSpring && !context.still, context.avoid, context.places)
+      : released;
+  }
+  const spot = nearestFreePoint(context.area, place);
+  const goal = destination(body) ?? body;
+  if (goal.x === spot.x && goal.y === spot.y) return body;
+  if (using) return { ...body, ...spot };
+  return follow(body, findPath(context.area, body, spot));
 }
 
 /** Put down after a drag: standing still for a moment. */
 function settled(body: FigureState): FigureState {
   return {
     ...body, activity: "idle", elapsed: 0, length: 1200, home: undefined,
-    to: undefined, waypoints: undefined, clearing: false,
+    to: undefined, waypoints: undefined, clearing: false, place: undefined,
   };
 }
 
@@ -554,7 +762,87 @@ type Figure = { body: FigureState; voice: Voice };
 type Result = { body: FigureState; voice: Voice; effects: FigureEffect[] };
 
 /** Events that end what a figure is doing early; they wait for its `out`. */
-const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear"];
+const INTERRUPTING: readonly FigureEvent["type"][] = ["pin", "exit", "clear", "meet"];
+
+/** The reaction table's rows for this figure: the characters', or a test's own. */
+const rowsOf = (context: Context) => context.reactions ?? REACTIONS.character;
+
+/**
+ * A reaction from the reaction table (./reactions.ts), as it happens. Its
+ * own parts change the figure: a passing face for its time; an activity
+ * started as a bump's is, once what it was doing has got out (a sitter gets
+ * up first), not while busy or already doing it; a hop where the activity
+ * allows hops (standing, walking). The rest goes to the scene (`react`): a
+ * line, an expression, a motion, a switch. What could not start is left out;
+ * `started`: an activity already started for it (put down at a place).
+ */
+function applyReaction(
+  body: FigureState,
+  voice: Voice,
+  picked: Picked,
+  context: Context,
+  effects: FigureEffect[],
+  started?: Activity,
+): { body: FigureState; voice: Voice } {
+  const done: Picked = { ...picked };
+  if (picked.face) voice = { ...voice, face: RULES.expression, faceName: picked.face };
+  const activity = picked.activity;
+  if (activity && activity !== body.activity && !body.pending && mayStart(body, activity, context))
+    body =
+      !context.still && outOf(body) > 0
+        ? beginOut(body, { type: "start", activity })
+        : begin(body, activity, context.area, context.random, context.avoid, context.places);
+  else delete done.activity;
+  if (started) done.activity = started;
+  const kind = picked.flourish;
+  if (kind && !body.flourish && !context.still && flourishRate("character", body.activity, kind) > 0)
+    body = { ...body, flourish: { kind, elapsed: 0 } };
+  else delete done.flourish;
+  if (Object.keys(done).length) effects.push({ react: done });
+  return { body, voice };
+}
+
+/**
+ * Start the activity at a place reached on foot or by a drop.
+ */
+function beginAt(
+  state: FigureState,
+  place: NonNullable<FigureState["place"]>,
+  random: () => number,
+): FigureState {
+  const { activity } = place;
+  const lasts = BEHAVIOUR.character[activity]?.lasts ?? BEHAVIOUR.character.idle!.lasts!;
+  return {
+    ...state,
+    activity,
+    elapsed: 0,
+    length: between(random, lasts),
+    to: undefined,
+    waypoints: undefined,
+    clearing: false,
+    travelled: 0,
+    pending: undefined,
+    out: undefined,
+    place,
+  };
+}
+
+/**
+ * Whether a bump or a click may start this activity now: only while the
+ * figure goes about its own life, and only a free activity that needs no
+ * place.
+ */
+function mayStart(body: FigureState, activity: Activity, context: Context): boolean {
+  if (activity === "bounce" && (!context.canSpring || context.still)) return false;
+  if (activity === "walk" && context.canWalk === false) return false;
+  return (
+    RULES.free.includes(body.activity) &&
+    !body.pinned &&
+    !body.clearing &&
+    RULES.free.includes(activity) &&
+    !BEHAVIOUR.character[activity]?.at
+  );
+}
 
 /** How long an activity takes to get out of (a pose change); 0 for most. */
 function outOf(body: FigureState): number {
@@ -586,6 +874,8 @@ function beginOut(body: FigureState, event: FigureEvent): FigureState {
  */
 export function update(figure: Figure, event: FigureEvent, context: Context): Result {
   const before = figure.body;
+  // A bump never replaces an event already waiting: the figure is busy.
+  if (event.type === "meet" && before.pending) return { ...figure, effects: [] };
   const interrupts = INTERRUPTING.includes(event.type) && !context.still;
   if (interrupts && before.pending)
     return { ...figure, body: { ...before, pending: event }, effects: [] };
@@ -605,8 +895,22 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
   // A new activity starts afresh: no waiting event, no shortened `out`.
   if (body.activity !== before.activity && body.pending === before.pending)
     body = { ...body, pending: undefined, out: undefined };
+  // And draws the number its face is picked with, if given by weight.
+  if (body.activity !== before.activity) body = { ...body, roll: context.random() };
+  // A place is held only on the way there and while using it: anything
+  // else (carried, pinned, making room, a bump) lets it go.
+  if (
+    body.place &&
+    (body.pinned ||
+      body.clearing ||
+      (body.activity !== "walk" && body.activity !== body.place.activity))
+  )
+    body = { ...body, place: undefined };
   // A flourish ends where the new activity does not allow it.
-  if (body.flourish && (context.still || !FLOURISHES[body.activity]?.[body.flourish.kind]))
+  if (
+    body.flourish &&
+    (context.still || !flourishRate("character", body.activity, body.flourish.kind))
+  )
     body = { ...body, flourish: undefined };
   return { ...result, body };
 }
@@ -615,7 +919,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   let { body, voice } = figure;
   const effects: FigureEffect[] = [];
   // A rebound belongs to one picture, even when both looks have a base.
-  const canSpring = context.canSpring && !context.still;
+  const canSpring = !!context.canSpring && !context.still;
   const switched = event.type === "reframe" || (event.type === "resize" && event.modelChanged);
   if (!canSpring || switched) {
     if (body.activity === "bounce") body = settled(body);
@@ -623,7 +927,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   }
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
-  if (!context.canWalk && body.activity === "walk" && !body.pinned && !body.clearing) {
+  if (context.canWalk === false && body.activity === "walk" && !body.pinned && !body.clearing) {
     body = { ...settled(body), travelled: 0, flourish: undefined };
   }
   switch (event.type) {
@@ -638,7 +942,17 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = {
         speaking: Math.max(0, voice.speaking - speechDt),
         face: Math.max(0, voice.face - event.dt),
+        // The passing face's word goes with it.
+        ...(voice.face - event.dt > 0 && voice.faceName && { faceName: voice.faceName }),
       };
+      // Awake time counts whenever it is not napping (the nap guard).
+      if (!isNap(body.activity)) body = { ...body, awake: (body.awake ?? 0) + event.dt };
+      // Quick clicks are forgotten once the next would come too late.
+      if (body.clicks)
+        body =
+          body.clicks.since + event.dt > REPEAT.within
+            ? { ...body, clicks: undefined }
+            : { ...body, clicks: { ...body.clicks, since: body.clicks.since + event.dt } };
       // The pointer owns the picture until release. Freeze the feet and any hop too.
       if (body.pullFrom) break;
       // Getting out before a waiting event: then the event applies.
@@ -662,6 +976,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
+      if (body.place && context.places) body = keepPlace(body, context);
       // Finish the bounce under a pointer or speech bubble, then wait on the floor.
       if (paused && body.activity === "bounce") {
         const elapsed = body.elapsed + event.dt;
@@ -675,26 +990,66 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           context.avoid,
           context.canWalk,
           canSpring,
+          context.places,
         );
       // Carried: only its clock runs (the sway).
       if (body.activity === "carried" && !context.still)
         body = { ...body, elapsed: body.elapsed + event.dt };
-      body = flourishes(body, event.dt, context, paused);
+      body = flourishes(body, event.dt, context, paused, voice.face > 0);
       if (body.activity === "gone") effects.push("gone");
       break;
     }
-    case "click":
-      if (body.pullFrom || RULES.deaf.includes(body.activity)) break;
+    case "click": {
+      if (body.pullFrom || NO_REACTION.includes(body.activity)) break;
       if (canSpring) body = { ...body, spring: pushPicture(body, FIGURE.push) };
-      if (body.activity === "sleep" && RULES.clickWakes)
-        body = { ...body, activity: "idle", elapsed: 0, length: 800 };
-      effects.push("react");
+      // Quick clicks in a row: each within `REPEAT.within` of the last.
+      const count = body.clicks && body.clicks.since <= REPEAT.within ? body.clicks.count + 1 : 1;
+      body = { ...body, clicks: { count, since: 0 } };
+      // The reaction table (./reactions.ts): the most specific row that
+      // fits, then a reaction by weight among those its model can do.
+      const picked = reactionTo(
+        rowsOf(context),
+        "click",
+        { activity: body.activity, character: event.character, clicks: count },
+        event.can,
+        context.random,
+      );
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
       break;
+    }
+    case "hover": {
+      const picked = reactionTo(
+        rowsOf(context),
+        "hover",
+        { activity: body.activity, character: event.character },
+        event.can,
+        context.random,
+      );
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
+      break;
+    }
     case "say":
       voice = { ...voice, speaking: speechLength(event.text) };
       break;
     case "express":
-      voice = { ...voice, face: RULES.expression };
+      voice = { ...voice, face: RULES.expression, faceName: event.face };
+      break;
+    case "meet":
+    case "start":
+      // When a meeting ends, a picture without a base stays where it stood.
+      if (event.type === "start" && event.activity === "walk" && context.canWalk === false && isMeeting(body.activity)) {
+        body = settled(body);
+        break;
+      }
+      if (!mayStart(body, event.activity, context)) break;
+      body = begin(
+        body,
+        event.activity,
+        context.area,
+        context.random,
+        context.avoid,
+        context.places,
+      );
       break;
     case "pin":
       if (body.activity === "exit" || body.activity === "gone") break;
@@ -758,8 +1113,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       body = { ...body, pullFrom: undefined, spring: spring === SPRING_REST ? undefined : spring };
       break;
     }
-    case "grab":
+    case "grab": {
       if (!RULES.free.includes(body.activity) || body.pinned) break;
+      const before = body.activity;
       body = {
         ...body,
         activity: "carried",
@@ -768,7 +1124,14 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         waypoints: undefined,
         home: { x: body.x, y: body.y },
       };
+      // The grab rows, for what it was doing: a face shows while carried (an
+      // activity or a hop cannot start then and is left out).
+      const picked =
+        event.can &&
+        reactionTo(rowsOf(context), "grab", { activity: before, character: event.character }, event.can, context.random);
+      if (picked) ({ body, voice } = applyReaction(body, voice, picked, context, effects));
       break;
+    }
     case "carry":
       if (body.activity !== "carried") break;
       // A half body stays on its line, behind its furniture.
@@ -777,13 +1140,38 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
           ? keepInside({ ...body, x: event.x }, context.area)
           : { ...body, x: event.x, y: event.y };
       break;
-    case "put":
+    case "put": {
       if (body.activity !== "carried") break;
+      // Where it was let go: a free place near its feet is where it was put.
+      const place = placeNear(context.places ?? [], body);
       body = keepInside(settled(body), context.area);
+      if (!event.can) break;
+      const picked = reactionTo(
+        rowsOf(context),
+        "put",
+        { activity: "carried", character: event.character, at: place?.kind },
+        event.can,
+        context.random,
+      );
+      if (!picked) break;
+      // The place's own activity: it starts right there, holding the place.
+      const here =
+        place && picked.activity && BEHAVIOUR.character[picked.activity]?.at === place.kind
+          ? picked.activity
+          : undefined;
+      if (place && here) {
+        const spot = nearestFreePoint(context.area, place);
+        body = beginAt({ ...body, ...spot }, { id: place.id, activity: here }, context.random);
+      }
+      ({ body, voice } = applyReaction(body, voice, picked, context, effects, here));
       break;
+    }
     case "return":
       if (body.activity !== "carried") break;
       body = keepInside({ ...settled(body), ...body.home }, context.area);
+      break;
+    case "appear":
+      body = keepInside({ ...body, x: event.x, y: event.y, to: undefined, waypoints: undefined }, context.area);
       break;
   }
   return { body, voice, effects };
