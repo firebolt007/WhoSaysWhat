@@ -144,7 +144,7 @@ Keep the same ink, warm paper and fine dividers across both states.
 | Character card | Keep back and close at the top and the cast action at the foot. Place identity, palette, models, lines and collection names on one sheet. Give the default model a colour border and each backstage toggle a separate check. |
 | Scene interaction | Reveal a nameplate and its separate cast action on hover or focus. Keep Japanese speech above the smaller translation. Leave idle figures free of labels. |
 | Floating target | During a drag, mark the lantern with a fine dashed ring. Use a small amber highlight and 「松开以悬浮」 on entry. Clear them on release or cancellation. |
-| Groups | Show the blended character colour and temporary edit entry during an encounter. Reuse the individual card’s model and line controls. |
+| Groups | During a meeting, show the heart or, in group mode, the pink ♡ bubble above the two. Give the group card the blended character colour and reuse the individual card’s line controls. |
 | Menus and dialogs | Use the same reading paper, ink and thin dividers. Anchor menus to the control. Keep focus rings visible. Pair colour with a label or symbol for selection and destructive actions. |
 
 Let model tiles and 「出现在」 labels travel horizontally. Give 「台下台词」

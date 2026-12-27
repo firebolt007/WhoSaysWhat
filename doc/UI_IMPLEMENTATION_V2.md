@@ -275,10 +275,12 @@ During a drag, suppress the body click and mark the lantern with a dashed
 ring. Show amber and 「松开以悬浮」 on entry. Clear feedback on release
 or cancellation. The lantern accepts individuals and groups.
 
-A deliberate overlap creates a pair or trio. Later encounters reveal the
-existing group's edit entry, including natural meetings. Keep this gesture
-undocumented in the UI. Use the blended member colour and stacked lying
-poses. Reuse the card's model and line controls.
+Groups: the heart shown during a meeting creates a pair (trios later);
+the roster's 「小组」 lists the groups, each opening a group card
+([character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg)).
+Leave it unexplained in the UI. Use the blended member colour; stacked
+lying poses for the combined figure, later. The group card reuses the
+card's line controls.
 
 ### Half-body models
 

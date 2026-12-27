@@ -130,7 +130,7 @@ test("「＋台词集」 copies dialogue with its note and models; removing dele
   expect(data.userLines.map((l) => l.id)).toEqual(["U_note", again]);
 });
 
-test("a new line is said by the pool's owner, a group's members, or main", () => {
+test("a new line is said by the pool's owner, one of a group's members in turns, or main", () => {
   const { data, collection, pool } = setup();
   expect(newLineSpeakers(data, pool)).toEqual(["gintama:katsura"]);
   data.settings.main = "gintama:takasugi" as never;
@@ -142,9 +142,18 @@ test("a new line is said by the pool's owner, a group's members, or main", () =>
     memberIds: ["gintama:katsura", "gintama:takasugi"] as never,
     defaultModelId: "chibi",
   });
-  expect(
-    newLineSpeakers(data, { ...pool, owner: "group_a" as never }),
-  ).toEqual(["gintama:katsura", "gintama:takasugi"]);
+  // A group's: its first member, then the one after whoever says the line above.
+  const group = { ...pool, owner: "group_a" as never };
+  expect(newLineSpeakers(data, group)).toEqual(["gintama:katsura"]);
+  data.userLines.push({
+    id: "U_k",
+    kind: "dialogue",
+    speakerIds: ["gintama:katsura" as never],
+    ja: "",
+    zh: "",
+    source: "custom",
+  });
+  expect(newLineSpeakers(data, group, "U_k")).toEqual(["gintama:takasugi"]);
 });
 
 test("an empty self-written line is inserted in place and removed when left empty", () => {

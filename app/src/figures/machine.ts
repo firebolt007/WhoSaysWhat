@@ -40,10 +40,12 @@ export type Species = "character" | "cat";
  * one).
  * Directed: "enter" and "exit", appearing and disappearing in a puff where
  * it stands (design §2.2); "stay", pinned beside the open card; "carried",
- * held by the pointer (a drag) until it is put down; "together", a group's
- * encounter (guide step 10c): standing with its partner under the scene's
- * pink ♡ bubble, free like those of the table, started only by a `meet`
- * event. End: "gone".
+ * held by the pointer (a drag) until it is put down; "greet" and
+ * "together", a meeting's (guide step 10d): two who form no group greet, a
+ * group's members stand together, each beside the other; free like those
+ * of the table (a grab or a click's activity ends them), started by the
+ * scene's `meet` event and ended by its `start`, never on their own (the
+ * meeting activities, `MEETING_ACTIVITIES`). End: "gone".
  * "pet" and the cat's activities come with their steps.
  */
 export type Activity =
@@ -55,12 +57,20 @@ export type Activity =
   | "spring"
   | "table"
   | "fill"
+  | "greet"
   | "together"
   | "enter"
   | "exit"
   | "stay"
   | "carried"
   | "gone";
+
+/**
+ * A meeting's activities (guide step 10d): `greet` for two who form no
+ * group, `together` for a group's members.
+ */
+export const MEETING_ACTIVITIES: readonly Activity[] = ["greet", "together"];
+export const isMeeting = (activity: Activity): boolean => MEETING_ACTIVITIES.includes(activity);
 
 /** A short movement over an activity, which it does not change (§2.8). */
 export type Flourish = "hop";
@@ -510,7 +520,9 @@ export function stepFigure(
   footprints: readonly Area[] = [],
   places: readonly Place[] = [],
 ): FigureState {
-  if (state.activity === "gone" || state.activity === "stay") return state;
+  // Held until told: gone, beside the card, or in a meeting (the scene ends it).
+  if (state.activity === "gone" || state.activity === "stay" || isMeeting(state.activity))
+    return state;
   if (state.activity === "walk" && state.to) {
     const dx = state.to.x - state.x,
       dy = state.to.y - state.y;
@@ -550,8 +562,8 @@ export const RULES = {
    */
   stillWhileSpeaking: true,
   /**
-   * Going about its own life: a grab, a click's activity or a bump's may
-   * end these. `together` too, though only a `meet` event starts it.
+   * Going about its own life: a grab or a click's activity may end these.
+   * `greet` and `together` too, though only the scene starts and ends them.
    */
   free: [
     "idle",
@@ -562,6 +574,7 @@ export const RULES = {
     "spring",
     "table",
     "fill",
+    "greet",
     "together",
   ] as readonly Activity[],
   /** How long a passing expression lasts. */
@@ -600,14 +613,14 @@ export type FigureEvent =
    */
   | { type: "express"; face?: FaceName }
   /**
-   * It bumped into another figure, and the meeting gives it this free
-   * activity (BACKSTAGE_BEHAVIOUR.md §2.11): it starts now.
+   * A meeting starts (BACKSTAGE_BEHAVIOUR.md §2.11): this free activity,
+   * `together`, now (a sitter gets up first).
    */
   | { type: "meet"; activity: Activity }
   /**
    * Start this free activity now: a click's reaction's, waiting until what
-   * the figure was doing has got out (a sitter gets up first); or `idle`
-   * from the scene, for a member whose group's encounter has ended.
+   * the figure was doing has got out (a sitter gets up first); or the
+   * scene's, as a meeting ends: `idle` to stand, `walk` to walk away.
    */
   | { type: "start"; activity: Activity }
   /** Its card opened: it comes to the spot beside the card and stays. */
@@ -640,7 +653,12 @@ export type FigureEvent =
   /** The pointer or keyboard focus came onto it: the reaction table's hover rows. */
   | { type: "hover"; can: Can; character?: string }
   /** The drag was cancelled, or ended on the lantern: back where it was. */
-  | { type: "return" };
+  | { type: "return" }
+  /**
+   * Comes back into view here, at once, keeping what it does: a member set
+   * aside while its group figure stood in for it (guide step 10e).
+   */
+  | { type: "appear"; x: number; y: number };
 
 /** What the scene carries out after an event. */
 export type FigureEffect =
@@ -942,13 +960,6 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         free && (context.held || (RULES.stillWhileSpeaking && voice.speaking > 0));
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
-      // A group's encounter ends on time with reduced motion too (an end,
-      // not a movement); then it stands.
-      if (context.still && body.activity === "together")
-        body =
-          body.elapsed + event.dt < body.length
-            ? { ...body, elapsed: body.elapsed + event.dt }
-            : begin(body, "idle", context.area, context.random, context.avoid, context.footprints);
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
       if (body.place && context.places) body = keepPlace(body, context);
       if (!hold)
@@ -1103,6 +1114,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
     case "return":
       if (body.activity !== "carried") break;
       body = keepInside({ ...settled(body), ...body.home }, context.area);
+      break;
+    case "appear":
+      body = keepInside({ ...body, x: event.x, y: event.y, to: undefined }, context.area);
       break;
   }
   return { body, voice, effects };

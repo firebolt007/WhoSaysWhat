@@ -137,18 +137,19 @@ Give it a stable ID for its own models and off-stage lines. The group ID
 is a `GroupId`, never a `CharacterId`, so code that expects a character cannot
 receive a group. It can own model records and a pool collection, the only
 places that accept either type.
-A group's pool lines have the members as `speakerIds`, as for a line they say
-together. The group ID is never a speaker. 「台下」 never adds to a group's
-pool. When the group speaks backstage, it may also pick a line from a
-member's pool at random. That line is read in place and never copied. Derive the
+A group's pool line names one member as its `speakerIds`: the member who
+says it during the group's meetings. The group ID is never a speaker.
+「台下」 never adds to a group's pool. A member with no line in the group's
+pool says one of its own, read in place and never copied. Derive the
 group colour from the members' current colours without a manual override.
-Only the heart shown after two characters bump creates a group
+Only the heart shown during two characters' meeting creates a group
 (2026-12-26), two members for now; it gets its own off-stage list at once.
 Its name is not stored: the members' names joined with "x". The roster
-lists every group under 「小组」. Changing a member's model (its switch
-button, or a model clicked on its card) ends an encounter. Keep the saved
+lists every group under 「小组」. Once a combined figure exists, changing a
+member's model (its switch button, or a model clicked on its card) ends its
+meeting; until then a switch leaves the meeting running. Keep the saved
 group ID, models and lines. Only explicit confirmed deletion removes the group.
-Keep encounter state in memory only. See
+Keep meeting state in memory only. See
 [character groups](CHARACTER_PAGE_V2.md#character-groups-easter-egg).
 
 ### Built-in override

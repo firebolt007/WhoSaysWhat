@@ -7,6 +7,7 @@ import { button, element, iconButton } from "../ui/dom";
 import { swallowClick } from "../ui/gestures";
 import { lanternRect } from "./scenery";
 import {
+  MEETING,
   NO_MEETINGS,
   areas,
   avoidAround,
@@ -21,7 +22,7 @@ import {
   halfLimit,
   halfScale,
   halfSlots,
-  inEncounter,
+  inMeeting,
   marksOf,
   poseOf,
   styleOf,
@@ -49,7 +50,7 @@ import {
   type Picked,
   type Piece,
 } from "../figures";
-import type { FaceName, Pose } from "../avatar/pose";
+import type { Pose } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects } from "./effects";
 import { BackgroundView } from "../image/backgrounds";
@@ -125,12 +126,22 @@ export interface Actions {
   plate(id: CharacterId): void;
   /** 上场: the character joins the cast and leaves the veranda. */
   cast(id: CharacterId): void;
-  /** The character's off-stage lines (台下台词), for its bubble. */
-  lines(id: CharacterId): { ja: string; zh: string }[];
+  /**
+   * The character's off-stage lines (台下台词), for its bubble; in a meeting
+   * with `partner`, when the two form a group, the group's lines it says
+   * first (guide step 10d).
+   */
+  lines(id: CharacterId, partner?: CharacterId): { ja: string; zh: string }[];
   /** Whether two characters form a group (groups.ts). */
   grouped(a: CharacterId, b: CharacterId): boolean;
   /** The heart: make two characters a group, saved and listed in the roster. */
   makeGroup(a: CharacterId, b: CharacterId): void;
+  /**
+   * The figure of the group two characters form (guide step 10e): its id is
+   * the group's, its model the group's (a placeholder picture for now).
+   * None when they form no group or there is no model for it.
+   */
+  groupFigure(a: CharacterId, b: CharacterId): Figure | undefined;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -161,14 +172,26 @@ const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tabl
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
 /**
- * The heart after a bump of two characters who form no group (guide step
- * 10c): it shows for `lasts` ms at most, and goes once the two are apart:
- * more than `apart` figure widths across, or `depth` of the floor's depth.
- * It floats `above` px over the higher head: clear of the tag (name, 上场,
- * ⇄) that shows on the figure just put down, as high as a line's bubble.
- * A group's encounter shows its pink ♡ bubble at the same height.
+ * A meeting's mark (guide step 10d), the heart (two who form no group) or
+ * the pink ♡ bubble (group mode), floats `above` px over the higher head:
+ * clear of the tag (name, 上场, ⇄) that shows on a figure just put down,
+ * as high as a line's bubble.
  */
-const HEART = { lasts: 6000, apart: 1.5, depth: 0.25, above: 34 } as const;
+const MARK = { above: 34 } as const;
+
+/** A meeting going on (guide step 10d), kept by the scene, which sees both figures. */
+interface Ongoing {
+  /** The two, in the roster's order. */
+  pair: [CharacterId, CharacterId];
+  /** Group mode: the pink ♡ bubble. */
+  group: boolean;
+  /** When it ends, on the ticker's clock (ms). */
+  until: number;
+  /** Above the two: the heart (no group yet), the bubble (group mode), or none. */
+  mark?: HTMLElement;
+  /** In group mode, the group figure standing in for the two (guide step 10e). */
+  figure?: string;
+}
 
 /** A figure's page elements, over the canvas. */
 interface Actor {
@@ -215,10 +238,10 @@ export class BackstageScene {
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
   /**
-   * Figures just put down, until the pointer leaves them: still in the
-   * user's hands as far as bumps go (figures/meeting.ts `bumps`).
+   * Figures just put down: by hand for their bumps in the next frame
+   * (figures/meeting.ts `bumps`), so one put down beside another meets it.
    */
-  private justPut = new Set<string>();
+  private dropped = new Set<string>();
   /** Figures dropped on the lantern: they leave at once, not walking. */
   private floated = new Set<string>();
   /** The lantern's dashed ring while a figure is carried. */
@@ -228,12 +251,21 @@ export class BackstageScene {
   private disposed = false;
   /** The figure whose card is open. */
   private pinned: string | null = null;
-  /** The hearts shown above pairs who just met and form no group, by pair. */
-  private hearts = new Map<string, { pair: [CharacterId, CharacterId]; button: HTMLButtonElement; until: number }>();
-  /** Groups' encounters going on (guide step 10c), with their bubbles, by pair. */
-  private encounters = new Map<string, { pair: [CharacterId, CharacterId]; bubble: HTMLElement }>();
+  /** The meetings going on, by pair (in the roster's order). */
+  private meetings = new Map<string, Ongoing>();
   /** Who touched whom in the last frame, and the pairs cooling down (figures/meeting.ts). */
-  private meetings: MeetingMemory = NO_MEETINGS;
+  private touches: MeetingMemory = NO_MEETINGS;
+  /** The ticker's clock at the last frame (ms), for what happens between frames. */
+  private now = 0;
+  /**
+   * Group figures standing in for their two members in group mode (guide
+   * step 10e), by the group's id: not in main's list of figures.
+   */
+  private groupFigures = new Map<string, Figure>();
+  /** Members set aside while their group figure stands in for them: hidden, frozen. */
+  private aside = new Set<string>();
+  /** Where a group figure appears once loaded, and whom it stands in for. */
+  private spawns = new Map<string, { x: number; y: number; pair: [CharacterId, CharacterId] }>();
   private isHeavy: IsHeavy = (owner, id) =>
     HEAVY_KINDS.has(this.library.get(id, owner)?.kind ?? "");
   visit: Visit = { looks: new Map() };
@@ -269,8 +301,9 @@ export class BackstageScene {
     if (dropping) this.dropping = dropping;
     if (pinned !== this.pinned) this.repin(pinned);
     const ids = new Set<string>(figures.map((f) => f.id));
+    // Group figures are the scene's own, not in main's list.
     for (const id of [...this.loaded.keys()])
-      if (!ids.has(id)) this.leaveScene(id);
+      if (!ids.has(id) && !this.groupFigures.has(id)) this.leaveScene(id);
     for (const figure of figures) {
       // A figure called back while it was leaving turns round.
       if (this.placed.has(figure.id)) this.dispatch(figure.id, { type: "recall" });
@@ -288,10 +321,12 @@ export class BackstageScene {
       this.remove(id);
     this.figures = [];
     this.visit = { looks: new Map() };
-    this.meetings = NO_MEETINGS;
-    this.justPut.clear();
-    for (const key of [...this.hearts.keys()]) this.removeHeart(key);
-    for (const key of [...this.encounters.keys()]) this.endEncounter(key);
+    this.touches = NO_MEETINGS;
+    this.dropped.clear();
+    for (const key of [...this.meetings.keys()]) this.endMeeting(key);
+    this.groupFigures.clear();
+    this.aside.clear();
+    this.spawns.clear();
     this.begun = false;
     this.arriving.clear();
     this.effects?.clear();
@@ -501,11 +536,13 @@ export class BackstageScene {
     this.marks.delete(id);
     this.arriving.delete(id);
     this.held.delete(id);
-    this.justPut.delete(id);
-    for (const [key, { pair }] of this.hearts) if (pair.includes(id as CharacterId)) this.removeHeart(key);
-    // Its encounter ends; its partner stands.
-    for (const [key, { pair }] of this.encounters)
-      if (pair.includes(id as CharacterId)) this.endEncounter(key);
+    this.dropped.delete(id);
+    this.aside.delete(id);
+    this.groupFigures.delete(id);
+    this.spawns.delete(id);
+    // Its meeting ends; the other stands.
+    for (const [key, { pair }] of this.meetings)
+      if (pair.includes(id as CharacterId)) this.endMeeting(key);
     this.actors.get(id)?.root.remove();
     this.actors.delete(id);
     this.scene?.removeAvatar(id);
@@ -587,21 +624,30 @@ export class BackstageScene {
         type: this.framingOf(id, previous) !== this.framingOf(id, placed) ? "reframe" : "resize",
       });
     } else {
-      // A new figure: it appears in a puff beside its card (just created)
-      // or where it will stand (arrived during the visit), or is simply
-      // there, already going about its life (on entering the page).
-      const appearing = this.dropping === id || this.arriving.has(id);
+      // A new figure: a group figure appears in a puff where its two stood
+      // (guide step 10e), and they are set aside meanwhile; another in a
+      // puff beside its card (just created) or where it will stand (arrived
+      // during the visit), or is simply there, already going about its life
+      // (on entering the page).
+      const spawn = this.spawns.get(id);
+      const appearing = !spawn && (this.dropping === id || this.arriving.has(id));
       const at = (appearing ? placeFigure : startFigure)(
         area,
         Math.random,
         this.footprintsOf(id, placed),
       );
-      placed.state =
-        this.dropping === id
+      placed.state = spawn
+        ? { ...at, x: spawn.x, y: spawn.y, activity: "together", elapsed: 0, length: 0, to: undefined }
+        : this.dropping === id
           ? enterFigure({ ...at, ...spotFor(stage, area), pinned: true }, still)
           : this.arriving.has(id)
             ? enterFigure(at, still)
             : at;
+      if (spawn) {
+        for (const member of spawn.pair) this.aside.add(member);
+        this.spawns.delete(id);
+        if (!still) this.puffAt(id);
+      }
       if (placed.state.activity === "enter" && !still) this.puffAt(id);
     }
     if (this.dropping === id) this.dropping = null;
@@ -652,6 +698,7 @@ export class BackstageScene {
   private tick = (ticker: Ticker): void => {
     const scene = this.scene;
     if (!scene || !this.host.isConnected) return;
+    this.now = ticker.lastTime;
     const stage = scene.size;
     this.layout(scene);
     // While a card is open, the others keep clear of its figure's spot.
@@ -668,9 +715,8 @@ export class BackstageScene {
       marks?.symbol.update(dt);
       marks?.background.update(dt);
     }
-    this.meet(ticker.lastTime, avoid);
-    this.placeHearts(ticker.lastTime);
-    this.placeEncounters();
+    this.meet(ticker.lastTime);
+    this.placeMeetings(ticker.lastTime);
     this.effects?.step(dt);
     this.report(ticker.lastTime);
   };
@@ -760,6 +806,8 @@ export class BackstageScene {
         ? cutAt(slot.piece, state.x, drawing.width * placed.scale)
         : state.y;
     figure.position.set(state.x, y);
+    // Set aside while its group figure stands in for it: not drawn.
+    figure.visible = !this.aside.has(id);
     const carried = state.activity === "carried";
     // Beside the open card a whole body is drawn on top, so it always shows.
     const front = !slot && !!state.pinned && id === this.pinned;
@@ -786,7 +834,7 @@ export class BackstageScene {
     const width = drawing.width * placed.scale;
     const height = drawing.height * placed.scale;
     const root = actor.root;
-    root.hidden = false;
+    root.hidden = this.aside.has(id);
     root.style.width = `${width}px`;
     root.style.height = `${height}px`;
     root.style.transform = `translate(${state.x - width / 2}px, ${y - height - up}px)`;
@@ -831,10 +879,7 @@ export class BackstageScene {
               character: figure.id,
             });
           this.held.add(figure.id);
-        } else {
-          this.held.delete(figure.id);
-          this.justPut.delete(figure.id);
-        }
+        } else this.held.delete(figure.id);
       };
       body.addEventListener("pointerdown", (event) =>
         this.press(figure.id, body, event),
@@ -857,7 +902,13 @@ export class BackstageScene {
     root.style.setProperty("--character", figure.color);
     body.setAttribute("aria-label", figure.name);
     plate.textContent = figure.name;
-    plate.setAttribute("aria-label", `在角色列表里找到${figure.name}`);
+    // A group figure's nameplate opens the group's card; a group is never cast.
+    const group = this.groupFigures.has(figure.id);
+    plate.setAttribute(
+      "aria-label",
+      group ? `打开${figure.name}的小组卡` : `在角色列表里找到${figure.name}`,
+    );
+    cast.hidden = group;
     cast.setAttribute("aria-label", `请${figure.name}上场`);
     swap.hidden = figure.models.length < 2;
     swap.setAttribute("aria-label", `给${figure.name}换个模型`);
@@ -898,7 +949,8 @@ export class BackstageScene {
           ? { type: "put", can: this.canOf(id as CharacterId), character: id }
           : { type: "return" },
       );
-      if (how === "put") this.justPut.add(id);
+      // Put down: by hand for its bumps in the next frame.
+      if (how === "put") this.dropped.add(id);
     };
     const end = (how: "put" | "return" | "float") => {
       gesture.abort();
@@ -922,7 +974,9 @@ export class BackstageScene {
           const from = this.toScene(start);
           offset = { x: state.x - from.x, y: state.y - from.y };
           this.actors.get(id)?.root.setAttribute("data-carried", "");
-          this.showLamp(true);
+          // A group figure does not float yet (guide step 10e): no ring, so
+          // a drop on the lantern is a drop like any other.
+          this.showLamp(!this.groupFigures.has(id));
         }
         this.dispatch(id, {
           type: "carry",
@@ -1026,14 +1080,15 @@ export class BackstageScene {
    */
   private react(id: CharacterId, reaction: Picked): void {
     const scene = this.scene;
-    const figure = this.figures.find((f) => f.id === id);
+    // A character's figure, or a group figure (its lines: the group's).
+    const figure = this.figures.find((f) => f.id === id) ?? this.groupFigures.get(id);
     if (!scene || !figure) return;
     // For tests: what the click led to.
     this.actors.get(id)?.root.setAttribute("data-reaction", reactionWords(reaction));
     const pick = <T>(items: readonly T[]) =>
       items[Math.floor(Math.random() * items.length)]!;
     if (reaction.line) {
-      const lines = this.actions.lines(id).filter((l) => l.ja || l.zh);
+      const lines = this.actions.lines(id, this.partnerOf(id)).filter((l) => l.ja || l.zh);
       this.say(figure, lines.length ? pick(lines) : { ja: "……", zh: "" });
     }
     if (reaction.expression?.length) {
@@ -1067,66 +1122,122 @@ export class BackstageScene {
   }
 
   /**
-   * Meetings by chance (BACKSTAGE_BEHAVIOUR §2.11): whole bodies whose feet
-   * just started touching react to each other. A half body stays on its
-   * line behind the furniture and never bumps (until pictures have a base).
+   * Meetings (BACKSTAGE_BEHAVIOUR §2.11, guide step 10d): whole bodies whose
+   * feet just started touching meet. A half body stays on its line behind
+   * the furniture and never bumps (until pictures have a base).
    */
-  private meet(now: number, avoid?: Avoid): void {
+  private meet(now: number): void {
     const stage = this.stage();
     const floor = areas(stage).floor;
     const meeters: Meeter[] = [];
     for (const [id, placed] of this.placed)
-      if (this.framingOf(id, placed) !== "half")
+      if (this.framingOf(id, placed) !== "half" && !this.aside.has(id))
         meeters.push({
           id,
           x: placed.state.x,
           y: placed.state.y,
-          free: canMeet(placed.state, placed.voice) && !this.held.has(id),
-          // Carried, or just put down: its touches start once it is let be.
-          handled: placed.state.activity === "carried" || this.justPut.has(id),
+          free: canMeet(placed.state, placed.voice),
+          // Carried: its touches start once it is put down.
+          handled: placed.state.activity === "carried",
+          // Just put down: it meets one it touches at once.
+          byHand: this.dropped.has(id),
+          // Under the pointer or focus: no new touch until it is let be.
+          held: this.held.has(id),
         });
     const { pairs, memory } = bumps(
       meeters,
       { width: sharedWidth(stage), depth: floor.bottom - floor.top },
-      this.meetings,
+      this.touches,
       now,
     );
-    this.meetings = memory;
-    for (const pair of pairs) {
-      // A group's members: its encounter at the group's chance.
-      const [a, b] = pair as [CharacterId, CharacterId];
+    this.touches = memory;
+    for (const [a, b] of pairs as [CharacterId, CharacterId][]) {
       const grouped = this.actions.grouped(a, b);
-      const meeting = chooseMeeting(grouped, Math.random);
-      if (meeting) this.carryOutMeeting(pair, meeting, avoid);
-      // Two who form no group: the heart, to make them one.
-      if (!grouped) this.showHeart(a, b, now);
+      // By hand always; while wandering only by chance: otherwise they pass
+      // by (and cool down, so they do not try again at every brush).
+      const byHand = this.dropped.has(a) || this.dropped.has(b);
+      const meeting = chooseMeeting({ grouped, byHand }, Math.random);
+      if (meeting) this.startMeeting(a, b, meeting, grouped, now);
     }
+    // A put-down is by hand for one frame only.
+    this.dropped.clear();
   }
   /**
-   * The heart above two characters who just met and form no group (guide
-   * step 10c): clicking it makes them a group, whose first encounter starts
-   * at once. Named in the roster's order.
+   * A meeting starts: both stand side by side (a sitter gets up first), two
+   * who form no group `greet`, a group's members `together`, each with its
+   * face, for 5 s, a group's 15 s (`MEETING.lasts`); above them the heart
+   * (two who form no group) or, in group mode, the pink ♡ bubble.
    */
-  private showHeart(a: CharacterId, b: CharacterId, now: number): void {
+  private startMeeting(
+    a: CharacterId,
+    b: CharacterId,
+    meeting: Meeting,
+    grouped: boolean,
+    now: number,
+  ): void {
     const pair = this.inOrder(a, b);
     const key = pair.join("|");
-    const shown = this.hearts.get(key);
-    if (shown) {
-      shown.until = now + HEART.lasts;
-      return;
+    if (this.meetings.has(key)) return;
+    const activity = grouped ? "together" : "greet";
+    for (const id of pair) this.dispatch(id, { type: "meet", activity });
+    // The faces come in the bump's order.
+    [a, b].forEach((id, i) => {
+      const face = meeting.faces[i];
+      if (face) this.dispatch(id, { type: "express", face });
+    });
+    const ongoing: Ongoing = {
+      pair,
+      group: meeting.group,
+      until: now + (grouped ? MEETING.lasts.grouped : MEETING.lasts.ungrouped),
+    };
+    this.meetings.set(key, ongoing);
+    if (ongoing.group) this.combine(ongoing);
+    this.markMeeting(ongoing, grouped);
+  }
+  /**
+   * A meeting's mark, made anew: the heart for two who form no group (its
+   * click makes them one: group mode, for a fresh 15 s), the bubble in group
+   * mode, none otherwise. The test hook `data-meeting` says which kind.
+   */
+  private markMeeting(ongoing: Ongoing, grouped: boolean): void {
+    ongoing.mark?.remove();
+    ongoing.mark = undefined;
+    const [a, b] = ongoing.pair;
+    const names = `${this.nameOf(a)}和${this.nameOf(b)}`;
+    if (!grouped)
+      ongoing.mark = button(
+        "♡",
+        () => {
+          if (this.meetings.get(ongoing.pair.join("|")) !== ongoing) return;
+          this.actions.makeGroup(a, b);
+          // A group now: from greeting to standing together.
+          for (const id of ongoing.pair) this.dispatch(id, { type: "meet", activity: "together" });
+          ongoing.group = true;
+          ongoing.until = this.now + MEETING.lasts.grouped;
+          this.combine(ongoing);
+          this.markMeeting(ongoing, true);
+        },
+        "backstage-heart",
+        `让${names}结成小组`,
+      );
+    // The bubble only without a group figure (no model for it).
+    else if (ongoing.group && !ongoing.figure) {
+      ongoing.mark = element("div", "backstage-together", "♡");
+      ongoing.mark.setAttribute("role", "img");
+      ongoing.mark.setAttribute("aria-label", `${names}在一起`);
     }
-    const heart = button(
-      "♡",
-      () => {
-        this.removeHeart(key);
-        this.actions.makeGroup(pair[0], pair[1]);
-        this.startEncounter(pair[0], pair[1]);
-      },
-      "backstage-heart",
-      `让${this.nameOf(pair[0])}和${this.nameOf(pair[1])}结成小组`,
-    );
-    this.actorsLayer.append(heart);
-    this.hearts.set(key, { pair, button: heart, until: now + HEART.lasts });
+    if (ongoing.mark) {
+      ongoing.mark.style.transform = this.overPair(ongoing.pair) ?? "";
+      this.actorsLayer.append(ongoing.mark);
+    }
+    for (const id of ongoing.pair)
+      this.actors.get(id)?.root.setAttribute("data-meeting", ongoing.group ? "group" : "meeting");
+  }
+  /** The other member of the meeting a figure is in, if it is in one. */
+  private partnerOf(id: string): CharacterId | undefined {
+    for (const { pair } of this.meetings.values())
+      if (pair.includes(id as CharacterId)) return pair[0] === id ? pair[1] : pair[0];
+    return undefined;
   }
   /** Two characters in the roster's order (the figures'), as their group is named. */
   private inOrder(a: CharacterId, b: CharacterId): [CharacterId, CharacterId] {
@@ -1136,40 +1247,119 @@ export class BackstageScene {
   private nameOf(id: string): string {
     return this.figures.find((figure) => figure.id === id)?.name ?? "";
   }
-  private removeHeart(key: string): void {
-    this.hearts.get(key)?.button.remove();
-    this.hearts.delete(key);
-  }
   /**
-   * Each frame: a heart floats above its pair, between their heads; it goes
-   * after its time, once the two are apart, or when either is gone.
+   * Each frame: a meeting ends for both when either member left `together`
+   * (carried, pinned beside its card, sent on stage, a click's activity) or
+   * is gone, and in group mode when the two no longer form a group (deleted
+   * on its card); after its time, one walks away. Meanwhile its mark floats
+   * above the two, the bubble hidden while either speaks (the line's bubble
+   * takes the spot).
    */
-  private placeHearts(now: number): void {
-    if (!this.hearts.size) return;
-    const stage = this.stage();
-    const floor = areas(stage).floor;
-    const width = sharedWidth(stage);
-    for (const [key, { pair, button: heart, until }] of this.hearts) {
-      const [one, two] = pair.map((id) => this.placed.get(id));
+  private placeMeetings(now: number): void {
+    for (const [key, ongoing] of this.meetings) {
+      const { pair, mark } = ongoing;
       const over = this.overPair(pair);
-      if (!one || !two || !over || now > until) {
-        this.removeHeart(key);
+      const met = pair.every((id) => {
+        const state = this.placed.get(id)?.state;
+        return !!state && inMeeting(state);
+      });
+      // In group mode its group figure, once it stands there, must stay in
+      // the meeting too. While it is carried the meeting waits, its time
+      // too; put down, it ends there, and the two come back at that spot.
+      const figure = ongoing.figure ? this.placed.get(ongoing.figure)?.state : undefined;
+      if (figure?.activity === "carried") continue;
+      const stays = !figure || inMeeting(figure);
+      if (!over || !met || !stays || (ongoing.group && !this.actions.grouped(pair[0], pair[1]))) {
+        this.endMeeting(key);
         continue;
       }
-      const apart =
-        Math.abs(one.state.x - two.state.x) > width * HEART.apart ||
-        Math.abs(one.state.y - two.state.y) > (floor.bottom - floor.top) * HEART.depth;
-      if (apart) {
-        this.removeHeart(key);
+      if (now >= ongoing.until) {
+        this.endMeeting(key, true);
         continue;
       }
-      heart.style.transform = over;
+      if (!mark) continue;
+      mark.style.transform = over;
+      if (ongoing.group) {
+        const speaking = pair.some((id) => (this.placed.get(id)?.voice.speaking ?? 0) > 0);
+        mark.style.visibility = speaking ? "hidden" : "";
+      }
     }
   }
   /**
-   * Where a mark above two figures goes (the heart, an encounter's bubble):
-   * between them, `HEART.above` px over the higher head with its hop, where
-   * its tag would sit. None while either is not drawn.
+   * A meeting ends: its mark goes, and a group figure splits back into the
+   * two. On time, one of the two, at random, walks away, keeping clear of
+   * the other's spot, and the other stands (with reduced motion both
+   * stand); otherwise each still in it stands.
+   */
+  private endMeeting(key: string, onTime = false): void {
+    const ongoing = this.meetings.get(key);
+    if (!ongoing) return;
+    this.meetings.delete(key);
+    ongoing.mark?.remove();
+    this.split(ongoing);
+    const { pair } = ongoing;
+    const walker =
+      onTime && !this.reducedMotion.matches ? pair[Math.random() < 0.5 ? 0 : 1] : undefined;
+    for (const id of pair) {
+      this.actors.get(id)?.root.removeAttribute("data-meeting");
+      const state = this.placed.get(id)?.state;
+      if (!state || !inMeeting(state)) continue;
+      const other = this.placed.get(pair[0] === id ? pair[1] : pair[0]);
+      if (id === walker && other)
+        this.dispatch(id, { type: "start", activity: "walk" }, avoidAround(other.state, this.stage()));
+      else this.dispatch(id, { type: "start", activity: "idle" });
+    }
+  }
+  /**
+   * Group mode with a group figure (guide step 10e): the group's figure is
+   * loaded to stand in for the two at their midpoint; once it stands there
+   * (`stand`), they are set aside, with a puff. Without a figure for the
+   * group (no model), the two stay, under the pink bubble.
+   */
+  private combine(ongoing: Ongoing): void {
+    if (ongoing.figure) return;
+    const [a, b] = ongoing.pair;
+    const figure = this.actions.groupFigure(a, b);
+    const one = this.placed.get(a);
+    const two = this.placed.get(b);
+    if (!figure || !one || !two || this.placed.has(figure.id) || this.loaded.has(figure.id)) return;
+    ongoing.figure = figure.id;
+    this.groupFigures.set(figure.id, figure);
+    this.spawns.set(figure.id, {
+      x: (one.state.x + two.state.x) / 2,
+      y: (one.state.y + two.state.y) / 2,
+      pair: ongoing.pair,
+    });
+    this.load(figure);
+    this.actorFor(figure);
+  }
+  /**
+   * A group figure goes (in a puff), and its two members come back side by
+   * side where it stood (guide step 10e). One still loading is dropped.
+   */
+  private split(ongoing: Ongoing): void {
+    const id = ongoing.figure;
+    if (!id) return;
+    ongoing.figure = undefined;
+    const placed = this.placed.get(id);
+    if (placed) {
+      const apart = sharedWidth(this.stage()) * 0.4;
+      ongoing.pair.forEach((member, i) => {
+        const x = placed.state.x + (i === 0 ? -apart : apart);
+        this.dispatch(member, { type: "appear", x, y: placed.state.y });
+      });
+      if (!this.reducedMotion.matches) this.puffAt(id);
+    }
+    for (const member of ongoing.pair) {
+      this.aside.delete(member);
+      if (this.placed.has(member)) this.apply(member);
+    }
+    this.remove(id);
+  }
+  /**
+   * Where a meeting's mark goes: between the two, `MARK.above` px over the
+   * higher head with its hop, where its tag would sit. None while either
+   * is not drawn.
    */
   private overPair(pair: readonly string[]): string | undefined {
     const [one, two] = pair.map((id) => this.placed.get(id));
@@ -1180,73 +1370,7 @@ export class BackstageScene {
       two.state.y - drawn[1].height * two.scale - (two.pose?.lift ?? 0),
     );
     const x = (one.state.x + two.state.x) / 2;
-    return `translate(${x}px, ${top - HEART.above}px) translate(-50%, -100%)`;
-  }
-  /**
-   * A group's encounter (guide step 10c): both members start `together`
-   * (a sitter gets up first) under a pink ♡ bubble. It ends for both when
-   * either leaves it (`placeEncounters`).
-   */
-  private startEncounter(a: CharacterId, b: CharacterId): void {
-    const pair = this.inOrder(a, b);
-    const key = pair.join("|");
-    if (this.encounters.has(key)) return;
-    for (const id of pair) this.dispatch(id, { type: "meet", activity: "together" });
-    const bubble = element("div", "backstage-together", "♡");
-    bubble.setAttribute("role", "img");
-    bubble.setAttribute("aria-label", `${this.nameOf(pair[0])}和${this.nameOf(pair[1])}在一起`);
-    this.actorsLayer.append(bubble);
-    this.encounters.set(key, { pair, bubble });
-  }
-  /** The bubble goes; a member still together (or about to be) stands. */
-  private endEncounter(key: string): void {
-    const encounter = this.encounters.get(key);
-    if (!encounter) return;
-    encounter.bubble.remove();
-    this.encounters.delete(key);
-    for (const id of encounter.pair) {
-      const state = this.placed.get(id)?.state;
-      if (state && inEncounter(state)) this.dispatch(id, { type: "start", activity: "idle" });
-    }
-  }
-  /**
-   * Each frame: an encounter ends once either member is no longer together
-   * (its time is up, it was carried, pinned beside its card, sent on stage,
-   * or a click gave it an activity), or the two no longer form a group
-   * (deleted on its card); meanwhile its bubble floats above the two,
-   * hidden while either speaks (the line's bubble takes the spot).
-   */
-  private placeEncounters(): void {
-    for (const [key, { pair, bubble }] of this.encounters) {
-      const states = pair.map((id) => this.placed.get(id)?.state);
-      const over = this.overPair(pair);
-      const together = states.every((state) => state && inEncounter(state));
-      if (!over || !together || !this.actions.grouped(pair[0], pair[1])) {
-        this.endEncounter(key);
-        continue;
-      }
-      bubble.style.transform = over;
-      const speaking = pair.some((id) => (this.placed.get(id)?.voice.speaking ?? 0) > 0);
-      bubble.style.visibility = speaking ? "hidden" : "";
-    }
-  }
-  /** What a bump leads to, on each of the two figures. */
-  private carryOutMeeting(pair: [string, string], meeting: Meeting, avoid?: Avoid): void {
-    for (const id of pair) this.actors.get(id)?.root.setAttribute("data-meeting", meeting.kind);
-    if (meeting.kind === "face") pair.forEach((id, i) => this.showFace(id, meeting.faces[i]!));
-    else if (meeting.kind === "activity")
-      pair.forEach((id, i) =>
-        this.dispatch(id, { type: "meet", activity: meeting.activities[i]! }, avoid),
-      );
-    else this.startEncounter(pair[0] as CharacterId, pair[1] as CharacterId);
-  }
-  /**
-   * A passing face word: every model that shows faces shows it its own way
-   * (a picture the state's movement, the chibi its eyes and mouth) through
-   * its pose, while the face lasts.
-   */
-  private showFace(id: string, face: FaceName): void {
-    this.dispatch(id, { type: "express", face });
+    return `translate(${x}px, ${top - MARK.above}px) translate(-50%, -100%)`;
   }
 
   /** A speech bubble above the figure, until the voice layer hushes it. */

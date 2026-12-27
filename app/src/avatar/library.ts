@@ -20,6 +20,15 @@ export interface ModelState {
   label: string
   emoji: string
 }
+/**
+ * The site catalog's owner of models every group can use (guide step 10e):
+ * for now the placeholder picture that stands for a group in group mode,
+ * until the stacked group chibi and models of a group's own exist.
+ * `list(GROUPS)` gives them.
+ */
+export const GROUPS = 'group'
+/** The group figure's model while groups have none of their own. */
+export const GROUP_PLACEHOLDER = 'site:group:placeholder'
 // A model's owner is a typed ID: set only when importing a model and when
 // reading the site catalog or the stored records. Lookups take any string.
 export interface AvatarModel {

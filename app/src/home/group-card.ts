@@ -48,7 +48,7 @@ export function renderGroupCard(app: HomeContext, close: () => void): HTMLElemen
     tool("x", close, "door-close", "关上拉门"),
   );
   const body = element("div", "card-body");
-  body.append(identity(app, name, listed), membersOf(app, listed), offStage(app, group.id));
+  body.append(identity(app, name, listed), membersOf(app, listed), offStage(app, group.id, listed));
   card.append(top, body, footer(app, group, name));
   return card;
 }

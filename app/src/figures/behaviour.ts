@@ -4,9 +4,8 @@
 // weight, leaving out what a guard or a missing place rules out. Pure.
 // Times in milliseconds; a walk's distance is a share of its area's width.
 // Directed activities (enter, exit, stay, carried, gone) start from events
-// in ./machine.ts, never from this table. So does `together` (a group's
-// encounter): its row only says how long it lasts and what follows; no
-// row leads to it.
+// in ./machine.ts, never from this table; so does `together` (a
+// meeting's), which the scene starts and ends: it has no row.
 
 import type { Activity, FigureState, Flourish, Species } from "./machine";
 import { SPRING } from "./motion";
@@ -62,9 +61,6 @@ export const BEHAVIOUR: Record<Species, Partial<Record<Activity, Row>>> = {
     },
     // A fixed animation: it lasts as long as its outer recipe (./motion.ts).
     spring: { lasts: [SPRING.length, SPRING.length], next: { idle: 80, doze: 20 } },
-    // A group's encounter (guide step 10c): started by the scene for both
-    // members, never chosen here.
-    together: { lasts: [10000, 10000], next: { idle: 50, walk: 50 } },
   },
   cat: {}, // guide step 12
 };

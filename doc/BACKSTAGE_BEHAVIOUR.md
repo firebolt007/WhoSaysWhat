@@ -202,10 +202,16 @@ invented inside a step.
 | world | Room state that belongs to no figure (the bowl's food) | `World` |
 | behaviour table | Per species and activity: `at`, duration, next with weights, guard | `figures/behaviour.ts` |
 | motion table | Per species and activity: pose, phase lengths, outer numbers, face override | `figures/motion.ts` |
+| figure state | Where one figure is and what it does now: its activity, how long it has been at it, pinned or not, the place it holds, an event waiting; its voice (a line, a passing face) beside it. Not a picture's psychological state (`image/states.ts`), which a face borrows | `FigureState`, `Voice` |
+| event | Something that happens to one figure: time passing (`tick`), a user action, or the scene's word (`meet`, `start`, `pin`, `exit`…). The figure's rules turn its state and the event into its next state | `FigureEvent`, `update` |
 | user action | What the user does to a figure: `click` (or Enter), `grab` (a drag picks it up), `put` (the drag puts it down), `hover` (the pointer or focus comes onto it) | `UserAction` |
 | reaction | One thing a figure may do back, its parts together (a face, an activity, a hop, a line, an expression, a motion, a switch), with a weight | `Reaction` |
 | reaction table | Per species: rows of a user action, the activities it applies in (and quick clicks, or a place), and the reactions that may follow, by weight (§2.8c) | `figures/reactions.ts` |
 | style | Overrides of motion rows, stacked row ← body style (`stick`, `elizabeth`) ← character style (one character) | `figures/styles.ts` |
+| bump | The moment two figures' feet start touching, noticed by the scene each frame; by hand when the user has just put one down there (§2.11) | `bumps` (`figures/meeting.ts`) |
+| meeting | What a bump may lead to: for a while the two stand side by side (`greet`; a group's members `together`), each with a face, then one walks away. The scene keeps it, since it sees both figures (§2.11) | `Meeting`, `MEETING` (`figures/meeting.ts`) |
+| group | Two characters made one with the heart; saved, like a character, with its own off-stage lines (CHARACTER_PAGE_V2 "Character groups") | `Group` (`types.ts`), `groups.ts` |
+| group mode | A group's meeting with the pink ♡ bubble above the two | `Meeting.group` |
 | foot line | The y where a figure or a piece meets the floor; sets depth | `Piece.foot` |
 | footprint | Where feet would be hidden by a piece; a free walk never ends there | `Piece.footprint` |
 
@@ -214,9 +220,10 @@ invented inside a step.
 bounces like a spring: an outer-layer movement with a fixed length);
 at a place only: `table` (the table's long side, facing the viewer),
 `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
-`stay` (beside the open card), `carried`, `together` (a group's members
-side by side for its encounter, 10 s; added 2026-12-26, guide step 10c);
-end: `gone`. Today's `drop`
+`stay` (beside the open card), `carried`, `greet` (two who form no group,
+meeting: side by side until the meeting ends, §2.11; added 2026-12-27,
+guide step 10d), `together` (a group's members, meeting, the same; added
+2026-12-26, guide step 10c); end: `gone`. Today's `drop`
 goes (a new character arrives by `enter` with way `poof`; a drop is
 later), `leave` becomes `exit`, `hop` becomes a
 flourish.
@@ -298,7 +305,8 @@ and may be tuned later.
 | sleep | `lie` | `sleepy` | lean ~8°, only when shown standing | 400ms / 400ms |
 | doze | `sit`, head nodding about every 4s | `sleepy` | lean ~8°, only when shown standing | 300ms / 300ms |
 | stay | `stand` | `neutral` | still | — |
-| together (a group's encounter, step 10c) | `stand`, side by side with its partner | `neutral` | still; a pink bubble with ♡ above the two (drawn by the scene), hidden while either speaks | — |
+| greet (a meeting of two who form no group, §2.11) | `stand`, side by side with the other | `neutral` (to set by hand: one face or several by weight) | still; above the two the scene draws the heart | — |
+| together (a group's meeting, §2.11) | `stand`, side by side with its partner | `neutral` (to set by hand, apart from `greet`'s) | still; in group mode the scene draws the pink ♡ bubble above the two, hidden while either speaks | — |
 | carried | `stand` | `neutral` (a grab reaction's face shows, §2.8c) | sway: a slight swing | — |
 | spring | `stand` | `surprised` | spring: the whole model bounces like a spring (squash down, stretch up, smaller bounces, settle), for every model like the other recipes; a fixed length, which is the activity's (~1.5s to start; numbers to tune); still with reduced motion | — |
 | leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
@@ -333,7 +341,8 @@ keeps the rules and the diagram generated from that file.
 | doze | 6–12 s | idle 55 · sit 30 · sleep 15 | awake ≥ 90 s | — |
 | sleep | 20–40 s | idle 60 · sit 40 | awake ≥ 90 s | — |
 | spring | fixed: its animation's length (§2.8a) | idle 80 · doze 20 | — | — |
-| together (step 10c) | 10 s | idle 50 · walk 50 | never chosen: a group's encounter starts it; with reduced motion it still ends after 10 s, into idle | — |
+| greet (§2.11) | the meeting's 5 s | the scene's: one walks away, the other stands | never chosen: a meeting of two who form no group starts it and ends it, for both; with reduced motion it still ends on time, and nobody walks | — |
+| together (§2.11) | the meeting's 15 s | the scene's: one walks away, the other stands | never chosen: a group's meeting (in group mode or not) starts it and ends it, for both; with reduced motion as `greet` | — |
 
 - **Weights** are relative; they need not add up to 100. When a guard
   blocks an option, the others share its chance.
@@ -439,14 +448,16 @@ No hover rows: hovering only pauses the figure, as before.
     face, and every model gets its symbol beside the head and its
     background behind. While the activity has its own face (asleep:
     `sleepy`), that face wins;
-  - an activity, started as a bump's is (§2.11): a sitting or sleeping
-    figure gets up first. A free activity; one that needs a place only
+  - an activity, started at once: a sitting or sleeping figure gets up
+    first. A free activity; one that needs a place only
     when put down at a place of its kind, where it starts right there,
     holding the place. Not while pinned beside the card, nor while
     carried (a grab's activity is left out);
   - `hop`, the flourish: only where the activity allows hops (standing,
     walking), and not with reduced motion; elsewhere it is left out;
-  - `line`: one of its off-stage lines, 「……」 when it has none;
+  - `line`: one of its off-stage lines, 「……」 when it has none; in a
+    meeting of its group, one of the group's lines it says, when it has
+    any (§2.11);
   - `expression`: one of its model's own expressions, for a while. A
     list, for example `expression [happy, serious]`, keeps a picture to
     those states, of those its set has; other models show any of theirs;
@@ -475,7 +486,7 @@ No hover rows: hovering only pauses the figure, as before.
 - **Decided (2026-12-26):** a click wakes a sleeper, surprised, and a
   dozer keeps dozing; quick clicks as in the table; put down at the
   table, a figure sits there (§6, item 11); no hover reaction for now. A
-  bump into a sleeper (§2.11; §6, item 16) is still open.
+  sleeper never meets anyone, not even one put down beside it (§2.11).
 - **To fill in:** a landing when put down (a squash), if wanted; hover
   rows, if wanted.
 
@@ -511,56 +522,75 @@ same ticker and reduced-motion check as the outer layer. If a mark should
 mean something to screen-reader users, it goes into the body button's
 label (for example 「冲田，睡着了」), not into the drawing.
 
-### 2.11 Meetings by chance
+### 2.11 Meetings
 
-When two figures bump into each other while going about their own life,
-they react to each other. The scene notices the bump and a small table,
-`app/src/figures/meeting.ts` (`MEETING`), says what happens; each figure
-is then told its own part, so a figure's rules still see only itself. A
-bump is not a place: nobody walks anywhere to meet.
+When two figures bump into each other, they may meet: for a while they
+stand together, side by side, each showing a face, and then one of them
+walks away. The scene notices the bump and keeps the meeting, since it
+sees both figures; a small table, `app/src/figures/meeting.ts`
+(`MEETING`), holds the numbers. Each figure is told its own part (the
+activity `greet`, or `together` for a group), so a figure's rules still
+see only itself. A bump
+is not a place: nobody walks anywhere to meet. Redesigned 2026-12-26
+(guide step 10d): before, every bump led to a passing face or activity at
+once.
 
 - **A bump:** the two figures' feet come close, across and in depth
   (`MEETING.reach`). It counts once, when they start touching, not for as
   long as they stand together.
-- **Put down beside another** (fixed 2026-12-26): while a figure is in the
-  user's hands (carried, or just put down with the pointer still on it),
-  its touches do not count; a figure put down next to another meets it
-  once the pointer leaves it. Hovering over a figure that already stands
-  next to another starts nothing.
+- **By hand or by chance:** a figure the user puts down next to another
+  bumps into it at once, by hand, even with the pointer still on either of
+  them: the two always meet, also within the cooldown. A bump while
+  wandering leads to a meeting only at `MEETING.chance` (30%); otherwise
+  the two pass by. While carried, a figure touches nobody.
 - **Who can bump:** awake figures going about their own life. Not asleep
-  or dozing, carried, under the pointer or keyboard focus, pinned beside
-  the card, making room, arriving or leaving, at a place or on its way to
-  one, or speaking. A figure that has just appeared
-  (the page opened, or it arrived) bumps into nobody it already touches.
-- **Cooldown:** the same two figures bump again only after a while
-  (`MEETING.cooldown`). A figure bumps into one other at a time.
-- **What happens:**
+  or dozing, carried, pinned beside the card, making room, arriving or
+  leaving, at a place or on its way to one, speaking, or in a meeting. A
+  figure that has just appeared (the page opened, or it arrived) bumps
+  into nobody it already touches. Put down beside a sleeper or a busy
+  figure, a figure meets nobody, then or once that one is free.
+- **Under the pointer** (or keyboard focus), a figure starts no new touch
+  but keeps one it had: walked into while hovered, it bumps once the
+  pointer leaves; hovering over a figure that already stands next to
+  another starts nothing. A figure just put down is the exception (by
+  hand, above).
+- **Cooldown:** after a bump, met or passed by, the same two bump by
+  chance again only after a while (`MEETING.cooldown`); by hand, at any
+  time. A figure bumps into one other at a time.
+- **A meeting** lasts `MEETING.lasts`: 5 s for two who form no group,
+  15 s for a group. Both stand side by side: two who form no group
+  `greet`, a group's members `together` (decided 2026-12-27). Each
+  activity has its own face in the motion table (§2.8a), so the two kinds
+  of meeting can look different. At the start each figure shows a passing
+  face, drawn from `MEETING.faces`, unless its activity's own face is not
+  `neutral` (the body's face wins). Above the two:
 
-| Outcome | When | What happens |
-| --- | --- | --- |
-| group | at the group's chance (`MEETING.group`), only when the two form a saved group | the group's encounter: both `together` for 10 s, side by side under a pink ♡ bubble (CHARACTER_PAGE_V2 "Character groups") |
-| face | otherwise, by weight | each figure shows a passing face, drawn from `MEETING.faces` |
-| activity | otherwise, by weight | each figure starts an activity, drawn from `MEETING.activities` (free activities only, none that needs a place) |
+| The two | Above them |
+| --- | --- |
+| form no group | the heart (♡), for the whole meeting: clicking it makes them a group, and the meeting goes on in group mode for a fresh 15 s |
+| form a group, at the group's chance (`MEETING.group`, 50%) | group mode: one figure of the group stands in for the two (guide step 10e, a placeholder picture for now); until it is built, the pink ♡ bubble, hidden while either speaks |
+| form a group, otherwise | nothing: only their faces; deleting the group then changes nothing |
 
-Without a saved group, or when the group's chance misses, a face or an
-activity happens (nothing, if neither list has anything). Two characters
-who form no group also get a heart button (♡) above them, until they part
-(more than 1.5 figure widths across, or a quarter of the floor's depth;
-`HEART` in `home/scene.ts`) or for 6 s at most: clicking it makes them a
-group and starts its first encounter (guide step 10c). While `together`,
-a figure bumps into nobody. When either member leaves `together`, the
-encounter ends for both: the other stands (idle). The faces and
-activities are set by hand in `meeting.ts`; a face or an activity with
-nothing listed is left out.
-
-- **A bump's activity** starts at once (a sitting figure gets up first)
-  and skips the behaviour table's rules: a doze from a bump can come
-  before 90 s awake.
-- **A bump's face** shows on every model that shows faces (a picture the
-  state's movement, the chibi its emoticon), with its symbol beside the
-  head and its background behind (§2.9).
-- **Each carries on:** neither turns toward the other (decided
-  2026-12-26); with a face, each goes on with what it was doing.
+- **The end:** after its time, one of the two, at random, walks away,
+  keeping clear of the other's spot, and the other stands. It ends earlier
+  for both when either is dragged away, pinned beside its card, sent on
+  stage or given an activity by a click, and when the two stop being a
+  group (deleted on its card) during group mode: the other stands. With
+  reduced motion it ends on time, and nobody walks. In group mode with the
+  group figure, the group figure disappears first and the two reappear
+  side by side at its spot (guide step 10e).
+- **Meanwhile:** neither bumps anyone else; a third figure passes by. A
+  click on a member reacts as usual. When the two form a group, a line
+  comes from the group's lines that member says (each group line has one
+  speaker, CHARACTER_PAGE_V2 "Group lines"), or from its own when it has
+  none there; a line hides the pink bubble while it shows. Rows of the
+  reaction table can tell the two kinds of meeting apart by their
+  activity (`while` `greet` or `together`, §2.8c). Switching a member's
+  model (⇄) leaves the meeting running.
+- **A meeting's face** shows on every model that shows faces (a picture
+  the state's movement, the chibi its emoticon), with its symbol beside
+  the head and its background behind (§2.9).
+- **No turning:** neither turns toward the other (decided 2026-12-26).
 
 ## 3. What other projects do
 
@@ -673,12 +703,20 @@ the stove and the room layout, was dropped).
     classification into half and full bodies (`avatar/framing.ts`) and the
     half-body slots behind the furniture (`halfSlots`, `cutAt`, the depth
     rule).
-16. **Meetings by chance (§2.11).** Decided 2026-12-25: a bump leads to
-    the group's encounter at its chance, otherwise to a face or an
-    activity; no line and no greeting activity of its own; the faces and
-    activities are set by hand in `meeting.ts`. Still open: whether
-    bumping into a sleeper wakes it; only one meeting at a time in the
-    room; a trio's encounter; the numbers (reach, cooldown, chances).
+16. **Meetings (§2.11).** Decided 2026-12-25: a bump leads to the
+    group's encounter at its chance, otherwise to a face or an activity;
+    no line and no greeting activity of its own; the faces set by hand in
+    `meeting.ts`. Redesigned 2026-12-26 (guide step 10d): a meeting lasts
+    5 s, a group's 15 s, both side by side with a face each at the start
+    and no activity outcome; in a meeting of a group, a member says the
+    group's lines it says; a figure put down beside another always meets
+    it, at once; a wandering bump meets at 30%; the heart shows for the
+    whole meeting, and its click starts group mode for a fresh 15 s; group
+    mode at 50%; at the end one walks away and the other stands; a sleeper
+    never meets, not even one put down beside it. Decided 2026-12-27: two
+    who form no group `greet`, a group's members stand `together`, each
+    activity with its own face. Still open: only one meeting at a time in
+    the room; a trio's meeting; the numbers (reach, cooldown, chances).
 
 The starting values are decided: the behaviour table and its simulated
 shares (§2.8b).

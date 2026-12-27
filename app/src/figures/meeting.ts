@@ -1,11 +1,13 @@
-// Meetings by chance (doc/BACKSTAGE_BEHAVIOUR.md §2.11): when two figures
-// bump into each other, this table says what happens. Pure. The scene
-// (home/scene.ts `meet`) notices the bump with `bumps` and tells each
-// figure its part, so `update` still sees one figure only (guide step 10b).
+// Meetings (doc/BACKSTAGE_BEHAVIOUR.md §2.11; guide steps 10b, 10d): when
+// two figures bump into each other, they meet: for a while both stand
+// `together`, each with a face, then one walks away. This table holds the
+// numbers. Pure. The scene (home/scene.ts `meet`) notices the bump with
+// `bumps`, keeps the meeting (it sees both figures) and tells each figure
+// its part, so `update` still sees one figure only.
 
 import type { FaceName } from "../avatar/pose";
 import { BEHAVIOUR, isNap } from "./behaviour";
-import { RULES, type Activity, type FigureState, type Voice } from "./machine";
+import { RULES, isMeeting, type FigureState, type Voice } from "./machine";
 
 /** The meeting table (BACKSTAGE_BEHAVIOUR.md §2.11). */
 export interface MeetingTable {
@@ -14,53 +16,52 @@ export interface MeetingTable {
    * width; in depth, a share of the floor's depth.
    */
   reach: { across: number; deep: number };
-  /** The same two figures can bump again only after this long (ms). */
-  cooldown: number;
-  /** When the two form a saved group: the chance of the group's encounter. */
-  group: number;
-  /** Otherwise one of these, by weight (they need not add up to 100). */
-  outcomes: Record<"face" | "activity", number>;
-  /** The faces a bump may show, by weight; each figure draws its own. */
-  faces: Partial<Record<FaceName, number>>;
   /**
-   * The activities a bump may start, by weight; each figure draws its own.
-   * Free activities only (`RULES.free`), none that needs a place.
+   * The same two figures can bump again by chance only after this long
+   * (ms); by hand, at any time.
    */
-  activities: Partial<Record<Activity, number>>;
+  cooldown: number;
+  /** A bump while wandering leads to a meeting at this chance; one by hand always does. */
+  chance: number;
+  /** How long a meeting lasts (ms): two who form no group; a group, in either mode. */
+  lasts: { ungrouped: number; grouped: number };
+  /** When the two form a saved group: the chance of group mode (the pink ♡ bubble). */
+  group: number;
+  /** The face each figure shows as the meeting starts, by weight; each draws its own. */
+  faces: Partial<Record<FaceName, number>>;
 }
 
 export const MEETING: MeetingTable = {
   reach: { across: 0.5, deep: 0.06 },
   cooldown: 60_000,
+  chance: 0.3,
+  lasts: { ungrouped: 5_000, grouped: 15_000 },
   group: 0.5,
-  outcomes: { face: 40, activity: 30 },
-  // To set by hand: which faces and activities a bump may lead to.
+  // To set by hand: which faces a meeting may start with.
   faces: { surprised: 65, happy: 30, touched: 5 },
-  activities: { idle: 90, spring: 10 },
 };
 
-/** What a bump leads to; the two parts are in the pair's order. */
-export type Meeting =
-  /** The group's encounter (CHARACTER_PAGE_V2 "Character groups"). */
-  | { kind: "group" }
-  /** Each figure shows a passing face. */
-  | { kind: "face"; faces: readonly [FaceName, FaceName] }
-  /** One of them says one of its off-stage lines, as on a click. */
-  // | { kind: "line"; speaker: 0 | 1 }
-  /** Each figure starts an activity. */
-  | { kind: "activity"; activities: readonly [Activity, Activity] };
+/**
+ * A meeting as it starts: in group mode or not (only a group's can be),
+ * and the face each figure shows, in the pair's order (none when the
+ * table lists no face).
+ */
+export interface Meeting {
+  group: boolean;
+  faces: readonly [FaceName | undefined, FaceName | undefined];
+}
 
 /**
  * Whether a figure can bump into another: going about its own life and
  * awake (not napping, carried, pinned, making room, arriving or leaving),
- * not in its group's encounter (`together`), not at a place or on its way
- * to one, and not speaking (the two bubbles would meet).
+ * not in a meeting (`greet`, `together`), not at a place or on its way to
+ * one, and not speaking (the two bubbles would meet).
  */
 export function canMeet(state: FigureState, voice: Voice): boolean {
   return (
     RULES.free.includes(state.activity) &&
     !isNap(state.activity) &&
-    state.activity !== "together" &&
+    !isMeeting(state.activity) &&
     !BEHAVIOUR.character[state.activity]?.at &&
     !state.pinned &&
     !state.clearing &&
@@ -72,13 +73,13 @@ export function canMeet(state: FigureState, voice: Voice): boolean {
 }
 
 /**
- * Whether a figure is in its group's encounter (guide step 10c):
- * `together`, or about to be (a sitter getting up first).
+ * Whether a figure is in a meeting: `greet` or `together`, or about to be
+ * (a sitter getting up first).
  */
-export function inEncounter(state: FigureState): boolean {
+export function inMeeting(state: FigureState): boolean {
   return (
-    state.activity === "together" ||
-    (state.pending?.type === "meet" && state.pending.activity === "together")
+    isMeeting(state.activity) ||
+    (state.pending?.type === "meet" && isMeeting(state.pending.activity))
   );
 }
 
@@ -106,12 +107,20 @@ export interface Meeter extends Feet {
   id: string;
   /** It can bump now: `canMeet`, and it stands on the floor. */
   free: boolean;
-  /**
-   * In the user's hands: carried, or just put down and still under the
-   * pointer. Its touches are not remembered meanwhile, so one it is put
-   * down beside starts once the user lets it be.
-   */
+  /** Carried: its touches are not remembered meanwhile. */
   handled?: boolean;
+  /**
+   * Just put down by the user, next to another or not: a touch it starts
+   * now is meant, so it bumps at once, even under the pointer and within
+   * the cooldown (BACKSTAGE_BEHAVIOUR §2.11, guide step 10d).
+   */
+  byHand?: boolean;
+  /**
+   * Under the pointer or keyboard focus: a touch it already had stays (so
+   * hovering over a figure beside another starts nothing), but a new one
+   * waits until it is let be.
+   */
+  held?: boolean;
 }
 /** What `bumps` remembers from one frame to the next. */
 export interface MeetingMemory {
@@ -155,12 +164,19 @@ export function bumps(
       const a = meeters[i]!;
       const b = meeters[j]!;
       if (!touching(a, b, reach)) continue;
-      // In the user's hands: not touching yet, as far as bumps go.
+      // Carried: not touching yet, as far as bumps go.
       if (a.handled || b.handled) continue;
       const pair = pairOf(a.id, b.id);
+      const byHand = !!(a.byHand || b.byHand);
+      // Under the pointer: a touch from before stays; a new one waits. Not
+      // for one just put down beside the other: the user meant it.
+      if (!byHand && (a.held || b.held)) {
+        if (memory.touching.has(pair)) touchingNow.add(pair);
+        continue;
+      }
       touchingNow.add(pair);
-      // Still touching from before, or met a moment ago: not a new bump.
-      if (memory.touching.has(pair) || met.has(pair)) continue;
+      // Still touching from before, or met a moment ago (by hand, at any time).
+      if (memory.touching.has(pair) || (!byHand && met.has(pair))) continue;
       if (!memory.seen.has(a.id) || !memory.seen.has(b.id)) continue;
       if (!a.free || !b.free || busy.has(a.id) || busy.has(b.id)) continue;
       met.set(pair, now);
@@ -170,9 +186,6 @@ export function bumps(
   const seen = new Set(meeters.map((meeter) => meeter.id));
   return { pairs, memory: { seen, touching: touchingNow, met } };
 }
-
-const anyWeight = (weights: Partial<Record<string, number>>) =>
-  Object.values(weights).some((weight) => (weight ?? 0) > 0);
 
 /** A pick by weight; undefined when no weight is above 0. */
 function pick<K extends string>(
@@ -188,34 +201,18 @@ function pick<K extends string>(
 }
 
 /**
- * What a bump leads to (`MEETING`): the group's encounter at its chance
- * when the two form a saved group (`grouped`); otherwise a face or an
- * activity, by weight. A face or an activity with nothing listed to pick
- * is left out; with neither, nothing happens.
+ * Whether a bump leads to a meeting, and how it starts (`MEETING`): by hand
+ * always, while wandering at `chance` (otherwise none: the two pass by);
+ * group mode at the group's chance when the two form a saved group
+ * (`grouped`); a face for each, by weight (none when the table lists none).
  */
 export function chooseMeeting(
-  grouped: boolean,
+  { grouped, byHand }: { grouped: boolean; byHand: boolean },
   random: () => number,
 ): Meeting | undefined {
-  if (grouped && random() < MEETING.group) return { kind: "group" };
-  const outcomes = {
-    ...MEETING.outcomes,
-    ...(!anyWeight(MEETING.faces) && { face: 0 }),
-    ...(!anyWeight(MEETING.activities) && { activity: 0 }),
+  if (!byHand && random() >= MEETING.chance) return undefined;
+  return {
+    group: grouped && random() < MEETING.group,
+    faces: [pick(MEETING.faces, random), pick(MEETING.faces, random)],
   };
-  const kind = pick(outcomes, random);
-  if (kind === "face")
-    return {
-      kind,
-      faces: [pick(MEETING.faces, random)!, pick(MEETING.faces, random)!],
-    };
-  if (kind === "activity")
-    return {
-      kind,
-      activities: [
-        pick(MEETING.activities, random)!,
-        pick(MEETING.activities, random)!,
-      ],
-    };
-  return undefined;
 }

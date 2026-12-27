@@ -5,7 +5,7 @@ import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
 import { loadData, saveData } from "./store";
 import { FloatingAvatarController } from "./avatar-ui/floating";
-import { AvatarLibrary } from "./avatar/library";
+import { AvatarLibrary, GROUP_PLACEHOLDER } from "./avatar/library";
 import type { AvatarStage } from "./avatar-ui/stage";
 import {
   removeModelReferences,
@@ -40,7 +40,7 @@ import {
   shownCollectionId,
 } from "./cast";
 import { storedModelId } from "./chibi/id";
-import { createGroup, groupOf } from "./groups";
+import { createGroup, groupName, groupOf } from "./groups";
 import { renderHome } from "./home/index";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
@@ -472,11 +472,18 @@ class ReaderApp {
             },
           );
       },
-      // The nameplate opens the roster at the character's row.
+      // The nameplate opens the roster at the character's row; a group
+      // figure's opens the group's card (guide step 10e).
       plate: (id) => {
-        homeView.card = null;
-        homeView.pinned = true;
-        homeView.highlight = id;
+        if (isGroupId(id)) {
+          homeView.card = id;
+          homeView.pinned = false;
+          homeView.highlight = null;
+        } else {
+          homeView.card = null;
+          homeView.pinned = true;
+          homeView.highlight = id;
+        }
         this.redraw();
       },
       // 上场: on stage, so off the veranda.
@@ -484,18 +491,46 @@ class ReaderApp {
         addToCast(this.data.settings, id);
         this.changed();
       },
-      // The character's 台下台词, from its own off-stage list.
-      lines: (id) => {
-        const pool = this.data.collections.find(
-          (c) => c.type === "pool" && c.owner === id,
-        );
-        return (pool?.lines ?? []).flatMap((lineId) => {
-          const line = this.data.userLines.find((l) => l.id === lineId);
-          return line ? [{ ja: line.ja, zh: line.zh }] : [];
-        });
+      // The character's 台下台词, from its own off-stage list; in a meeting
+      // with its group partner, the group's lines it says first (guide step
+      // 10d), its own when it has none there.
+      lines: (id, partner) => {
+        const said = (owner: string, speaker?: CharacterId) => {
+          const pool = this.data.collections.find(
+            (c) => c.type === "pool" && c.owner === owner,
+          );
+          return (pool?.lines ?? []).flatMap((lineId) => {
+            const line = this.data.userLines.find((l) => l.id === lineId);
+            return line && (line.ja || line.zh) && (!speaker || line.speakerIds.includes(speaker))
+              ? [{ ja: line.ja, zh: line.zh }]
+              : [];
+          });
+        };
+        const group = partner ? groupOf(this.data.groups, id, partner) : undefined;
+        const ours = group ? said(group.id, id) : [];
+        return ours.length ? ours : said(id);
       },
       // Groups (guide step 10c): the heart after a bump makes one.
       grouped: (a, b) => !!groupOf(this.data.groups, a, b),
+      // The group figure (guide step 10e): the group's id, its name, the
+      // members' colours blended, and its model: the placeholder picture
+      // until groups have models of their own.
+      groupFigure: (a, b) => {
+        const group = groupOf(this.data.groups, a, b);
+        const model = library.get(GROUP_PLACEHOLDER);
+        if (!group || !model) return undefined;
+        const [one, two] = group.memberIds.map((id) => this.character(id));
+        return {
+          id: group.id as string as CharacterId,
+          name: groupName(group, (id) => this.character(id)?.name),
+          color:
+            one && two
+              ? `color-mix(in oklab, ${one.color}, ${two.color})`
+              : (one ?? two)?.color ?? "#888888",
+          model,
+          models: [model.id],
+        };
+      },
       makeGroup: (a, b) => {
         createGroup(
           this.data,

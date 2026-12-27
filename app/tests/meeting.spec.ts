@@ -9,7 +9,7 @@ import {
   bumps,
   canMeet,
   chooseMeeting,
-  inEncounter,
+  inMeeting,
   silent,
   touching,
   update,
@@ -45,18 +45,23 @@ const body = (over: Partial<FigureState> = {}): FigureState => ({
 });
 const at = (id: string, x: number, free = true): Meeter => ({ id, x, y: 700, free });
 
-test("the meeting table names only faces that exist and free activities that need no place", () => {
+test("the meeting table names only faces that exist; a meeting lasts longer for a group", () => {
   for (const [face, weight] of Object.entries(MEETING.faces)) {
     expect(Object.keys(FACE_FALLBACK)).toContain(face);
     expect(weight).toBeGreaterThanOrEqual(0);
   }
-  for (const [activity, weight] of Object.entries(MEETING.activities)) {
-    expect(RULES.free).toContain(activity);
-    expect(BEHAVIOUR.character[activity as Activity]?.at).toBeUndefined();
-    expect(weight).toBeGreaterThanOrEqual(0);
-  }
   expect(MEETING.group).toBeGreaterThanOrEqual(0);
   expect(MEETING.group).toBeLessThanOrEqual(1);
+  expect(MEETING.chance).toBeGreaterThan(0);
+  expect(MEETING.chance).toBeLessThanOrEqual(1);
+  expect(MEETING.lasts.ungrouped).toBeGreaterThan(0);
+  expect(MEETING.lasts.grouped).toBeGreaterThan(MEETING.lasts.ungrouped);
+  // The meeting activities are free, but have no behaviour row: only a
+  // meeting starts and ends them.
+  for (const activity of ["greet", "together"] as Activity[]) {
+    expect(RULES.free).toContain(activity);
+    expect(BEHAVIOUR.character[activity]).toBeUndefined();
+  }
 });
 
 test("feet close across and in depth touch; apart in either they do not", () => {
@@ -114,19 +119,57 @@ test("only free figures bump, a figure bumps into one other at most, and waking 
   ).toEqual([]);
 });
 
-test("a figure in the user's hands touches nobody yet: put down beside another, it bumps into it once let be", () => {
+test("a carried figure touches nobody; put down beside another it bumps into it at once, by hand: under the pointer and within the cooldown", () => {
   const apart = [at("a", 100), at("b", 100 + across * 3)];
-  // Carried over to b, then put down with the pointer still on it.
-  const handled = [{ ...at("a", 100, false), handled: true }, at("b", 100 + across / 2)];
-  // The pointer gone: a free, and touching b.
-  const letBe = [at("a", 100), at("b", 100 + across / 2)];
-  let memory = bumps(apart, reach, NO_MEETINGS, 0).memory;
-  for (const now of [100, 200]) {
-    const frame = bumps(handled, reach, memory, now);
-    expect(frame.pairs).toEqual([]);
-    memory = frame.memory;
-  }
-  expect(bumps(letBe, reach, memory, 300).pairs).toEqual([["a", "b"]]);
+  const close = [at("a", 100), at("b", 100 + across / 2)];
+  const carried = [{ ...close[0]!, handled: true }, close[1]!];
+  // Put down beside b, the pointer still on it.
+  const put = [{ ...close[0]!, byHand: true, held: true }, close[1]!];
+  let frame = bumps(apart, reach, NO_MEETINGS, 0);
+  frame = bumps(carried, reach, frame.memory, 100);
+  expect(frame.pairs).toEqual([]);
+  frame = bumps(put, reach, frame.memory, 200);
+  expect(frame.pairs).toEqual([["a", "b"]]);
+  // Apart, then wandering into each other within the cooldown: no bump.
+  frame = bumps(apart, reach, frame.memory, 300);
+  frame = bumps(close, reach, frame.memory, 400);
+  expect(frame.pairs).toEqual([]);
+  // Picked up and put down beside b again within the cooldown: a bump.
+  frame = bumps(carried, reach, frame.memory, 500);
+  frame = bumps(put, reach, frame.memory, 600);
+  expect(frame.pairs).toEqual([["a", "b"]]);
+});
+
+test("put down beside a busy figure (asleep), a figure meets nobody, then or once it wakes", () => {
+  const busy = at("b", 100 + across / 2, false);
+  let frame = bumps([at("a", 100), at("b", 100 + across * 3, false)], reach, NO_MEETINGS, 0);
+  frame = bumps([{ ...at("a", 100), handled: true }, busy], reach, frame.memory, 100);
+  frame = bumps([{ ...at("a", 100), byHand: true }, busy], reach, frame.memory, 200);
+  expect(frame.pairs).toEqual([]);
+  // Awake, still beside it: no new bump.
+  expect(bumps([at("a", 100), at("b", 100 + across / 2)], reach, frame.memory, 300).pairs).toEqual([]);
+});
+
+test("a figure under the pointer starts no touch but keeps one it had; one just put down meets at once even so", () => {
+  const apart = [at("a", 100), at("b", 100 + across * 3)];
+  const close = [at("a", 100), at("b", 100 + across / 2)];
+  // b, under the pointer, is walked into: no bump until the pointer leaves it.
+  let frame = bumps(apart, reach, NO_MEETINGS, 0);
+  frame = bumps([close[0]!, { ...close[1]!, held: true }], reach, frame.memory, 100);
+  expect(frame.pairs).toEqual([]);
+  expect(bumps(close, reach, frame.memory, 200).pairs).toEqual([["a", "b"]]);
+  // a put down beside b with the pointer over b (the drag lagging): at once.
+  frame = bumps(apart, reach, NO_MEETINGS, 0);
+  frame = bumps([{ ...close[0]!, handled: true }, close[1]!], reach, frame.memory, 100);
+  expect(
+    bumps([{ ...close[0]!, byHand: true }, { ...close[1]!, held: true }], reach, frame.memory, 200).pairs,
+  ).toEqual([["a", "b"]]);
+  // Two who already touch: hovering over one, then leaving it, starts nothing.
+  const touching = [at("c", 100), at("d", 100 + across / 2)];
+  let memory = bumps(touching, reach, NO_MEETINGS, 0).memory;
+  memory = bumps(touching, reach, memory, 100).memory;
+  memory = bumps([{ ...touching[0]!, held: true }, touching[1]!], reach, memory, 200).memory;
+  expect(bumps(touching, reach, memory, 300).pairs).toEqual([]);
 });
 
 test("a figure that has just appeared bumps into nobody it already touches", () => {
@@ -149,7 +192,7 @@ test("a figure that has just appeared bumps into nobody it already touches", () 
 test("only figures going about their own life and awake, not in a group's encounter, can bump", () => {
   expect(canMeet(body(), silent())).toBe(true);
   expect(canMeet(body({ activity: "walk" }), silent())).toBe(true);
-  for (const activity of ["sleep", "doze", "fill", "together", "stay", "carried", "enter", "exit", "gone"] as Activity[])
+  for (const activity of ["sleep", "doze", "fill", "greet", "together", "stay", "carried", "enter", "exit", "gone"] as Activity[])
     expect(canMeet(body({ activity }), silent()), activity).toBe(false);
   expect(canMeet(body({ pinned: true }), silent())).toBe(false);
   expect(canMeet(body({ clearing: true }), silent())).toBe(false);
@@ -157,51 +200,60 @@ test("only figures going about their own life and awake, not in a group's encoun
   expect(canMeet(body(), { speaking: 1000, face: 0 })).toBe(false);
 });
 
-test("a bump leads to the group's encounter at its chance, otherwise a face or an activity by weight", () => {
+test("a meeting is in group mode at the group's chance, only for a group; each figure draws its face by weight", () => {
   const random = seeded(3);
   const runs = 20_000;
-  const counts = { group: 0, face: 0, activity: 0 };
-  const faces = new Set<string>();
-  const activities = new Set<string>();
+  let group = 0;
+  const faces = new Map<string, number>();
   for (let i = 0; i < runs; i++) {
-    const meeting = chooseMeeting(true, random)!;
-    counts[meeting.kind]++;
-    if (meeting.kind === "face") meeting.faces.forEach((face) => faces.add(face));
-    if (meeting.kind === "activity")
-      meeting.activities.forEach((activity) => activities.add(activity));
+    const meeting = chooseMeeting({ grouped: true, byHand: true }, random)!;
+    if (meeting.group) group++;
+    for (const face of meeting.faces) faces.set(face!, (faces.get(face!) ?? 0) + 1);
   }
-  expect(counts.group / runs).toBeCloseTo(MEETING.group, 1);
-  const others = runs - counts.group;
-  const total = MEETING.outcomes.face + MEETING.outcomes.activity;
-  for (const kind of ["face", "activity"] as const)
-    expect(counts[kind] / others, kind).toBeCloseTo(MEETING.outcomes[kind] / total, 1);
-  for (const face of faces) expect(Object.keys(MEETING.faces)).toContain(face);
-  for (const activity of activities) expect(Object.keys(MEETING.activities)).toContain(activity);
-  // Without a saved group: never the group's encounter.
-  for (let i = 0; i < 1000; i++) expect(chooseMeeting(false, random)?.kind).not.toBe("group");
+  expect(group / runs).toBeCloseTo(MEETING.group, 1);
+  const total = Object.values(MEETING.faces).reduce((sum, weight) => sum + weight!, 0);
+  for (const [face, weight] of Object.entries(MEETING.faces))
+    expect((faces.get(face) ?? 0) / (2 * runs), face).toBeCloseTo(weight! / total, 1);
+  // Without a saved group: never group mode.
+  for (let i = 0; i < 1000; i++)
+    expect(chooseMeeting({ grouped: false, byHand: true }, random)!.group).toBe(false);
 });
 
-test("with no face listed a bump never shows one; with nothing listed nothing happens", () => {
-  const saved = { faces: MEETING.faces, activities: MEETING.activities };
+test("a wandering bump leads to a meeting at its chance (a group's in group mode at the group's chance too); one by hand always", () => {
+  const random = seeded(11);
+  const runs = 20_000;
+  let met = 0;
+  let group = 0;
+  for (let i = 0; i < runs; i++) {
+    const meeting = chooseMeeting({ grouped: true, byHand: false }, random);
+    if (meeting) met++;
+    if (meeting?.group) group++;
+  }
+  expect(met / runs).toBeCloseTo(MEETING.chance, 1);
+  expect(group / runs).toBeCloseTo(MEETING.chance * MEETING.group, 1);
+  for (let i = 0; i < 1000; i++) expect(chooseMeeting({ grouped: false, byHand: true }, random)).toBeDefined();
+});
+
+test("with no face listed a meeting starts with none", () => {
+  const saved = MEETING.faces;
   try {
     MEETING.faces = {};
     const random = seeded(5);
-    for (let i = 0; i < 2000; i++) expect(chooseMeeting(false, random)?.kind).not.toBe("face");
-    MEETING.activities = {};
-    expect(chooseMeeting(false, random)).toBeUndefined();
+    for (let i = 0; i < 200; i++)
+      expect(chooseMeeting({ grouped: false, byHand: true }, random)!.faces).toEqual([undefined, undefined]);
   } finally {
-    MEETING.faces = saved.faces;
-    MEETING.activities = saved.activities;
+    MEETING.faces = saved;
   }
 });
 
-// The meet event (figures/machine.ts): the bump's activity starts now.
+// The meet event (figures/machine.ts): a free activity starts now (a
+// meeting's `together`; the event takes any free one).
 const floor = areas({ width: 1440, height: 840 }).floor;
 const context = { area: floor, random: seeded(7), still: false };
 const meet = (state: FigureState, activity: Activity) =>
   update({ body: state, voice: silent() }, { type: "meet", activity }, context).body;
 
-test("a bump's activity starts at once, its length from the behaviour table; a walk gets a stroll", () => {
+test("the meet event starts a free activity at once, its length from the behaviour table; a walk gets a stroll", () => {
   const idle = body({ x: 700, y: floor.bottom, awake: 1000 });
   const sat = meet(idle, "sit");
   expect(sat.activity).toBe("sit");
@@ -215,7 +267,7 @@ test("a bump's activity starts at once, its length from the behaviour table; a w
   expect(walking.facing).toBe(walking.to!.x < idle.x ? -1 : 1);
 });
 
-test("a sitting figure gets up first: the bump's activity waits for a short out", () => {
+test("a sitting figure gets up first: the meet event waits for a short out", () => {
   const sitting = body({ x: 700, y: floor.bottom, activity: "sit", elapsed: 2000, length: 9000 });
   let figure = { body: meet(sitting, "idle"), voice: silent() };
   expect(figure.body.activity).toBe("sit");
@@ -225,7 +277,7 @@ test("a sitting figure gets up first: the bump's activity waits for a short out"
   expect(figure.body.activity).toBe("idle");
 });
 
-test("a bump starts nothing for a figure that is busy, and never an activity that needs a place", () => {
+test("the meet event starts nothing for a figure that is busy, and never an activity that needs a place", () => {
   const idle = body({ x: 700, y: floor.bottom });
   for (const busy of [
     body({ activity: "carried" }),
@@ -240,47 +292,61 @@ test("a bump starts nothing for a figure that is busy, and never an activity tha
   expect(meet(idle, "fill")).toEqual(idle);
 });
 
-// A group's encounter (guide step 10c): the scene sends both members the
-// meet event with `together`.
-test("a group's encounter: together starts at once and lasts its 10 s still, then idle or walk; with reduced motion it ends on time too", () => {
+// A meeting (guide step 10d): the scene sends both members the meet event
+// with `greet` (two who form no group) or `together` (a group's), and ends
+// it with `start`.
+test("a meeting's greet or together starts at once and never ends on its own, with or without reduced motion", () => {
   const idle = body({ x: 700, y: floor.bottom, awake: 1000 });
+  for (const activity of ["greet", "together"] as Activity[]) {
+    const met = meet(idle, activity);
+    expect(met.activity).toBe(activity);
+    expect(inMeeting(met)).toBe(true);
+    // A minute on, it still stands where it was, in either case.
+    for (const still of [false, true]) {
+      let figure = { body: met, voice: silent() };
+      for (let i = 0; i < 60; i++) figure = update(figure, { type: "tick", dt: 1_000 }, { ...context, still });
+      expect(figure.body.activity, `${activity}, still: ${still}`).toBe(activity);
+      expect(figure.body.x).toBe(700);
+    }
+  }
   const together = meet(idle, "together");
-  expect(together.activity).toBe("together");
-  expect(together.length).toBe(10_000);
-  expect(BEHAVIOUR.character.together!.lasts).toEqual([10_000, 10_000]);
-  expect(inEncounter(together)).toBe(true);
-  // It stands where it is meanwhile, then idles or walks off.
-  let figure = { body: together, voice: silent() };
-  figure = update(figure, { type: "tick", dt: 9_000 }, context);
-  expect(figure.body.activity).toBe("together");
-  expect(figure.body.x).toBe(700);
-  figure = update(figure, { type: "tick", dt: 1_000 }, context);
-  expect(["idle", "walk"]).toContain(figure.body.activity);
-  expect(inEncounter(figure.body)).toBe(false);
-  // Reduced motion: nothing moves, but the encounter still ends: it stands.
-  const still = { ...context, still: true };
-  let quiet = update({ body: together, voice: silent() }, { type: "tick", dt: 9_999 }, still);
-  expect(quiet.body.activity).toBe("together");
-  quiet = update(quiet, { type: "tick", dt: 1 }, still);
-  expect(quiet.body.activity).toBe("idle");
+  // A greeting turns into standing together (the heart's click).
+  expect(update({ body: meet(idle, "greet"), voice: silent() }, { type: "meet", activity: "together" }, context).body.activity).toBe("together");
+  // The scene ends it: walking away, or standing.
+  const away = update({ body: together, voice: silent() }, { type: "start", activity: "walk" }, context).body;
+  expect(away.activity).toBe("walk");
+  expect(away.to).toBeDefined();
+  expect(inMeeting(away)).toBe(false);
 });
 
-test("a sitter gets up before its encounter and counts as in it meanwhile; a grab or the scene's start event ends it", () => {
+test("a sitter gets up before its meeting and counts as in it meanwhile; a grab or the scene's start event ends it", () => {
   const sitting = body({ x: 700, y: floor.bottom, activity: "sit", elapsed: 2000, length: 9000 });
   const getting = meet(sitting, "together");
   expect(getting.activity).toBe("sit");
-  expect(inEncounter(getting)).toBe(true);
+  expect(inMeeting(getting)).toBe(true);
   expect(canMeet(getting, silent())).toBe(false);
   const together = meet(body({ x: 700, y: floor.bottom }), "together");
   // Carried off: no longer in it.
   const grabbed = update({ body: together, voice: silent() }, { type: "grab" }, context).body;
   expect(grabbed.activity).toBe("carried");
-  expect(inEncounter(grabbed)).toBe(false);
+  expect(inMeeting(grabbed)).toBe(false);
   // Its partner left: the scene has it stand at once.
   const stood = update({ body: together, voice: silent() }, { type: "start", activity: "idle" }, context).body;
   expect(stood.activity).toBe("idle");
   // Getting up for it: it stands instead.
   const instead = update({ body: getting, voice: silent() }, { type: "start", activity: "idle" }, context).body;
   expect(instead.activity).toBe("idle");
-  expect(inEncounter(instead)).toBe(false);
+  expect(inMeeting(instead)).toBe(false);
+});
+
+test("a member set aside comes back where its group figure stood: appear puts it there at once, inside its area, still in the meeting", () => {
+  const together = meet(body({ x: 700, y: floor.bottom }), "together");
+  const back = update({ body: together, voice: silent() }, { type: "appear", x: 900, y: floor.bottom }, context).body;
+  expect(back).toMatchObject({ x: 900, y: floor.bottom, activity: "together" });
+  const beyond = update(
+    { body: together, voice: silent() },
+    { type: "appear", x: floor.right + 500, y: floor.bottom },
+    context,
+  ).body;
+  expect(beyond.x).toBe(floor.right);
 });

@@ -1239,7 +1239,8 @@ h1.collection-title {
   border-radius: 0;
   background: none;
 }
-/* The heart above two characters who just met (guide step 10c). */
+/* The heart above two characters meeting who form no group (guide step
+   10d): its click makes them a group. */
 .backstage-heart {
   position: absolute;
   left: 0;
@@ -1263,9 +1264,9 @@ h1.collection-title {
 .backstage-heart:hover {
   background: linear-gradient(140deg, #ffd3e1, #ffb3cb);
 }
-/* A group's encounter (guide step 10c): a pink bubble with ♡ above the
-   two, where the heart was; a bubble, not a button. Raised by its tail,
-   so the tail clears a figure's tag. */
+/* Group mode (guide step 10d): a pink bubble with ♡ above the two, where
+   the heart was; a bubble, not a button. Raised by its tail, so the tail
+   clears a figure's tag. */
 .backstage-together {
   position: absolute;
   left: 0;
@@ -1588,6 +1589,12 @@ input.card-name:is(:hover, :focus) {
 .card-line-zh {
   color: var(--muted);
   font-size: var(--size-meta);
+}
+/* A group's line: who says it (home/card.ts), before the texts. */
+.card-line-speakers {
+  flex: none;
+  padding: 0;
+  gap: 6px;
 }
 .card-line-remove {
   flex: none;

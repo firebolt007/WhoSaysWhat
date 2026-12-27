@@ -38,8 +38,9 @@ async function carryTo(page: Page, figure: Locator, to: { x: number; y: number }
 }
 
 /**
- * Make two standing figures meet by hand (step 10b): `still` is put down
- * away from `mover`, then `mover` right beside it, and the pointer leaves.
+ * Make two standing figures meet by hand (guide step 10d): `still` is put
+ * down away from `mover`, then `mover` right beside it (they meet at once),
+ * and the pointer leaves.
  */
 async function meetByHand(page: Page, mover: Locator, still: Locator) {
   for (const figure of [mover, still])
@@ -1020,28 +1021,36 @@ test("figures go to the table on their own, one per place, and stay there a whil
   if (later.activity === "table") expect(`${later.x},${later.y}`).toBe(at);
 });
 
-test("figures that bump into each other react: a face or an activity", async ({ page }) => {
-  test.setTimeout(180000);
+test("figures that bump while wandering meet: both stand together, under the heart", async ({ page }) => {
+  test.setTimeout(240000);
+  // Nobody on stage: every character wanders backstage, so more pairs bump
+  // (a wandering bump meets only at MEETING.chance; a miss cools the pair).
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.settings.main = null;
+    data.settings.others = [];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
   await page.clock.install();
   await page.goto("/");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
-  const met = () =>
-    figures.evaluateAll((nodes) =>
-      nodes.map((n) => (n as HTMLElement).dataset.meeting).filter(Boolean),
-    );
-  // Let the visit run until two figures bump (figures/meeting.ts).
-  let kinds: (string | undefined)[] = [];
-  for (let i = 0; i < 150 && kinds.length < 2; i++) {
-    await page.clock.runFor(4000);
-    kinds = await met();
-  }
-  // Both figures of the pair show what it led to; no saved groups yet.
-  expect(kinds.length).toBeGreaterThanOrEqual(2);
-  for (const kind of kinds) expect(["face", "activity"]).toContain(kind);
+  // Let the visit run until two figures meet (figures/meeting.ts); no saved groups.
+  const meeting = page.locator('.backstage-figure[data-meeting="meeting"]');
+  for (let i = 0; i < 300 && (await meeting.count()) < 2; i++) await page.clock.runFor(4000);
+  const count = await meeting.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  for (const id of await meeting.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.id!)))
+    await expect(page.locator(`.backstage-figure[data-id="${id}"]`)).toHaveAttribute("data-activity", "greet");
+  // One heart per meeting: none of them form a group.
+  await expect(page.locator(".backstage-heart")).toHaveCount(count / 2);
 });
 
-test("a figure put down beside another meets it once the pointer leaves it", async ({ page }) => {
+test("a figure put down beside another meets it at once, the pointer still on it, and again within the cooldown", async ({
+  page,
+}) => {
+  await page.clock.install();
   // Standing still, so only the drags move them.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -1057,18 +1066,57 @@ test("a figure put down beside another meets it once the pointer leaves it", asy
   // 坂本 first, away from 冲田: put down, he stands there, going about his life.
   const width = page.viewportSize()!.width;
   const start = await feet(okita);
-  const spot = { x: start.x < width / 2 ? width * 0.7 : width * 0.3, y: (await feet(sakamoto)).y };
+  const at = await feet(sakamoto);
+  let x = start.x < width / 2 ? width * 0.7 : width * 0.3;
+  // Far enough to be a carry, not a click (whose line would keep him from meeting).
+  if (Math.abs(at.x - x) < 40) x += x < width / 2 ? 80 : -80;
+  const spot = { x, y: at.y };
   await carry(sakamoto, spot);
   await expect.poll(async () => Math.abs((await feet(sakamoto)).x - spot.x)).toBeLessThan(5);
-  // 冲田 put down right beside him: no meeting while the pointer is on 冲田.
+  // 冲田 put down right beside him: they meet at once, the pointer still on 冲田.
   const beside = await feet(sakamoto);
   await carry(okita, { x: beside.x + 20, y: beside.y });
-  await page.waitForTimeout(300);
+  await expect(okita).toHaveAttribute("data-meeting", "meeting");
+  await expect(sakamoto).toHaveAttribute("data-meeting", "meeting");
+  // Two who form no group greet each other.
+  await expect(okita).toHaveAttribute("data-activity", "greet");
+  await expect(sakamoto).toHaveAttribute("data-activity", "greet");
+  await expect(page.getByRole("button", { name: "让冲田和坂本结成小组" })).toBeVisible();
+  // Over (5 s); carried off and put down beside him again, well within the
+  // cooldown: by hand, they meet again.
+  await page.clock.runFor(5_500);
   await expect(okita).not.toHaveAttribute("data-meeting", /./);
-  // The pointer gone: they meet, and both show what it led to.
-  await page.mouse.move(5, 5);
-  await expect(okita).toHaveAttribute("data-meeting", /^(face|activity)$/);
-  await expect(sakamoto).toHaveAttribute("data-meeting", /^(face|activity)$/);
+  await carry(okita, { x: beside.x + (beside.x < width / 2 ? 300 : -300), y: beside.y });
+  await expect.poll(async () => Math.abs((await feet(okita)).x - beside.x)).toBeGreaterThan(200);
+  await carry(okita, { x: beside.x + 20, y: beside.y });
+  await expect(okita).toHaveAttribute("data-meeting", "meeting");
+  await expect(sakamoto).toHaveAttribute("data-meeting", "meeting");
+});
+
+test("a meeting of two who form no group ends after its 5 s: the heart goes, one walks away, the other stands", async ({
+  page,
+}) => {
+  await page.clock.install();
+  // Standing still while they are put together; moving again for the end.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  await meetByHand(page, okita, sakamoto);
+  await expect(page.getByRole("button", { name: "让冲田和坂本结成小组" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Its time runs out: the heart goes with it.
+  for (let i = 0; i < 30 && (await okita.getAttribute("data-meeting")) !== null; i++)
+    await page.clock.runFor(250);
+  await expect(okita).not.toHaveAttribute("data-meeting", /./);
+  await expect(sakamoto).not.toHaveAttribute("data-meeting", /./);
+  await expect(page.locator(".backstage-heart")).toHaveCount(0);
+  // Its activities reported: one walks off, the other stands.
+  await page.clock.runFor(300);
+  const activities = [await okita.getAttribute("data-activity"), await sakamoto.getAttribute("data-activity")];
+  expect(activities.sort()).toEqual(["idle", "walk"]);
 });
 
 test("a figure put down at the table sits there, holding the place (the reaction table)", async ({ page }) => {
@@ -1083,8 +1131,11 @@ test("a figure put down at the table sits there, holding the place (the reaction
   await carryTo(page, okita, { x: left.x + 10, y: left.y });
   await expect(okita).toHaveAttribute("data-activity", "table");
   await expect(okita).toHaveAttribute("data-place", "table-left");
-  // Put down away from the table: it simply stands.
-  await carryTo(page, okita, { x: box.width * 0.3, y: (await feetOf(okita)).y + 120 });
+  // Put down away from the table, and away from 坂本 (put down beside him
+  // it would meet him, BACKSTAGE_BEHAVIOUR §2.11): it simply stands.
+  const sakamoto = await feetOf(page.locator('.backstage-figure[data-id="gintama:sakamoto"]'));
+  const away = Math.abs(sakamoto.x - box.width * 0.3) > box.width * 0.2 ? 0.3 : 0.6;
+  await carryTo(page, okita, { x: box.width * away, y: (await feetOf(okita)).y + 120 });
   await expect(okita).toHaveAttribute("data-activity", "idle");
   await expect(okita).not.toHaveAttribute("data-place", /./);
 });
@@ -1092,6 +1143,7 @@ test("a figure put down at the table sits there, holding the place (the reaction
 test("two characters who meet and form no group get a heart; clicking it makes them a group, listed under 小组, and they stand together", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
@@ -1104,18 +1156,36 @@ test("two characters who meet and form no group get a heart; clicking it makes t
   // The heart above them, named in the roster's order.
   const heart = page.getByRole("button", { name: "让冲田和坂本结成小组" });
   await expect(heart).toBeVisible();
+  // Two who form no group greet each other; the heart's click makes them
+  // a group, standing together.
+  await expect(okita).toHaveAttribute("data-activity", "greet");
   await heart.click();
   await expect(page.locator(".backstage-heart")).toHaveCount(0);
-  // Their first encounter at once: both together under the pink ♡ bubble.
-  const bubble = page.getByRole("img", { name: "冲田和坂本在一起" });
-  await expect(bubble).toBeVisible();
-  await expect(okita).toHaveAttribute("data-activity", "together");
-  await expect(sakamoto).toHaveAttribute("data-activity", "together");
-  // Carried away, one ends it for both: the other stands, the bubble goes.
-  const width = page.viewportSize()!.width;
-  const feet = await feetOf(okita);
-  await carryTo(page, okita, { x: feet.x > width / 2 ? width * 0.3 : width * 0.7, y: feet.y });
+  // Group mode at once, for a fresh 15 s (past the 5 s of two who form no
+  // group): the group figure, a picture for now, stands in for the two,
+  // who are set aside (guide step 10e); no pink bubble.
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("data-model-kind", "image");
+  await expect(group).toHaveAttribute("data-activity", "together");
+  await expect(okita).toBeHidden();
+  await expect(sakamoto).toBeHidden();
+  await expect(okita).toHaveAttribute("data-meeting", "group");
   await expect(page.locator(".backstage-together")).toHaveCount(0);
+  await page.clock.runFor(6_000);
+  await expect(group).toBeVisible();
+  // Carried away, the group figure ends group mode: the two are back where
+  // it is put down, and stand.
+  const width = page.viewportSize()!.width;
+  const feet = await feetOf(group);
+  const to = { x: feet.x > width / 2 ? width * 0.3 : width * 0.7, y: feet.y };
+  await carryTo(page, group, to);
+  await expect(group).toHaveCount(0);
+  await expect(okita).toBeVisible();
+  await expect(sakamoto).toBeVisible();
+  await expect(okita).not.toHaveAttribute("data-meeting", /./);
+  await expect.poll(async () => Math.abs((await feetOf(okita)).x - to.x)).toBeLessThan(width * 0.1);
+  await expect(okita).toHaveAttribute("data-activity", "idle");
   await expect(sakamoto).toHaveAttribute("data-activity", "idle");
   // Saved, with its own off-stage list, and listed under 「小组 1」.
   const saved = await page.evaluate(() =>
@@ -1137,6 +1207,7 @@ test("two characters who meet and form no group get a heart; clicking it makes t
 test("two characters who are already a group get no heart when they meet; at the group's chance they stand together", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.evaluate(() => {
@@ -1168,21 +1239,158 @@ test("two characters who are already a group get no heart when they meet; at the
   });
   await expect(page.getByRole("button", { name: "让冲田和坂本结成小组" })).toHaveCount(0);
   await expect(okita).toHaveAttribute("data-meeting", "group");
-  await expect(page.getByRole("img", { name: "冲田和坂本在一起" })).toBeVisible();
+  // Group mode: the group figure stands in for the two (guide step 10e).
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(okita).toBeHidden();
+  await expect(sakamoto).toBeHidden();
   await expect(okita).toHaveAttribute("data-activity", "together");
   await expect(sakamoto).toHaveAttribute("data-activity", "together");
+  // A group's meeting lasts 15 s: still on past 6 s.
+  await page.clock.runFor(6_000);
+  await expect(group).toBeVisible();
   // Listed (its off-stage list made when the data loaded).
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "小组 1" }).click();
   await expect(page.locator(".roster-group")).toHaveText(["冲田x坂本"]);
-  // Deleted on its card during the encounter: the encounter ends for both.
+  // Deleted on its card during group mode: the group figure splits back
+  // into the two, who stand.
   await page.getByRole("button", { name: "打开冲田x坂本的小组卡" }).click();
   await page.getByRole("button", { name: "删除小组冲田x坂本" }).click();
-  await expect(page.getByRole("img", { name: "冲田和坂本在一起" })).toBeVisible();
+  await expect(group).toHaveCount(1);
   await page.getByRole("dialog", { name: "删除小组" }).getByRole("button", { name: "删除小组" }).click();
-  await expect(page.locator(".backstage-together")).toHaveCount(0);
+  await expect(group).toHaveCount(0);
   await expect(okita).not.toHaveAttribute("data-activity", "together");
   await expect(sakamoto).not.toHaveAttribute("data-activity", "together");
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+});
+
+test("group mode: the group figure stands in for the two for 15 s, then goes; the two come back beside its spot and one walks away", async ({
+  page,
+}) => {
+  await page.clock.install();
+  // Standing still while they are put together; moving again for the end.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      {
+        id: `group_${crypto.randomUUID()}`,
+        memberIds: ["gintama:okita", "gintama:sakamoto"],
+        defaultModelId: "chibi",
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  // Every roll low while they meet: group mode.
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, okita, sakamoto);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("data-name", "冲田x坂本");
+  await expect(group).toHaveAttribute("data-framing", "full");
+  // Its tag (shown on hover): the name opens the group's card; a group is
+  // never cast.
+  await expect(group.locator(".backstage-plate")).toHaveAttribute("aria-label", "打开冲田x坂本的小组卡");
+  await expect(group.locator(".backstage-cast")).toHaveAttribute("hidden", "");
+  const at = await feetOf(group);
+  // Its 15 s run out, motion on: it goes; the two are back, side by side
+  // where it stood, and one walks off.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (let i = 0; i < 80 && (await group.count()) > 0; i++) await page.clock.runFor(250);
+  await expect(group).toHaveCount(0);
+  await expect(okita).toBeVisible();
+  await expect(sakamoto).toBeVisible();
+  for (const member of [okita, sakamoto])
+    expect(Math.abs((await feetOf(member)).x - at.x)).toBeLessThan(160);
+  await page.clock.runFor(300);
+  const activities = [await okita.getAttribute("data-activity"), await sakamoto.getAttribute("data-activity")];
+  expect(activities.sort()).toEqual(["idle", "walk"]);
+});
+
+test("the group figure: a click says one of the group's lines; carried, it shows no lantern ring, and dropped there it splits like any drop", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  // A group 冲田x坂本 with one line, said by 坂本.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const group = `group_${crypto.randomUUID()}`;
+    const line = `U_${crypto.randomUUID()}`;
+    data.groups = [{ id: group, memberIds: ["gintama:okita", "gintama:sakamoto"], defaultModelId: "chibi" }];
+    data.userLines.push({ id: line, kind: "dialogue", speakerIds: ["gintama:sakamoto"], ja: "ふたりで行こう", zh: "一起去吧", source: "custom" });
+    data.collections.push({
+      id: `c_${crypto.randomUUID()}`,
+      type: "pool",
+      owner: group,
+      name: "冲田x坂本的台下台词",
+      lines: [line],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  // Every roll low from here: group mode, and a click's reaction is a line.
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, okita, sakamoto);
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toHaveAttribute("data-render-state", "ready");
+  await group.locator(".backstage-body").click();
+  await expect(group.locator(".backstage-bubble")).toContainText("ふたりで行こう");
+  // Carried over the lantern: no ring; dropped there, it splits where it lands.
+  const grab = await group.locator(".backstage-body").evaluate((body) => {
+    const r = body.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height * 0.6 };
+  });
+  const lamp = await page.evaluate(() => {
+    const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 20, grab.y, { steps: 2 });
+  await expect(group).toHaveAttribute("data-carried", "");
+  await expect(page.locator(".lamp-target")).toBeHidden();
+  await page.mouse.move(lamp.x, lamp.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(group).toHaveCount(0);
+  await expect(okita).toBeVisible();
+  await expect(sakamoto).toBeVisible();
+  await expect(okita).toHaveAttribute("data-activity", "idle");
+  await expect(sakamoto).toHaveAttribute("data-activity", "idle");
+});
+
+test("the group figure's placeholder picture is in the site catalog, owned by every group", async ({ page }) => {
+  const catalog = await (await page.request.get("/avatars/catalog.json")).json();
+  const placeholder = catalog.models.find((model: { id: string }) => model.id === "site:group:placeholder");
+  expect(placeholder).toMatchObject({ characterId: "group", kind: "image", file: "group/placeholder.png" });
+  const picture = await page.request.get(`/avatars/${placeholder.file}`);
+  expect(picture.ok()).toBe(true);
+  expect(picture.headers()["content-type"]).toContain("image/png");
 });
 
 test("a group's card: opened from 小组, it shows the name and members, keeps its own lines, and 删除小组 asks first, counting them", async ({
@@ -1218,23 +1426,37 @@ test("a group's card: opened from 小组, it shows the name and members, keeps i
   await expect(card.getByRole("button", { name: "打开坂本的角色卡" })).toBeVisible();
   // No colour picker and no models until a combined figure exists.
   await expect(card.locator(".card-colours, .card-models")).toHaveCount(0);
-  // Its own lines: written here, said by both members, still there after closing.
+  // Its own lines, written here, each said by one member (its chips): the
+  // first by 冲田, the next by 坂本, in turns; still there after closing.
   await expect(card.getByText("还没有台下台词")).toBeVisible();
-  await card.getByRole("button", { name: "加一句台下台词" }).click();
-  await card.getByRole("textbox", { name: "日文台词" }).fill("一緒だ");
-  await expect
-    .poll(async () => {
-      const data = await saved();
+  const said = () =>
+    saved().then((data) => {
       const pool = data.collections.find((c: { owner?: string }) => c.owner === groupId);
       return data.userLines
         .filter((line: { id: string }) => pool.lines.includes(line.id))
         .map((line: { ja: string; speakerIds: string[] }) => [line.ja, ...line.speakerIds]);
-    })
-    .toEqual([["一緒だ", "gintama:okita", "gintama:sakamoto"]]);
+    });
+  const rows = card.locator(".card-line");
+  const chip = (row: number, member: string) =>
+    rows.nth(row).getByRole("button", { name: member, exact: true });
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await rows.nth(0).getByRole("textbox", { name: "日文台词" }).fill("一緒だ");
+  await expect(chip(0, "冲田")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(0, "坂本")).toHaveAttribute("aria-pressed", "false");
+  await card.getByRole("button", { name: "加一句台下台词" }).click();
+  await rows.nth(1).getByRole("textbox", { name: "日文台词" }).fill("うん");
+  await expect(chip(1, "坂本")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(said).toEqual([["一緒だ", "gintama:okita"], ["うん", "gintama:sakamoto"]]);
+  // A chip gives the line to the other member.
+  await chip(1, "冲田").click();
+  await expect(chip(1, "冲田")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(1, "坂本")).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(said).toEqual([["一緒だ", "gintama:okita"], ["うん", "gintama:okita"]]);
   await page.getByRole("button", { name: "关上拉门" }).click();
   await expect(card).toHaveCount(0);
   await openGroupCard();
-  await expect(card.locator(".card-line-ja")).toHaveValue("一緒だ");
+  await expect(card.locator(".card-line-ja").nth(0)).toHaveValue("一緒だ");
+  await expect(card.locator(".card-line-ja").nth(1)).toHaveValue("うん");
   // A member opens its own card; back in the roster, the group opens again.
   await card.getByRole("button", { name: "打开坂本的角色卡" }).click();
   await expect(page.getByRole("dialog", { name: "坂本 的角色卡" })).toBeVisible();
@@ -1245,7 +1467,7 @@ test("a group's card: opened from 小组, it shows the name and members, keeps i
   await card.getByRole("button", { name: "删除小组冲田x坂本" }).click();
   const confirm = page.getByRole("dialog", { name: "删除小组" });
   await expect(confirm).toContainText("删除小组「冲田x坂本」？");
-  await expect(confirm).toContainText("1 句台下台词");
+  await expect(confirm).toContainText("2 句台下台词");
   await confirm.getByRole("button", { name: "关闭" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(card).toBeVisible();
@@ -1257,13 +1479,75 @@ test("a group's card: opened from 小组, it shows the name and members, keeps i
   await expect.poll(async () => (await saved()).groups.length).toBe(0);
   const after = await saved();
   expect(after.collections.some((c: { owner?: string }) => c.owner === groupId)).toBe(false);
-  expect(after.userLines.some((line: { ja: string }) => line.ja === "一緒だ")).toBe(false);
+  expect(after.userLines.some((line: { ja: string }) => ["一緒だ", "うん"].includes(line.ja))).toBe(false);
   for (const member of ["gintama:okita", "gintama:sakamoto"])
     expect(
       after.collections.some((c: { type: string; owner?: string }) => c.type === "pool" && c.owner === member),
     ).toBe(true);
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await expect(page.locator(".roster-groups")).toHaveCount(0);
+});
+
+test("in a meeting of a group, a member says the group's lines it says, else its own; after the meeting, its own", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  // A group 冲田x坂本 whose list has one line, said by 冲田.
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const group = `group_${crypto.randomUUID()}`;
+    const line = `U_${crypto.randomUUID()}`;
+    data.groups = [{ id: group, memberIds: ["gintama:okita", "gintama:sakamoto"], defaultModelId: "chibi" }];
+    data.userLines.push({ id: line, kind: "dialogue", speakerIds: ["gintama:okita"], ja: "一緒だ", zh: "在一起", source: "custom" });
+    data.collections.push({
+      id: `c_${crypto.randomUUID()}`,
+      type: "pool",
+      owner: group,
+      name: "冲田x坂本的台下台词",
+      lines: [line],
+      notes: {},
+      display: { ja: true, zh: true, note: true },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const okita = page.locator('.backstage-figure[data-id="gintama:okita"]');
+  const sakamoto = page.locator('.backstage-figure[data-id="gintama:sakamoto"]');
+  await expect(okita).toHaveAttribute("data-render-state", "ready");
+  await expect(sakamoto).toHaveAttribute("data-render-state", "ready");
+  // Every roll high while they meet: not group mode, so both stay in view
+  // (in group mode the group figure would stand in for them).
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.9;
+  });
+  await meetByHand(page, okita, sakamoto);
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  await expect(okita).toHaveAttribute("data-meeting", "meeting");
+  await expect(okita).toHaveAttribute("data-activity", "together");
+  // Every roll low from here: a click's reaction is a line, the first one.
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  // (Clicked in place: the two overlap, so a pointer click could land on the other.)
+  await okita.locator(".backstage-body").dispatchEvent("click");
+  await expect(okita.locator(".backstage-bubble")).toContainText("一緒だ");
+  // 坂本 says none of the group's: one of his own.
+  await sakamoto.locator(".backstage-body").dispatchEvent("click");
+  await expect(sakamoto.locator(".backstage-bubble")).toBeVisible();
+  await expect(sakamoto.locator(".backstage-bubble")).not.toContainText("一緒だ");
+  // After the meeting (a group's lasts 15 s), 冲田 says his own.
+  await page.clock.runFor(16_000);
+  await expect(okita).not.toHaveAttribute("data-meeting", /./);
+  await okita.locator(".backstage-body").dispatchEvent("click");
+  await expect(okita.locator(".backstage-bubble")).toBeVisible();
+  await expect(okita.locator(".backstage-bubble")).not.toContainText("一緒だ");
 });
 
 test("the screen and the table are always in the room, in depth order with the figures", async ({

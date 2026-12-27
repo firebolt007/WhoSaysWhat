@@ -9,12 +9,12 @@ import {
   setColor,
   setDefaultModel,
 } from "../characters";
-import { insertCustom, isEmptyCustom, removeLines, setField } from "../lines";
+import { insertCustom, isEmptyCustom, removeLines, setField, setSpeakers } from "../lines";
 import { button, element, iconButton, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openModal } from "../ui/overlay";
 import { composing, inlineField } from "../ui/text-field";
-import type { Character, CharacterId, GroupId } from "../types";
+import type { Character, CharacterId, CustomLine, GroupId } from "../types";
 import { type HomeContext, view } from "./context";
 import { confirmDeleteCharacter, swatches } from "./manage";
 
@@ -250,9 +250,15 @@ function confirmDelete(app: HomeContext, model: AvatarModel) {
  * 台下台词: the lines of a character's (or a group's) own list, edited
  * inline. Enter inserts the next line, ＋ adds one at the end, ✕ deletes
  * one; a line left empty is removed when focus leaves it. Lines written
- * here are 「原创」, said by the character (a group's by its members).
+ * here are 「原创」, said by the character; a group's by one of its
+ * `members` each, picked with speaker chips (a new line goes to the other
+ * member than the line above).
  */
-export function offStage(app: HomeContext, owner: CharacterId | GroupId): HTMLElement {
+export function offStage(
+  app: HomeContext,
+  owner: CharacterId | GroupId,
+  members?: readonly Character[],
+): HTMLElement {
   const section = element("section", "card-section card-lines");
   const heading = element("div", "card-heading");
   heading.append(element("h3", "", "台下台词"));
@@ -301,6 +307,7 @@ export function offStage(app: HomeContext, owner: CharacterId | GroupId): HTMLEl
       field("ja", "日文台词", "台词…"),
       field("zh", "中文翻译", "中文…"),
     );
+    if (members) row.append(speakersOf(app, line, members));
     row.append(
       texts,
       tool(
@@ -331,6 +338,37 @@ export function offStage(app: HomeContext, owner: CharacterId | GroupId): HTMLEl
   );
   section.append(list);
   return section;
+}
+
+/** A group's line: which member says it, one chip each (as in the reader). */
+function speakersOf(
+  app: HomeContext,
+  line: CustomLine,
+  members: readonly Character[],
+): HTMLElement {
+  const chips = element("div", "speaker-chips card-line-speakers");
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "说话角色");
+  const press = (speaker: CharacterId) =>
+    chips
+      .querySelectorAll<HTMLElement>(".speaker-chip")
+      .forEach((chip, i) => chip.setAttribute("aria-pressed", String(members[i]!.id === speaker)));
+  for (const member of members) {
+    const chip = button(
+      member.name.slice(0, 1),
+      () => {
+        setSpeakers(app.data, line.id, [member.id]);
+        app.persist();
+        press(member.id);
+      },
+      "speaker-chip",
+      member.name,
+    );
+    chip.style.setProperty("--character", member.color);
+    chips.append(chip);
+  }
+  press(line.speakerIds[0] ?? members[0]!.id);
+  return chips;
 }
 
 /** 「出现在」: read-only labels; only the top picker selects a collection. */

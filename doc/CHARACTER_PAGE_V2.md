@@ -188,13 +188,13 @@ character’s nameplate, its separate cast control and its switch button.
 
 | Target | Action |
 | --- | --- |
-| Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). A group encounter changes nothing: a member shown separately reacts as usual, and a combined group display picks from the group's own models, its chibi and its lines (§3 Group lines). Cast membership stays unchanged. |
-| Drag the character body | Move the character within the scene. Picked up and put down, it reacts by the reaction table (a face; put down at a free place at the table, it sits there). Put down next to another character, the two meet once the pointer leaves it (and the heart shows if they form no group yet). Drop it onto the hanging lantern to open a floating window. |
-| Heart (♡) above two characters who just met | Make them a group (§3 Character groups): listed under 「小组」 in the roster, and together for 10 s. |
+| Click the character body | Trigger a reaction from the reaction table ([BACKSTAGE_BEHAVIOUR §2.8c](BACKSTAGE_BEHAVIOUR.md#28c-reaction-table)), per character: an off-stage line (「……」 when the list is empty), a face, a hop, or a supported expression or motion; asleep, it wakes up surprised. A click never changes the model (the switch button does). In a meeting of a group, a member's line comes from the group's lines it says (§3 Group lines); a combined group display (later) picks from the group's own models and its chibi. Cast membership stays unchanged. |
+| Drag the character body | Move the character within the scene. Picked up and put down, it reacts by the reaction table (a face; put down at a free place at the table, it sits there). Put down next to another character, the two meet at once (§3 Character groups); the heart shows if they form no group yet. Drop it onto the hanging lantern to open a floating window. |
+| Heart (♡) above two characters in a meeting | Make them a group (§3 Character groups): listed under 「小组」 in the roster; the meeting goes on in group mode, under the pink ♡ bubble, for a fresh 15 s. |
 | Hover over a character | Reveal their nameplate, cast control and, with two or more models, a switch button (⇄). Keep them visible while the pointer moves onto any of them. |
 | Click a nameplate | Open the roster and highlight that character’s row. |
 | Separate button beside the nameplate | Add the character to the cast. It leaves the veranda. |
-| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved. It does not end a group's encounter while the members show as two figures (see §3 "A member's own model takes priority"). |
+| Switch button (⇄) after the cast control | Change to the character's next model, in the card's order (the chibi first), going round; a heavy one only within the model pool (nothing happens when none can show). The figure keeps it for the visit; it is not saved. It does not end a meeting while the members show as two figures (see §3 "A member's own model takes priority"). |
 | Character in the right-hand roster | Open their card, even when they are outside the scene. |
 
 Keep ordinary interaction labels accessible. Leave the group gesture out of
@@ -273,7 +273,7 @@ Passing over the lantern alone has no effect. Escape cancels the drag.
 A lantern drop never triggers a body click or creates a group.
 
 - **Single character.** When members appear separately, only the dragged
-  character floats. End any encounter involving that character.
+  character floats. End any meeting involving that character.
 - **Combined group.** Drag the pair or trio as one figure, whether it shows
   the default stack or a custom group model. The whole group shares one
   window. Hide the temporary editor entry while the group floats.
@@ -284,10 +284,10 @@ A lantern drop never triggers a body click or creates a group.
 - **Replacement and close.** A new drop replaces the current character or
   group in the same window. Return the previous figure to the veranda on
   replacement or close. Restore the combined group if all members are still
-  visible and no other encounter is active. Otherwise return eligible members
+  visible and none is in another meeting. Otherwise return eligible members
   separately. Keep the saved group, its models and its lines.
 - **Failure.** If the browser cannot open the window, leave the figure and
-  any encounter in place and show a brief message.
+  any meeting in place and show a brief message.
 
 The reader keeps its existing drag gesture.
 
@@ -295,11 +295,13 @@ The reader keeps its existing drag gesture.
 
 Groups persist between visits. Decided 2026-12-26
 ([BACKSTAGE_IMPLEMENTATION step 10c](BACKSTAGE_IMPLEMENTATION.md#step-10c-groups)):
-a group is made with a heart after a bump.
+a group is made with the heart shown during a meeting. Redesigned
+2026-12-26 ([step 10d](BACKSTAGE_IMPLEMENTATION.md#step-10d-meetings-that-last)):
+a meeting lasts.
 
-| Encounter | No saved group | Group already exists |
+| Meeting | No saved group | Group already exists |
 | --- | --- | --- |
-| Two characters bump (wandering, or one put down next to the other) | They react to each other (a face or an activity, [BACKSTAGE_BEHAVIOUR §2.11](BACKSTAGE_BEHAVIOUR.md#211-meetings-by-chance)), and a heart button (♡) shows above them until they part, for 6 s at most. Clicking it creates the group, lists it in the roster and starts its first encounter. | No heart. At the group's chance (§2.11) the group's encounter; otherwise they react as without a group. |
+| Two characters meet ([BACKSTAGE_BEHAVIOUR §2.11](BACKSTAGE_BEHAVIOUR.md#211-meetings)): always when one is put down next to the other, at once; by chance when they bump while wandering | For 5 s they stand together, each with a face, under a heart button (♡); then one walks away. Clicking the heart creates the group, lists it in the roster and starts group mode for a fresh 15 s. | No heart; for 15 s, with a group's own faces (BACKSTAGE_BEHAVIOUR §2.8a, `together`; two who form no group `greet`). At the group's chance, group mode: the pink ♡ bubble; otherwise only their faces. |
 
 **Group size.** Two members for now; trios later.
 
@@ -307,62 +309,83 @@ a group is made with a heart after a bump.
 (「桂x高杉」). It is not stored and cannot be edited: it follows a
 renamed member.
 
-**The encounter.** For 10 s the two stand still side by side, with a pink
-bubble showing ♡ above them. There is no combined figure yet: the two
-figures and the bubble stand in for it (the default chibi stack needs a
-lying pose). A click on a member reacts as usual. Dragging one away,
-pinning it beside its card or sending it on stage ends the encounter for
-both: the other stands, and both go back to their own life. Switching a
-member's model (⇄) does not end it. Neither bumps anyone else meanwhile.
+**Group mode.** A group's meeting in group mode (at the group's chance,
+or after the heart's click) shows the group figure (BACKSTAGE_IMPLEMENTATION
+step 10e): the two figures disappear with a puff and one figure of the
+group stands in for them for its 15 s, for now a placeholder picture
+(the default chibi stack needs a lying pose; models of the group's own
+come later). Like every meeting it ends after its time: the group figure
+disappears, the two reappear side by side, and one walks away. A click on
+the group figure says one of the group's lines (§3 Group lines); dragging
+it, opening a member's card, sending a member on stage or deleting the
+group ends it at once: the two reappear and stand. Until the group figure
+is built, group mode shows a pink bubble with ♡ above the two standing
+side by side, a click on a member reacts as usual, and switching a
+member's model (⇄) does not end it. Neither bumps anyone else meanwhile. A group's meeting without group mode looks
+like any meeting, with no heart, for its 15 s; deleting the group then
+changes nothing.
 
 **The roster.** After all the characters, one 「小组 N」 entry with an
 expand button lists every group, and a group opens its card. While
 「属性关闭」 hides a member, its groups are not listed.
 
-**The group card.** Like a character card: the group's name (from its
-members), its members (each opens its own card), the group's own
-off-stage lines (台下台词) and 「删除小组」. No colour picker: the members'
-colours blend. No models until a combined figure exists.
+**The group card.** Like a character card, headed 「小组卡」: the members'
+chibis side by side, the group's name (from its members) and
+「你结成的小组 · 保存在这个浏览器」; its members, a button each opening its
+own card; the group's own off-stage lines (台下台词), each with its
+speaker; 「删除小组」 at the foot. No colour picker: the members' colours
+blend. No models yet: the group figure is a placeholder picture until
+the stacked chibi and models the user adds (BACKSTAGE_IMPLEMENTATION step
+10e), and no figure stands beside the card.
 
 **Group lines.** Lines are added to the group's list only in the group card.
-「台下」 in the reader adds a shared line to each member's own list, never to
-a group's. When the group speaks in the scene (with its combined figure,
-later), it picks at random from its own lines and its members' off-stage
-lines. It only shows a member's line: the group card neither lists nor
-edits it, and no copy is made. With no lines anywhere, the group says 「……」.
+Each is said by one member, picked with the speaker chips on the line
+(桂 | 高杉): a new line goes to the other member than the line above, the
+first line to the first member. 「台下」 in the reader adds a shared line to
+each member's own list, never to a group's. During a meeting of the two, a
+member whose click reaction is a line says one of the group's lines it
+says; with none there, one of its own (read in place, never copied); with
+no lines anywhere, 「……」. Outside a meeting a member says only its own
+lines.
 
 **Deleting a group.** A group is never a speaker, so its lines exist only in
 its own list. The confirmation only counts what will go, for example
 「删除小组？ 5 句台下台词」, with no choice about affected lines.
 Confirming 「删除小组」 removes the group and its lines (and its models,
-once groups have them). Both individual characters and their data remain
-intact. A later bump's heart can create a fresh group.
+once groups have them), and the card closes; a meeting in group mode
+ends. Both individual characters and their data remain intact. A later
+meeting's heart can create a fresh group.
 
-**A member's own model takes priority.** During an encounter the
+**A member's own model takes priority.** During a meeting the
 right-hand roster stays available. Clicking a member there opens their
 character card as usual (pinned beside its card, it leaves the
-encounter). Once a combined figure exists, changing a member's model (its
-switch button, or a model clicked on its card, §4) ends the encounter, so
+meeting). Once a combined figure exists, changing a member's model (its
+switch button, or a model clicked on its card, §4) ends the meeting, so
 the member shows its own model; the saved group and its lines remain
 intact. Until then the two members are separate figures, and a switch
-leaves the encounter running.
+leaves the meeting running.
 
 **Checks**
 
-- Let 桂 and 高杉 bump. The heart shows above them; clicking it lists
-  「桂x高杉」 under 「小组」, and the two stand together with the pink ♡
-  bubble for 10 s.
-- Let them bump again: no heart; at the group's chance they stand together
-  again.
+- Put 桂 down next to 高杉. The heart shows at once, without moving the
+  pointer; clicking it lists 「桂x高杉」 under 「小组」, and the two stand
+  together with the pink ♡ bubble for 15 s; then one walks away.
+- Leave a meeting of two who form no group alone: after 5 s one walks
+  away, and the heart goes.
+- In the group card, add a line for 桂: the chips show 桂; the next line
+  goes to 高杉. Let 桂 and 高杉 meet and click 桂 until it speaks: it says
+  the group's line; after the meeting, one of its own.
+- Put them together again: no heart; at the group's chance the pink
+  bubble, otherwise only their faces.
 - Open the group card from the roster, add a line, close it and open it
   again: the line is there.
-- During an encounter, switch 桂's model (⇄): 桂 shows the new model and
-  the encounter carries on.
+- During a meeting, switch 桂's model (⇄): 桂 shows the new model and
+  the meeting carries on.
 - Drop a pair on the lantern (with the combined figure, later). Check that
   it floats as one figure, with no duplicates on the veranda.
 - Cancel deletion and verify that the group survives. Confirm deletion and
   verify that both characters keep their own models and lines. Their next
-  bump shows the heart again.
+  meeting shows the heart again.
 
 ## 4. Character card
 

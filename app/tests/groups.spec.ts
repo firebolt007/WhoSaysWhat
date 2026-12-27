@@ -94,3 +94,19 @@ test("a group that lost its list gets one again when the data loads", () => {
   expect(poolOf(data, group.id)).toHaveLength(1);
   expect(poolOf(data, group.id)[0]!.name).toBe("桂x高杉的台下台词");
 });
+
+test("a group's new line is said by one member: the first, then the other after each line", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  const [pool] = poolOf(data, group.id);
+  const first = insertCustom(data, pool!);
+  expect(first.speakerIds).toEqual([katsura.id]);
+  const second = insertCustom(data, pool!, first.id);
+  expect(second.speakerIds).toEqual([takasugi.id]);
+  expect(insertCustom(data, pool!, second.id).speakerIds).toEqual([katsura.id]);
+  // Inserted after the first line again: the other member than that one.
+  expect(insertCustom(data, pool!, first.id).speakerIds).toEqual([takasugi.id]);
+  // A character's own list: its own lines, as before.
+  const own = poolOf(data, katsura.id)[0]!;
+  expect(insertCustom(data, own).speakerIds).toEqual([katsura.id]);
+});

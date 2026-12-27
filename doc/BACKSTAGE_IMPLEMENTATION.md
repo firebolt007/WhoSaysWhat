@@ -107,9 +107,11 @@ The skeleton stays: `tick` → `dispatch` → `update` (change) → `apply`
    places; a small room state (`world`) holds things like the bowl's food.
    The scene collects them each frame and passes them to `update` in the
    context; effects from one figure reach another through the scene.
-4. **Meetings by chance** (`figures/meeting.ts`). After the ticks, the
-   scene notices figures that start touching and tells each its part of
-   the meeting (a face or an activity) with an event.
+4. **Meetings** (`figures/meeting.ts`; step 10d). After the ticks, the
+   scene notices figures that start touching. A meeting (always for a
+   figure put down beside another, by chance otherwise) has both stand
+   `together` for a while; the scene keeps it, with its heart or pink
+   bubble, and ends it for both.
 5. **The reaction table** (`figures/reactions.ts`), one per species
    (step 14). When the user clicks, picks up, puts down or hovers over a
    figure, `update` looks up the first row that fits and picks one of its
@@ -188,6 +190,8 @@ action, reaction, reaction table.
 | 10 | [Places](#step-10-places) | 2, 9 | — (decided 2026-12-26) |
 | 10b | [Meetings by chance](#step-10b-meetings-by-chance) | 9, 10 | the open points of BACKSTAGE_BEHAVIOUR §6, item 16 |
 | 10c | [Groups](#step-10c-groups) | 10b | — (decided 2026-12-26) |
+| 10d | [Meetings that last](#step-10d-meetings-that-last) | 10c | — (decided 2026-12-26; built 2026-12-27) |
+| 10e | [The group figure and group models](#step-10e-the-group-figure-and-group-models) | 10d | the defaults in step 10e; 10e-4 waits for step 7 |
 | 11 | [World, interactions between figures, the bowl](#step-11-world-interactions-between-figures-the-bowl) | 10 | bowl position |
 | 12 | [The cat](#step-12-the-cat) | 11 | cat details |
 | 14 | [Reactions to the user](#step-14-reactions-to-the-user) | 9 | — (rows set by hand and built 2026-12-26); a landing when put down, if wanted |
@@ -237,11 +241,22 @@ in between:
    landing when put down, and hover rows, if wanted.
 8. Then groups, step 10c (designed 2026-12-26): a heart after a bump
    makes a group; they finish step 10b's group outcome (CHARACTER_PAGE_V2
-   "Character groups"; v2 plan step 9). 10c-1 to 10c-3 built
-   (2026-12-26): the heart, the roster's 「小组」 and the encounter. Next
-   10c-4, the group card. The combined figure (the stacked chibis) waits:
-   it needs step 7's `lie` pose.
-9. Last: steps 11 and 12 (the world, the bowl, the cat).
+   "Character groups"; v2 plan step 9). Built (2026-12-26, 10c-1 to
+   10c-4): the heart, the roster's 「小组」, the encounter and the group
+   card; the look on the page is not yet approved. The combined figure
+   (the stacked chibis) waits: it needs step 7's `lie` pose.
+9. Then step 10d, meetings that last (decided 2026-12-26): a meeting has
+   both stand together for 5 s (a group's 15 s), then one walks away; a
+   figure put down beside another always meets it; wandering bumps meet
+   by chance; in a group's meeting, a member says the group's lines.
+   Built (10d-1 to 10d-4, 2026-12-26 and 27); the look on the page is not
+   yet approved. Next 10d-5 (decided 2026-12-27): two who form no group
+   `greet`, a group's members `together`, each with its own face.
+10. Then step 10e (decided in part 2026-12-27): group mode shows one
+    figure of the group, a placeholder picture for now, which dissolves
+    back into the two by the meeting rule; the stacked chibi (10e-4)
+    waits for step 7.
+11. Last: steps 11 and 12 (the world, the bowl, the cat).
 
 The chibi's walk (step 6) and step 7 wait for the chibi's design and come
 when it is ready.
@@ -1169,6 +1184,10 @@ because a bump needs a new touch while both are free, and the touch began
 while one was carried or under the pointer; the touches of a figure in
 the user's hands are no longer remembered.
 
+**Redesigned by step 10d (2026-12-26).** A bump no longer always leads to
+something at once: a meeting lasts, both stand `together`, and the face
+and activity outcomes give way to a face at the start of the meeting.
+
 ---
 
 ## Step 10c: Groups
@@ -1218,6 +1237,13 @@ changed).**
 9. While 「属性关闭」 hides a member, its groups are not listed (a hidden
    built-in's groups stay inactive).
 
+**Changed by step 10d (2026-12-26).** The encounter becomes a meeting in
+group mode, 15 s like every meeting of a group; the heart shows for the
+whole meeting (not 6 s, nor until the two part), and its click starts
+group mode for a fresh 15 s; a later bump of a group's members meets by
+hand always and by chance otherwise, in group mode at the group's
+chance; in their meetings the members say the group's lines.
+
 **A group is neither an activity nor an event.** It is saved data
 (`ReaderData.groups`, like a character). Being together is an activity of
 each member, `together` (a new vocabulary word, added to
@@ -1259,8 +1285,11 @@ the app.
   redraws) and `grouped`.
 - `home/roster.ts`: the 「小组 N」 entry with its expand toggle, and the
   group rows.
-- `home/card.ts`: `renderGroupCard` (name, members, lines, delete);
-  `view.card` can hold a group.
+- `home/group-card.ts` (new): `renderGroupCard` (name, members, lines,
+  delete); `home/card.ts` shares its off-stage list (`offStage`, for a
+  character or a group); `home/door.ts` tries the group card first;
+  `view.card` can hold a group; `main.ts` passes the backstage only a
+  character card's id (a group card has no figure beside it).
 
 **Pieces**
 
@@ -1310,6 +1339,265 @@ switch (⇄) leaves the encounter running: the two show as separate
 figures until the combined figure exists. Found while testing: the page
 tests' `meetByHand` could press a figure already at its spot, a click
 whose line kept it from bumping; the spot now keeps away from it.
+
+**Built (2026-12-26): 10c-4.** The look on the page is not yet approved.
+`home/group-card.ts`: the header 「小组卡」; the members' chibis side by
+side, the name and 「你结成的小组 · 保存在这个浏览器」; 成员, a button per
+member opening its card; 台下台词; 「删除小组」, whose confirmation reads
+「删除小组「桂x高杉」？…」 with 「N 句台下台词」 and has the delete-character
+look; confirmed, the card closes. The card's accent mixes the two members'
+colours (`color-mix`). A group's row in the roster opens it; a group with
+a hidden member has no card. Deleting a group during its encounter ends
+the encounter. The delete-character dialog names a character's groups
+「AxB」 too.
+
+---
+
+## Step 10d: Meetings that last
+
+**Goal.** A meeting is something that lasts: the two stand together for a
+while, each with a face, then one walks away. A figure the user puts
+down beside another always meets it, at once; figures that bump while
+wandering meet only sometimes (BACKSTAGE_BEHAVIOUR §2.11, redesigned). In
+a group's meeting, the members say the group's lines.
+
+**Decided (user, 2026-12-26).**
+
+- A bump leads to a meeting: always by hand (a figure put down next to
+  another, at once, even with the pointer still on it and within the
+  cooldown), by chance while wandering (`MEETING.chance`, 30%);
+  otherwise the two pass by.
+- A meeting lasts 5 s for two who form no group and 15 s for a group,
+  in either mode (`MEETING.lasts`): both stand `together`, side by side,
+  and each shows a face at the start. The activity outcome goes.
+- Two who form no group: the heart, for the whole meeting. Its click makes
+  them a group and starts group mode for a fresh 15 s.
+- A group: group mode at the group's chance (`MEETING.group`, 50%), with
+  the pink ♡ bubble; otherwise only the faces, and deleting the group then
+  changes nothing.
+- Group lines: each is said by one member, chosen with speaker chips in
+  the group card; a new line goes to the other member than the line
+  above, the first to the first member. In any meeting of the group (both
+  modes), a member whose click reaction is a line says one of the group's
+  lines it says; with none there, one of its own. Outside a meeting, its
+  own lines only.
+- The end: one, at random, walks away (keeping clear of the other's spot),
+  the other stands. Earlier, for both, when either is dragged away,
+  pinned, sent on stage or given an activity by a click, or when the
+  group is deleted during group mode. With reduced motion it ends on
+  time and nobody walks.
+- Members of a meeting bump nobody: a third figure passes by.
+- Put down beside a sleeper or a busy figure, a figure meets nobody.
+- The activity keeps its name, `together` (the body's part); "meeting" is
+  the pair's, kept by the scene.
+- Decided 2026-12-27: two who form no group `greet`, a group's members
+  (in group mode or not) stand `together`. Each activity has its own
+  motion row, so the two kinds of meeting can show different faces, set
+  by hand (one face or several by weight); both start `neutral`.
+
+**Changes**
+
+- `figures/meeting.ts`:
+  - `MEETING`: `reach`, `cooldown` (by chance only), `chance` (0.3),
+    `lasts` (`{ ungrouped: 5_000, grouped: 15_000 }`), `group` (0.5) and
+    `faces`; `outcomes` and `activities` go.
+  - `Meeting`: `{ group: boolean; faces: [FaceName?, FaceName?] }`.
+  - `chooseMeeting({ grouped, byHand }, random)`: none for a wandering
+    bump that misses the chance, else a meeting, in group mode at the
+    group's chance.
+  - `bumps`: a `Meeter` just put down (`byHand`) touches at once, even
+    with either figure under the pointer, and skips the cooldown;
+    carried (`handled`), it still touches nobody. A figure under the
+    pointer or keyboard focus (`held`) keeps a touch it had but starts
+    none until it is let be.
+  - `inEncounter` becomes `inMeeting`.
+- `figures/machine.ts`, `figures/behaviour.ts`: `together` stays free (a
+  grab, a click's activity end it) but never ends on its own, like
+  `stay`; its behaviour row and the reduced-motion clock go (the scene's
+  clock ends it).
+- `home/scene.ts`: one map, `meetings` (the pair, `group`, `until` and
+  its mark: the heart, the pink bubble or none), replaces `hearts` and
+  `encounters`; the bump memory is now `touches`:
+  - on a bump: `chooseMeeting`, then `startMeeting`: both get `meet`
+    with `together`, and `express` with their faces; the mark; `until`
+    from `MEETING.lasts` (grouped or not);
+  - each frame, `placeMeetings`: a member that left `together` ends it,
+    and the other stands (`start` with `idle`); past `until`, one at
+    random walks away (`start` with `walk`, avoiding the other's spot)
+    and the other stands; in group mode, the group deleted ends it;
+    otherwise the mark goes above the two (`overPair`), the bubble hidden
+    while either speaks;
+  - the heart's click: `makeGroup`, then group mode: the bubble replaces
+    the heart, `until` 15 s on;
+  - the put-down: the figure is `byHand` for its bumps in the next frame
+    (`dropped`, replacing `justPut`);
+  - `HEART` becomes `MARK`, with only `above`;
+  - `react`: a member in a meeting passes its partner to `lines`.
+- `main.ts`: `grouped` and `makeGroup` unchanged; the action `lines(id,
+  partner?)`: with a partner it forms a group with, the group's lines
+  `id` says, else its own.
+- `home/card.ts` `offStage(app, owner, members?)`: for a group, speaker
+  chips on each line (`setSpeakers`, `lines.ts`); a new line goes to the
+  other member than the line above, the first to the first member.
+- `lines.ts` `newLineSpeakers(data, collection, after?)`: a group's new
+  line gets one member, the one after whoever says the line above
+  (`insertCustom` passes `after`).
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10d-1 | A meeting lasts (5 s, a group's 15 s): `together` for every pair, the faces, the heart or the bubble for the whole meeting, the walk away at the end | yes |
+| 10d-2 | A figure put down beside another always meets it, at once | yes |
+| 10d-3 | Wandering bumps meet only by chance | yes |
+| 10d-4 | Group lines: one speaker each, chosen in the group card; said by that member in the group's meetings | yes |
+| 10d-5 | `greet` for two who form no group, `together` for a group: each its own motion row and face | yes |
+
+**Tests.** `meeting.spec.ts`: `chooseMeeting` by hand always, by chance at
+its share, group mode at the group's chance, a face each; `bumps` by hand
+at once and within the cooldown, never while carried; put down beside a
+busy figure, nothing, then or once it is free; a figure under the pointer
+starts no touch but keeps one it had; `together` never ends on its own. Rules for the end: who walks and who stands. `lines`
+or `groups` specs: a group's new line gets one member, the next the
+other. `home.spec.ts` (the meeting's time with `page.clock`): put down
+beside another, the heart shows at once, without moving the pointer, and
+goes after 5 s with one walking away; its click turns it into the pink
+bubble for 15 s; carrying one away ends the meeting for both; members of
+a meeting bump nobody; the group card's speaker chips; in a group's
+meeting a member says the group's line, after it its own.
+
+**Done when** meetings read on the page as the user designed them: a
+drop always meets, the heart stays for the meeting, a meeting ends with
+one walking away, and a group's members say its lines when they meet.
+
+**Built (2026-12-26): 10d-1.** The look on the page is not yet approved.
+As in the changes above: `MEETING.lasts`, `Meeting`, `chooseMeeting`
+(every bump still meets), `inMeeting`; `together` waits for the scene;
+the scene's `meetings` (`Ongoing`), `startMeeting`, `markMeeting`,
+`placeMeetings`, `endMeeting` and `MARK`. Found while testing, older than
+10d: during a quick drag the figure lags a frame behind the pointer, so
+the pointer leaves it early and is over the other figure at the drop. The
+dropped figure then stayed "just put down" for good (the pointer never
+left it again), and the other, under the pointer, had its touch recorded
+while it could not meet, so no meeting came. Fixed with `held` (above)
+and by marking a figure just put down only while the pointer is over it.
+
+**Built (2026-12-26): 10d-2.** `Meeter.byHand` and the scene's
+one-frame `dropped`; `handled` means carried only. A by-hand pair
+ignores the pointer for both figures and the cooldown; a busy partner
+(asleep, at a place, in a meeting, speaking) still meets nobody, then or
+when it is free again.
+
+**Built (2026-12-27): 10d-3.** `MEETING.chance` (0.3) and
+`chooseMeeting({ grouped, byHand }, random)`; the scene tells it whether
+either figure was just put down. A wandering bump that misses still
+starts the pair's cooldown (`bumps` records it), so the two do not try
+again at every brush. The page test of wandering meetings puts nobody on
+stage, so all four figures wander and more pairs bump.
+
+**Built (2026-12-27): 10d-4.** `newLineSpeakers` with `after` (the
+members take turns); the group card's speaker chips (`offStage` with the
+members, `speakersOf`: the reader's speaker discs, a member's initial,
+the speaker ringed); `main.ts` `lines(id, partner?)` (the group's lines
+the member says, only non-empty ones, else its own); the scene's
+`partnerOf`. Only a click's line comes from the group's lines; how the
+combined figure (later) speaks is still open.
+
+**10d-5 (decided 2026-12-27, not built).** A new activity `greet` beside
+`together`:
+- `figures/machine.ts`: `greet` in `Activity` and `RULES.free`, held
+  until told like `together` (`stepFigure`).
+- `figures/motion.ts`: its row (`stand`, `neutral`, still); `together`'s
+  row stays, its face now a group's own.
+- `figures/meeting.ts`: `canMeet` and `inMeeting` take both activities
+  (one list of meeting activities).
+- `home/scene.ts`: `startMeeting` sends `meet` with `greet` or
+  `together`, by whether the two form a group; the heart's click switches
+  the two to `together` with group mode.
+- Tests: the meeting activities in the rule tests; the page tests'
+  `together` checks for two who form no group become `greet`.
+
+---
+
+## Step 10e: The group figure and group models
+
+**Goal.** In group mode the two characters' figures make way for one
+figure of the group, with a model of its own: for now a placeholder
+picture; later the stacked chibi and models the user adds
+(CHARACTER_PAGE_V2 "Character groups").
+
+**Decided (user, 2026-12-26 and 27).**
+
+- In group mode the two figures disappear and the group figure stands in
+  for them. It follows the meeting rule: after its 15 s it disappears,
+  the two reappear side by side, and one walks away.
+- No pink bubble with the group figure.
+- For now its model is a placeholder picture.
+- A group's meeting without group mode stays two figures standing
+  `together` (10d-5); two who form no group `greet`.
+
+**Defaults, to confirm (proposed 2026-12-27).**
+
+1. The group figure stands still (`together`) for its 15 s.
+2. The members are set aside: hidden, frozen in `together`, out of bumps
+   and clicks; they reappear where the group figure stands.
+3. The placeholder picture is drawn for the site: two silhouettes and a
+   ♡, a whole body on a transparent background. Nothing is fetched from
+   the web.
+4. Clicking the group figure: one of the group's lines, whoever says it;
+   with none, 「……」.
+5. Dragging it ends group mode: the two reappear where it is put down and
+   stand. Dropped on the lantern, the same for now; floating the group
+   comes later (CHARACTER_PAGE_V2 "Floating window").
+6. Opening a member's card, sending a member on stage, hiding a member
+   (「属性关闭」) or deleting the group: the group figure splits first.
+7. A puff when it appears and when it goes.
+
+**Changes**
+
+- Group models (`avatar/library.ts`, `public/avatars/`):
+  - the placeholder picture (`group/placeholder.png`) and its catalog
+    entry (`site:group:placeholder`, kind `image`, owner `group`: every
+    group's);
+  - a group's models: `list(groupId)` gives the placeholder; the group's
+    default (`chibi`, the group chibi) resolves to it until the group
+    chibi exists.
+- `main.ts`: the scene action `groupFigure(a, b)` (the group's id, its
+  name, its blended colour, its model); `lines` for a group id: the
+  group's lines, whoever says them.
+- `home/scene.ts`:
+  - the meeting record holds the group figure (`Ongoing.figure`);
+  - `combine(pair)` when group mode starts (at the group's chance, or
+    after the heart's click): the members are set aside, and the group
+    figure is placed at their midpoint and loaded (the existing loading
+    path, its id the group's), standing `together`;
+  - `split(pair)` when group mode ends: the group figure goes and the
+    members reappear side by side at its spot; on time, one walks away;
+  - the group figure's tag: its name (opening the group card), no 上场,
+    no ⇄; it stays out of the bump check.
+- Later: the stacked group chibi (`chibi/`, after step 7's `lie` pose)
+  as the group's default model; models the user adds to a group (the
+  group card's models section; deleting a group deletes them).
+
+**Pieces**
+
+| Piece | What | On the page |
+| --- | --- | --- |
+| 10e-1 | Group models: the placeholder picture, its catalog entry, a group's models in the library | nothing yet |
+| 10e-2 | The swap: the group figure in group mode, and back into the two | yes |
+| 10e-3 | The group figure's click, drag and lantern | yes |
+| 10e-4 | The stacked group chibi as the default model (after step 7) | yes |
+| 10e-5 | Models the user adds to a group, in the group card | yes |
+
+**Tests.** The library: a group's models and its default.
+`home.spec.ts` (the meeting's time with `page.clock`): group mode hides
+the two and shows one figure with the group's id and a picture model;
+after 15 s it is gone, the two are back, and one walks off; deleting the
+group, or opening a member's card, splits it at once; a click on it says
+a group line; a drag splits it where it is put down.
+
+**Done when** group mode shows the group figure and the meeting dissolves
+back into the two, as the user designed it.
 
 ---
 
