@@ -3547,6 +3547,7 @@ body[data-view="text"]::before {
   position: relative;
   display: grid;
   grid-template-columns: 31% 38% 31%;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   margin-bottom: calc(-1 * var(--rim));
   background: linear-gradient(180deg, #9dbecb, #d8e7df 40%, #fff2d8 77%, #d1e0d4);
@@ -3675,9 +3676,8 @@ body[data-view="text"]::before {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-/* History: up to five steps between the actors, older ones higher,
-   smaller and fainter (stage.ts sets each one's fade). */
-.stage-history {
+/* History and the current annotation share a fixed area between the actors. */
+.stage-timeline {
   position: absolute;
   z-index: 2;
   top: 3%;
@@ -3686,8 +3686,14 @@ body[data-view="text"]::before {
   width: 38%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 14px;
+}
+.stage-history {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: inherit;
   overflow: hidden;
   color: #1d3d49;
   line-height: 1.55;
@@ -3732,25 +3738,24 @@ body[data-view="text"]::before {
   color: #3f5a60;
   font-size: 0.9em;
 }
-/* A playable annotation: a neutral patch in the middle of the player. */
+/* Long notes scroll independently, leaving the latest history above them. */
 .stage-context {
-  grid-row: 3;
   position: relative;
-  z-index: 30;
+  z-index: 2;
   align-self: center;
-  justify-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
-  width: min(36rem, 38%);
+  width: min(36rem, 100%);
   max-height: 60%;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
-.stage-context:empty {
-  display: none;
+.stage-ended .stage-context {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(36rem, 84%);
 }
 .stage-context > .annotation-box {
   flex-shrink: 0;
@@ -3762,9 +3767,6 @@ body[data-view="text"]::before {
   box-shadow: 0 3px 12px #264b5b12;
   color: var(--ink);
   cursor: pointer;
-}
-.trailing-annotations {
-  margin: 1.2rem auto 0;
 }
 /* The dialogue panel: warm paper with the speaker's colour on top. */
 .dialogue-box {
@@ -3964,7 +3966,7 @@ body[data-view="text"]::before {
   .stage-slot.speaking::before {
     height: 39%;
   }
-  .stage-history {
+  .stage-timeline {
     top: 0;
     bottom: 46%;
     left: 8%;
@@ -3979,9 +3981,6 @@ body[data-view="text"]::before {
   }
   .stage-speaking-status {
     font-size: var(--size-tiny);
-  }
-  .stage-context {
-    width: 84%;
   }
   .dialogue-box {
     padding: 30px 5% 8px;
@@ -4005,7 +4004,7 @@ body[data-view="text"]::before {
   .stage-slot.speaking::before {
     height: 70%;
   }
-  .stage-history {
+  .stage-timeline {
     top: 3%;
     bottom: 20%;
     left: 32%;

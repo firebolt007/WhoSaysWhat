@@ -234,6 +234,8 @@ test("stage visits all dialogue groups; foldable annotations take no step; an un
   await page
     .getByRole("button", { name: "第 5 条：高杉", exact: true })
     .click();
+  await expect(page.locator(".trailing-annotations")).toHaveCount(0);
+  await page.getByRole("button", { name: "结束本集", exact: true }).click();
   await expect(page.locator(".trailing-annotations")).toContainText(
     "（扉が閉まる音）",
   );
@@ -342,9 +344,7 @@ for (const viewport of [
     await expect(page.locator(".stage-annotations")).toHaveCount(0);
     expect(await geometry()).toEqual(initial);
     await next.click();
-    await expect(page.locator(".trailing-annotations")).toContainText(
-      "（扉が閉まる音）",
-    );
+    await expect(page.locator(".trailing-annotations")).toHaveCount(0);
     expect(await geometry()).toEqual(initial);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -610,9 +610,7 @@ test("unlabeled stage dialogue offers a one-off skip beside the advance hint", a
   await expect(page.locator(".dialogue-box .ja")).toHaveText("高杉の返事");
   await expect(skip).toHaveCount(0);
   await expect(page.locator(".line-tick:disabled")).toHaveCount(0);
-  await expect(page.locator(".trailing-annotations")).toContainText(
-    "（扉が閉まる音）",
-  );
+  await expect(page.locator(".trailing-annotations")).toHaveCount(0);
   await page.getByRole("button", { name: "上一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("まだ続く対話");
   await expect(page.locator(".stage-annotations")).toHaveCount(0);

@@ -323,11 +323,23 @@ test("the header renames, sorts and shares; ⋯ exports and deletes; ⋮⋮ drag
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("未命名台词集");
 });
 
-async function stepsCollection(page: Page) {
+async function stepsCollection(page: Page, note = "（足音）") {
   await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
-  await page.evaluate((key) => {
+  await page.evaluate(({ key, note }) => {
     const data = JSON.parse(localStorage.getItem(key)!);
+    // A third speaker outside the cast, independent of the site catalog.
+    const now = new Date().toISOString();
+    data.userCharacters.push({
+      id: "ch_guest",
+      origin: "user",
+      name: "阿星",
+      aliases: [],
+      color: "#5d9b4a",
+      defaultModelId: "chibi",
+      createdAt: now,
+      updatedAt: now,
+    });
     const line = (id: string, speaker: string | null, ja: string) => ({
       id,
       kind: speaker ? "dialogue" : "annotation",
@@ -338,9 +350,9 @@ async function stepsCollection(page: Page) {
     });
     data.userLines.push(
       line("U_1", "gintama:katsura", "一つ目"),
-      line("U_n1", null, "（足音）"),
+      line("U_n1", null, note),
       line("U_2", "gintama:takasugi", "二つ目"),
-      line("U_3", "gintama:okita", "冲田の台詞"),
+      line("U_3", "ch_guest", "阿星の台詞"),
       line("U_n2", null, "（雨）"),
       line("U_4", "gintama:katsura", "三つ目"),
       line("U_end", null, "（幕）"),
@@ -355,8 +367,43 @@ async function stepsCollection(page: Page) {
     });
     data.settings.collectionId = "steps";
     localStorage.setItem(key, JSON.stringify(data));
-  }, KEY);
+  }, { key: KEY, note });
   await page.reload();
+}
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+  { width: 667, height: 375 },
+]) {
+  test(`stage keeps both portraits in place during a long annotation at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await stepsCollection(page, "（遠くから足音が聞こえる）".repeat(80));
+    await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const frames = () =>
+      page.locator(".stage-portrait, .dialogue-box").evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().toJSON()),
+      );
+    const initial = await frames();
+    expect(initial).toHaveLength(3);
+    await page.locator(".stage-advance").click();
+    const note = page.getByRole("region", { name: "场景注记" });
+    const bounds = (await note.boundingBox())!;
+    const history = (await page.locator(".stage-history").boundingBox())!;
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(bounds.y).toBeGreaterThanOrEqual(history.y + history.height);
+    expect(await frames()).toEqual(initial);
+    const scrollTop = await note.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+      return node.scrollTop;
+    });
+    expect(scrollTop).toBeGreaterThan(0);
+    expect(await frames()).toEqual(initial);
+    await page.locator(".stage-advance").click();
+    await expect(page.locator(".history-annotation")).toHaveCount(1);
+    expect(await frames()).toEqual(initial);
+  });
 }
 
 test("stage: an annotation between cast lines is its own step; foldable ones take none", async ({
@@ -364,7 +411,7 @@ test("stage: an annotation between cast lines is its own step; foldable ones tak
 }) => {
   await stepsCollection(page);
   await page.getByRole("button", { name: "逐句模式", exact: true }).click();
-  // Steps: 一つ目, (足音), 二つ目, 冲田, 三つ目. (雨) follows 冲田, outside the
+  // Steps: 一つ目, (足音), 二つ目, 阿星, 三つ目. (雨) follows 阿星, outside the
   // cast, so it folds; (幕) comes after the last line, for the end screen.
   await expect(page.locator(".line-tick")).toHaveCount(5);
   await expect(page.locator(".annotation-tick")).toHaveCount(1);
@@ -383,15 +430,18 @@ test("stage: an annotation between cast lines is its own step; foldable ones tak
   // 上一句 steps back onto the annotation.
   await page.locator(".stage-top").getByRole("button", { name: "上一句" }).click();
   await expect(page.locator(".current-annotation")).toHaveText("（足音）");
-  // 跳过 only on dialogue no cast member speaks: 冲田 is out of the cast.
+  // 跳过 only on dialogue no cast member speaks: 阿星 is out of the cast.
   await expect(page.getByRole("button", { name: "跳过", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "第 4 条：冲田", exact: true }).click();
+  await page.getByRole("button", { name: "第 4 条：阿星", exact: true }).click();
   await page.getByRole("button", { name: "跳过", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("三つ目");
   // The trailing annotation is on the end screen.
   await page.getByRole("button", { name: "第 5 条：桂", exact: true }).click();
+  await expect(page.locator(".trailing-annotations")).toHaveCount(0);
   await page.getByRole("button", { name: "结束台词集", exact: true }).click();
   await expect(page.locator(".trailing-annotations")).toContainText("（幕）");
+  const ending = (await page.locator(".trailing-annotations").boundingBox())!;
+  expect(ending.x + ending.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
 });
 
 test("stage starts at the selected line, else the edited one; leaving returns to the step, kept visible", async ({
@@ -417,8 +467,8 @@ test("stage starts at the selected line, else the edited one; leaving returns to
   await page.locator('.reading-line[data-id="U_4"] .bubble').click();
   await toStage();
   await expect(counter).toHaveText("第 5 / 5 条");
-  // 冲田 is not in the cast, yet the line stays visible on return.
-  await page.getByRole("button", { name: "第 4 条：冲田", exact: true }).click();
+  // 阿星 is not in the cast, yet the line stays visible on return.
+  await page.getByRole("button", { name: "第 4 条：阿星", exact: true }).click();
   await toText();
   await expect(page.locator(".editing")).toHaveCount(0);
   await expect(page.locator('.reading-line[data-id="U_3"]')).toBeInViewport();

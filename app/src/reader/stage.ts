@@ -118,20 +118,19 @@ export function renderStageEnd(app: ReaderContext, stage: HTMLElement) {
   stage.classList.add("stage-ended");
   const original = app.collection().type === "orig";
   const title = original ? `第 ${app.episode} 集结束` : "台词集结束";
-  const context = element("div", "stage-context");
+  const middle = element("div", "stage-middle");
   if (app.trailingAnnotations.length) {
+    const context = element("div", "stage-context");
     context.tabIndex = 0;
     context.setAttribute("role", "region");
     context.setAttribute("aria-label", "场景注记");
-    context.append(
-      annotationBox(
-        app.trailingAnnotations,
-        "stage-annotations trailing-annotations",
-      ),
+    const ending = annotationBox(
+      app.trailingAnnotations,
+      "stage-annotations trailing-annotations",
     );
-    context
-      .querySelector(".trailing-annotations")
-      ?.prepend(element("small", "muted", "片尾注记"));
+    ending.prepend(element("small", "muted", "片尾注记"));
+    context.append(ending);
+    middle.append(context);
   }
   const box = element("section", "dialogue-box stage-ending");
   const body = element("div", "dialogue-text");
@@ -148,12 +147,7 @@ export function renderStageEnd(app: ReaderContext, stage: HTMLElement) {
     else actions.append(element("span", "", "已到最后一集"));
   }
   box.append(body, actions);
-  stage.append(
-    ...compactHeader(app, true),
-    element("div", "stage-middle"),
-    context,
-    box,
-  );
+  stage.append(...compactHeader(app, true), middle, box);
   root.append(stage);
 }
 /** Stage mode (逐句): the current step, its two slots and the dialogue box. */
@@ -219,17 +213,11 @@ export function renderStage(app: ReaderContext) {
         );
       history.append(item);
     });
-  const stageAvatars: StageAvatar[] = [];
-  middle.append(
-    stageSlot(app, main, line, "left", stageAvatars),
-    history,
-    stageSlot(app, other, line, "right", stageAvatars),
-  );
-  stage.append(middle);
-  // An annotation step: the annotation, centred below the history; a click
-  // on it advances.
-  const context = element("div", "stage-context");
+  // The current annotation shares the history's space between the portraits.
+  const timeline = element("div", "stage-timeline");
+  timeline.append(history);
   if (note) {
+    const context = element("div", "stage-context");
     context.setAttribute("role", "region");
     context.setAttribute("aria-label", "场景注记");
     const current = annotationBox(
@@ -238,8 +226,15 @@ export function renderStage(app: ReaderContext) {
     );
     current.addEventListener("click", () => next());
     context.append(current);
+    timeline.append(context);
   }
-  stage.append(context);
+  const stageAvatars: StageAvatar[] = [];
+  middle.append(
+    stageSlot(app, main, line, "left", stageAvatars),
+    timeline,
+    stageSlot(app, other, line, "right", stageAvatars),
+  );
+  stage.append(middle);
   const box = element(
     "div",
     `dialogue-box ${note ? "annotation-step" : app.isMain(line) ? "speaking-left" : "speaking-right"}`,
@@ -343,17 +338,6 @@ export function renderStage(app: ReaderContext) {
   else box.append(namePlate, organising, advance, hint);
   longPress(box);
   stage.append(box);
-  if (
-    app.current === app.stageSteps.length - 1 &&
-    app.trailingAnnotations.length
-  ) {
-    const ending = annotationBox(
-      app.trailingAnnotations,
-      "trailing-annotations",
-    );
-    ending.prepend(element("small", "muted", "片尾注记"));
-    advance.append(ending);
-  }
   root.append(stage);
   refreshPopoverAnchor();
   void updateAvatarStage(app, stage, stageAvatars);
