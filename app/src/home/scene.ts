@@ -1018,6 +1018,9 @@ export class BackstageScene {
     let dragging = false;
     let cancelled = false;
     let offset = { x: 0, y: 0 };
+    // A quick flick can cross another control before the first move. Capture
+    // the active pointer now, but keep the threshold for clicks and pulls.
+    if (down.isTrusted) body.setPointerCapture(down.pointerId);
     const gesture = new AbortController();
     const options = { signal: gesture.signal };
     const mine = (event: PointerEvent) => event.pointerId === down.pointerId;
@@ -1085,8 +1088,6 @@ export class BackstageScene {
           this.showLamp(!this.groupFigures.has(id));
         }
         dragging = true;
-        if (move.type === "pointermove" && !body.hasPointerCapture(down.pointerId))
-          body.setPointerCapture(down.pointerId);
       } else if (base && placed.state.pullFrom) {
         pull(move);
       }

@@ -198,6 +198,9 @@ test("the portrait pulls in place, only dragging the base can drop onto the lant
   await page.mouse.down();
   await page.mouse.move(x - 60, y);
   await expect(actor).toHaveAttribute("data-carried", "");
+  // The grab has its own face. Only a second reaction would indicate a click.
+  await expect(actor).toHaveAttribute("data-reaction", /^face:(surprised|speechless)$/);
+  await actor.evaluate((node) => node.removeAttribute("data-reaction"));
   await expect(lamp).toBeVisible();
   const target = (await lamp.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
@@ -240,6 +243,9 @@ test("without a base the portrait still moves, and a short press still clicks", 
   await page.mouse.down();
   await page.mouse.move(x - 60, y);
   await expect(actor).toHaveAttribute("data-carried", "");
+  // The grab has its own face. Only a second reaction would indicate a click.
+  await expect(actor).toHaveAttribute("data-reaction", /^face:(surprised|speechless)$/);
+  await actor.evaluate((node) => node.removeAttribute("data-reaction"));
   await page.mouse.up();
   await expect.poll(async () => (await actor.boundingBox())!.x).toBeCloseTo(box.x - 60, 0);
   await expect(actor).not.toHaveAttribute("data-reaction");

@@ -1176,6 +1176,9 @@ test("a figure put down beside another meets it at once, the pointer still on it
   await expect(green).not.toHaveAttribute("data-meeting", /./);
   await carry(green, { x: beside.x + (beside.x < width / 2 ? 300 : -300), y: beside.y });
   await expect.poll(async () => Math.abs((await feet(green)).x - beside.x)).toBeGreaterThan(200);
+  // The scene reports feet every 250 ms. A fast drag can cross 200px
+  // while the last reported point is still mid-carry.
+  await expect(green).not.toHaveAttribute("data-activity", "carried");
   await carry(green, { x: beside.x + 20, y: beside.y });
   await expect(green).toHaveAttribute("data-meeting", "meeting");
   await expect(white).toHaveAttribute("data-meeting", "meeting");
@@ -2068,27 +2071,45 @@ test("a figure can be carried: put down where released, never a body click; Esca
   });
   // Carry it 60px towards the centre of the scene.
   const dx = before < 640 ? 60 : -60;
+  // The first movement can already be over a control that consumes pointer
+  // events. The figure must still get the release and the final coordinates.
+  await page.evaluate(({ x, y }) => {
+    const control = document.createElement("button");
+    control.id = "drag-target";
+    Object.assign(control.style, {
+      position: "fixed", left: `${x - 12}px`, top: `${y - 12}px`,
+      width: "24px", height: "24px", zIndex: "999999",
+    });
+    control.onpointermove = control.onpointerup = (event) => event.stopPropagation();
+    document.body.append(control);
+  }, { x: grab.x + dx, y: grab.y });
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
+  await page.mouse.move(grab.x + dx, grab.y);
+  await page.mouse.up();
+  await page.locator("#drag-target").evaluate((node) => node.remove());
+  await expect.poll(x).toBeCloseTo(before + dx, -1);
+  // Carry it back in several steps.
+  await page.mouse.down();
   await page.mouse.move(grab.x + dx / 2, grab.y, { steps: 3 });
-  await page.mouse.move(grab.x + dx, grab.y, { steps: 3 });
+  await page.mouse.move(grab.x, grab.y, { steps: 3 });
   await expect(takasugi).toHaveAttribute("data-carried", "");
   await page.mouse.up();
   await expect(takasugi).not.toHaveAttribute("data-carried");
-  await expect.poll(x).toBeCloseTo(before + dx, -1);
+  await expect.poll(x).toBeCloseTo(before, -1);
   await expect(takasugi.locator(".backstage-bubble")).toHaveCount(0);
 
   // Picked up again, Escape puts it back where it was.
   const moved = await x();
-  await page.mouse.move(grab.x + dx, grab.y);
+  await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
-  await page.mouse.move(grab.x + dx * 2, grab.y, { steps: 4 });
+  await page.mouse.move(grab.x + dx, grab.y, { steps: 4 });
   await expect(takasugi).toHaveAttribute("data-carried", "");
   await page.keyboard.press("Escape");
   await expect(takasugi).not.toHaveAttribute("data-carried");
   // Released over the figure, back in its place: still not a click.
   await expect.poll(x).toBeCloseTo(moved, -1);
-  await page.mouse.move(grab.x + dx, grab.y);
+  await page.mouse.move(grab.x, grab.y);
   await page.mouse.up();
   await expect.poll(x).toBeCloseTo(moved, -1);
   await expect(takasugi.locator(".backstage-bubble")).toHaveCount(0);
