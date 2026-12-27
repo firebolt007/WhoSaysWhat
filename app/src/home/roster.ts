@@ -55,11 +55,6 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
     );
     if (app.isFloating(id))
       open.append(element("small", "roster-mark roster-floating", "浮窗中"));
-    if (app.cast().main === id) {
-      const mark = element("small", "roster-mark", "主视角");
-      mark.prepend(icon("star"));
-      open.append(mark);
-    }
     // Each row has its own cast action (ART_DIRECTION_V2 "Roster").
     const cast = tool(
       on ? "minus" : "plus",

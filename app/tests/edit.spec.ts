@@ -354,7 +354,6 @@ async function stepsCollection(page: Page) {
       display: { ja: true, zh: true, note: true },
     });
     data.settings.collectionId = "steps";
-    data.settings.castDismissed = ["gintama:okita"];
     localStorage.setItem(key, JSON.stringify(data));
   }, KEY);
   await page.reload();

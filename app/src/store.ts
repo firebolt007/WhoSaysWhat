@@ -1,5 +1,5 @@
 import type { CastSettings, Character, CharacterId, Collection, GroupId, Languages, ReaderData } from "./types";
-import { normalizeCast } from "./cast";
+import { collectionSpeakers, normalizeCast } from "./cast";
 import { allCharacters, visibleCharacters } from "./characters";
 import { groupName } from "./groups";
 
@@ -92,9 +92,8 @@ export function initialData(characters: Character[]): ReaderData {
     userLines: [],
     settings: {
       main: null,
-      others: [],
+      cast: [],
       collectionId: "orig",
-      castDismissed: [],
     },
     locations: {},
   };
@@ -109,7 +108,7 @@ function safeRecord(value: unknown): value is Record<string, unknown> {
     Object.keys(value).every((key) => !forbiddenKeys.has(key))
   );
 }
-export function validateData(value: unknown): ReaderData {
+export function validateData(value: unknown, lineSpeakers?: ReadonlyMap<string, readonly CharacterId[]>): ReaderData {
   if (
     !safeRecord(value) ||
     value.version !== 2 ||
@@ -120,7 +119,9 @@ export function validateData(value: unknown): ReaderData {
     typeof value.settings.collectionId !== "string" ||
     !["undefined", "boolean"].includes(typeof value.settings.showGintama) ||
     !["undefined", "boolean"].includes(typeof value.settings.showGintamaGuests) ||
-    ![value.settings.others, value.settings.castDismissed].every(
+    !(value.settings.cast === undefined
+      ? [value.settings.others, value.settings.castDismissed]
+      : [value.settings.cast]).every(
       (ids) => Array.isArray(ids) && ids.every((v) => typeof v === "string"),
     )
   )
@@ -211,8 +212,8 @@ export function validateData(value: unknown): ReaderData {
   )
     throw new Error("集数索引格式无效");
   // The backstage-only 「显示银魂人物」 became the site-wide 「属性开启」.
-  const settings = value.settings;
-  const languages = settings.backstageLanguages;
+  const rawSettings = value.settings;
+  const languages = rawSettings.backstageLanguages;
   if (languages !== undefined) {
     if (
       !safeRecord(languages) ||
@@ -220,13 +221,28 @@ export function validateData(value: unknown): ReaderData {
       typeof languages.zh !== "boolean" ||
       !(languages.ja || languages.zh)
     ) throw new Error("后台语言设置无效");
-    settings.backstageLanguages = { ja: languages.ja, zh: languages.zh };
+    rawSettings.backstageLanguages = { ja: languages.ja, zh: languages.zh };
   }
-  if ("showGintamaGuests" in settings) {
-    settings.showGintama ??= settings.showGintamaGuests;
-    delete settings.showGintamaGuests;
+  if ("showGintamaGuests" in rawSettings) {
+    rawSettings.showGintama ??= rawSettings.showGintamaGuests;
+    delete rawSettings.showGintamaGuests;
   }
-  return value as unknown as ReaderData;
+  const data = value as unknown as ReaderData;
+  const settings = data.settings;
+  if (value.settings.cast === undefined) {
+    const dismissed = new Set(value.settings.castDismissed as string[]);
+    settings.cast = [...(settings.main ? [settings.main] : []), ...(value.settings.others as CharacterId[])];
+    const selected = data.collections.find((c) => c.id === settings.collectionId);
+    if (selected?.type === "user" && settings.cast.length) {
+      const speakers = collectionSpeakers(selected, (id) =>
+        data.userLines.find((line) => line.id === id)?.speakerIds ?? lineSpeakers?.get(id) ?? [],
+      );
+      settings.cast = [...new Set([...settings.cast, ...speakers.filter((id) => !dismissed.has(id))])];
+    }
+  }
+  delete value.settings.others;
+  delete value.settings.castDismissed;
+  return data;
 }
 const strings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === "string");
@@ -293,7 +309,7 @@ export function dropBackstageChecks(data: ReaderData): void {
   );
 }
 /** `builtins` are the site's characters; user characters come from saved data. */
-export function loadData(builtins: Character[]): {
+export function loadData(builtins: Character[], lineSpeakers?: ReadonlyMap<string, readonly CharacterId[]>): {
   data: ReaderData;
   warning?: string;
 } {
@@ -301,7 +317,7 @@ export function loadData(builtins: Character[]): {
   try {
     const saved = localStorage.getItem(KEY);
     if (!saved) return { data: defaults };
-    const data = validateData(JSON.parse(saved));
+    const data = validateData(JSON.parse(saved), lineSpeakers);
     dropBackstageChecks(data);
     ensurePools(data, allCharacters(builtins, data));
     normalizeCast(

@@ -3,7 +3,6 @@ import {
   deletionImpact,
   type LineChoice,
 } from "../characters";
-import { selectCollection } from "../cast";
 import { groupName } from "../groups";
 import { newCollection } from "../store";
 import { button, element } from "../ui/dom";
@@ -213,7 +212,7 @@ export function openNewCollection(app: HomeContext, picker: HTMLElement) {
       commit: (text) => {
         const collection = newCollection(text || "未命名台词集");
         app.data.collections.push(collection);
-        selectCollection(app.data.settings, collection.id);
+        app.chooseCollection(collection);
         app.changed(); // save and redraw: the picker shows the new name
       },
       cancel: () => app.redraw(), // the picker button comes back

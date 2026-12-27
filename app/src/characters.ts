@@ -1,9 +1,8 @@
-import { collectionSpeakers } from "./cast";
+import { collectionSpeakers, removeFromCast } from "./cast";
 import { CHIBI, storedModelId } from "./chibi/id";
 import { removeLines } from "./lines";
 import { newId, newPool } from "./store";
 import type {
-  CastSettings,
   Character,
   CharacterOverride,
   CharacterId,
@@ -163,13 +162,7 @@ export function hideBuiltin(
   id: CharacterId,
 ): void {
   if (!data.hiddenBuiltins.includes(id)) data.hiddenBuiltins.push(id);
-  leaveCast(data.settings, id);
-}
-/** Off the cast for good: main passes to the first other, or nobody. */
-function leaveCast(settings: CastSettings, id: string): void {
-  settings.others = settings.others.filter((other) => other !== id);
-  if (settings.main === id) settings.main = settings.others.shift() ?? null;
-  settings.castDismissed = settings.castDismissed.filter((other) => other !== id);
+  removeFromCast(data.settings, id);
 }
 /** Show a hidden built-in again: backstage, outside the cast. */
 export function showBuiltin(
@@ -307,7 +300,7 @@ export function deleteCharacter(
       if (!Object.keys(looks).length) delete collection.avatars!.lines[lineId];
     }
   data.groups = data.groups.filter((g) => !impact.groups.includes(g));
-  leaveCast(data.settings, id);
+  removeFromCast(data.settings, id);
   data.userCharacters = data.userCharacters.filter((c) => c.id !== id);
   return owners;
 }

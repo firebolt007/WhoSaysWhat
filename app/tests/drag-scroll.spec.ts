@@ -25,17 +25,11 @@ test.beforeEach(async ({ page }) => {
         updatedAt: now,
       });
     data.settings.main = "ch_1";
-    data.settings.others = Array.from({ length: 7 }, (_, i) => `ch_${i + 2}`);
+    data.settings.cast = Array.from({ length: 8 }, (_, i) => `ch_${i + 1}`);
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.goto("/");
 });
-
-const main = (page: import("@playwright/test").Page) =>
-  page.evaluate(
-    () =>
-      JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!).settings.main,
-  );
 
 test("dragging a list scrolls it and never presses the item under the pointer", async ({
   page,
@@ -45,7 +39,7 @@ test("dragging a list scrolls it and never presses the item under the pointer", 
   expect(
     await strip.evaluate((s) => s.scrollWidth > s.clientWidth),
   ).toBe(true);
-  // Start on a name (a click opens the cast menu) and drag left.
+  // Start on a name (a click removes the member) and drag left.
   const box = (await strip.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -56,19 +50,16 @@ test("dragging a list scrolls it and never presses the item under the pointer", 
   await page.mouse.up();
   const scrolled = await strip.evaluate((s) => s.scrollLeft);
   expect(scrolled).toBeGreaterThan(100);
-  await expect(page.locator(".cast-menu")).toHaveCount(0);
+  await expect(strip.locator(".cast-chip")).toHaveCount(8);
 
-  // A movement under 5px is still a click: the menu opens.
-  await page.mouse.move(x, y);
+  const chip = strip.locator(".cast-chip").nth(2);
+  await chip.scrollIntoViewIfNeeded();
+  const target = (await chip.boundingBox())!;
+  await page.mouse.move(target.x + 10, y);
   await page.mouse.down();
-  await page.mouse.move(x + 3, y);
+  await page.mouse.move(target.x + 13, y);
   await page.mouse.up();
-  await expect(page.locator(".cast-menu")).toBeVisible();
-  await page
-    .locator(".cast-menu")
-    .getByRole("button", { name: "让很长名字的角色2当主视角" })
-    .click();
-  await expect.poll(() => main(page)).toBe("ch_2");
+  await expect(page.locator(".cast-chip")).toHaveCount(7);
 });
 
 test("a plain vertical wheel moves a horizontal strip sideways", async ({

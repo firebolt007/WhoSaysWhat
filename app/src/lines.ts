@@ -174,7 +174,10 @@ export function newLineSpeakers(
   after?: string,
 ): CharacterId[] {
   const owner = collection.owner;
-  if (!owner) return data.settings.main ? [data.settings.main] : [];
+  if (!owner) {
+    const main = data.settings.main ?? data.settings.cast[0];
+    return main ? [main] : [];
+  }
   if (!isGroupId(owner)) return [owner];
   const members = data.groups.find((g) => g.id === owner)?.memberIds ?? [];
   const above = after ? data.userLines.find((l) => l.id === after)?.speakerIds[0] : undefined;

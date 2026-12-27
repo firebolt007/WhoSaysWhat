@@ -18,17 +18,11 @@ export async function castKatsuraTakasugi(page: Page): Promise<void> {
     const key = "whosayswhat.reader.v2";
     const data = JSON.parse(localStorage.getItem(key)!);
     data.settings.main = "gintama:katsura";
-    data.settings.others = ["gintama:takasugi"];
+    data.settings.cast = [data.settings.main, "gintama:takasugi"];
     localStorage.setItem(key, JSON.stringify(data));
   });
 }
 
-/**
- * Home's cast menu (a name in 「今天上场」 opens it): press one of its
- * buttons, 「让X当主视角」 or 「让X下场」, then close the menu again.
- */
 export async function castMenu(page: Page, name: string): Promise<void> {
-  await page.locator(".cast-chip").first().click();
-  await page.locator(".cast-menu").getByRole("button", { name, exact: true }).click();
-  if (await page.locator(".cast-menu").count()) await page.keyboard.press("Escape");
+  await page.locator(".cast-strip").getByRole("button", { name, exact: true }).click();
 }

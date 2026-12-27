@@ -15,7 +15,8 @@ async function open(page: Page) {
     const key = "whosayswhat.reader.v2";
     const data = JSON.parse(localStorage.getItem(key)!);
     data.settings.main = "gintama:katsura";
-    data.settings.others = [
+    data.settings.cast = [
+      data.settings.main,
       "gintama:okita",
       "gintama:sakamoto",
       "gintama:takasugi",

@@ -22,9 +22,8 @@ test("the first visit has an empty cast and selects the original", () => {
   ]);
   expect(data.settings).toEqual({
     main: null,
-    others: [],
+    cast: [],
     collectionId: "orig",
-    castDismissed: [],
   });
 });
 test("backstage languages are optional but must enable at least one language", () => {
@@ -187,4 +186,15 @@ test("character data needs well-formed user characters, overrides and groups", (
   expect(bad((d) => (d.groups[0].memberIds = ["ch_a"]))).toThrow("角色数据格式无效");
   expect(bad((d) => (d.groups[0].memberIds = ["ch_a", "ch_a"]))).toThrow("角色数据格式无效");
   expect(bad((d) => (d.groups[0].memberIds = ["a", "b", "c", "d"]))).toThrow("角色数据格式无效");
+});
+
+test("legacy casts keep chosen members and undismissed collection speakers", () => {
+  const data = initialData([]);
+  const old = {
+    ...data,
+    settings: { main: "a", others: ["b"], castDismissed: ["d"], collectionId: "old" },
+    collections: [...data.collections, { ...data.collections[0], type: "user", id: "old", lines: ["line"] }],
+  };
+  const migrated = validateData(old, new Map([["line", ["b", "c", "d"]]]));
+  expect(migrated.settings).toEqual({ main: "a", cast: ["a", "b", "c"], collectionId: "old" });
 });

@@ -23,8 +23,7 @@ export interface HomeContext {
   hiddenCharacters(): Character[];
   character(id: string): Character | undefined;
   collection(): Collection;
-  /** Members the selected collection adds to the cast (never stored). */
-  added(): CharacterId[];
+  chooseCollection(collection: Collection): void;
   /**
    * The cast as shown: built-ins left out while 「属性关闭」 (cast.ts
    * shownCast). Read it from here; change `data.settings`.

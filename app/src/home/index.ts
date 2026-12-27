@@ -1,8 +1,7 @@
+import type { Collection } from "../types";
 import {
   gintamaShown,
   removeFromCast,
-  selectCollection,
-  setMain,
   shownCollectionId,
 } from "../cast";
 import { brandMark } from "../ui/brand";
@@ -88,7 +87,6 @@ function castStrip(app: HomeContext): HTMLElement {
   const strip = element("section", "cast-strip");
   strip.setAttribute("aria-label", "今天上场");
   strip.append(element("h2", "cast-label", "今天上场"));
-  const added = app.added();
   const ids = app.castIds().filter((id) => app.character(id));
   const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
   if (!ids.length) {
@@ -99,67 +97,16 @@ function castStrip(app: HomeContext): HTMLElement {
   dragScroll(members, "x");
   for (const id of ids) {
     const character = app.character(id)!;
-    const main = id === app.cast().main;
-    // A name opens the cast menu: viewpoint and removal (castMenu).
-    const chip = button(
-      "",
-      (event) => openCastMenu(app, event.currentTarget as HTMLElement),
-      `cast-chip${main ? " main" : ""}${added.includes(id) ? " added" : ""}`,
-    );
-    chip.setAttribute("aria-haspopup", "dialog");
-    chip.setAttribute("aria-expanded", "false");
-    if (added.includes(id)) chip.title = "由台词集加入";
+    const chip = button("", () => {
+      removeFromCast(app.data.settings, id);
+      app.changed();
+    }, "cast-chip", `让${character.name}下场`);
     chip.style.setProperty("--character", character.color);
-    if (main) chip.append(icon("star", "cast-star"));
-    chip.append(element("span", "cast-name", character.name));
-    if (main) chip.append(element("span", "visually-hidden", "主视角"));
+    chip.append(element("span", "cast-name", character.name), icon("x"));
     members.append(chip);
   }
   strip.append(members, add);
   return strip;
-}
-
-/** The menu opened from a name: ☆ makes a member the main, × removes it. */
-function openCastMenu(app: HomeContext, anchor: HTMLElement) {
-  const settings = app.data.settings;
-  const added = app.added();
-  const menu = element("div", "cast-menu");
-  dragScroll(menu, "y");
-  // A change redraws the page: reopen the menu on the redrawn strip.
-  const change = (edit: () => void) => {
-    edit();
-    app.changed();
-    const first = document.querySelector<HTMLElement>(".cast-chip");
-    if (first) openCastMenu(app, first);
-    else closeOverlay();
-  };
-  for (const id of app.castIds()) {
-    const character = app.character(id);
-    if (!character) continue;
-    const main = id === app.cast().main;
-    const row = element("div", `cast-menu-row${added.includes(id) ? " added" : ""}`);
-    row.style.setProperty("--character", character.color);
-    const promote = button(
-      "",
-      () => change(() => setMain(settings, id)),
-      "cast-promote",
-      `让${character.name}当主视角`,
-    );
-    promote.setAttribute("aria-pressed", String(main));
-    promote.append(icon("star"), element("span", "", character.name));
-    if (main) promote.append(element("small", "cast-role", "主视角"));
-    if (added.includes(id))
-      promote.append(element("small", "cast-role", "由台词集加入"));
-    const remove = tool(
-      "x",
-      () => change(() => removeFromCast(settings, id)),
-      "cast-remove",
-      `让${character.name}下场`,
-    );
-    row.append(promote, remove);
-    menu.append(row);
-  }
-  openPopover(anchor, menu);
 }
 
 /** ＋ and the empty cast open the roster, pinned. */
@@ -186,7 +133,7 @@ function action(app: HomeContext): HTMLElement {
   picker.append(element("span", "collection-name", name), icon("down"));
   const start = button("开始！", () => app.start(), "start");
   start.append(svgPath("M2 12h33m-8-8 8 8-8 8", "start-arrow", "0 0 38 24"));
-  start.disabled = !app.cast().main || !chosen;
+  start.disabled = !app.castIds().length || !chosen;
   action.append(picker, start);
   return action;
 }
@@ -195,8 +142,8 @@ function openPicker(app: HomeContext, anchor: HTMLElement) {
   const settings = app.data.settings;
   const menu = element("div", "collection-menu");
   dragScroll(menu, "y");
-  const choose = (id: string) => {
-    selectCollection(settings, id);
+  const choose = (collection: Collection) => {
+    app.chooseCollection(collection);
     closeOverlay();
     app.changed();
   };
@@ -211,7 +158,7 @@ function openPicker(app: HomeContext, anchor: HTMLElement) {
     for (const c of group) {
       const pick = button(
         `${c.name}　${app.lineCount(c)}`,
-        () => choose(c.id),
+        () => choose(c),
         "menu-item",
       );
       const chosen = c.id === settings.collectionId;

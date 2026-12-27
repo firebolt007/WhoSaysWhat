@@ -101,6 +101,10 @@ test("speaker chips list every character, even in an empty collection, and follo
   await page.getByRole("button", { name: "选择台词集" }).click();
   await page.getByRole("button", { name: "＋ 新建台词集" }).click();
   await page.getByRole("textbox", { name: "新台词集名称" }).press("Enter");
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "请桂上场" }).click();
+  await page.getByRole("button", { name: "请高杉上场" }).click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
   await page.getByRole("button", { name: "开始！", exact: true }).click();
   await page.getByRole("button", { name: "添加第一句台词", exact: true }).click();
   const editing = page.locator(".reading-line.editing");
@@ -135,4 +139,16 @@ test("an explicit picker button switches an open popover without consuming the c
   await row.locator(":scope > .avatar").click();
   await expect(page.locator(".people-panel")).toHaveCount(0);
   await expect(page.locator(".avatar-picker")).toBeVisible();
+});
+
+test("reader remembers a viewpoint independently of backstage order", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "角色选择", exact: true }).click();
+  await page.locator(".people-options").first().getByRole("button", { name: "高杉" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
+  await expect(page.locator(".cast-name")).toHaveText(["桂", "高杉"]);
+  await page.reload();
+  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await expect(page.locator(".mini-avatar").first()).toHaveAttribute("title", "高杉");
 });

@@ -58,12 +58,18 @@ function editableFields(app: ReaderContext, id: string): Field[] {
   if (display.zh) text.push("zh");
   return own.kind === "annotation" ? text : [...text, "note"];
 }
+/** Speaker defaults and Tab cycling start with the reader viewpoint. */
+function readerCast(app: ReaderContext): CharacterId[] {
+  const { main, cast } = app.cast();
+  return main ? [main, ...cast.filter((id) => id !== main)] : [];
+}
+
 /** A dialogue line's default speaker at its place in the collection. */
 function speakersAt(app: ReaderContext, id: string): CharacterId[] {
   const ids = app.collection().lines ?? [];
   return defaultSpeakers(
     ids.slice(0, Math.max(0, ids.indexOf(id))).map(app.lineOf),
-    app.castIds(),
+    readerCast(app),
   );
 }
 /** Change the line being edited, then redraw with the caret kept. */
@@ -110,7 +116,7 @@ export function insertBelow(app: ReaderContext, after?: string) {
   const index = after ? ids.indexOf(after) + 1 : ids.length;
   const speakers = defaultSpeakers(
     ids.slice(0, index).map(app.lineOf),
-    app.castIds(),
+    readerCast(app),
   );
   const line = insertCustom(app.data, collection, after, speakers);
   app.selected.clear();
@@ -211,7 +217,7 @@ function speakerChips(app: ReaderContext, own: CustomLine): HTMLElement {
   dragScroll(chips, "x");
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "说话角色");
-  const cast = app.castIds();
+  const cast = readerCast(app);
   const all = speakerChoices(app.characters(), cast);
   const shown =
     all.length <= CHIPS
@@ -345,7 +351,7 @@ function keys(app: ReaderContext, line: Line, event: KeyboardEvent) {
     const own = ownLine(app, line.id);
     if (!own || !isEmptyCustom(app.data, collection, line.id)) return;
     event.preventDefault();
-    const next = nextSpeaker(own, app.castIds());
+    const next = nextSpeaker(own, readerCast(app));
     change(app, () => setKind(app.data, own.id, next.kind, next.speakerIds));
     return;
   }

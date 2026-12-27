@@ -205,7 +205,7 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
     const pick = button(
       c.name,
       () => {
-        toggleOther(app.data.settings, c.id, app.added());
+        toggleOther(app.data.settings, c.id);
         update("others", c.id);
       },
       "person",

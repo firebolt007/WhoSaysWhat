@@ -89,6 +89,7 @@ test("only eligible slips appear in roster order, including a user with a person
   line.ja = "こんにちは";
   insertCustom(data, spring, undefined, [user.id, other.id]).zh = "合说";
   data.settings.main = "gintama:takasugi" as CharacterId;
+  data.settings.cast = [data.settings.main];
   await visit(page, data);
   await cover(page).click();
   const dialog = book(page);

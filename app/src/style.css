@@ -519,14 +519,6 @@ select {
   flex: 0 0 max-content;
   gap: 0.35em;
 }
-.cast-chip .cast-star {
-  fill: #3f7592;
-  stroke: #3f7592;
-}
-.cast-chip.added .cast-name {
-  text-decoration: underline dashed 1px;
-  text-underline-offset: 0.3em;
-}
 .cast-add {
   flex: none;
   min-width: 1.25em;
@@ -575,53 +567,6 @@ select {
 }
 .start:hover:not(:disabled) .start-arrow {
   transform: translateX(2px);
-}
-/* The cast menu: ☆ and name make the main, × removes (home/index.ts). */
-.cast-menu {
-  display: flex;
-  flex-direction: column;
-  width: min(265px, 80vw);
-  max-height: min(350px, 53dvh);
-  margin: -0.4rem;
-}
-.cast-menu-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.cast-promote {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.7em;
-  min-width: 0;
-  padding: 0.55rem 0.7rem;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-.cast-promote .glyph {
-  color: #3f7592;
-}
-.cast-promote[aria-pressed="true"] .glyph {
-  fill: currentColor;
-}
-.cast-promote:hover {
-  background: rgb(57 100 106 / 8%);
-}
-.cast-role {
-  color: var(--muted);
-  font-size: var(--size-meta);
-}
-.cast-remove {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  color: var(--muted);
-}
-.cast-remove:hover:not(:disabled) {
-  color: var(--accent);
 }
 /* Narrow wide boards and landscape phones: utilities stack by the post. */
 @media (min-width: 661px) and (max-width: 940px),

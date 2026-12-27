@@ -24,7 +24,7 @@ Current code (v1, never published, so v2 needs no migration): `app/src/types.ts`
 | Required fields | Only `name`. Everything else has a default or can be added later. |
 | Annotations | User lines can be annotations too. Annotations never have speakers or appearances. |
 | Chibi | Every character has a chibi drawn by the site's code: Elizabeth in a costume for built-ins, a figure in a long robe for user characters. It is the default look until another model is chosen, and it cannot be deleted. |
-| Cast | Stored as the characters chosen (`main` and an ordered `others`), not as the ones left out. New characters start backstage. |
+| Cast | Store the ordered roster and reader viewpoint separately. |
 | User characters and the original | A user character can be in the cast while the original collection is open, but never speaks in it: original lines and their speakers are read-only. Its lines live only in personal collections and its off-stage list. |
 
 ## IDs
@@ -119,7 +119,7 @@ motions are fixed by the code and listed through `choices()`, like a real model'
 `settings.showGintama` is the site-wide
 [Gintama content switch](CHARACTER_PAGE_V2.md#gintama-content-switch-属性开启--属性关闭)
 (missing: on). Turning it off leaves `hiddenBuiltins`, `settings.main`,
-`settings.others` and `settings.collectionId` unchanged; apply it when
+`settings.cast` and `settings.collectionId` unchanged; apply it when
 showing characters and collections. Screens read the cast through
 `shownCast` (built-ins left out, the first one left standing in for a
 hidden main) and the selection through `shownCollectionId` (none for the
@@ -295,10 +295,9 @@ interface ReaderData {                  // key "whosayswhat.reader.v2"
   settings: {
     showGintama: boolean                // 属性开启 / 属性关闭, site-wide; default true
     backstageLanguages?: { ja: boolean; zh: boolean } // Aa on the character page, both on by default
-    main: CharacterId | null            // 主视角, always chosen by hand; null when the cast is empty
-    others: CharacterId[]               // 对话角色 chosen by hand, in the order the cast strip shows them
+    main: CharacterId | null            // reader viewpoint preference
+    cast: CharacterId[]                 // ordered roster
     collectionId: string                // the collection selected on the character page; default "orig"
-    castDismissed: CharacterId[]        // members the user removed; cleared when the collection changes
   }
   locations: Record<LineId, number>     // original line → episode; a fetch hint
 }
@@ -314,27 +313,15 @@ all characters = site catalog (with builtinOverrides applied) + userCharacters
 find a line    = original lines (Map by uuid), then userLines
 ```
 
-**The cast (今天上场)** is `main`, then `others`, then the members added by the
-selected collection. Only the characters chosen by hand are stored. The added
-members are worked out again whenever the cast or the collection changes:
+**The cast** is an ordered list. An explicit backstage selection replaces
+it with the available speakers in order of first appearance, or an empty
+list for the original. Persist every manual edit. Reader viewpoint changes
+preserve roster order. Use the first visible member when the preferred
+speaker is unavailable.
 
-```text
-added = speakers of settings.collectionId, in order of first appearance,
-        that are not main, not in others, not in castDismissed and not hidden built-ins
-        (none for the original collection, and none while main is null)
-```
+On loading older settings, combine the old main, other members and any
+eligible collection speakers, respecting previous dismissals.
 
-The cast strip on the character page and the people panel in the reader edit
-the same fields.
-
-- `main` speaks from the left, in text mode and on stage. Everyone else speaks from the right.
-- A character outside the cast is backstage. In the reader its lines are filtered as `hidden` characters' lines are today.
-- A new character, user or built-in, starts backstage. A built-in that the site adds later does not join anyone's cast by itself.
-- When `main` leaves the stage, the first of `others` takes its place. With no one chosen by hand `main` is `null`, and 「开始！」 is disabled.
-- Starring or moving an added member makes it chosen by hand: it is written into `main` or `others`.
-- Removing an added member puts it in `castDismissed`. Choosing it again takes it out and writes it into `others`.
-- Removing a member chosen by hand also puts it in `castDismissed`, so the selected collection does not add it straight back.
-- Selecting a different collection clears `castDismissed`. `main` and `others` stay unchanged.
 - If `collectionId` names a collection that no longer exists, it becomes `"orig"`.
 
 Characters and user lines live at the top level. Collections store ordered
@@ -483,7 +470,7 @@ or leave them unassigned. Then:
 - delete its pool collection;
 - remove its entries from every collection's `avatars.lines`;
 - remove its ID from `speakerIds` in user lines, or delete those lines, as chosen;
-- remove it from `settings.others` and `settings.castDismissed`; if it was `settings.main`, the first of `others` takes its place, or `null`;
+- remove it from `settings.cast` and clear `settings.main` if it was selected there.
 - delete every group it belongs to, as in *Deleting a group* below; the confirmation lists those groups;
 - remove it from `userCharacters`.
 

@@ -60,8 +60,6 @@ export interface ReaderContext {
   castIds(): CharacterId[];
   /** The cast as shown (cast.ts shownCast). Read it here; change `data.settings`. */
   cast(): CastSettings;
-  /** Members the selected collection adds to the cast (never stored). */
-  added(): CharacterId[];
   characters(): Character[];
   hasSelectedSpeaker(line: Line): boolean;
   focused(line: Line): boolean;

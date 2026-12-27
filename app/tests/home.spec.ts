@@ -104,8 +104,8 @@ test("home shows the cast; 开始！ opens the reader in text mode; back and bra
   await expect(page.locator("#nav")).toBeHidden();
   await expect(page.getByRole("heading", { name: SITE_NAME, exact: true })).toBeVisible();
   const chips = page.locator(".cast-chip");
-  await expect(chips.first()).toHaveClass(/main/);
-  await expect(chips.first()).toContainText("主视角");
+  await expect(chips.first()).toHaveText("桂");
+  await expect(chips.first()).not.toContainText("主视角");
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   await expect(page.getByRole("button", { name: "阅读", exact: true })).toHaveCount(0);
 
@@ -175,7 +175,7 @@ test("开始！ is disabled with an empty cast", async ({ page }) => {
     const key = "whosayswhat.reader.v2";
     const data = JSON.parse(localStorage.getItem(key)!);
     data.settings.main = null;
-    data.settings.others = [];
+    data.settings.cast = [];
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.reload();
@@ -193,31 +193,16 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await expect(page.getByText("还没有人上场")).toBeVisible();
   await expect(page.getByRole("button", { name: "开始！", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
-  // The first character added becomes main.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "请桂上场" }).click();
   await page.getByRole("button", { name: "请高杉上场" }).click();
   await expect(chips).toHaveText([/桂/, /高杉/]);
-  await expect(chips.first()).toContainText("主视角");
+  await expect(chips.first()).not.toContainText("主视角");
 
-  await castMenu(page, "让高杉当主视角");
-  await expect(chips).toHaveText([/高杉/, /桂/]);
-  await expect(chips.first()).toContainText("主视角");
-
-  // In the roster, and in the menu a name opens.
   await expect(page.locator(".roster-row").getByRole("button", { name: "让桂下场" })).toHaveCount(1);
-  await page.locator(".cast-chip").filter({ hasText: "桂" }).click();
-  const menu = page.locator(".cast-menu");
-  await expect(menu.getByRole("button", { name: /当主视角$/ })).toHaveText([
-    /高杉.*主视角/,
-    /桂/,
-  ]);
-  await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-
   await castMenu(page, "让高杉下场");
   await expect(chips).toHaveText([/桂/]);
-  await expect(chips.first()).toContainText("主视角");
+  await expect(chips.first()).not.toContainText("主视角");
 
   await page.reload();
   await expect(chips).toHaveText([/桂/]);
@@ -226,7 +211,7 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await expect(page.locator(".mini-avatar")).toHaveText(["桂"]);
 });
 
-test("the picker filters by the cast chosen by hand; a collection adds its speakers until dismissed", async ({
+test("the picker lists unrelated collections and initializes an editable cast once", async ({
   page,
 }) => {
   await addPair(page);
@@ -271,31 +256,18 @@ test("the picker filters by the cast chosen by hand; a collection adds its speak
   await expect(menu.locator(".menu-item")).toHaveText([
     /原作台词/,
     /青禾日记/,
+    /白露集/,
     "＋ 新建台词集",
   ]);
   await menu.getByRole("button", { name: /青禾日记/ }).click();
   await expect(picker).toHaveText("青禾日记");
-  await expect(chips).toHaveText([/桂/, /高杉/, /青禾/]);
-  await expect(chips.last()).toHaveClass(/added/);
-
+  await expect(chips).toHaveText(["青禾", "桂"]);
   await castMenu(page, "让青禾下场");
-  await expect(chips).toHaveText([/桂/, /高杉/]);
   await page.reload();
-  await expect(chips).toHaveText([/桂/, /高杉/]);
-
-  // Switching collections brings dismissed members back.
+  await expect(chips).toHaveText(["桂"]);
   await picker.click();
   await menu.getByRole("button", { name: /原作台词/ }).click();
-  await expect(chips).toHaveText([/桂/, /高杉/]);
-  await picker.click();
-  await menu.getByRole("button", { name: /青禾日记/ }).click();
-  await expect(chips).toHaveText([/桂/, /高杉/, /青禾/]);
-
-  // Starring an added member makes it one chosen by hand.
-  await castMenu(page, "让青禾当主视角");
-  await picker.click();
-  await menu.getByRole("button", { name: /原作台词/ }).click();
-  await expect(chips).toHaveText([/青禾.*主视角/, /桂/, /高杉/]);
+  await expect(chips).toHaveCount(0);
 
   // The reader shows the collection's title without a dropdown.
   await picker.click();
@@ -460,7 +432,7 @@ test("the roster opens a character card: colour, default model, hide and show ag
   await expect(panel).toBeHidden();
   await page.getByRole("button", { name: "人物栏", exact: true }).hover();
   await expect(panel).toBeVisible();
-  await expect(panel.locator(".roster-row").filter({ hasText: "桂" })).toContainText(
+  await expect(panel.locator(".roster-row").filter({ hasText: "桂" })).not.toContainText(
     "主视角",
   );
   await panel.getByRole("button", { name: "打开桂的角色卡" }).click();
@@ -487,7 +459,7 @@ test("the roster opens a character card: colour, default model, hide and show ag
   // Hiding takes 桂 off the cast; 「已隐藏 1」 shows him again, outside it.
   await card.getByRole("button", { name: "隐藏桂" }).click();
   await expect(card).toHaveCount(0);
-  await expect(page.locator(".cast-chip")).toHaveText([/高杉.*主视角/]);
+  await expect(page.locator(".cast-chip")).toHaveText([/高杉/]);
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "已隐藏 1" }).click();
   await page.getByRole("button", { name: "显示桂" }).click();
@@ -694,7 +666,7 @@ test("deleting a user character shows what it affects; its lines can go to anoth
       display: { ja: true, zh: true, note: true },
     });
     data.groups.push({ id: "group_1", memberIds: ["ch_a", "gintama:katsura"], defaultModelId: "chibi" });
-    data.settings.others.push("ch_a");
+    data.settings.cast.push("ch_a");
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.reload();
@@ -878,15 +850,19 @@ test("「属性关闭」 hides the Gintama characters and the original everywher
   await page.getByRole("textbox", { name: "新台词集名称" }).fill("小樱集");
   await page.getByRole("textbox", { name: "新台词集名称" }).press("Enter");
   await expect(picker).toHaveText("小樱集");
+  await expect(start).toBeDisabled();
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "请小樱上场" }).click();
+  await page.getByRole("button", { name: "关上拉门" }).click();
   await start.click();
   await expect(page.locator(".reader-header")).toBeVisible();
   // Search looks through the original only: gone while off.
   await expect(page.getByRole("button", { name: "搜索台词" })).toHaveCount(0);
 
-  // 「属性开启」: the saved cast returns, with 小樱 after it.
+  // The new collection starts with an empty cast.
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   await page.getByRole("switch", { name: "属性关闭" }).click();
-  await expect(chips).toHaveText([/桂/, /高杉/, /小樱/]);
+  await expect(chips).toHaveText([/小樱/]);
   await picker.click();
   await expect(page.locator(".collection-menu .menu-item").first()).toHaveText(/原作台词/);
 });
@@ -1116,7 +1092,7 @@ test("figures that bump while wandering meet: both stand together, under the hea
     const key = "whosayswhat.reader.v2";
     const data = JSON.parse(localStorage.getItem(key)!);
     data.settings.main = null;
-    data.settings.others = [];
+    data.settings.cast = [];
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.clock.install();

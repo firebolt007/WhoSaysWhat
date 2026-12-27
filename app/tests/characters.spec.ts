@@ -150,14 +150,14 @@ test("the card sets colour and a user character's name; hiding takes a built-in 
   expect(data.userCharacters[0]).toMatchObject({ name: "星星", color: "#ff00ff" });
 
   data.settings.main = k;
-  data.settings.others = [t];
+  data.settings.cast = [k, t];
   hideBuiltin(data, k);
-  expect(data.settings).toMatchObject({ main: t, others: [] });
+  expect(data.settings).toMatchObject({ main: null, cast: [t] });
   expect(visibleCharacters(builtins, data).map((c) => c.id)).toEqual([t, "ch_a"]);
   showBuiltin(data, k);
   // Shown again: back on the page, but not in the cast.
   expect(visibleCharacters(builtins, data)).toHaveLength(3);
-  expect(data.settings).toMatchObject({ main: t, others: [] });
+  expect(data.settings).toMatchObject({ main: null, cast: [t] });
 });
 
 test("「出现在」: the original when a character has lines there, then collections it speaks in", () => {
@@ -213,7 +213,7 @@ test("a new character is a stick chibi with an empty off-stage list, outside the
   expect(pools).toHaveLength(1);
   expect(pools[0].lines).toEqual([]);
   expect(data.settings.main).not.toBe(made.id);
-  expect(data.settings.others).not.toContain(made.id);
+  expect(data.settings.cast).not.toContain(made.id);
 });
 
 test("deleting a user character: its lines elsewhere, its list, groups, looks and cast places", () => {
@@ -263,7 +263,7 @@ test("deleting a user character: its lines elsewhere, its list, groups, looks an
       line("U_group", [me, katsura]),
     );
     data.settings.main = me;
-    data.settings.others = [katsura];
+    data.settings.cast = [me, katsura];
     return { data, me, katsura, scene, group };
   };
 
@@ -288,8 +288,8 @@ test("deleting a user character: its lines elsewhere, its list, groups, looks an
   expect(scene.avatars?.lines).toEqual({
     U_shared: { [katsura]: { stateByModel: {} } },
   });
-  expect(data.settings.main).toBe(katsura);
-  expect(data.settings.others).toEqual([]);
+  expect(data.settings.main).toBeNull();
+  expect(data.settings.cast).toEqual([katsura]);
   expect(data.userCharacters).toEqual([]);
 
   // Given to another character.

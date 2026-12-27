@@ -555,7 +555,7 @@ test("a quote opens its personal collection with the speaker as main and restore
   const target = add(summer, "夏日的问候");
   add(summer, "你好", [guest]);
   data.settings = {
-    main, others: [other], castDismissed: [guest], collectionId: spring.id, showGintama: false,
+    main, cast: [main, other], collectionId: spring.id, showGintama: false,
   };
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/data/manifest.json");
@@ -565,8 +565,15 @@ test("a quote opens its personal collection with the speaker as main and restore
   await expect(names).toHaveText(["小明", "小雨"]);
   const actor = page.locator(`.backstage-figure[data-id="${user}"]`);
   await expect(actor).toHaveAttribute("data-render-state", "ready");
-  await actor.locator(".backstage-body").dispatchEvent("click");
-  await actor.getByRole("button", { name: "在台词集中查看原句" }).click();
+  // Some reactions only change the face or pose. Wait for a speaking click.
+  const followQuote = async () => {
+    await expect.poll(async () => {
+      await actor.locator(".backstage-body").dispatchEvent("click");
+      return actor.getAttribute("data-reaction");
+    }).toContain("line");
+    await actor.getByRole("button", { name: "在台词集中查看原句" }).click();
+  };
+  await followQuote();
   const hit = page.locator(`.reading-line.search-hit[data-id="${target.id}"]`);
   await expect(hit).toBeInViewport();
   await expect(page.locator(".mini-avatar")).toHaveCount(2);
@@ -585,8 +592,7 @@ test("a quote opens its personal collection with the speaker as main and restore
 
   // Reloading a quote visit opens the saved reader selection.
   await expect(actor).toHaveAttribute("data-render-state", "ready");
-  await actor.locator(".backstage-body").dispatchEvent("click");
-  await actor.getByRole("button", { name: "在台词集中查看原句" }).click();
+  await followQuote();
   await expect(hit).toBeInViewport();
   await page.reload();
   await expect(title).toHaveValue("春天");

@@ -18,7 +18,7 @@ for the curtain, door and card layout. All growing lists support
 
 ```text
 导入   导出全部   属性开启         万 WhoSaysWhat
-              今天上场  ★桂  高杉  ＋    原作台词 ▾   开始！ →
+              今天上场  桂 ×  高杉  ＋    原作台词 ▾   开始！ →
 
                       Backstage scene                       ◀ 人物
 
@@ -45,8 +45,7 @@ The first visit starts with an empty cast: 「还没有人上场」, and 「开�
 disabled until someone is added.
 
 Selections persist in this browser. The reader's people panel and the home page
-share the same cast. Returning home preserves the distinction between manual
-and automatic cast members described below.
+share the same cast. The reader remembers the selected viewpoint independently of strip order.
 
 ### Import and backup
 
@@ -105,65 +104,25 @@ main character in either state.
 
 ### Choosing characters
 
-Keep 「今天上场」 (Today's cast) and ＋ fixed. Scroll the names between
-them horizontally in one row. Give each name its full width with 0.85 em
-between names. Mark the first name with ★. This character speaks on the
-left in the reader. The others speak on the right.
+Keep 「今天上场」 and ＋ fixed. Scroll the names in one horizontal row.
+Click ＋ to open the roster. A name with × removes that member. Dragging
+scrolls the strip. Disable 「开始！」 when the visible cast is empty.
 
-Click a name to open the vertically scrolling cast menu. Show 「主视角」
-beside the main character there. Click ＋ to open the roster. Dragging
-the names scrolls the strip without opening the menu or changing the order.
-
-- The first character added to an empty cast becomes the main character.
-- Use the star on another cast member to make them the main character.
-  The previous main character stays in the cast.
-- Use × to remove a cast member. If the main character leaves, the first
-  remaining member takes their place. Disable Start when the cast is empty.
+Choose the viewpoint in the reader. Use the saved choice if present in the
+visible cast, otherwise the first visible member. Switching viewpoint preserves
+strip order. Choosing a new viewpoint outside the cast appends that member.
 
 ### Choosing a collection
 
-The picker groups 「原作台词」 and 「我的台词集」 (My collections), followed by
-「＋ 新建台词集」. Mark the current selection. Keep the new-collection action
-available even when no existing collection matches the chosen characters.
-Scroll long menus vertically within the dropdown. Keep the curtain fixed.
-「台下台词」 (off-stage lines) stay out of this picker.
+List the original when visible and all personal collections, followed by
+「＋ 新建台词集」. Exclude 「台下台词」. Each explicit selection, including
+reselecting the current collection, initializes the cast once.
 
-1. **Filter by the manual cast.** Include every collection featuring **at least
-   one** manually chosen character. A collection can include other characters.
-   Always list the current selection and empty collections, even when they
-   match no one. With an empty cast, list every collection.
-2. **Select a personal collection.** Keep the manual cast and main character.
-   Add any missing speakers from the collection automatically, once each.
-3. **Switch collections.** Discard the previous automatic additions and compute
-   them again for the new selection. The manual cast remains in place.
-   Removed automatic members return.
-4. **Select the original.** Keep only the manual cast. The original currently
-   features 桂 and 高杉. This exception still applies as more characters join
-   the original.
+- 「原作台词」 and new empty collections start with an empty cast.
+- A personal collection starts with its available speakers in first appearance order.
 
-For example, with 桂 as main and 高杉 also chosen manually, both 「高杉语录」
-and 「阿星的江户日记」 qualify. A collection featuring only 青禾 does not.
-
-| Selection | Manual cast | Automatic additions | Cast shown |
-| --- | --- | --- | --- |
-| 「阿星的江户日记」 featuring 阿星 and 桂 | ★ 桂, 高杉 | 阿星 | ★ 桂, 高杉, 阿星 |
-| Switch to 「高杉语录」 | ★ 桂, 高杉 | None | ★ 桂, 高杉 |
-| Select 「原作台词」 with only 桂 chosen manually | ★ 桂 | None | ★ 桂 |
-
-**Changing the cast after selecting a collection.**
-
-- Starring or moving an automatic member makes them a manual member.
-  They stay in the cast when the collection changes.
-- × on an automatic member removes them until the collection changes.
-  Adding them again from the roster makes them a manual member.
-- A cast change never changes the selected collection, even when the
-  collection no longer matches anyone in the manual cast. The selection stays
-  in the picker as described in rule 1.
-
-In a personal collection the reader offers just the current cast in both
-「选择人物」 and the line editor. This includes automatic additions.
-Return home to add someone outside that cast. See the [reader toolbar](FRONTEND_DESIGN_V2.md#33-text-mode-toolbar)
-for the rules while the picker is open.
+Members can be added and removed freely. Preserve these edits on reload and
+return from the reader. Editing lines leaves the roster under user control.
 
 ## 3. Backstage scene
 
@@ -545,7 +504,6 @@ the cast with an empty off-stage collection. Models can be added later.
 - [Frontend design](FRONTEND_DESIGN_V2.md) covers the reader header, text
   editing and stage mode. Its §3.2 describes how the reader updates off-stage lines.
 - [Reader data](READER_DATA_V2.md#everything-saved-in-localstorage) stores
-  the manual cast in `settings.main` and `settings.others`, the selection in
-  `settings.collectionId`, and removed automatic members in
-  `settings.castDismissed`. Automatic additions are computed, not stored.
+  the ordered roster in `settings.cast`, the reader viewpoint in `settings.main`
+  and the selection in `settings.collectionId`.
   The backstage appearance may differ from `defaultModelId` during a visit.

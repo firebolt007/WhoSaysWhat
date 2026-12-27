@@ -30,9 +30,8 @@ import { download, importFile, readShare } from "./reader/collections";
 import { renderHeader } from "./reader/header";
 import { renderProgress, updateProgress, updateVisible } from "./reader/progress";
 import {
-  addedMembers,
+  chooseCollection,
   addToCast,
-  castIds,
   gintamaShown,
   inCast,
   pickerCollections,
@@ -125,7 +124,7 @@ class ReaderApp {
 
   async init() {
     await this.archive.init();
-    const saved = loadData(this.archive.characters /* built-ins */);
+    const saved = loadData(this.archive.characters, this.archive.lineSpeakers);
     this.data = saved.data;
     if (saved.warning) {
       this.storageWritable = false;
@@ -207,38 +206,27 @@ class ReaderApp {
     shown: Character[];
     ids: Set<string>;
   };
-  private addedCache?: CharacterId[];
   /** An original or self-written line's speakers, without loading its episode. */
   speakersOf = (id: string): readonly CharacterId[] =>
     this.data.userLines.find((line) => line.id === id)?.speakerIds ??
     this.archive.lineSpeakers.get(id) ??
     this.archive.lines.get(id)?.speakers ??
     [];
-  /** Members the selected collection adds to the cast (never stored). */
-  added(): CharacterId[] {
-    return (this.addedCache ??= addedMembers(
-      this.cast(),
-      this.collection(this.data.settings.collectionId),
-      this.speakersOf,
-      this.characterLists().ids,
-    ));
+  chooseCollection(collection: Collection) {
+    chooseCollection(this.data.settings, collection, this.speakersOf, this.characterLists().ids);
   }
   pickable(): Collection[] {
-    return pickerCollections(
-      this.cast(),
-      this.data.collections,
-      this.speakersOf,
-    );
+    return pickerCollections(this.data.settings, this.data.collections);
   }
   /** The cast as shown (cast.ts shownCast); change `data.settings`. */
   cast(): CastSettings {
     return shownCast(this.data.settings, this.characterLists().ids);
   }
   castIds(): CharacterId[] {
-    return castIds(this.cast(), this.added());
+    return this.cast().cast;
   }
   isCast(id: string): boolean {
-    return inCast(this.cast(), id, this.added());
+    return inCast(this.cast(), id);
   }
   private characterLists() {
     if (this.characterCache) return this.characterCache;
@@ -275,7 +263,6 @@ class ReaderApp {
   }
   persist() {
     this.characterCache = undefined;
-    this.addedCache = undefined;
     this.quotes.invalidateCollections();
     // A character no longer offered (a built-in while 「属性关闭」, a hidden
     // or deleted one) leaves the floating window.
@@ -355,7 +342,6 @@ class ReaderApp {
       this.data.settings = this.savedData().settings;
       this.episode = this.quoteVisit.episode;
       this.quoteVisit = undefined;
-      this.addedCache = undefined;
       this.revealed.clear();
     }
     try {
@@ -624,12 +610,12 @@ class ReaderApp {
     this.quoteVisit = { settings: this.data.settings, episode: this.episode };
     this.data.settings = {
       ...this.data.settings,
-      main: quote.speaker,
-      others: [],
-      castDismissed: [],
+      cast: [],
+      main: null,
     };
-    selectCollection(this.data.settings, target.collectionId);
-    this.addedCache = undefined;
+    this.chooseCollection(this.collection(target.collectionId));
+    addToCast(this.data.settings, quote.speaker);
+    this.data.settings.main = quote.speaker;
     if ("episode" in target) this.episode = target.episode;
     this.start(target.lineId);
   }
@@ -640,7 +626,7 @@ class ReaderApp {
     if (this.data.collections.some((c) => c.id === settings.collectionId))
       return { ...this.data, settings };
     // The collection selected backstage may have been deleted in the reader.
-    return { ...this.data, settings: { ...settings, collectionId: "orig", castDismissed: [] } };
+    return { ...this.data, settings: { ...settings, collectionId: "orig" } };
   }
   /** A model clicked on the open card: the figure beside the card shows it (showBackstage). */
   previewModel(id: CharacterId, modelId: string) {

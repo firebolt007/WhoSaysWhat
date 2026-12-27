@@ -202,18 +202,11 @@ a long collection title before its chevron.
 ### Choose a cast and collection
 
 1. **Cast.** Keep 「今天上场」 and ＋ fixed. Between them, scroll every name
-   horizontally in cast order, with ★ on the first. Use a maximum width
-   of 12cqw on wide screens or 38cqw in portrait, with .85em gaps. Clicking
-   a name opens a vertical menu. Mark the main with 「主视角」. A star
-   changes viewpoint and × removes a member. Promote the first remaining
-   member when the main leaves. ＋ opens the roster. With no cast, show
-   「还没有人上场」 and disable 「开始！」 at 45% opacity.
-2. **Collection.** Use a borderless name and down chevron. Group
-   「原作台词」 and 「我的台词集」, mark the selection and end with
-   「＋ 新建台词集」. Match any manual member and retain empty collections
-   and the current choice. Personal collections add missing speakers
-   automatically. Recompute those additions on each switch. The original
-   keeps the manual cast. Leave 「台下台词」 in the character card.
+   horizontally in cast order. Use × beside each name for removal and ＋
+   to open the roster. Disable 「开始！」 when the roster is empty.
+2. **Collection.** List the visible original and every personal collection.
+   Selecting the original clears the roster. Selecting a personal collection
+   fills it once with its visible speakers. The reader owns viewpoint selection.
 3. **Start.** Pair accent text with a long thin right arrow. Open the chosen
    collection in text mode. Keep import, backup and the browser storage
    reminder available before any choice.
