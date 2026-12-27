@@ -75,9 +75,34 @@ function joint(x: number, y: number): Container {
   return part;
 }
 
+// Belly anchors in the upper drawing. A narrow, curved support lets the
+// belly settle lower. Move the third member forward over the shorter robe.
+const CONTACT = {
+  stick: { x: 164, y: 104 },
+  elizabeth: { x: 164, y: 112 },
+  draped: { x: 171, y: 101 },
+} as const;
+
+/** Bottom member on the floor, then the weight of each belly on the back below. */
+export function drawStack(members: readonly ChibiLook[]) {
+  const view = new Container();
+  const layers = members.map((member, i) => drawChibi(member, "lie", i > 0));
+  for (const [i, layer] of layers.entries()) {
+    if (i > 0) {
+      const lower = layers[i - 1]!;
+      const back = lower.back!;
+      const belly = i === 1 ? CONTACT[members[0]!.base] : CONTACT.draped;
+      layer.view.position.set(lower.view.x + back.x - belly.x, lower.view.y + back.y - belly.y);
+    }
+    view.addChild(layer.view);
+  }
+  return { view, layers };
+}
+
 /** Build one drawing. Walking uses the standing joints. Thumbnails need only stand. */
-export function drawChibi(look: ChibiLook, pose: PoseName = "stand"): ChibiParts {
+export function drawChibi(look: ChibiLook, pose: PoseName = "stand", draped = false): ChibiParts {
   const profile = pose === "lie";
+  const back = RIG[look.base].back;
   const seated = pose === "sit";
   const frame = profile ? RIG.lie : seated ? RIG.sit : { width: RIG.width, height: RIG.height };
   const view = new Container();
@@ -87,11 +112,11 @@ export function drawChibi(look: ChibiLook, pose: PoseName = "stand"): ChibiParts
   const { eyes, mouth, cheeks, accents, setFace } = drawFace(look, profile);
   const parts: ChibiParts = {
     view, head, body, eyes, hair, mouth, legs: [], arms: [], setFace, frame,
-    back: profile ? RIG[look.base].back : undefined,
+    back: profile ? (draped ? { x: 190, y: back.y } : back) : undefined,
   };
   view.addChild(body, head);
   if (look.base === "elizabeth") {
-    if (profile) elizabethLie(parts, look.outfit);
+    if (profile) elizabethLie(parts, draped, look.outfit);
     else {
       if (seated) elizabethSit(parts);
       else elizabethStand(parts);
@@ -101,12 +126,18 @@ export function drawChibi(look: ChibiLook, pose: PoseName = "stand"): ChibiParts
   } else {
     const fabric = cloth(look.color, pose);
     view.once("destroyed", () => fabric.destroy());
-    if (profile) stickLie(parts, fabric);
+    if (profile) stickLie(parts, fabric, draped);
     else {
       if (seated) stickSit(parts, fabric);
       else stickStand(parts, fabric);
       stickHead(parts);
     }
+  }
+  if (profile && draped) {
+    // Tilt the head as a unit so the cheek hangs down without stretching the face.
+    head.pivot.set(105, 99);
+    head.position.set(105, 103);
+    head.rotation = -0.10;
   }
   head.addChild(cheeks, eyes, mouth, hair.front, accents);
   setFace("neutral");
@@ -377,20 +408,32 @@ function stickSit({ body, arms, legs }: ChibiParts, fabric: FillGradient) {
 }
 
 /** Side elevation, cheek and hands touching the floor. */
-function stickLie({ head, body, arms, legs, hair }: ChibiParts, fabric: FillGradient) {
+function stickLie({ head, body, arms, legs, hair }: ChibiParts, fabric: FillGradient, draped: boolean) {
   const r = RIG.stick;
   for (const y of [100, 110]) {
     const shoe = new Container();
     shoe.position.set(y === 100 ? 295 : 301, y);
+    if (draped) {
+      shoe.position.set(y === 100 ? 260 : 265, y + 49);
+      shoe.rotation = 0.96;
+    }
     shoe.addChild(new Graphics().ellipse(0, 0, 11, 7.5).fill(RIG.ink));
     legs.push(shoe);
     body.addChild(shoe);
   }
-  body.addChild(shape(`M58 105 C94 88 158 51 202 51
-    C258 51 288 80 298 110 Q301 118 288 118
-    L59 118 Z`, fabric));
+  const robe = draped
+    ? `M58 108 C94 91 151 51 190 51
+       C244 51 264 96 265 151 Q265 163 253 158
+       C241 128 206 112 157 116 Q107 120 59 130 Z`
+    : `M58 105 C94 88 158 51 202 51
+       C258 51 288 80 298 110 Q301 118 288 118 L59 118 Z`;
+  body.addChild(shape(robe, fabric));
   for (const x of [18, 83]) {
     const arm = joint(x + 27, 105);
+    if (draped) {
+      arm.y += 6;
+      arm.rotation = -0.27;
+    }
     const sleeve = new Graphics().ellipse(x + 23, 109, 24, 9).fill(fabric);
     const hand = new Graphics().ellipse(x, 114, 11, 5.5).fill(r.shade)
       .ellipse(x + 1, 113, 9, 4.6).fill(r.skin);
@@ -488,10 +531,11 @@ function elizabethSit({ body, arms, legs }: ChibiParts) {
 }
 
 /** From the side the robe and head make one continuous low silhouette. */
-function elizabethLie({ body, arms, legs, hair }: ChibiParts, outfit?: string) {
+function elizabethLie({ body, arms, legs, hair }: ChibiParts, draped: boolean, outfit?: string) {
   const r = RIG.elizabeth;
   const foot = webbedFoot(295, 101, 1);
-  foot.rotation = -Math.PI / 2;
+  if (draped) foot.position.set(257, 150);
+  foot.rotation = -Math.PI / 2 + (draped ? 0.88 : 0);
   foot.scale.x = 0.86;
   legs.push(foot);
   const wing = joint(119, 98);
@@ -500,13 +544,22 @@ function elizabethLie({ body, arms, legs, hair }: ChibiParts, outfit?: string) {
     shape("M109 87 Q158 96 177 110 Q184 118 161 117 Q129 116 109 104 Z", r.white),
   );
   arms.push(wing);
+  // The head and wig stay rigid. Shape the hem and robe together, including
+  // the shadow at the far end where the feet hang beyond the support.
+  const hem = draped
+    ? "Q266 164 253 158 C241 128 206 112 157 116 Q110 120 30 130 Q19 131 19 124 Z"
+    : "Q301 118 286 118 L27 118 Q19 118 19 113 Z";
+  const robe = draped
+    ? "M19 124 C14 64 41 22 78 22 C114 22 122 53 141 52 Q169 44 190 44 C248 44 263 93 265 151"
+    : "M19 113 C14 60 41 22 78 22 C114 22 122 53 141 52 Q175 44 204 44 C263 44 287 63 299 110";
+  const shade = draped
+    ? "M30 127 Q118 112 157 111 C217 106 258 145 257 119 Q264 135 265 151"
+    : "M31 115 L242 111 Q300 111 289 83 Q297 98 299 110";
+  if (draped) wing.rotation = 0.13;
   body.addChild(foot,
-    shape(`M19 113 C14 60 41 22 78 22 C114 22 122 53 141 52
-      Q175 44 204 44 C263 44 287 63 299 110 Q301 118 286 118
-      L27 118 Q19 118 19 113 Z`, r.white),
+    shape(robe + " " + hem, r.white),
     shape("M23 115 C13 69 37 25 78 22 Q30 40 31 115 Z", r.light),
-    shape(`M31 115 L242 111 Q300 111 289 83 Q297 98 299 110
-      Q301 118 286 118 L27 118 Z`, r.shade),
+    shape(shade + " " + hem, r.shade),
     wing,
   );
   if (outfit === "katsura") {

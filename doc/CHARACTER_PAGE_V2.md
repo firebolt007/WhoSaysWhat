@@ -339,16 +339,16 @@ renamed member.
 **Group mode.** A group's meeting in group mode (at the group's chance,
 or after the heart's click) shows the group figure (BACKSTAGE_IMPLEMENTATION
 step 10e): the two figures disappear with a puff and one figure of the
-group stands in for them for its 15 s, for now a placeholder picture
-(the default chibi stack needs a lying pose; models of the group's own
-come later). Like every meeting it ends after its time: the group figure
+group stands in for them for its 15 s. Its default model is
+「趴趴叠叠乐」. The first member in the saved group order lies on the floor.
+Each member above rests on the back below, keeping their own hairstyle,
+outfit and colour. The stack breathes gently and each member blinks at a
+different time. Like every meeting it ends after its time: the group figure
 disappears, the two reappear side by side, and one walks away. A click on
 the group figure says one of the group's lines (§3 Group lines); dragging
 it, opening a member's card, sending a member on stage or deleting the
-group ends it at once: the two reappear and stand. Until the group figure
-is built, group mode shows a pink bubble with ♡ above the two standing
-side by side, a click on a member reacts as usual, and switching a
-member's model (⇄) does not end it. Neither bumps anyone else meanwhile. A group's meeting without group mode looks
+group ends it at once: the two reappear and stand. While the stack loads, a pink ♡ bubble appears above the pair.
+Neither member bumps anyone else during the meeting. A group's meeting without group mode looks
 like any meeting, with no heart, for its 15 s; deleting the group then
 changes nothing.
 
@@ -361,9 +361,9 @@ chibis side by side, the group's name (from its members) and
 「你结成的小组 · 保存在这个浏览器」; its members, a button each opening its
 own card; the group's own off-stage lines (台下台词), each with its
 speaker; 「删除小组」 at the foot. No colour picker: the members' colours
-blend. No models yet: the group figure is a placeholder picture until
-the stacked chibi and models the user adds (BACKSTAGE_IMPLEMENTATION step
-10e), and no figure stands beside the card.
+blend. The group uses the generated stack. Custom group models come
+later (BACKSTAGE_IMPLEMENTATION step 10e). The card shows the individual
+members side by side.
 
 **Group lines.** Lines are added to the group's list only in the group card.
 Each is said by one member, picked with the speaker chips on the line

@@ -27,6 +27,103 @@ test("each character's chibi has its own in-memory ID; saved data spells every o
   expect(storedModelId("site:katsura:portrait")).toBe("site:katsura:portrait");
 });
 
+test("group chibis stack the members in order and follow edits to either member", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const sample = await page.evaluate(async () => {
+    const source = "/src/avatar/library.ts";
+    const adapter = "/src/chibi/adapter.ts";
+    const { AvatarLibrary } = await import(source);
+    const { chibiAdapter, chibiLookOf } = await import(adapter);
+    const library = await AvatarLibrary.open(new URL("/avatars/", location.href));
+    const users = new Map([
+      ["ch_a", { id: "ch_a", color: "#bc4333" }],
+      ["ch_b", { id: "ch_b", color: "#4177ac" }],
+    ]);
+    const ids = ["ch_a", "ch_b"];
+    library.useCharacters((id: string) => users.get(id), (id: string) => id === "group_1" ? ids : undefined);
+    const first = library.defaultFor("group_1");
+    const pair = await chibiLookOf(await library.package(first.id));
+    users.get("ch_b")!.color = "#467646";
+    const recoloured = library.get("chibi", "group_1");
+    ids.push("ch_c");
+    const missing = library.defaultFor("group_1");
+    users.set("ch_c", { id: "ch_c", color: "#713d87", chibi: { base: "elizabeth", outfit: "katsura" } });
+    const model = library.defaultFor("group_1");
+    const data = await library.package(model.id);
+    const design = await chibiLookOf(data);
+    let advance: ((tick: { deltaMS: number }) => void) | undefined;
+    const ticker = {
+      add(fn: typeof advance) { advance = fn; },
+      remove(fn: typeof advance) { if (fn === advance) advance = undefined; },
+    };
+    const avatar = await chibiAdapter.create(data, { ticker });
+    const layers = avatar.view.children;
+    const offsets = () => layers.map((part: { x: number; y: number }) => [part.x, part.y]);
+    const shapes = layers.map((member: import("pixi.js").Container) => {
+      const [body, head] = member.children;
+      return { tilt: head!.rotation, hem: body!.getLocalBounds().bottom };
+    });
+    const paths = "/src/avatar/picture.ts";
+    const renderer = await (await import(paths)).pictureRenderer();
+    // Scan through the seam from inside the upper belly to inside the lower
+    // body. The room must never show through, even at a breathing extreme.
+    const frame = renderer.screen.clone();
+    frame.y = -200;
+    frame.width = 400;
+    frame.height = 330;
+    const glued = () => {
+      const { pixels, width } = renderer.extract.pixels({ target: avatar.view, frame, resolution: 1 });
+      for (const lower of layers.slice(0, -1)) {
+        for (const dx of [160, 200, 240]) {
+          const x = Math.round(lower.x + dx);
+          for (let dy = 24; dy < 72; dy++) {
+            const y = Math.round(lower.y - frame.y + dy);
+            if (pixels[4 * (y * width + x) + 3] < 128) return false;
+          }
+        }
+      }
+      return true;
+    };
+    const rest = offsets();
+    const touching = [glued()];
+    advance!({ deltaMS: 800 });
+    const moving = offsets();
+    touching.push(glued());
+    advance!({ deltaMS: 1600 });
+    touching.push(glued());
+    avatar.setReducedMotion(true);
+    advance!({ deltaMS: 500 });
+    const still = offsets();
+    avatar.destroy();
+    library.dispose();
+    return {
+      pair: pair.members, members: design.members, changed: first.id !== recoloured.id,
+      missing: !missing, rest, moving, still, shapes, touching, disposed: !advance && avatar.view.destroyed,
+    };
+  });
+  expect(sample.pair.map((member: { color: string }) => member.color)).toEqual(["#bc4333", "#4177ac"]);
+  expect(sample.members).toEqual([
+    { base: "stick", color: "#bc4333" },
+    { base: "stick", color: "#467646" },
+    { base: "elizabeth", outfit: "katsura", color: "#713d87" },
+  ]);
+  expect(sample).toMatchObject({ changed: true, missing: true, disposed: true });
+  expect(sample.rest).toHaveLength(3);
+  expect(sample.touching).toEqual([true, true, true]);
+  // Only the bottom member lies flat. The upper robes and feet hang down.
+  expect(sample.shapes[0].tilt).toBe(0);
+  expect(sample.shapes[0].hem).toBeLessThanOrEqual(121);
+  for (let i = 1; i < sample.rest.length; i++) {
+    expect(sample.shapes[i].tilt).toBeLessThan(0);
+    expect(sample.shapes[i].hem).toBeGreaterThan(135);
+    expect(sample.rest[i][1]).toBeLessThan(sample.rest[i - 1][1]);
+    expect(sample.rest[i][0]).toBeGreaterThan(sample.rest[i - 1][0]);
+  }
+  expect(sample.moving[0]).toEqual(sample.rest[0]);
+  expect(sample.moving[1][1]).toBeLessThan(sample.rest[1][1]);
+  expect(sample.still).toEqual(sample.rest);
+});
+
 test("the three Elizabeth looks and the robe fit the frame and keep their moving parts", async ({ page }) => {
   await page.goto("/data/manifest.json");
   const samples = await page.evaluate(async () => {
@@ -291,13 +388,13 @@ test("prone hit area, shadow, speech and sleep marks follow the head at both pho
       Object.assign(p.state, { x, y: 792, activity: "sleep", elapsed: 2000, length: 6000, facing });
       scene.apply(owner.id);
       const b = box();
-      const markX = scene.marks.get(owner.id).view.x;
+      const markX = scene.marks.get(owner.id).symbol.x;
       const shadow = p.shadow.scale.x;
       scene.say(figure, { ja: "ちょっと休憩。", zh: "休息一下。" });
       scene.apply(owner.id);
       const bubble = actor.querySelector(".backstage-bubble")!.getBoundingClientRect();
       const tag = actor.querySelector(".backstage-tag")!.getBoundingClientRect();
-      const cleared = !scene.marks.has(owner.id);
+      const cleared = !scene.marks.get(owner.id)?.symbol.shown;
       scene.dispatch(owner.id, { type: "tick", dt: p.voice.speaking });
       p.state.activity = "idle";
       scene.apply(owner.id);
@@ -307,7 +404,7 @@ test("prone hit area, shadow, speech and sleep marks follow the head at both pho
         head: markX * facing < 0 && (tag.left + tag.width / 2 - b.left - b.width / 2) * facing < 0,
         ground: Math.abs(b.bottom - upright.bottom) < 0.1 && p.state.x === x,
         wider: b.width > upright.width && b.height < upright.height && shadow > p.shadow.scale.x,
-        cleared: cleared && !scene.marks.has(owner.id),
+        cleared: cleared && !scene.marks.get(owner.id)?.symbol.shown,
       });
     }
     scene.dispose();

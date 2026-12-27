@@ -5,8 +5,8 @@ import type {
   AvatarInstance,
 } from "untitled-pixi-live2d-engine/avatar";
 import type { ModelPackage } from "untitled-pixi-live2d-engine/import";
-import { drawChibi, RIG, type ChibiParts } from "./draw";
-import type { ChibiLook } from "./id";
+import { drawChibi, drawStack, RIG, type ChibiParts } from "./draw";
+import type { ChibiDesign, ChibiLook } from "./id";
 
 // The chibi as an avatar format (READER_DATA_V2.md, "Chibi"): registered in
 // avatar/formats.ts like image, PNGTuber and Live2D, so every canvas shows it
@@ -23,7 +23,7 @@ const MOTION = {
   speak: { period: 300, lift: 5 },
 };
 
-export function chibiPackage(look: ChibiLook): ModelPackage {
+export function chibiPackage(look: ChibiDesign): ModelPackage {
   return {
     version: 1,
     kind: CHIBI_KIND,
@@ -42,10 +42,10 @@ export function chibiPackage(look: ChibiLook): ModelPackage {
 }
 
 /** The look a chibi package draws (its body design, outfit, colour). */
-export async function chibiLookOf(data: ModelPackage): Promise<ChibiLook> {
+export async function chibiLookOf(data: ModelPackage): Promise<ChibiDesign> {
   const file = data.files.find((f) => f.path === data.entry);
   if (!file) throw new Error("Q版数据缺失");
-  return JSON.parse(await file.blob.text()) as ChibiLook;
+  return JSON.parse(await file.blob.text()) as ChibiDesign;
 }
 
 export const chibiAdapter: AvatarAdapter = {
@@ -53,7 +53,8 @@ export const chibiAdapter: AvatarAdapter = {
   extensions: [],
   choices: () => ({ expressions: [], motions: [] }),
   async create(data, { ticker }): Promise<AvatarInstance> {
-    return animate(await chibiLookOf(data), ticker);
+    const look = await chibiLookOf(data);
+    return "members" in look ? stack(look.members, ticker) : animate(look, ticker);
   },
 };
 
@@ -183,6 +184,70 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     setReducedMotion(value) {
       reduced = value;
       select();
+      breathe(0);
+    },
+    destroy() {
+      ticker.remove(update);
+      view.destroy({ children: true });
+    },
+  };
+}
+
+/** A single figure with a fixed prone pose. Each back carries all the weight above it. */
+function stack(members: ChibiLook[], ticker: Ticker): AvatarInstance & Poseable {
+  if (members.length < 2 || members.length > 3) throw new Error("叠叠乐需要两到三位成员");
+  const { view, layers } = drawStack(members);
+  const bounds = view.getLocalBounds();
+  const { width, height } = bounds;
+  const top = layers[layers.length - 1]!;
+  const eye = view.toLocal(top.eyes.position, top.head);
+  const layout = { width, height, headX: eye.x - bounds.x - width / 2 };
+  const contact = layers.map(({ view, body, back, head }) => ({
+    y: view.y,
+    rise: body.pivot.y - back!.y,
+    headY: head.y,
+  }));
+  let time = 0;
+  let reduced = false;
+  let speaking = false;
+  let asleep = false;
+  function breathe(dt: number) {
+    time += dt;
+    const motion = asleep ? MOTION.sleepy : MOTION.breathe;
+    const speech = speaking && !reduced
+      ? Math.abs(Math.sin(time * Math.PI / MOTION.speak.period)) * MOTION.speak.lift
+      : 0;
+    let lift = 0;
+    for (const [i, parts] of layers.entries()) {
+      const breath = reduced ? 0 : motion.amount * Math.sin(time * 2 * Math.PI / motion.period - i);
+      parts.head.y = contact[i]!.headY - speech;
+      parts.view.y = contact[i]!.y - lift;
+      parts.body.scale.set(1 - breath / 2, 1 + breath);
+      lift += contact[i]!.rise * breath;
+      parts.eyes.scale.y = !reduced && !asleep && (time + (i + 1) * 1200) % MOTION.blink.max < MOTION.blink.length
+        ? 0.12 : 1;
+    }
+  }
+  const update = (t: Ticker) => breathe(t.deltaMS);
+  ticker.add(update);
+  return {
+    view, width, height,
+    poses: ["stand"],
+    views: ["front"],
+    faces: ["neutral", "sleepy"],
+    setPose(pose) {
+      const sleep = pose.face === "sleepy";
+      if (sleep !== asleep) {
+        asleep = sleep;
+        for (const layer of layers) layer.setFace(asleep ? "sleepy" : "neutral");
+      }
+      return layout;
+    },
+    setSpeaking(value) {
+      speaking = value;
+    },
+    setReducedMotion(value) {
+      reduced = value;
       breathe(0);
     },
     destroy() {

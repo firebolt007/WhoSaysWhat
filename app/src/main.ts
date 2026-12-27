@@ -6,7 +6,7 @@ import { button, element } from "./ui/dom";
 import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
 import { backstageLanguages, loadData, saveData } from "./store";
 import { FloatingAvatarController } from "./avatar-ui/floating";
-import { AvatarLibrary, GROUP_PLACEHOLDER } from "./avatar/library";
+import { AvatarLibrary } from "./avatar/library";
 import type { AvatarStage } from "./avatar-ui/stage";
 import {
   removeModelReferences,
@@ -136,7 +136,10 @@ class ReaderApp {
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
-      this.avatarLibrary.useCharacters((id) => this.character(id));
+      this.avatarLibrary.useCharacters(
+        (id) => this.character(id),
+        (id) => this.data.groups.find((group) => group.id === id)?.memberIds,
+      );
       this.floating = new FloatingAvatarController(this.avatarLibrary, () =>
         this.render(),
       );
@@ -511,13 +514,12 @@ class ReaderApp {
       openQuote: (quote) => this.openQuote(quote),
       // Groups (guide step 10c): the heart after a bump makes one.
       grouped: (a, b) => !!groupOf(this.data.groups, a, b),
-      // The group figure (guide step 10e): the group's id, its name, the
-      // members' colours blended, and its model: the placeholder picture
-      // until groups have models of their own.
+      // Build the stack from the group's own member order, whichever way they met.
       groupFigure: (a, b) => {
         const group = groupOf(this.data.groups, a, b);
-        const model = library.get(GROUP_PLACEHOLDER);
-        if (!group || !model) return undefined;
+        if (!group) return undefined;
+        const model = library.defaultFor(group.id);
+        if (!model) return undefined;
         const [one, two] = group.memberIds.map((id) => this.character(id));
         return {
           id: group.id as string as CharacterId,

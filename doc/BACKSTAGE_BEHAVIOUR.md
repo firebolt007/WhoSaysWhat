@@ -579,7 +579,7 @@ once.
 | The two | Above them |
 | --- | --- |
 | form no group | the heart (♡), for the whole meeting: clicking it makes them a group, and the meeting goes on in group mode for a fresh 15 s |
-| form a group, at the group's chance (`MEETING.group`, 50%) | group mode: one figure of the group stands in for the two (guide step 10e, a placeholder picture for now); until it is built, the pink ♡ bubble, hidden while either speaks |
+| form a group, at the group's chance (`MEETING.group`, 50%) | group mode: one figure of the group stands in for the two (guide step 10e, the stacked chibi); while it loads, the pink ♡ bubble, hidden while either speaks |
 | form a group, otherwise | nothing: only their faces; deleting the group then changes nothing |
 
 - **The end:** after its time, one of the two, at random, walks away,

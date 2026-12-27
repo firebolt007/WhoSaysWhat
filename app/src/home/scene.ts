@@ -143,7 +143,7 @@ export interface Actions {
   makeGroup(a: CharacterId, b: CharacterId): void;
   /**
    * The figure of the group two characters form (guide step 10e): its id is
-   * the group's, its model the group's (a placeholder picture for now).
+   * the group's, its model the group's stacked chibi.
    * None when they form no group or there is no model for it.
    */
   groupFigure(a: CharacterId, b: CharacterId): Figure | undefined;
@@ -582,8 +582,8 @@ export class BackstageScene {
         const image = model.kind === "image"
           ? { id: model.id, edge: await this.library.bottomEdgeOf(model, data) }
           : undefined;
-        const body =
-          model.kind === CHIBI_KIND ? (await chibiLookOf(data)).base : undefined;
+        const look = model.kind === CHIBI_KIND ? await chibiLookOf(data) : undefined;
+        const body = look && "base" in look ? look.base : undefined;
         if (this.revisions.get(id) !== revision) return;
         await scene.setModel(id, data);
         if (this.revisions.get(id) !== revision) return;

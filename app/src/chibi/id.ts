@@ -18,6 +18,9 @@ export interface ChibiLook {
   color: string;
 }
 
+/** Group members are ordered from the ground up. The stack is computed from the roster. */
+export type ChibiDesign = ChibiLook | { members: ChibiLook[] };
+
 /** A missing `chibi` uses the figure in the owner's robe colour. */
 export function chibiLook(owner: { color: string; chibi?: Chibi }): ChibiLook {
   return {
@@ -31,7 +34,7 @@ export function chibiLook(owner: { color: string; chibi?: Chibi }): ChibiLook {
  * The in-memory ID: "chibi:<look>:<owner>". The look is part of it, so a
  * new colour is a new ID and every cache and canvas redraws.
  */
-export function chibiId(ownerId: string, look: ChibiLook): string {
+export function chibiId(ownerId: string, look: ChibiDesign): string {
   let hash = 0;
   for (const char of JSON.stringify(look))
     hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;

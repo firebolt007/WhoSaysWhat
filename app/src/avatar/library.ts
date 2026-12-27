@@ -9,7 +9,7 @@ import type { Appearance, ModelInfo } from './types'
 import type { Character, CharacterId } from '../types'
 import { AvatarRepository } from './repository'
 import { CHIBI_KIND, chibiPackage } from '../chibi/adapter'
-import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId } from '../chibi/id'
+import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId, type ChibiDesign, type ChibiLook } from '../chibi/id'
 import {
   measureBottomEdge,
   type BottomEdge,
@@ -27,15 +27,6 @@ export interface ModelState {
   label: string
   emoji: string
 }
-/**
- * The site catalog's owner of models every group can use (guide step 10e):
- * for now the placeholder picture that stands for a group in group mode,
- * until the stacked group chibi and models of a group's own exist.
- * `list(GROUPS)` gives them.
- */
-export const GROUPS = 'group'
-/** The group figure's model while groups have none of their own. */
-export const GROUP_PLACEHOLDER = 'site:group:placeholder'
 // A model's owner is a typed ID: set only when importing a model and when
 // reading the site catalog or the stored records. Lookups take any string.
 export interface AvatarModel {
@@ -217,16 +208,38 @@ export class AvatarLibrary {
       throw error
     }
   }
-  /** Where model owners are read from (main.ts). */
-  useCharacters(lookup: (id: string) => ModelOwner | undefined): void {
+  /** Resolve the current roster at draw time, including after an import. */
+  useCharacters(
+    lookup: (id: string) => ModelOwner | undefined,
+    membersOf?: (id: string) => readonly CharacterId[] | undefined,
+  ): void {
     this.owners = lookup
+    this.membersOf = membersOf
   }
-  /** A character's chibi, its ID made for its current look (chibi/id.ts). */
+
+  private membersOf?: (id: string) => readonly CharacterId[] | undefined
+
+  private designOf(id: string): ChibiDesign | undefined {
+    const ids = this.membersOf?.(id)
+    if (!ids) {
+      const owner = this.owners(id)
+      return owner && chibiLook(owner)
+    }
+    if (ids.length < 2 || ids.length > 3) return undefined
+    const members: ChibiLook[] = []
+    for (const member of ids) {
+      const character = this.owners(member)
+      if (!character) return undefined
+      members.push(chibiLook(character))
+    }
+    return { members }
+  }
+
+  /** A change to any member's look gives the stack a new picture ID. */
   private chibi(ownerId: string): AvatarModel | undefined {
-    const owner = this.owners(ownerId)
-    if (!owner) return undefined
-    const look = chibiLook(owner)
-    const id = chibiId(owner.id, look)
+    const look = this.designOf(ownerId)
+    if (!look) return undefined
+    const id = chibiId(ownerId, look)
     if (!this.pictures.has(id)) {
       this.pictures.set(id, null)
       void import('../chibi/thumbnail')
@@ -239,8 +252,8 @@ export class AvatarLibrary {
     }
     return {
       id,
-      characterId: owner.id,
-      name: 'Q版',
+      characterId: ownerId as CharacterId,
+      name: 'members' in look ? '趴趴叠叠乐' : 'Q版',
       kind: CHIBI_KIND,
       framing: 'full',
       states: [],
@@ -374,9 +387,9 @@ export class AvatarLibrary {
   }
   package(id: string): Promise<ModelPackage> {
     if (isChibiId(id)) {
-      const owner = this.owners(chibiOwner(id) ?? '')
-      return owner
-        ? Promise.resolve(chibiPackage(chibiLook(owner)))
+      const look = this.designOf(chibiOwner(id) ?? '')
+      return look
+        ? Promise.resolve(chibiPackage(look))
         : Promise.reject(new Error('Q版的角色不存在'))
     }
     let pending = this.packages.get(id)

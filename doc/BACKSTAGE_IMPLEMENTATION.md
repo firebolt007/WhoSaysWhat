@@ -240,8 +240,7 @@ in between:
    makes a group; they finish step 10b's group outcome (CHARACTER_PAGE_V2
    "Character groups"; v2 plan step 9). Built (2026-12-26, 10c-1 to
    10c-4): the heart, the roster's 「小组」, the encounter and the group
-   card; the look on the page is not yet approved. The combined figure
-   (the stacked chibis) waits: it needs step 7's `lie` pose.
+   card. Step 10e uses the lying pose from step 7 to stack the members.
 9. Then step 10d, meetings that last (decided 2026-12-26): a meeting has
    both stand together for 5 s (a group's 15 s), then one walks away; a
    figure put down beside another always meets it; wandering bumps meet
@@ -250,9 +249,8 @@ in between:
    yet approved. Next 10d-5 (decided 2026-12-27): two who form no group
    `greet`, a group's members `together`, each with its own face.
 10. Then step 10e (decided in part 2026-12-27): group mode shows one
-    figure of the group, a placeholder picture for now, which dissolves
-    back into the two by the meeting rule; the stacked chibi (10e-4)
-    waits for step 7.
+    stacked chibi of the group, which splits back into the two by the
+    meeting rule.
 11. Last: steps 11 and 12 (the world, the bowl, the cat).
 
 The chibi's walk (step 6) and step 7 wait for the chibi's design and come
@@ -1526,9 +1524,8 @@ combined figure (later) speaks is still open.
 ## Step 10e: The group figure and group models
 
 **Goal.** In group mode the two characters' figures make way for one
-figure of the group, with a model of its own: for now a placeholder
-picture; later the stacked chibi and models the user adds
-(CHARACTER_PAGE_V2 "Character groups").
+stacked chibi drawn from their lying poses (CHARACTER_PAGE_V2
+“Character groups”).
 
 **Decided (user, 2026-12-26 and 27).**
 
@@ -1536,7 +1533,7 @@ picture; later the stacked chibi and models the user adds
   for them. It follows the meeting rule: after its 15 s it disappears,
   the two reappear side by side, and one walks away.
 - No pink bubble with the group figure.
-- For now its model is a placeholder picture.
+- The default model is 「趴趴叠叠乐」.
 - A group's meeting without group mode stays two figures standing
   `together` (10d-5); two who form no group `greet`.
 
@@ -1545,9 +1542,8 @@ picture; later the stacked chibi and models the user adds
 1. The group figure stands still (`together`) for its 15 s.
 2. The members are set aside: hidden, frozen in `together`, out of bumps
    and clicks; they reappear where the group figure stands.
-3. The placeholder picture is drawn for the site: two silhouettes and a
-   ♡, a whole body on a transparent background. Nothing is fetched from
-   the web.
+3. The first member rests on the floor. Every other member rests on the
+   previous member’s back. Group order determines the order of the stack.
 4. Clicking the group figure: one of the group's lines, whoever says it;
    with none, 「……」.
 5. Dragging it ends group mode: the two reappear where it is put down and
@@ -1559,13 +1555,13 @@ picture; later the stacked chibi and models the user adds
 
 **Changes**
 
-- Group models (`avatar/library.ts`, `public/avatars/`):
-  - the placeholder picture (`group/placeholder.png`) and its catalog
-    entry (`site:group:placeholder`, kind `image`, owner `group`: every
-    group's);
-  - a group's models: `list(groupId)` gives the placeholder; the group's
-    default (`chibi`, the group chibi) resolves to it until the group
-    chibi exists.
+- `avatar/library.ts` resolves a group’s `chibi` from the current member
+  designs, outfits and colours. Member order and appearance determine the
+  in-memory ID. The saved group keeps only its existing model choice.
+- `chibi/draw.ts` builds one container from the lying drawings and their
+  back support points. The thumbnail and the live model use the same drawing.
+  The adapter carries breathing up the stack, anchors speech above the top
+  face and releases the whole stack together.
 - `main.ts`: the scene action `groupFigure(a, b)` (the group's id, its
   name, its blended colour, its model); `lines` for a group id: the
   group's lines, whoever says them.
@@ -1579,23 +1575,22 @@ picture; later the stacked chibi and models the user adds
     members reappear side by side at its spot; on time, one walks away;
   - the group figure's tag: its name (opening the group card), no 上场,
     no ⇄; it stays out of the bump check.
-- Later: the stacked group chibi (`chibi/`, after step 7's `lie` pose)
-  as the group's default model; models the user adds to a group (the
-  group card's models section; deleting a group deletes them).
+- Later: models the user adds to a group (the group card’s models section;
+  deleting a group deletes them).
 
 **Pieces**
 
 | Piece | What | On the page |
 | --- | --- | --- |
-| 10e-1 | Group models: the placeholder picture, its catalog entry, a group's models in the library | nothing yet |
+| 10e-1 | Group models: look up the members in the avatar library | nothing yet |
 | 10e-2 | The swap: the group figure in group mode, and back into the two | yes |
 | 10e-3 | The group figure's click, drag and lantern | yes |
-| 10e-4 | The stacked group chibi as the default model (after step 7) | yes |
+| 10e-4 | The stacked group chibi as the default model | yes |
 | 10e-5 | Models the user adds to a group, in the group card | yes |
 
 **Tests.** The library: a group's models and its default.
 `home.spec.ts` (the meeting's time with `page.clock`): group mode hides
-the two and shows one figure with the group's id and a picture model;
+the two and shows one figure with the group's id and a stacked chibi;
 after 15 s it is gone, the two are back, and one walks off; deleting the
 group, or opening a member's card, splits it at once; a click on it says
 a group line; a drag splits it where it is put down.

@@ -1256,11 +1256,11 @@ test("two characters who meet and form no group get a heart; clicking it makes t
   await heart.click();
   await expect(page.locator(".backstage-heart")).toHaveCount(0);
   // Group mode at once, for a fresh 15 s (past the 5 s of two who form no
-  // group): the group figure, a picture for now, stands in for the two,
+  // group): the stacked chibi stands in for the two,
   // who are set aside (guide step 10e); no pink bubble.
   const group = page.locator('.backstage-figure[data-id^="group_"]');
   await expect(group).toBeVisible();
-  await expect(group).toHaveAttribute("data-model-kind", "image");
+  await expect(group).toHaveAttribute("data-model-kind", "chibi");
   await expect(group).toHaveAttribute("data-activity", "together");
   await expect(green).toBeHidden();
   await expect(white).toBeHidden();
@@ -1398,6 +1398,10 @@ test("group mode: the group figure stands in for the two for 15 s, then goes; th
   const group = page.locator('.backstage-figure[data-id^="group_"]');
   await expect(group).toBeVisible();
   await expect(group).toHaveAttribute("data-name", "青禾x白露");
+  await expect(group).toHaveAttribute("data-model-kind", "chibi");
+  await expect(group).toHaveAttribute("data-model-id", /^chibi:[a-f0-9]+:group_/);
+  await expect(group).toHaveAttribute("data-render-state", "ready");
+  await expect(group.locator(".backstage-base")).toBeHidden();
   await expect(group).toHaveAttribute("data-framing", "full");
   // Its tag (shown on hover): the name opens the group's card; a group is
   // never cast.
@@ -1479,15 +1483,6 @@ test("the group figure: a click says one of the group's lines; carried, it shows
   await expect(white).toBeVisible();
   await expect(green).toHaveAttribute("data-activity", "idle");
   await expect(white).toHaveAttribute("data-activity", "idle");
-});
-
-test("the group figure's placeholder picture is in the site catalog, owned by every group", async ({ page }) => {
-  const catalog = await (await page.request.get("/avatars/catalog.json")).json();
-  const placeholder = catalog.models.find((model: { id: string }) => model.id === "site:group:placeholder");
-  expect(placeholder).toMatchObject({ characterId: "group", kind: "image", file: "group/placeholder.png" });
-  const picture = await page.request.get(`/avatars/${placeholder.file}`);
-  expect(picture.ok()).toBe(true);
-  expect(picture.headers()["content-type"]).toContain("image/png");
 });
 
 test("a group's card: opened from 小组, it shows the name and members, keeps its own lines, and 删除小组 asks first, counting them", async ({
