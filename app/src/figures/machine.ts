@@ -40,7 +40,7 @@ export type Species = "character" | "cat";
 /**
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8). Free, chosen by the
  * behaviour table (./behaviour.ts): "idle", "walk", "sit", "sleep" (lying
- * down), "doze" (sitting, nodding), "spring" (whole figure) and
+ * down), "doze" (sitting, nodding) and
  * "bounce" (a picture on its base). At a
  * place only (./room.ts `places`): "table" (the table's long side, guide
  * step 10), "fill" (the bowl, guide step 11; never chosen before there is
@@ -63,7 +63,6 @@ export type Activity =
   | "sit"
   | "sleep"
   | "doze"
-  | "spring"
   | "table"
   | "fill"
   | "greet"
@@ -553,7 +552,6 @@ export const RULES = {
     "sit",
     "sleep",
     "doze",
-    "spring",
     "bounce",
     "lie",
     "table",
@@ -564,7 +562,7 @@ export const RULES = {
   /** How long a passing expression lasts. */
   expression: 3000,
   /** How long a line stays: a base, a little per character, a ceiling. */
-  speech: { base: 2500, perCharacter: 120, max: 8000 },
+  speech: { base: 1000, perCharacter: 80, max: 8000 },
 } as const;
 
 /** The voice and face layer: time left on a line and on an expression. */

@@ -70,22 +70,6 @@ export type Outer =
   /** Carried: a slight swing, ±`angle` every `period` ms. */
   | { recipe: "sway"; angle: number; period: number }
   /**
-   * Bouncing like a spring over `length` ms: `bounces` bounces, each
-   * `decay` as big as the one before, the first `height` × the drawn height
-   * high; a crouch to `squash` before each and on each landing, a stretch
-   * to `stretch` leaving the ground. The activity lasts `length` (the
-   * behaviour table reads it), so a style should not change it.
-   */
-  | {
-      recipe: "spring";
-      length: number;
-      bounces: number;
-      height: number;
-      decay: number;
-      squash: number;
-      stretch: number;
-    }
-  /**
    * Appearing (`in`) or disappearing (`out`) in a puff, over the whole
    * activity: fades, and grows from (or sinks to) `squash`. With reduced
    * motion, the fade only.
@@ -133,16 +117,7 @@ const WALK: Outer = {
   ease: 0.2,
 };
 const ASLEEP: Outer = { recipe: "lean", angle: 8 * DEGREE, onlyStanding: true };
-/** The spring's bounce (numbers to tune); its length is the activity's. */
-export const SPRING = {
-  recipe: "spring",
-  length: 1500,
-  bounces: 3,
-  height: 0.12,
-  decay: 0.55,
-  squash: 0.82,
-  stretch: 1.18,
-} as const satisfies Outer;
+
 
 /** The motion table (BACKSTAGE_BEHAVIOUR.md §2.8a). */
 export const MOTION: { character: Record<Activity, MotionRow> } = {
@@ -152,7 +127,6 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
-    spring: { pose: "stand", face: "surprised", in: 0, out: 0, outer: SPRING },
     // At the bowl (guide step 11), where its look is designed.
     fill: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     // A meeting of two who form no group (guide step 10d): still beside the
@@ -368,6 +342,7 @@ export function poseOf(
     const { kind, elapsed } = state.flourish;
     jump(result, FLOURISH_MOTION[kind], elapsed, figure.height);
   }
+  // The picture can still be settling after its base has landed.
   if (state.spring) {
     result.spring = { lean: state.spring.lean.value, stretch: state.spring.stretch.value };
   }
@@ -432,14 +407,6 @@ function outer(
       pose.squash = recipe.squash + (1 - recipe.squash) * ease(pose.fade);
       return;
     }
-    case "spring": {
-      // Each bounce smaller than the last; at the end it stands still.
-      const t = clamp01(state.elapsed / recipe.length) * recipe.bounces;
-      const i = Math.min(recipe.bounces - 1, Math.floor(t));
-      const size = recipe.decay ** i;
-      jumpPhase(pose, recipe, t - i, 0.2, 0.8, recipe.height * figure.height, size);
-      return;
-    }
   }
 }
 
@@ -453,7 +420,7 @@ function jump(pose: Pose, motion: JumpMotion, elapsed: number, figureHeight: num
   jumpPhase(pose, motion, elapsed / length, takeoff / length, landing / length, rise);
 }
 
-/** Shared crouch, rise and landing for a hop, a base jump or one spring cycle. */
+/** Shared crouch, rise and landing for a hop or a base jump. */
 function jumpPhase(
   pose: Pose,
   motion: Pick<JumpMotion, "squash" | "stretch">,
@@ -461,16 +428,15 @@ function jumpPhase(
   takeoff: number,
   landing: number,
   height: number,
-  size = 1,
 ): void {
   if (elapsed >= takeoff && elapsed < landing) {
     const air = (elapsed - takeoff) / (landing - takeoff);
-    pose.lift += Math.sin(air * Math.PI) * height * size;
-    pose.squash *= 1 + (motion.stretch - 1) * size * Math.max(0, 1 - air * 2);
+    pose.lift += Math.sin(air * Math.PI) * height;
+    pose.squash *= 1 + (motion.stretch - 1) * Math.max(0, 1 - air * 2);
     return;
   }
   const compression = elapsed < takeoff ? elapsed / takeoff : (elapsed - landing) / (1 - landing);
-  pose.squash *= 1 - (1 - motion.squash) * size * Math.sin(compression * Math.PI);
+  pose.squash *= 1 - (1 - motion.squash) * Math.sin(compression * Math.PI);
 }
 
 /** How much is shown while appearing or disappearing, 0–1. */

@@ -90,19 +90,16 @@ export const NO_REACTION: readonly Activity[] = ["exit", "gone", "carried"];
  */
 export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
   character: [
-    // Asleep: a click wakes it up, surprised (decided 2026-12-26).
+    // Asleep: a click wakes it up, surprised.
     { on: "click", while: ["sleep"], does: [{ weight: 1, activity: "idle", face: "surprised" }] },
+    { on: "click", while: ["doze"], does: [{ weight: 1, activity: "idle", face: "surprised" }] },
     { on: "click", while: "any", clicks: 4, does: [{ weight: 1,  face: "surprised" }] },
     // Put down at the table: it stays and sits there (a place beats anywhere).
     { on: "put", while: "any", at: "table", does: [{ weight: 1, activity: "table" }] },
+    { on: "put", while: "any", does: [{ weight: 1, face: "neutral" }] },
     { on: "grab", while: "any", does: [{ weight: 1, face: "surprised" }] },
     // Whatever it is doing: 桂's and 高杉's own rows, and everyone's; one of
     // these by weight, among those its model can do.
-    { on: "put", who: ["gintama:katsura"], 
-      while: "any", 
-      does: [{ weight: 0.2, face: "neutral" },
-             { weight: 0.5, face: "touched" },
-             { weight: 0.5, face: "smug" }] },
     { on: "grab", who: ["gintama:katsura"], 
       while: "any", 
       does: [{ weight: 0.5, face: "surprised" },
@@ -118,9 +115,8 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       does: [
         { weight: 1, line: true },
         { weight: 1, line: true, flourish:"hop" },
-        { weight: 0.7, face: "happy" },
-        { weight: 0.2, face: "surprised" },
-        { weight: 0.3, face: "smug" },
+        { weight: 0.2, face: "happy" },
+        { weight: 0.1, face: "smug" },
         { weight: 0.2, motion: true }
       ],
     },
@@ -132,7 +128,6 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       does: [
         { weight: 0.7, face: "serious" },
         { weight: 0.1, face: "angry" },
-        { weight: 0.3, face: "surprised" },
       ],
     },
     {
@@ -152,8 +147,7 @@ export const REACTIONS: Record<Species, readonly ReactionRow[]> = {
       while: "any",
       does: [
         { weight: 1, line: true, flourish:"hop" },
-        { weight: 0.3, face: "happy" },
-        { weight: 0.2, face: "surprised" },
+        { weight: 0.2, face: "happy" },
         { weight: 0.2, motion: true }
       ],
     },

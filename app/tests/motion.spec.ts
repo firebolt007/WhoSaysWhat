@@ -7,7 +7,6 @@ import {
   MOTION,
   marksOf,
   RULES,
-  SPRING,
   areas,
   poseOf,
   resolvePose,
@@ -175,7 +174,7 @@ test("only moving bases get inertia, with depth changes stretching the picture",
 });
 
 test("bounce crouches, lifts the base, lands and settles without repeating", () => {
-  const ctx = context({ canSpring: true, random: sequence(0.9), reactions: lineReaction });
+  const ctx = context({ canSpring: true, random: sequence(0.99), reactions: lineReaction });
   const start = { body: standing({ length: 1, facing: -1 }), voice: silent() };
   const bounce = update(start, { type: "tick", dt: 1 }, ctx);
   expect(bounce.effects).toEqual([]);
@@ -489,22 +488,8 @@ test("the next activity comes from the behaviour table: never a hop; naps only a
     }
     return [...seen].sort();
   };
-  expect(picks(0)).toEqual(["idle", "sit", "spring", "walk"]);
-  expect(picks(90_000)).toEqual(["doze", "idle", "sit", "sleep", "spring", "walk"]);
-});
-
-test("spring: the whole model bounces, smaller each time, then stands; nothing with reduced motion", () => {
-  const at = (t: number) =>
-    poseOf(standing({ activity: "spring", elapsed: t * SPRING.length, length: SPRING.length }), silent(), figure, false);
-  // The top of each bounce: lower each time.
-  const tops = [0, 1, 2].map((i) => at((i + 0.5) / SPRING.bounces).lift);
-  expect(tops[0]).toBeCloseTo(SPRING.height * figure.height);
-  expect(tops[1]).toBeLessThan(tops[0]!);
-  expect(tops[2]).toBeLessThan(tops[1]!);
-  // A crouch before the first bounce; at the end it stands as at rest.
-  expect(at(0.05 / SPRING.bounces).squash).toBeLessThan(1);
-  expect(at(1)).toMatchObject({ lift: 0, squash: 1, pose: "stand", face: "surprised" });
-  expect(poseOf(standing({ activity: "spring", elapsed: 500, length: SPRING.length }), silent(), figure, true)).toMatchObject({ lift: 0, squash: 1 });
+  expect(picks(0)).toEqual(["idle", "sit", "walk"]);
+  expect(picks(90_000)).toEqual(["doze", "idle", "sit", "sleep", "walk"]);
 });
 
 test("styles: the later one wins, field by field; without styles the row is unchanged", () => {

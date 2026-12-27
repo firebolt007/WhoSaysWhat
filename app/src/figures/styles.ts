@@ -22,19 +22,8 @@ export const BODY_STYLES: Record<Body, Style> = {
   },
 };
 
-/**
- * Per character ID (BACKSTAGE_BEHAVIOUR §2.8a, character styles): 高杉 and
- * 桂 show their own faces when carried and on a spring; a face given by
- * weight is picked once per activity.
- */
-export const CHARACTER_STYLES: Record<string, Style> = {
-  "gintama:takasugi": {
-    spring: { face: { speechless: 9, surprised: 1 } },
-  },
-  "gintama:katsura": {
-    spring: { face: { surprised: 1, smug: 1 } },
-  },
-};
+/** Per-character overrides applied after body styles. */
+export const CHARACTER_STYLES: Record<string, Style> = {};
 
 /** A figure's styles, body first, then character. */
 export function styleOf(figure: { body?: Body; characterId?: string }): (Style | undefined)[] {

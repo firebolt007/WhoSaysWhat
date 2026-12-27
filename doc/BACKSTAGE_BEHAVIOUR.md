@@ -238,8 +238,7 @@ invented inside a step.
 | reserved space | A prop's area to avoid for automatic stops when possible | `Piece.reserve` |
 
 **Character activities.** Free: `idle`, `walk`, `bounce` (a picture on a marshmallow), `sit`, `sleep`
-(lying down), `doze` (sitting, head nodding), `spring` (the whole figure
-bounces like a spring: an outer-layer movement with a fixed length);
+(lying down), `doze` (sitting, head nodding);
 at a place only: `table` (the table's long side, facing the viewer),
 `fill` (bowl), `pet` (cat). Directed: `enter`, `exit`,
 `stay` (beside the open card), `carried`, `greet` (two who form no group,
@@ -331,7 +330,6 @@ and may be tuned later.
 | greet (a meeting of two who form no group, §2.11) | `stand`, side by side with the other | `neutral` (to set by hand: one face or several by weight) | still; above the two the scene draws the heart | — |
 | together (a group's meeting, §2.11) | `stand`, side by side with its partner | `neutral` (to set by hand, apart from `greet`'s) | still; in group mode the scene draws the pink ♡ bubble above the two, hidden while either speaks | — |
 | carried | `stand` | `neutral` (a grab reaction's face shows, §2.8c) | sway: a slight swing | — |
-| spring | `stand` | `surprised` | spring: the whole model bounces like a spring (squash down, stretch up, smaller bounces, settle), for every model like the other recipes; a fixed length, which is the activity's (~1.5s to start; numbers to tune); still with reduced motion | — |
 | leave / exit | `stand` | `neutral` | until step 8: steps like a walk; from step 8: squash and fade with the puff | — |
 | hop (flourish, over idle or walk) | the activity's | the activity's | added: crouch (squash 0.85), jump (stretch 1.15, up 18px), land, ~480ms | — |
 | sit (later) | `sit` | `neutral` | still | 300ms / 300ms |
@@ -340,10 +338,7 @@ and may be tuned later.
 
 Styles: `stick` as the table; `elizabeth` waddles (rock ±5°, rise 2%).
 
-Character styles (2026-12-26):
-高杉 spring, face `speechless` 9 · `surprised` 1;
-桂 spring, face `surprised` 1 · `smug` 1.
-Their carried faces moved to the reaction table's grab rows (§2.8c).
+The grab rows in the reaction table choose the face while carried (§2.8c).
 A face given with weights is picked once when the activity starts and kept until it ends. Left out for now: a turn animation, the drop (until step 8 it keeps today's fall), an outer deform, outer breathing.
 
 ### 2.8b Behaviour table
@@ -356,14 +351,13 @@ keeps the rules and the diagram generated from that file.
 
 | Activity | Lasts | What follows (weights) | Only if | Hops |
 | --- | --- | --- | --- | --- |
-| idle (standing) | 4–13 s | walk 55 · sit 22 · idle 12 · doze 8 · fill 8 · table 8 · sleep 3 · spring 3 | — | 1 per 50 s |
+| idle (standing) | 4–13 s | walk 30 · sit 22 · idle 30 · doze 8 · fill 8 · table 8 · sleep 3 · bounce 8 (pictures on a base) | — | 1 per 50 s |
 | walk | a stroll: 8–30% of the room's width (2–9 s on desktop) | idle 55 · sit 30 · walk 15 | — | 1 per 120 s |
 | fill (at the bowl, step 11) | 5-10 s | walk | a free place at the bowl; it walks there first | — |
 | table (step 10) | 15–30 s | idle 50 · walk 30 · doze 20 | a free place at the table; it walks there first | — |
 | sit | 8–16 s | idle 35 · walk 35 · doze 18  | — | — |
 | doze | 6–12 s | idle 55 · sit 30 · sleep 15 | awake ≥ 90 s | — |
 | sleep | 20–40 s | idle 60 · sit 40 | awake ≥ 90 s | — |
-| spring | fixed: its animation's length (§2.8a) | idle 80 · doze 20 | — | — |
 | greet (§2.11) | the meeting's 5 s | the scene's: one walks away, the other stands | never chosen: a meeting of two who form no group starts it and ends it, for both; with reduced motion it still ends on time, and nobody walks | — |
 | together (§2.11) | the meeting's 15 s | the scene's: one walks away, the other stands | never chosen: a group's meeting (in group mode or not) starts it and ends it, for both; with reduced motion as `greet` | — |
 
@@ -386,14 +380,15 @@ The table as a diagram, generated from `BEHAVIOUR`:
 
 ```mermaid
 stateDiagram-v2
-  idle --> walk: 55
+  idle --> walk: 30
   idle --> sit: 22
-  idle --> idle: 12
+  idle --> idle: 30
   idle --> doze: 8
   idle --> fill: 8
   idle --> table: 8
   idle --> sleep: 3
-  idle --> spring: 3
+  idle --> bounce: 8 (pictures on a base)
+  bounce --> idle: 1
   walk --> idle: 55
   walk --> sit: 30
   walk --> walk: 15
@@ -409,21 +404,13 @@ stateDiagram-v2
   doze --> sleep: 15
   sleep --> idle: 60
   sleep --> sit: 40
-  spring --> idle: 80
-  spring --> doze: 20
   note right of fill: only at the bowl
   note right of table: only at the table
   note right of doze: awake ≥ 90 s
   note right of sleep: awake ≥ 90 s
 ```
 
-Simulated shares (one figure alone, the table's places free, no bowl
-yet): desktop (1440 × 900) resting 68% (idle 35, sit 26, table 7),
-walking 25% (3 of it to the table), napping 7% (doze 4, sleep 3), spring
-0.2%, about 11 table visits an hour; phone (390 × 844) walking 14% (1 of
-it to the table), table 8%. With several figures the places are often
-taken, so each visits the table less. A nap comes about every 3 minutes;
-hops at these rates about every 1¾ minutes per figure.
+Walking, resting and napping shares depend on the weights above, the room size and available places. Only pictures with a base can draw `bounce`.
 
 ### 2.8c Reaction table
 

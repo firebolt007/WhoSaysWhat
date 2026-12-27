@@ -285,7 +285,7 @@ test("the meet event starts nothing for a figure that is busy, and never an acti
     body({ activity: "exit", elapsed: 100, length: 400 }),
     body({ clearing: true, activity: "walk", to: { x: 900, y: floor.bottom } }),
   ])
-    expect(meet(busy, "spring")).toEqual(busy);
+    expect(meet(busy, "sit")).toEqual(busy);
   // Waiting for another event: it keeps waiting for that one.
   const waiting = body({ activity: "sit", elapsed: 2000, length: 2100, pending: { type: "exit" } });
   expect(meet(waiting, "idle")).toEqual(waiting);

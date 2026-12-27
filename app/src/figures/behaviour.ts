@@ -8,7 +8,6 @@
 // meeting's), which the scene starts and ends: it has no row.
 
 import type { Activity, FigureState, Flourish, Species } from "./machine";
-import { SPRING } from "./motion";
 
 /** One row of the behaviour table. */
 export interface Row {
@@ -44,7 +43,7 @@ export const BEHAVIOUR: Record<Species, Partial<Record<Activity, Row>>> = {
   character: {
     idle: {
       lasts: [4000, 13000],
-      next: { walk: 55, sit: 22, idle: 12, doze: 8, fill: 8, table: 8, sleep: 3, bounce: 8, spring: 3 },
+      next: { walk: 30, sit: 22, idle: 30, doze: 8, fill: 8, table: 8, sleep: 3, bounce: 8},
       flourishes: { hop: 1 / 50 },
     },
     walk: {
@@ -69,8 +68,6 @@ export const BEHAVIOUR: Record<Species, Partial<Record<Activity, Row>>> = {
     },
     // The picture continues to settle after its base has landed.
     bounce: { lasts: [BOUNCE_DURATION, BOUNCE_DURATION], next: { idle: 1 } },
-    // A fixed animation: it lasts as long as its outer recipe (./motion.ts).
-    spring: { lasts: [SPRING.length, SPRING.length], next: { idle: 80, doze: 20 } },
   },
   cat: {}, // guide step 12
 };

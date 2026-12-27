@@ -4,7 +4,6 @@ import {
   MOTION,
   NAP_AFTER,
   RULES,
-  SPRING,
   areas,
   choose,
   longRunShares,
@@ -100,21 +99,6 @@ test("an activity at a place is never chosen without one: no fill before the bow
   expect(choose("character", state({ activity: "enter" }), random)).toBe("idle");
 });
 
-test("spring lasts its animation, then idles or dozes", () => {
-  expect(table.spring!.lasts).toEqual([SPRING.length, SPRING.length]);
-  expect(Object.keys(table.spring!.next).sort()).toEqual(["doze", "idle"]);
-  const random = seeded(6);
-  const springing = update(
-    { body: state({ elapsed: 999, length: 1000 }), voice: silent() },
-    { type: "tick", dt: 10 },
-    // 0.99 picks spring from idle's row (idle 12 · … · spring 3 last).
-    context(() => 0.99),
-  ).body;
-  expect(springing).toMatchObject({ activity: "spring", length: SPRING.length });
-  const after = update({ body: springing, voice: silent() }, { type: "tick", dt: SPRING.length }, context(random)).body;
-  expect(["idle", "doze"]).toContain(after.activity);
-});
-
 test("a stroll goes 8–30% of its area's width to one side, never where the feet would be hidden", () => {
   const width = floor.right - floor.left;
   const random = seeded(3);
@@ -173,7 +157,6 @@ test("a long run keeps to the table: about 68% resting, 24% walking, 8% napping;
   expect(share("walk")).toBeLessThan(0.35);
   expect(share("doze", "sleep")).toBeGreaterThan(0.03);
   expect(share("doze", "sleep")).toBeLessThan(0.15);
-  expect(share("spring")).toBeGreaterThan(0);
   expect(share("fill")).toBe(0);
 });
 

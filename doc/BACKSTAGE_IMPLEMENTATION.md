@@ -785,9 +785,9 @@ breathing, blinking, speech and dozing. The `sleepy` face closes the eyes.
   number when an activity starts and keeps it in `FigureState` (`roll`);
   `poseOf` turns it into the face, so `poseOf` stays pure, the machine
   needs no styles, and the face never flickers.
-- `figures/styles.ts` `CHARACTER_STYLES`: 高杉 carried
-  `{ speechless: 4, angry: 1 }`, spring `speechless`; 桂 carried and
-  spring `{ surprised: 1, smug: 1 }` (BACKSTAGE_BEHAVIOUR §2.8a, Styles).
+- Grab reactions select the carried face. Picture rebound uses the separate
+  `figures/spring.ts` simulation. The `bounce` activity drives the jump and
+  supplies its takeoff and landing impulses.
 
 **6a: the chibi's faces (simple emoticons for now)**
 

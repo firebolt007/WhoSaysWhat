@@ -332,12 +332,12 @@ test("pictures without a base stay put when the table offers a walk or a place",
   for (let i = 0; i < 100; i++) {
     const ctx = context({ canWalk: false, places: places(stage), random: sequence(i / 100, 0.5) });
     const next = update({ body, voice: silent() }, { type: "tick", dt: 1 }, ctx).body;
-    expect(["idle", "sit", "spring"]).toContain(next.activity);
+    expect(["idle", "sit"]).toContain(next.activity);
     expect(next.place).toBeUndefined();
   }
 });
 
-test("only pictures on a base can draw a bounce alongside the whole-figure spring", () => {
+test("only pictures on a base can draw a bounce", () => {
   const start = { body: standing({ length: 1 }), voice: silent() };
   const picks = (canSpring: boolean) => {
     const activities = new Set<string>();
@@ -347,12 +347,12 @@ test("only pictures on a base can draw a bounce alongside the whole-figure sprin
     }
     return [...activities].sort();
   };
-  expect(picks(true)).toEqual(["bounce", "idle", "sit", "spring", "walk"]);
-  expect(picks(false)).toEqual(["idle", "sit", "spring", "walk"]);
+  expect(picks(true)).toEqual(["bounce", "idle", "sit", "walk"]);
+  expect(picks(false)).toEqual(["idle", "sit", "walk"]);
 });
 
 test("an airborne bounce can be interrupted and ends immediately if the picture loses its spring", () => {
-  const ctx = context({ canSpring: true, random: sequence(0.9) });
+  const ctx = context({ canSpring: true, random: sequence(0.99) });
   const start = { body: standing({ length: 1 }), voice: silent() };
   const tick = { type: "tick", dt: 1 } as const;
   const bounce = update(update(start, tick, ctx), { type: "tick", dt: 300 }, ctx);
