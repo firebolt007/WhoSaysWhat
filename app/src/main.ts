@@ -26,7 +26,7 @@ import type { Page } from "./reader/context";
 import { clearOnEmptyClick, renderSelection } from "./reader/selection";
 import { renderText } from "./reader/text";
 import { bindAvatarDrag } from "./reader/avatar-drag";
-import { download, importFile, readShare } from "./reader/collections";
+import { confirmDelete, download, importFile, readShare } from "./reader/collections";
 import { renderHeader } from "./reader/header";
 import { renderProgress, updateProgress, updateVisible } from "./reader/progress";
 import {
@@ -214,6 +214,9 @@ class ReaderApp {
     [];
   chooseCollection(collection: Collection) {
     chooseCollection(this.data.settings, collection, this.speakersOf, this.characterLists().ids);
+  }
+  confirmDeleteCollection(collection: Collection) {
+    confirmDelete(this, collection);
   }
   pickable(): Collection[] {
     return pickerCollections(this.data.settings, this.data.collections);

@@ -24,6 +24,7 @@ export interface HomeContext {
   character(id: string): Character | undefined;
   collection(): Collection;
   chooseCollection(collection: Collection): void;
+  confirmDeleteCollection(collection: Collection): void;
   /**
    * The cast as shown: built-ins left out while 「属性关闭」 (cast.ts
    * shownCast). Read it from here; change `data.settings`.

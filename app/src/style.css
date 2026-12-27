@@ -314,6 +314,8 @@ select {
    The portrait composition (≤660px portrait, or 9:10 and narrower) is at
    the end of this block. */
 .home {
+  --song: "Songti SC", SimSun, serif;
+  font-family: var(--jp);
   padding: 0;
 }
 .home-scene {
@@ -418,146 +420,163 @@ select {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.home-title,
-.home-choices,
 .home-utility {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.home-title {
-  top: 7.1%;
-  display: flex;
-  align-items: center;
-  gap: 1.15cqw;
-  margin: 0;
-  font: 600 3.36cqw/1.3 var(--jp);
-  letter-spacing: 0.145em;
-  color: var(--ink);
-}
-/* The seal is the only tilted type. */
-.home-title .seal {
-  display: grid;
-  place-items: center;
-  width: 2.55cqw;
-  height: 2.55cqw;
-  border-radius: 20% 14% 16% 12%;
-  background: var(--seal);
-  color: var(--paper);
-  font: 600 1.8cqw/1 var(--jp);
-  letter-spacing: 0;
-  transform: rotate(-5deg);
-}
-.home-utility {
   top: 5%;
   left: 10.9%;
-  transform: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45em 1.2cqw;
-  max-width: 19cqw;
-  font-size: max(11px, 1cqw);
+  flex-direction: column;
+  align-items: start;
+  gap: 0.45em;
   color: var(--muted);
+}
+.home-utility-row {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
 }
 .home-utility button {
   min-height: 24px;
+  font-size: var(--size-label);
 }
 .home-utility .display-trigger {
   min-width: 28px;
-  font-size: max(15px, 1.25em);
   letter-spacing: 0;
 }
-/* Cast on the left, collection and Start on the right, equal halves. */
+/* Each column stays on its own half of the curtain. */
 .home-choices {
-  top: 18%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 50%;
-  font-size: 1.45cqw;
+  position: absolute;
+  top: 5.9%;
+  left: 22.5%;
+  width: 55%;
+  height: 20%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: clamp(14px, 1.27cqw, 21px);
   font-weight: 500;
 }
 .cast-strip,
 .home-action {
-  position: relative;
-  display: flex;
+  display: grid;
+  min-height: 0;
+  padding-inline: 9%;
+  grid-template-rows: 6cqh minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 1cqw;
-  width: 50%;
-  min-width: 0;
 }
-.cast-label,
-.cast-empty {
-  flex: none;
-  margin: 0;
-  font-size: 1.05cqw;
-  font-weight: 400;
-  color: #405f68;
+.cast-strip {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
 }
-.cast-strip button,
-.collection-picker,
-.start {
-  min-height: 2em;
+.cast-label {
+  grid-column: 1 / -1;
+  font-size: var(--size-section);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  translate: 4px -3px;
+  white-space: nowrap;
 }
-/* Names scroll between the fixed label and ＋ (drag-scroll.ts). */
+/* Scroll only the names. The heading and roster button stay in place. */
 .cast-members {
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  gap: 0.85em;
-  max-width: 12cqw;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  min-height: 0;
   min-width: 0;
-  scrollbar-width: none;
+  padding-inline-start: min(41px, 15%);
+  overflow-x: hidden;
+  gap: 3px;
+  scrollbar-width: thin;
 }
-.cast-members::-webkit-scrollbar {
-  display: none;
-}
-.cast-chip {
-  flex: 0 0 max-content;
-  gap: 0.35em;
-}
-.cast-add {
+.home-board .cast-chip {
   flex: none;
-  min-width: 1.25em;
+  max-width: 100%;
+  min-height: 28px;
+  padding-inline: 0;
+  gap: 0.35em;
+  font-size: var(--size-control);
+}
+.cast-name {
+  font-size: var(--size-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cast-chip .glyph {
+  width: 0.8em;
+  height: 0.8em;
+}
+.home-board .cast-empty {
+  justify-self: start;
+  white-space: normal;
+  text-align: left;
+  font-size: 0.8em;
+}
+.home-board .cast-add {
+  align-self: start;
+  min-height: 28px;
+  width: 24px;
+  padding: 0;
+  font-size: var(--size-body);
 }
 .cast-add .glyph {
   width: 0.85em;
   height: 0.85em;
 }
-.collection-picker {
-  max-width: 100%;
-  color: var(--ink);
+.home-action {
+  --inset: clamp(0px, 50% - 65px, 65px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 6cqh 10cqh;
+  justify-items: start;
 }
-/* A long title truncates before its chevron. */
+.home-action .collection-picker {
+  margin-left: var(--inset);
+  max-width: calc(100% - var(--inset));
+  min-height: 2em;
+  padding-inline: 0;
+  gap: 0.7em;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  translate: 0 min(20px, 2.4cqh);
+  letter-spacing: 0.07em;
+}
 .collection-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  font: 500 20px "Kaiti SC", KaiTi, serif;
+  translate: 0 -1px;
 }
 .collection-picker .glyph {
   width: 0.75em;
 }
-/* 「＋ 新建台词集」: the picker becomes its name field in place. */
 .collection-name-input {
-  width: 10em;
+  width: 100%;
   padding: 0;
   border: 0;
   border-bottom: 1px dashed currentColor;
+  border-radius: 0;
   background: transparent;
   font: inherit;
   outline: none;
 }
-.home-board .start {
-  flex: none;
-  gap: 0.2em;
-  font-size: 1.6cqw;
+.home-action .start {
+  justify-self: end;
+  padding: 0 0.85em;
+  min-height: 1.85em;
+  font: 600 clamp(14px, 1.3cqw, 21px)/1.2 var(--jp);
+  letter-spacing: 0.09em;
+  gap: 0.65em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
   color: var(--accent);
+  translate: 0 min(30px, 3.6cqh);
+}
+.home-action .start:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--paper);
 }
 .start-arrow {
-  width: 1.85em;
-  height: 1.2em;
+  width: 26px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -568,29 +587,19 @@ select {
 .start:hover:not(:disabled) .start-arrow {
   transform: translateX(2px);
 }
-/* Narrow wide boards and landscape phones: utilities stack by the post. */
+/* Narrow wide boards and landscape phones: utilities stack by the post;
+   two to a row would run onto the curtain. */
 @media (min-width: 661px) and (max-width: 940px),
   (max-width: 660px) and (orientation: landscape) {
   .home-utility {
     top: 4%;
+    left: 9%;
+    gap: 0;
+  }
+  .home-utility-row {
     flex-direction: column;
     align-items: start;
     gap: 0;
-    font-size: max(11px, 1.55cqw);
-  }
-  .home-utility .text-button {
-    font-size: inherit;
-  }
-  .home-choices {
-    width: 53%;
-    font-size: 1.85cqw;
-  }
-  .cast-label,
-  .cast-empty {
-    font-size: 1.35cqw;
-  }
-  .home-board .start {
-    font-size: 2cqw;
   }
 }
 /* The portrait composition: the 650 × 1040 board (home/scenery.ts swaps
@@ -625,74 +634,42 @@ select {
     width: 74%;
     height: 33.7%;
   }
-  .home-title {
-    top: 10.5%;
-    gap: 2.4cqw;
-    font-size: 7cqw;
-  }
-  .home-title .seal {
-    width: 5.4cqw;
-    height: 5.4cqw;
-    font-size: 4cqw;
-  }
   .home-utility {
-    top: 5%;
+    top: 4.7%;
     left: 50%;
     transform: translateX(-50%);
-    flex-wrap: nowrap;
-    gap: clamp(5px, 7cqw - 17px, 5cqw);
-    max-width: none;
-    font-size: clamp(11px, 3.2cqw, 15px);
+    flex-direction: row;
+    align-items: center;
+    gap: 2.5cqw;
   }
-  .home-utility .text-button {
-    font-size: inherit;
+  .home-utility-row {
+    gap: 2.5cqw;
+  }
+  .home-utility button {
+    min-height: 20px;
   }
   .home-choices {
-    top: 19.2%;
-    flex-direction: column;
-    gap: 2.8cqw;
-    width: 70%;
-    font-size: 4.3cqw;
+    left: 13%;
+    width: 74%;
+    top: 10%;
+    height: 22%;
+    font-size: clamp(14px, 3.8cqw, 20px);
   }
   .cast-strip,
   .home-action {
-    width: 100%;
-    gap: 4cqw;
+    padding-inline: 7%;
   }
-  .cast-label,
-  .cast-empty {
-    font-size: 3.1cqw;
+  .cast-strip {
+    column-gap: 3px;
   }
-  .cast-members {
-    max-width: 38cqw;
+  .home-action .collection-name {
+    font-size: min(20px, 5cqw);
   }
-  .home-board .start {
-    font-size: 4.6cqw;
+  .home-board .cast-add {
+    width: 20px;
   }
-}
-/* Tall tablets: the portrait board with compact controls. */
-@media (min-width: 661px) and (max-aspect-ratio: 9/10) {
-  .home-utility {
-    flex-direction: row;
-    align-items: center;
-    gap: 4cqw;
-    font-size: 2cqw;
-  }
-  .home-title {
-    top: 10%;
-    font-size: 5.8cqw;
-  }
-  .home-choices {
-    top: 17%;
-    gap: 1cqw;
-    font-size: 3.3cqw;
-  }
-  .cast-label,
-  .cast-empty {
-    font-size: 2.4cqw;
-  }
-  .home-board .start {
-    font-size: 3.6cqw;
+  .home-action .start {
+    font-size: 16px;
   }
 }
 /* Very tall phones: the lantern drops below the curtain's right edge. */
@@ -701,26 +678,29 @@ select {
     transform: translateY(60px) scaleY(0.75);
   }
 }
-@media (max-width: 660px) and (orientation: portrait) and (min-aspect-ratio: 3/5) {
+@media (max-height: 490px) {
   .home-choices {
-    top: 17.5%;
-    gap: 1cqw;
-    font-size: 3.85cqw;
+    top: 5.1%;
+    height: 21.5%;
+    font-size: 14px;
   }
-  .home-board .start {
-    font-size: 4cqw;
+  .cast-strip {
+    grid-template-rows: 8cqh minmax(0, 1fr);
   }
-  .home-title {
-    top: 9.4%;
-    font-size: 6.25cqw;
+  .home-board .cast-chip {
+    min-height: 22px;
   }
-}
-@media (max-width: 660px) and (orientation: portrait) and (min-aspect-ratio: 4/5) {
-  .home-choices {
-    font-size: 3.3cqw;
+  .cast-members {
+    gap: 1px;
   }
-  .home-board .start {
-    font-size: 3.6cqw;
+  .home-action {
+    grid-template-rows: 1fr 1fr;
+  }
+  .home-action .collection-picker,
+  .home-action .start {
+    min-height: 22px;
+    translate: none;
+    font-size: 14px;
   }
 }
 @media (max-height: 370px) and (orientation: landscape) {
@@ -939,7 +919,7 @@ h1.collection-title {
    Closed, only the strip with the 「人物」 handle shows. */
 .sliding-door {
   --lip: 5.7cqw;
-  --pad: 1.3cqw;
+  --pad: 12px;
   --border: var(--rule) solid #dcd0bc;
   position: absolute;
   z-index: 10;
@@ -980,6 +960,16 @@ h1.collection-title {
 .door-pull:active:not(:disabled) {
   background: none;
   box-shadow: none;
+}
+.door-pull span,
+.sign-face,
+.roster-name,
+.group-member {
+  font-family: var(--song);
+}
+.roster-name,
+.group-member {
+  font-size: var(--size-control);
 }
 .door-pull span {
   display: flex;
@@ -1068,11 +1058,11 @@ h1.collection-title {
 }
 .roster-row {
   display: flex;
-  flex: 1 0 auto;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 0.5em;
-  min-height: max(49px, 4.75cqw);
+  height: 50px;
   padding-inline: var(--pad);
   border-bottom: var(--border);
 }
@@ -1086,7 +1076,7 @@ h1.collection-title {
   align-items: center;
   align-self: stretch;
   justify-content: start;
-  gap: 0.85em;
+  gap: 10px;
   min-width: 0;
   overflow: hidden;
   padding: 0;
@@ -1098,8 +1088,8 @@ h1.collection-title {
   background: none;
 }
 .roster-open .avatar-thumbnail {
-  width: 4.2cqw;
-  height: 4.2cqw;
+  width: 20px;
+  height: 20px;
   font-size: 0.9em;
 }
 :is(.roster-open, .card-identity, .card-model-tile) .avatar-thumbnail:has(img) {
@@ -1280,7 +1270,7 @@ h1.collection-title {
   padding: 6px 1px;
   border: 0;
   color: var(--muted);
-  font-size: clamp(12px, 1cqw, 15px);
+  font-size: var(--size-label);
 }
 /* The card: the door's paper reaches from the top of the window to the
    bottom; the handle stays on its rails. */
@@ -1288,7 +1278,6 @@ h1.collection-title {
   width: calc(var(--lip) + min(87cqw, clamp(340px, 27cqw, 430px)));
 }
 .carded .door-content {
-  --pad: clamp(14px, 1.5cqw, 24px);
   position: absolute;
   inset: -2.143cqh 0 auto calc(var(--lip) - 0.83cqw);
   height: 100dvh;
@@ -1326,6 +1315,7 @@ h1.collection-title {
   margin: 0;
   overflow: hidden;
   font: var(--text-card-name);
+  font-family: var(--song);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1668,7 +1658,6 @@ input.card-name:is(:hover, :focus) {
 .card-footer .card-cast {
   padding-inline: 10px;
   color: var(--primary);
-  font-size: var(--size-body);
   font-weight: 500;
 }
 .card-footer .card-cast[aria-pressed="true"] {
@@ -1696,7 +1685,6 @@ input.card-name:is(:hover, :focus) {
 @media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
   .sliding-door {
     --lip: 9.5cqw;
-    --pad: 3cqw;
     width: 66cqw;
   }
   .door-pull span {
@@ -1706,34 +1694,13 @@ input.card-name:is(:hover, :focus) {
     border-width: 0.7cqw;
     font-size: 4cqw;
   }
-  .roster-row {
-    min-height: 14cqw;
-    max-height: 23cqw;
-  }
-  .roster-open .avatar-thumbnail {
-    width: 13cqw;
-    height: 13cqw;
-  }
   .roster-actions {
     padding-block: 3px;
   }
-  .roster-actions button {
-    font-size: var(--size-micro);
-  }
 }
 @media (min-width: 661px) and (max-aspect-ratio: 9/10) {
-  .roster-row {
-    min-height: 10cqw;
-  }
-  .roster-open .avatar-thumbnail {
-    width: 8cqw;
-    height: 8cqw;
-  }
   .door-content {
     font-size: 2.6cqw;
-  }
-  .roster-actions button {
-    font-size: 15px;
   }
 }
 /* Short landscape screens: the door is low, so the roster keeps its
@@ -1742,15 +1709,9 @@ input.card-name:is(:hover, :focus) {
   .door-top {
     min-height: 30px;
   }
-  .roster-row {
-    min-height: 40px;
-  }
   .roster-actions {
     flex-wrap: nowrap;
     padding-block: 2px;
-  }
-  .roster-actions button {
-    font-size: var(--size-micro);
   }
 }
 /* Short screens: the portrait beside the name, tighter sections. */
@@ -2051,7 +2012,7 @@ body[data-view="text"] #nav {
   border-top: 5px solid var(--wood);
   background: var(--wash);
 }
-/* ui/brand.ts: seal and name; its parent (.brand, .home-title) lays them out. */
+/* ui/brand.ts: the reader brand lays out the seal and name. */
 .brand-mark {
   display: contents;
 }
@@ -3211,6 +3172,21 @@ body[data-view="text"]::before {
 }
 .menu-item[aria-current="true"] {
   font-weight: 800;
+}
+.collection-row {
+  display: flex;
+  align-items: center;
+}
+.collection-row .menu-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.collection-delete {
+  flex: none;
+  color: var(--muted);
+}
+.collection-delete:hover {
+  color: var(--accent);
 }
 .collection-menu .menu-item {
   display: flex;

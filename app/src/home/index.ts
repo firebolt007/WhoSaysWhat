@@ -4,7 +4,7 @@ import {
   removeFromCast,
   shownCollectionId,
 } from "../cast";
-import { brandMark } from "../ui/brand";
+import { SITE_NAME } from "../ui/brand";
 import { backstageLanguages } from "../store";
 import { displayButton } from "../ui/display";
 import {
@@ -74,9 +74,13 @@ function board(app: HomeContext): HTMLElement {
     app.data.settings.backstageLanguages = languages;
     app.changed();
   }, "台下台词语言");
-  utility.append(importButton, exportButton, gintama, display);
-  const title = element("h1", "home-title");
-  title.append(brandMark());
+  // Two rows: the data pair, then the switch and the display control.
+  const files = element("div", "home-utility-row");
+  files.append(importButton, exportButton);
+  const settings = element("div", "home-utility-row");
+  settings.append(gintama, display);
+  utility.append(files, settings);
+  const title = element("h1", "visually-hidden", SITE_NAME);
   const choices = element("div", "home-choices");
   choices.append(castStrip(app), action(app));
   board.append(utility, title, choices);
@@ -85,8 +89,8 @@ function board(app: HomeContext): HTMLElement {
 
 function castStrip(app: HomeContext): HTMLElement {
   const strip = element("section", "cast-strip");
-  strip.setAttribute("aria-label", "今天上场");
-  strip.append(element("h2", "cast-label", "今天上场"));
+  strip.setAttribute("aria-label", "上场人物");
+  strip.append(element("h2", "cast-label", "他们的故事："));
   const ids = app.castIds().filter((id) => app.character(id));
   const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
   if (!ids.length) {
@@ -94,7 +98,7 @@ function castStrip(app: HomeContext): HTMLElement {
     return strip;
   }
   const members = element("div", "cast-members");
-  dragScroll(members, "x");
+  dragScroll(members, "y");
   for (const id of ids) {
     const character = app.character(id)!;
     const chip = button("", () => {
@@ -117,7 +121,7 @@ function openRoster(app: HomeContext) {
   app.redraw();
 }
 
-/** The collection picker and 「开始！」. */
+/** The collection picker and reading action. */
 function action(app: HomeContext): HTMLElement {
   const action = element("div", "home-action");
   const picker = button(
@@ -131,7 +135,8 @@ function action(app: HomeContext): HTMLElement {
   const name = chosen ? app.collection().name : "选择台词集";
   picker.title = name;
   picker.append(element("span", "collection-name", name), icon("down"));
-  const start = button("开始！", () => app.start(), "start");
+  const start = button("go", () => app.start(), "start");
+  start.title = "开始阅读";
   start.append(svgPath("M2 12h33m-8-8 8 8-8 8", "start-arrow", "0 0 38 24"));
   start.disabled = !app.castIds().length || !chosen;
   action.append(picker, start);
@@ -164,7 +169,12 @@ function openPicker(app: HomeContext, anchor: HTMLElement) {
       const chosen = c.id === settings.collectionId;
       pick.setAttribute("aria-current", String(chosen));
       if (chosen) pick.append(icon("check", "menu-check"));
-      menu.append(pick);
+      if (c.type === "user") {
+        const row = element("div", "collection-row");
+        const remove = tool("x", () => app.confirmDeleteCollection(c), "collection-delete", `删除台词集「${c.name}」`);
+        row.append(pick, remove);
+        menu.append(row);
+      } else menu.append(pick);
     }
   }
   menu.append(

@@ -96,11 +96,11 @@ async function addPair(page: Page) {
   });
 }
 
-test("home shows the cast; 开始！ opens the reader in text mode; back and brand return home", async ({
+test("home shows the cast; go opens the reader in text mode; back and brand return home", async ({
   page,
 }) => {
   await page.goto("/");
-  // Home has no nav: the title hangs on the curtain.
+  // The brand remains accessible to screen readers.
   await expect(page.locator("#nav")).toBeHidden();
   await expect(page.getByRole("heading", { name: SITE_NAME, exact: true })).toBeVisible();
   const chips = page.locator(".cast-chip");
@@ -109,7 +109,7 @@ test("home shows the cast; 开始！ opens the reader in text mode; back and bra
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   await expect(page.getByRole("button", { name: "阅读", exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await expect(page).toHaveURL(/#\/read$/);
   await expect(page.locator(".reading-line").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "文字模式" })).toHaveAttribute(
@@ -126,7 +126,7 @@ test("home shows the cast; 开始！ opens the reader in text mode; back and bra
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   await expect(page).not.toHaveURL(/#/);
   await expect(page.locator(".home")).toBeVisible();
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await expect(page.getByRole("button", { name: "文字模式" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -144,17 +144,23 @@ test("the scene fills the window: the wide board, then the portrait board on a p
   await expect(drawing).toHaveAttribute("viewBox", "0 0 1440 840");
   const scene = page.locator(".home-scene");
   expect(await scene.boundingBox()).toMatchObject({ y: 0, height: 840 });
-  // The title and choices sit on the curtain, side by side.
-  const cast = (await page.locator(".cast-strip").boundingBox())!;
-  const start = (await page.getByRole("button", { name: "开始！", exact: true }).boundingBox())!;
-  expect(Math.abs(cast.y - start.y)).toBeLessThan(20);
-
+  async function checkCurtain() {
+    const curtain = (await page.locator(".home-curtain").boundingBox())!;
+    const names = (await page.locator(".cast-name").all()).slice(0, 2);
+    const first = (await names[0]!.boundingBox())!;
+    const second = (await names[1]!.boundingBox())!;
+    const picker = (await page.locator(".collection-picker").boundingBox())!;
+    const start = (await page.locator(".start").boundingBox())!;
+    expect(second.y).toBeGreaterThan(first.y + first.height);
+    expect(second.y + second.height).toBeLessThan(curtain.y + curtain.height);
+    expect(first.x).toBeLessThan(curtain.x + curtain.width / 2);
+    expect(picker.x).toBeGreaterThan(curtain.x + curtain.width / 2);
+    expect(start.y).toBeGreaterThan(picker.y + picker.height);
+  }
+  await checkCurtain();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(drawing).toHaveAttribute("viewBox", "0 0 650 1040");
-  // Portrait: the collection and Start row sits below the cast.
-  const castBelow = (await page.locator(".cast-strip").boundingBox())!;
-  const startBelow = (await page.getByRole("button", { name: "开始！", exact: true }).boundingBox())!;
-  expect(startBelow.y).toBeGreaterThan(castBelow.y + castBelow.height - 1);
+  await checkCurtain();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   // The drawing is kept across redraws.
   await page.evaluate(() => ((document.querySelector(".home-scenery") as any).marked = true));
@@ -169,7 +175,7 @@ test("a reload keeps the reader open", async ({ page }) => {
   await expect(page.locator(".reading-line").first()).toBeVisible();
 });
 
-test("开始！ is disabled with an empty cast", async ({ page }) => {
+test("go is disabled with an empty cast", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => {
     const key = "whosayswhat.reader.v2";
@@ -180,7 +186,7 @@ test("开始！ is disabled with an empty cast", async ({ page }) => {
   });
   await page.reload();
   await expect(page.getByText("还没有人上场")).toBeVisible();
-  await expect(page.getByRole("button", { name: "开始！", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "go", exact: true })).toBeDisabled();
 });
 
 test("the first visit starts with an empty cast; the strip and the list edit the cast", async ({
@@ -191,7 +197,7 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await page.goto("/");
   const chips = page.locator(".cast-chip");
   await expect(page.getByText("还没有人上场")).toBeVisible();
-  await expect(page.getByRole("button", { name: "开始！", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "go", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "请桂上场" }).click();
@@ -207,7 +213,7 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await page.reload();
   await expect(chips).toHaveText([/桂/]);
 
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await expect(page.locator(".mini-avatar")).toHaveText(["桂"]);
 });
 
@@ -259,7 +265,16 @@ test("the picker lists unrelated collections and initializes an editable cast on
     /白露集/,
     "＋ 新建台词集",
   ]);
-  await menu.getByRole("button", { name: /青禾日记/ }).click();
+  await expect(menu.locator(".collection-delete")).toHaveCount(2);
+  await menu.getByRole("button", { name: "删除台词集「白露集」" }).click();
+  const dialog = page.getByRole("dialog", { name: "删除台词集" });
+  await expect(dialog).toContainText("白露集");
+  await expect(picker).toHaveText("原作台词");
+  await dialog.getByRole("button", { name: "删除台词集", exact: true }).click();
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await picker.click();
+  await expect(menu.locator(".collection-delete")).toHaveCount(2);
+  await menu.locator(".menu-item").filter({ hasText: "青禾日记" }).click();
   await expect(picker).toHaveText("青禾日记");
   await expect(chips).toHaveText(["青禾", "桂"]);
   await castMenu(page, "让青禾下场");
@@ -271,8 +286,8 @@ test("the picker lists unrelated collections and initializes an editable cast on
 
   // The reader shows the collection's title without a dropdown.
   await picker.click();
-  await menu.getByRole("button", { name: /青禾日记/ }).click();
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await menu.locator(".menu-item").filter({ hasText: "青禾日记" }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "台词集名称", exact: true }),
   ).toHaveValue("青禾日记");
@@ -305,7 +320,7 @@ test("import and export all sit beside the curtain, not in the reader", async ({
   await utility.getByRole("button", { name: "导出全部", exact: true }).click();
   expect((await pending).suggestedFilename()).toBe("whosayswhat-backup.json");
 
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await expect(page.locator(".reading-line").first()).toBeVisible();
   // The reader has no 「我的台词集」 link and no backup controls.
   await expect(page.locator("#nav")).not.toContainText("我的台词集");
@@ -334,7 +349,7 @@ test("backstage Aa keeps one language on and saves it separately from reader set
   await expect(ja).not.toBeChecked();
   await expect(zh).toBeChecked();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "开始！", exact: true }).click();
+  await page.getByRole("button", { name: "go", exact: true }).click();
   await page.getByRole("button", { name: "显示设置" }).click();
   await expect(ja).toBeChecked();
   await expect(zh).toBeChecked();
@@ -817,7 +832,7 @@ test("「属性关闭」 hides the Gintama characters and the original everywher
   await page.goto("/");
   const chips = page.locator(".cast-chip");
   const picker = page.getByRole("button", { name: "选择台词集" });
-  const start = page.getByRole("button", { name: "开始！", exact: true });
+  const start = page.getByRole("button", { name: "go", exact: true });
   await expect(chips).toHaveText([/桂/, /高杉/]);
   await expect(picker).toHaveText("原作台词");
   await page.getByRole("switch", { name: "属性开启" }).click();

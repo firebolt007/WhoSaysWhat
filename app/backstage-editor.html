@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="./favicon.svg">
+<title>后台样式编辑器 · WhoSaysWhat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-columns:290px 1fr;height:100dvh;color:#264b5b;background:#e6eeea;font:14px/1.5 system-ui,sans-serif}
+aside,header{background:#fffdf5}
+aside{overflow:auto;border-right:1px solid #d5ded8}
+h1{font:600 19px serif;letter-spacing:.08em;margin:19px 16px 8px}
+p{margin:0 16px 14px;color:#627678;font-size:12px}
+details{border-top:1px solid #d9dacf;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;letter-spacing:.06em}
+button,input,select{font:inherit;color:inherit;min-width:0;accent-color:#39646a}
+button,select,input{border:1px solid #cbd6d1;background:white;border-radius:4px;padding:5px 7px}
+button,select,input[type=color]{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#e2eeea}
+label{display:grid;grid-template-columns:88px 1fr 22px;gap:6px;align-items:center;margin-top:9px;font-size:13px}
+label button{padding:1px;background:none;border:none;color:#9e3f29}
+label button:disabled{opacity:.2;cursor:default}
+input[type=color]{width:100%;padding:2px;height:29px}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:10px;flex-wrap:wrap;border-bottom:1px solid #ccd9d5}
+#export{background:#39646a;color:white}
+#stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+iframe{border:0;background:#fffdf5;box-shadow:0 6px 26px #264b5b20}
+#stage>div{display:grid;place-items:center;width:0;height:0;place-content:center}
+#device{margin-left:auto}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:58dvh 42dvh}main{grid-row:1}header{font-size:12px;gap:3px;padding:5px}h1{display:none}p{margin-top:8px}}
+</style>
+<aside>
+  <h1>后台样式编辑器</h1>
+  <p>使用示例数据 · 本机自动保存<br>尺寸单位为 px，↶ 恢复单项</p>
+  <div id="fields"></div>
+</aside>
+<main>
+  <header>
+    <button data-view="home">门帘</button><button data-view="list">人物栏</button>
+    <button data-view="card">人物卡</button><button data-view="group">小组卡</button>
+    <select id="device" aria-label="预览尺寸">
+      <option value="">自适应</option><option>1440×840</option><option>390×844</option>
+    </select>
+    <button id="reset">重置</button><button id="export">导出设计</button>
+  </header>
+  <div id="stage"><div><iframe title="后台预览"></iframe></div></div>
+</main>
+<script type="module">
+import { initialData, newCollection } from "./src/store.ts"
+import { createCharacter } from "./src/characters.ts"
+import { createGroup } from "./src/groups.ts"
+import { insertCustom } from "./src/lines.ts"
+
+const $ = selector => document.querySelector(selector)
+const frame = $("iframe")
+const key = "backstage.editor.v2"
+const fonts = { "原样":"", "黑体":"var(--ui)", "明朝体":"var(--jp)", "宋体":'"Songti SC",SimSun,serif', "楷体":'"Kaiti SC",KaiTi,serif' }
+const split = `
+.home-choices {
+  top: 5.9%; width: 55%; height: 16%; display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
+  align-items: stretch; font-size: clamp(14px, 1.27cqw, 21px);
+}
+.cast-strip, .home-action {
+  display: grid; width: 100%; padding-inline: 9%;
+  grid-template-rows: minmax(0, 0.6fr) minmax(0, 1fr); gap: 0 6px;
+  justify-content: stretch; align-items: center;
+}
+.cast-strip { grid-template-columns: minmax(0, max-content) auto; justify-content:start }
+.cast-strip .cast-add { justify-self: start }
+.cast-label {
+  grid-column: 1 / -1; grid-row: 1; justify-self: start;
+  color: var(--ink); font-size: 1em; font-weight: 500; letter-spacing: .12em;
+}
+.cast-members, .cast-empty { grid-row: 2; grid-column: 1; max-width: 100%; justify-self: start }
+.cast-members { gap: .65em; min-width: 0; width: max-content }
+.home-board .cast-empty { white-space: normal; text-align:left; overflow: hidden; min-width: 0; font-size: .8em; justify-content: start }
+.home-board .cast-add { grid-row: 2; grid-column: 2; font-size: 16px; padding: 0; min-height: 24px }
+.home-board .cast-chip { padding-inline: 0; font-size: 14px }
+.cast-chip .glyph { width: .8em; height: .8em }
+.home-action { grid-template-columns: minmax(0, 1fr); justify-items: start }
+.home-action .collection-picker, .home-action .collection-name-input {
+  grid-row: 1; max-width: 100%; padding-inline: 0; font-size: 1em;
+  font-weight: 500; letter-spacing: .07em;
+}
+.home-action .collection-picker { gap: .7em; border-bottom: 1px solid currentColor; border-radius: 0 }
+.home-action .start {
+  grid-row: 2; justify-self: end; padding: 0 .85em; min-height: 1.85em;
+  font: 600 clamp(14px, 1.3cqw, 21px)/1.2 var(--jp);
+  letter-spacing: .09em; gap: .65em;
+  border: 1px solid currentColor; border-radius: 2px; color: var(--accent);
+}
+.home-action .start:hover:not(:disabled) { background:var(--accent); color:var(--paper) }
+.home-action .start-arrow { width: 26px; height: 16px }
+@media (max-width:660px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+  .home-choices { width:74%; top:10%; height:18%; font-size:clamp(14px,3.8cqw,20px) }
+  .cast-strip,.home-action { padding-inline: 7% }
+  .cast-strip { grid-template-columns: minmax(0, 1fr) 20px; column-gap: 3px }
+  .home-board .cast-add { width:20px; min-width:0 }
+  .home-board .cast-chip { gap:.15em }
+  .cast-members { gap:.4em }
+  .home-utility { top:4.7%; gap:2.5cqw }
+  .home-utility button { min-height:20px }
+  .home-action .start { font-size:16px }
+}
+@media (max-height:490px) {
+  .home-choices { top:5.1%; height:21.5%; font-size:14px }
+  .home-choices button { min-height:22px }
+  .home-action .start { font-size:14px }
+  .cast-strip,.home-action { grid-template-rows:1fr 1fr }
+}
+`
+const tags = ".cast-chip,.group-member,.card-appears-label,.backstage-plate"
+const signs = ".door-pull span,.sign-face"
+// Keep the first editor draft intact. Start this revision from the exported design.
+const preset = {
+  order:"split",
+  ".home-title display":"none",
+  ".home font-family":"var(--jp)",
+  ".home-title,.home-title .seal font-family":fonts.宋体,
+  ".door-pull span,.sign-face font-family":fonts.宋体,
+  ".roster-name,.card-name,.cast-name,.group-member font-family":fonts.宋体,
+  ".roster-name,.cast-name,.group-member font-size":"14",
+  ".home-utility button,.roster-actions button,.card-footer button font-size":"13",
+  ".roster-row height":"50",
+  ".roster-open .avatar-thumbnail width":"20",
+  ".roster-open .avatar-thumbnail height":"20",
+  ".roster-open gap":"10",
+  ".door-content --pad":"12",
+  "text:.cast-label":"今日上场",
+  "text:.start":"go",
+}
+let edits = JSON.parse(localStorage.getItem(key) || "null") ?? {...preset}
+const rules = new Map()
+const fields = []
+let section, sheet
+function group(title, open=false) {
+  section = document.createElement("details")
+  section.open = open
+  section.innerHTML = '<summary>'+title+'</summary>'
+  $("#fields").append(section)
+}
+function field(id, title, type, css, fallback="") {
+  const row = document.createElement("label")
+  const input = document.createElement(typeof type === "object" ? "select" : "input")
+  if (input.tagName === "SELECT") {
+    for (const [label,value] of Object.entries(type)) input.add(new Option(label,value))
+  } else {
+    input.type = type
+    if (type === "number") { input.step = "any"; input.placeholder = "原样" }
+  }
+  input.setAttribute("aria-label", title)
+  const undo = document.createElement("button")
+  undo.type = "button"
+  undo.textContent = "↶"
+  undo.title = "恢复"+title
+  row.append(title, input, undo)
+  section.append(row)
+  function sync() {
+    input.value = edits[id] ?? fallback
+    undo.disabled = !(id in edits)
+  }
+  input.oninput = () => {
+    if (input.value === "") delete edits[id]
+    else edits[id] = input.value
+    undo.disabled = !(id in edits)
+    update()
+  }
+  undo.onclick = event => {
+    event.preventDefault()
+    delete edits[id]
+    sync()
+    update()
+  }
+  rules.set(id, css)
+  fields.push(sync)
+  sync()
+}
+function style(title, selector, prop, type="number", unit="px", fallback="") {
+  field(selector+" "+prop, title, type, v => selector+" { "+prop+": "+v+unit+" !important; }", fallback)
+}
+function font(title, selector) { style(title, selector, "font-family", fonts, "") }
+function color(title, selector, prop, value) { style(title, selector, prop, "color", "", value) }
+
+group("门帘布局", true)
+field("order","排列",{"原样":"","左右分栏":"split","台词集在左":"first","上场在左":"cast","上下两行":"rows"},v =>
+  v === "split" ? split : v === "rows" ? ".home-choices { flex-direction:column; gap:8px } .cast-strip,.home-action { width:100% }" :
+  ".home-choices { flex-direction:row; gap:1em } .home-action { display:contents } .collection-picker { order:"+
+  (v==="first" ? -1 : 1)+"; max-width:35% } .start { order:2 } .cast-strip { width:auto; flex:1 } .cast-members { max-width:none }")
+style("整体宽度 %",".home-choices","width","number","%")
+style("名单宽度 %",".cast-members","max-width","number","%")
+style("上下间距",".cast-strip,.home-action","row-gap")
+style("角色间距",".cast-members","column-gap")
+style("开始箭头",".start-arrow","display",{"显示":"","隐藏":"none"},"")
+style("开始边框",".home-action .start","border-width")
+style("开始圆角",".home-action .start","border-radius")
+style("开始内距",".home-action .start","padding-inline")
+color("开始文字",".home-action .start","color","#9e3f29")
+color("开始底色",".home-action .start","background","#c6e2de")
+group("字体与颜色")
+font("界面字体",".home")
+font("标题字体",".home-title,.home-title .seal")
+font("拉门与木牌",signs)
+font("姓名字体",".roster-name,.card-name,.cast-name,.group-member")
+font("台词原文",".home [lang=ja]")
+style("按钮字号 px",".home-utility button,.roster-actions button,.card-footer button","font-size")
+style("姓名字号 px",".roster-name,.cast-name,.group-member","font-size")
+style("分区字号 px",".card-section h3,.door-top h2","font-size")
+color("正文",":root","--ink","#264b5b")
+color("辅助文字",":root","--muted","#546c72")
+color("强调色",":root","--accent","#9e3f29")
+
+group("标签、边框与间距")
+style("标签字号",tags,"font-size")
+style("标签圆角",tags,"border-radius")
+style("左右内距",tags,"padding-inline")
+style("上下内距",tags,"padding-block")
+style("标签间距",".cast-members,.group-member-list,.card-appears-list","gap")
+field("stroke","标签描边","number",v => tags+" { border: "+v+"px solid var(--edge) !important; }")
+style("边线样式",tags,"border-style",{"原样":"","实线":"solid","虚线":"dashed","无":"none"},"")
+color("边线颜色",tags,"border-color","#d9dacf")
+color("标签底色",tags,"background","#fffdf5")
+style("按钮圆角",".home :is(.tool,.text-button,.start,.collection-picker)","border-radius")
+style("图文间距",".home :is(.text-button,.cast-chip,.group-member,.collection-picker,.start)","gap")
+
+group("人物栏与卡片")
+style("人物行高",".roster-row","height")
+style("头像宽度",".roster-open .avatar-thumbnail","width")
+style("头像高度",".roster-open .avatar-thumbnail","height")
+style("头像与姓名",".roster-open","gap")
+style("两侧留白",".door-content","--pad")
+style("分区留白",".card-section","padding-block")
+style("卡片姓名",".card-name","font-size")
+style("说明字号",".card-origin,.roster-mark","font-size")
+color("分隔线",".card-section,.door-top,.roster-row,.card-footer","border-color","#d9dacf")
+group("文字和位置",true)
+const targets = {
+  "今日上场":".cast-label","角色名单":".cast-members","角色姓名":".cast-chip .cast-name",
+  "添加人物":".cast-add","台词集选择框":".collection-picker","台词集名称":".collection-name","开始":".start",
+  "网站标题":".home-title","网站名称":".brand-mark","印章":".home-title .seal",
+  "工具栏":".home-utility","导入":".home-utility button:nth-child(1)","导出":".home-utility button:nth-child(2)",
+  "属性":".home-gintama","语言":".home-utility .display-trigger",
+  "选择区域":".home-choices","左半帘":".cast-strip","右半帘":".home-action",
+  "拉门文字":".door-pull span","木牌":".sign-face",
+  "列表标题":".roster .door-top h2","人物卡标题":".character-card:not(.group-card) .door-top h2",
+  "小组卡标题":".group-card .door-top h2","来源说明":".card-origin",
+  "台下台词":".card-lines h3","颜色":".card-colours h3","模型":".card-model-heading h3",
+  "成员":".group-members h3","出现在":".card-appears h3"
+}
+const target = document.createElement("select")
+target.setAttribute("aria-label","选择元素")
+target.style.cssText="width:100%;margin-top:10px"
+section.append(target)
+const textSelectors = []
+for (const [title,selector] of Object.entries(targets)) {
+  target.add(new Option(title,selector))
+  const panel = document.createElement("div")
+  target.parentNode.append(panel)
+  section = panel
+  if (!["网站标题","工具栏","选择区域","左半帘","右半帘","角色名单","角色姓名","添加人物","台词集选择框"].includes(title)) {
+    textSelectors.push(selector)
+    field("text:"+selector,"替换文字","text",null)
+  }
+  style("显示",selector,"display",{"显示":"","隐藏":"none"},"")
+  if (["今日上场","角色姓名","台词集名称","开始"].includes(title)) {
+    font("字体",selector)
+    style("字重",selector,"font-weight",{"默认":"","常规":"400","中等":"500","偏粗":"600","粗体":"700"},"")
+    style("字距",selector,"letter-spacing")
+  }
+  style("字号 px",selector,"font-size")
+  if (selector === ".brand-mark") continue
+  const x = "x:"+selector, y = "y:"+selector
+  const offset = () => selector+" { translate: "+(edits[x] ?? 0)+"px "+(edits[y] ?? 0)+"px !important; }"
+  field(x,"横移 px","number",offset)
+  field(y,"纵移 px","number",offset)
+}
+target.onchange = () => {
+  for (const [i,panel] of [...target.parentNode.querySelectorAll("div")].entries())
+    panel.hidden = i !== target.selectedIndex
+}
+target.onchange()
+$("#fields").firstElementChild.after(target.parentNode)
+
+const original = new WeakMap()
+function applyText() {
+  const doc = frame.contentDocument
+  for (const selector of textSelectors) {
+    for (const node of doc.querySelectorAll(selector)) {
+      const text = [...node.childNodes].find(n => n.nodeType===3 && n.data.trim())
+      if (!text) continue
+      if (!original.has(text)) original.set(text,text.data)
+      const value = edits["text:"+selector] ?? original.get(text)
+      if (text.data !== value) text.data = value
+    }
+  }
+}
+function css() {
+  const lines = []
+  for (const [id,rule] of rules)
+    if (rule && id in edits) lines.push(rule(edits[id]))
+  if (".roster-row height" in edits) lines.push(".roster-row { flex:none; min-height:0; max-height:none }")
+  return [...new Set(lines)].join("\n")
+}
+function update() {
+  localStorage.setItem(key,JSON.stringify(edits))
+  if (!sheet) return
+  sheet.textContent = css()
+  applyText()
+}
+$("#reset").onclick = () => {
+  if (!confirm("恢复本次门帘设计的初始样式和文字？")) return
+  edits = {...preset}
+  fields.forEach(sync => sync())
+  update()
+}
+$("#export").onclick = () => {
+  const file = new Blob([JSON.stringify({edits,css:css()},null,2)],{type:"application/json"})
+  const a = document.createElement("a")
+  a.download = "backstage-design.json"
+  a.href = URL.createObjectURL(file)
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function resize() {
+  const {clientWidth:w,clientHeight:h} = $("#stage")
+  const [width,height] = $("#device").value ? $("#device").value.split("×").map(Number) : [w,h]
+  frame.width = width
+  frame.height = height
+  frame.style.transform = "scale("+Math.min(1,w/width,h/height)+")"
+}
+$("#device").onchange = resize
+new ResizeObserver(resize).observe($("#stage"))
+
+// Use the site's entry point with a temporary reader store inside this frame.
+const {characters} = await (await fetch("./characters.json")).json()
+const data = initialData(characters)
+const ids = characters.map(c => c.id)
+createGroup(data,ids,ids,id => characters.find(c=>c.id===id).name)
+createCharacter(data,"青禾","#467264")
+createCharacter(data,"白露","#775584")
+data.settings.cast = ids
+const book = newCollection("春日来信")
+data.collections.push(book)
+for (const list of [book,...data.collections.filter(c=>c.owner)]) {
+  const line = insertCustom(data,list,undefined,[ids.includes(list.owner) ? list.owner : ids[0]])
+  line.zh = "今天的风很舒服。"
+  line.ja = "今日は風が気持ちいい。"
+}
+const storage = new Map([["whosayswhat.reader.v2",JSON.stringify(data)]])
+window.previewStorage = {
+  getItem:key=>storage.get(key) ?? null,
+  setItem:(key,value)=>storage.set(key,String(value)),
+  removeItem:key=>storage.delete(key)
+}
+const html = await (await fetch("./index.html")).text()
+frame.srcdoc = html.replace("<head>",'<head><script>Object.defineProperty(window,"localStorage",{value:parent.previewStorage})<\/script>')
+const views = document.querySelectorAll("[data-view]")
+for (const button of views) button.disabled = true
+frame.onload = () => {
+  const doc = frame.contentDocument
+  sheet = doc.createElement("style")
+  doc.head.append(sheet)
+  // Keep the preview on Backstage and avoid changes to the model library.
+  doc.addEventListener("click",event=>{
+    if (event.target.closest(".start,.card-model-add,.card-model-delete,.home-utility button:nth-child(-n+2),.card-hide"))
+      event.stopImmediatePropagation()
+  },true)
+  const find = selector => doc.querySelector(selector)
+  const observer = new MutationObserver(() => {
+    if (!find(".home")) return
+    applyText()
+    for (const button of views) button.disabled = false
+  })
+  observer.observe(find("#app"),{childList:true,subtree:true})
+  update()
+  for (const button of views) button.onclick = () => {
+    const view = button.dataset.view
+    if (view === "home") {
+      find(".sliding-door.open .door-close")?.click()
+      return
+    }
+    find(".door-back")?.click()
+    if (!find(".sliding-door.open")) find(".door-pull").click()
+    if (view === "group" && !find(".roster-group")) find(".roster-groups")?.click()
+    if (view === "group") find(".roster-group")?.click()
+    if (view === "card") find(".roster-open")?.click()
+  }
+  if (find(".home")) for (const button of views) button.disabled = false
+}
+</script>
+</html>
