@@ -75,7 +75,6 @@ export function openAppearance(
       name: app.character(characterId)?.name ?? characterId,
       characterId,
       side: options.side,
-      original: collection.type === "orig",
       read,
       select: (modelId, choice = {}) => {
         const model = library.get(modelId);
@@ -123,36 +122,6 @@ export function openAppearance(
       },
       clearPreview: () => {
         void app.avatarStage?.clearPreview(characterId).catch(() => {});
-      },
-      bulk: async (scope, modelId) => {
-        const model = library.get(modelId);
-        if (!model || model.characterId !== characterId) return;
-        const episode = app.line(uuid).episode;
-        if (scope === "episode" && !episode) {
-          notify("自写台词没有所属集数。");
-          return;
-        }
-        const targets =
-          collection.type === "orig"
-            ? (app.archive.characterLines.get(characterId) ?? [])
-                .filter(
-                  (line) => scope !== "episode" || line.episode === episode,
-                )
-                .map((line) => line.uuid)
-            : (collection.lines ?? []).filter(
-                (id) =>
-                  speaks(app.line(id), characterId) &&
-                  (scope !== "episode" || app.line(id).episode === episode),
-              );
-        const before = app.snapshot();
-        for (const id of targets)
-          selectLineModel(collection, id, characterId, modelId);
-        closeOverlay();
-        app.persist();
-        app.render();
-        notify(`已为 ${targets.length} 句设置「${model.name}」`, () =>
-          app.undo(before),
-        );
       },
       remove: (modelId) => app.deleteModel(modelId),
     },

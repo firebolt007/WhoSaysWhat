@@ -65,12 +65,81 @@ export function refreshPopoverAnchor(): HTMLElement | null {
   if (anchor.tagName !== "SUMMARY")
     anchor.setAttribute("aria-expanded", "true");
   if (panel.classList.contains("avatar-ring-popover")) return anchor;
+  if (panel.classList.contains("popover-attached")) {
+    hang(panel, anchor);
+    return panel ? anchor : null;
+  }
   const rect = anchor.getBoundingClientRect();
   const width = panel.getBoundingClientRect().width;
   panel.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
   const height = panel.getBoundingClientRect().height;
   panel.style.top = `${Math.max(8, rect.bottom + height + 12 > innerHeight ? rect.top - height - 8 : rect.bottom + 8)}px`;
   return anchor;
+}
+
+/**
+ * Keep the open popover hanging from its trigger as the page scrolls, the
+ * window resizes or the popover's height changes (the reader's model picker,
+ * UI_IMPLEMENTATION_V2 "Avatar and model"). A redraw finds the new trigger
+ * through `refreshPopoverAnchor`.
+ */
+export function followAnchor(card: HTMLElement): void {
+  if (card !== panel) return;
+  card.classList.add("popover-attached");
+  const place = () => {
+    if (panel === card) refreshPopoverAnchor();
+  };
+  const observer = new ResizeObserver(place);
+  observer.observe(card);
+  addEventListener("scroll", place, { passive: true });
+  addEventListener("resize", place);
+  const onClose = cleanup;
+  cleanup = () => {
+    observer.disconnect();
+    removeEventListener("scroll", place);
+    removeEventListener("resize", place);
+    onClose?.();
+  };
+  place();
+}
+
+/** The gap between the trigger and the popover, and the screen margin. */
+const GAP = 11;
+const MARGIN = 8;
+
+/**
+ * Below the trigger, or above it when there is more room there; aligned with
+ * its line's side (left for the main side, right for the other) and kept
+ * 8px inside the screen, the pin pointing at the trigger's centre. In page
+ * coordinates, so it scrolls with the page. Closed once the trigger has
+ * gone under the sticky header or below the screen.
+ */
+function hang(card: HTMLElement, anchor: HTMLElement): void {
+  const box = anchor.getBoundingClientRect();
+  const header =
+    document.querySelector(".reader-header")?.getBoundingClientRect().bottom ?? 0;
+  if (box.bottom <= header || box.top >= innerHeight) {
+    closeOverlay();
+    return;
+  }
+  card.style.setProperty("--character", anchor.style.getPropertyValue("--character"));
+  const content = card.firstElementChild as HTMLElement | null;
+  const below = innerHeight - box.bottom - GAP - MARGIN;
+  const above = box.top - header - GAP - MARGIN;
+  const natural = (content?.scrollHeight ?? 0) + 2;
+  const up = natural > below && above > below;
+  if (content) content.style.maxHeight = `${Math.max(56, up ? above : below)}px`;
+  const width = card.offsetWidth;
+  const x = anchor.closest(".other-side") ? box.right - width : box.left;
+  const left = Math.max(
+    MARGIN,
+    Math.min(x, document.documentElement.clientWidth - width - MARGIN),
+  );
+  card.dataset.side = up ? "above" : "below";
+  card.style.setProperty("--pin", `${box.left + box.width / 2 - left}px`);
+  card.style.left = `${left + scrollX}px`;
+  const top = up ? box.top - GAP - card.offsetHeight : box.bottom + GAP;
+  card.style.top = `${top + scrollY}px`;
 }
 
 export function openModal(title: string, content: HTMLElement) {

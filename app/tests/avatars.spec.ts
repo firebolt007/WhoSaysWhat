@@ -92,9 +92,14 @@ test("reader imports native model states, remembers each model state, and shows 
   await expect(
     page.locator(".avatar-motion-options .avatar-choice"),
   ).toHaveCount(0);
-  await expect(page.locator(".avatar-picker")).toContainText(
-    "悬停预览，点击保存",
-  );
+  // The models, then 「沿用」 and 「上传模型」; the emoji are named in their tips.
+  const tiles = page.locator(".avatar-model-options .avatar-choice");
+  await expect(tiles.nth(-2)).toHaveAttribute("aria-label", /^沿用/);
+  await expect(tiles.last()).toHaveAttribute("aria-label", "上传模型");
+  await expect(page.locator(".avatar-picker-hint, .avatar-bulk")).toHaveCount(0);
+  const happyTip = page.locator('.avatar-state-options [data-tip="开心"]');
+  await expect(happyTip).toHaveAttribute("aria-label", /开心/);
+  await expect(happyTip).toHaveText("😊");
   const imageId = (await saved(page)).collections[0].avatars.lines[uuid][
     character
   ].modelId;
@@ -145,7 +150,7 @@ test("reader imports native model states, remembers each model state, and shows 
   expect(errors).toEqual([]);
 });
 
-test("stage shares one persistent canvas, previews without saving, applies bulk models with undo, and deletes imports", async ({
+test("stage shares one persistent canvas, previews without saving, and deletes imports", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -185,14 +190,11 @@ test("stage shares one persistent canvas, previews without saving, applies bulk 
   const step = await page.locator(".stage-top").textContent();
   await page.locator(".dialogue-box").click();
   expect(await page.locator(".stage-top").textContent()).toBe(step);
+  // There is no bulk apply any more.
   await portrait.click();
   await page.getByRole("button", { name: "管理模型", exact: true }).click();
-  await page.getByRole("button", { name: "应用到本集", exact: true }).click();
-  expect(
-    Object.keys((await saved(page)).collections[0].avatars.lines).length,
-  ).toBeGreaterThan(Object.keys(before.collections[0].avatars.lines).length);
-  await page.getByRole("button", { name: "撤销", exact: true }).click();
-  expect((await saved(page)).collections).toEqual(before.collections);
+  await expect(page.getByRole("button", { name: "应用到本集", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.locator("canvas")).toHaveAttribute("data-retained", "yes");
   await portrait.click();
   await page.getByRole("button", { name: "管理模型", exact: true }).click();

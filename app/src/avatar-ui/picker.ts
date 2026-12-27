@@ -1,6 +1,7 @@
 import { button, element } from '../ui/dom'
 import {
   closeOverlay,
+  followAnchor,
   notify,
   openPopover,
   refreshPopoverAnchor,
@@ -24,15 +25,7 @@ export interface AvatarPickerContext {
   select(modelId: string | null, choice?: AvatarChoice): void
   preview(modelId: string, choice?: AvatarChoice): void
   clearPreview(): void
-  bulk(scope: 'episode' | 'collection', modelId: string): Promise<void>
   remove(modelId: string): Promise<void>
-  original?: boolean
-}
-const sources = {
-  line: '本句设置',
-  previous: '沿用上一句',
-  character: '角色默认',
-  initial: '姓名首字',
 }
 /**
  * 「沿用」 names the model a line carries on when it has none of its own, for
@@ -43,11 +36,14 @@ export function inheritLabel(appearance: ResolvedAppearance): string {
     ? '沿用'
     : `沿用 · ${appearance.model?.name ?? '姓名首字'}`
 }
-export function appearanceLabel(appearance: ResolvedAppearance): string {
-  return `${appearance.model?.name ?? '姓名首字'} · ${sources[appearance.source]}${appearance.missingModel ? '（部分模型不可用）' : ''}`
-}
 
-/** DOM-only controls. All edits pass through the reader's collection commands. */
+/**
+ * DOM-only controls. All edits pass through the reader's collection commands.
+ * The list picker (UI_IMPLEMENTATION_V2 "Avatar and model"): the models, then
+ * 「沿用」 and 「上传模型」; under them the model's 表情 and 动作 as emoji,
+ * named in a tip on hover or focus. In the reader it hangs from the line's
+ * avatar and follows it (ui/overlay.ts `followAnchor`).
+ */
 export function openAvatarPicker(
   anchor: HTMLElement,
   library: AvatarLibrary,
@@ -63,12 +59,12 @@ export function openAvatarPicker(
   const content = element('div', 'avatar-picker')
   let requestedModel: string | undefined
   let disposed = false
-  const hint = element('p', 'avatar-picker-hint')
   const change = (operation: () => void): void => {
     operation()
     draw()
   }
-  const item = (
+  /** A model tile: its picture and name. */
+  const tile = (
     label: string,
     icon: HTMLElement,
     selected: boolean,
@@ -79,6 +75,20 @@ export function openAvatarPicker(
     pick.append(icon, element('small', '', label))
     return pick
   }
+  /** An expression or motion: its emoji, its name in the tip. */
+  const option = (
+    label: string,
+    emoji: string,
+    selected: boolean,
+    action: () => void,
+  ): HTMLButtonElement => {
+    const pick = button('', action, 'avatar-choice', `${emoji} ${label}`)
+    pick.removeAttribute('title')
+    pick.dataset.tip = label
+    pick.setAttribute('aria-pressed', String(selected))
+    pick.append(element('span', 'avatar-state-icon', emoji))
+    return pick
+  }
   const draw = (): void => {
     const appearance = context.read(),
       model = appearance.model
@@ -86,122 +96,64 @@ export function openAvatarPicker(
     if (model && requestedModel !== model.id) {
       requestedModel = model.id
       void library.package(model.id).catch((error) => {
-        if (!disposed) hint.textContent = String(error)
+        if (!disposed) notify(String(error))
       })
     }
     content.replaceChildren()
-    hint.textContent = `模型：${appearanceLabel(appearance)}`
-    content.append(hint)
-    const modelItems: HTMLElement[] = []
-    modelItems.push(
-      item(
+    // A line's own model this browser does not have (a backup from another).
+    if (appearance.missingModel)
+      content.append(
+        element('p', 'avatar-missing', '部分模型不可用：本句的模型不在这个浏览器里'),
+      )
+    const list = element('div', 'avatar-model-options')
+    for (const entry of models)
+      list.append(
+        tile(
+          entry.name,
+          thumbnail(entry, context.name[0]!),
+          // An inherited model is shown by 「沿用」, not by its tile.
+          model?.id === entry.id && appearance.source === 'line',
+          () => change(() => context.select(entry.id)),
+        ),
+      )
+    list.append(
+      tile(
         inheritLabel(appearance),
         element('span', 'avatar-thumbnail', '↶'),
         appearance.source !== 'line',
         () => change(() => context.select(null)),
       ),
+      tile(
+        '上传模型',
+        element('span', 'avatar-thumbnail upload', '＋'),
+        false,
+        () =>
+          openAvatarImport(library, context.characterId, context.name, (model) =>
+            context.select(model.id),
+          ),
+      ),
     )
-    for (const entry of models)
-      modelItems.push(
-        item(
-          entry.name,
-          thumbnail(entry, context.name[0]!),
-          // An inherited model is shown by 「沿用」, not by its tile.
-          model?.id === entry.id && appearance.source === 'line',
-          () => {
-            change(() => context.select(entry.id))
-          },
-        ),
-      )
-    const upload = item(
-      '上传模型',
-      element('span', 'avatar-thumbnail upload', '＋'),
-      false,
-      () => {
-        openAvatarImport(library, context.characterId, context.name, (model) =>
-          context.select(model.id),
-        )
-      },
-    )
-    modelItems.push(upload)
-    const options = (kind: 'state' | 'motion'): HTMLElement[] => {
-      if (!model) return []
-      const available = kind === 'state' ? model.states : model.motions
-      if (!available.length) return []
-      return [{ id: null, label: '默认', emoji: '◌' }, ...available].map(
-        (option) => {
-          const selected =
-            kind === 'state' ? appearance.stateId : appearance.motionId
-          const choice =
-            kind === 'state' ? { stateId: option.id } : { motionId: option.id }
-          const preview = () => context.preview(model.id, choice)
-          const pick = item(
-            `${option.emoji} ${option.label}`,
-            element('span', 'avatar-state-icon', option.emoji),
-            selected === option.id,
-            () => change(() => context.select(model.id, choice)),
-          )
-          pick.onpointerenter = () => {
-            preview()
-            hint.textContent = `${model.name} · ${option.label}`
-          }
-          pick.onfocus = preview
-          pick.onpointerleave = () => context.clearPreview()
-          pick.onblur = () => context.clearPreview()
-          return pick
-        },
-      )
-    }
-    const stateItems = options('state'),
-      motionItems = options('motion')
-    content.append(element('small', 'muted', '模型'))
-    const list = element('div', 'avatar-model-options')
-    list.append(...modelItems)
     content.append(list)
-    if (stateItems.length) {
-      content.append(element('small', 'muted', '状态 / 表情'))
-      const states = element('div', 'avatar-state-options')
-      states.append(...stateItems)
-      content.append(states)
+    for (const kind of ['state', 'motion'] as const) {
+      const available = model ? (kind === 'state' ? model.states : model.motions) : []
+      if (!model || !available.length) continue
+      const row = element('div', `avatar-${kind}-options`)
+      const selected = kind === 'state' ? appearance.stateId : appearance.motionId
+      for (const item of [{ id: null, label: '默认', emoji: '◌' }, ...available]) {
+        const choice = kind === 'state' ? { stateId: item.id } : { motionId: item.id }
+        const preview = () => context.preview(model.id, choice)
+        const pick = option(item.label, item.emoji, selected === item.id, () =>
+          change(() => context.select(model.id, choice)),
+        )
+        // Hover and focus preview on the stage; a click saves.
+        pick.onpointerenter = preview
+        pick.onfocus = preview
+        pick.onpointerleave = () => context.clearPreview()
+        pick.onblur = () => context.clearPreview()
+        row.append(pick)
+      }
+      content.append(row)
     }
-    if (motionItems.length) {
-      content.append(element('small', 'muted', '动作'))
-      const motions = element('div', 'avatar-motion-options')
-      motions.append(...motionItems)
-      content.append(motions)
-    }
-    const bulk = element('div', 'avatar-bulk')
-    for (const [scope, label] of [
-      ['episode', '应用到本集'],
-      ['collection', context.original ? '应用到整部原作' : '应用到整个台词集'],
-    ] as const) {
-      const apply = button(
-        label,
-        () => {
-          if (model)
-            void context
-              .bulk(scope, model.id)
-              .catch((error) => notify(String(error)))
-        },
-        'outlined',
-      )
-      apply.disabled = !model
-      bulk.append(apply)
-    }
-    content.append(bulk)
-    if (!model?.states.length)
-      content.append(
-        element(
-          'small',
-          'muted',
-          model ? '此模型没有额外可选状态' : '先选择或上传模型',
-        ),
-      )
-    // Both 表情 and 动作 preview on hover.
-    if (model?.states.length || model?.motions.length)
-      content.append(
-        element('small', 'muted', '悬停预览，点击保存；默认恢复模型设置。'),
-      )
     if (model?.warnings.length) {
       const notes = element('details', 'avatar-compatibility')
       notes.append(element('summary', '', '模型兼容说明'))
@@ -241,4 +193,6 @@ export function openAvatarPicker(
   if (!panel) return // Clicking the current trigger toggles the existing picker closed.
   unsubscribe = library.subscribe(() => draw())
   panel.classList.add('avatar-model-popover')
+  // A line's avatar in the reader: hang from it and follow it.
+  if (anchor.dataset.uiKey?.startsWith('line-avatar:')) followAnchor(panel)
 }

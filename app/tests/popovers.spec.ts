@@ -92,6 +92,54 @@ test("model picker follows its replacement trigger and closes with one click", a
   expect(errors).toEqual([]);
 });
 
+test("the reader's model picker hangs from its avatar, follows it and closes once it is gone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await open(page);
+  const avatar = () => page.locator(".reading-line:has(> .avatar)").nth(1).locator(":scope > .avatar");
+  const picker = page.locator(".avatar-model-popover");
+  await avatar().evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await avatar().click();
+  // Below it, aligned with it, 11px away.
+  let a = (await avatar().boundingBox())!;
+  let p = (await picker.boundingBox())!;
+  await expect(picker).toHaveAttribute("data-side", "below");
+  expect(Math.round(p.y - (a.y + a.height))).toBe(11);
+  expect(Math.round(p.x)).toBe(Math.round(a.x));
+  // The page scrolls; the picker goes with the avatar.
+  await page.mouse.move(700, 120);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => {
+    a = (await avatar().boundingBox())!;
+    p = (await picker.boundingBox())!;
+    return Math.round(p.y - (a.y + a.height));
+  }).toBe(11);
+  await page.keyboard.press("Escape");
+  // Near the bottom of the window it opens above.
+  await avatar().evaluate((node) => {
+    node.scrollIntoView({ block: "end" });
+    scrollBy(0, 40);
+  });
+  await avatar().click();
+  await expect(picker).toHaveAttribute("data-side", "above");
+  a = (await avatar().boundingBox())!;
+  p = (await picker.boundingBox())!;
+  expect(Math.round(a.y - (p.y + p.height))).toBe(11);
+  // A save redraws the reader: the picker stays with the new avatar.
+  await picker.locator(".avatar-state-options .avatar-choice").nth(1).click();
+  await expect(picker.locator('.avatar-state-options [aria-pressed="true"]')).toHaveCount(1);
+  await expect(avatar()).toHaveAttribute("aria-expanded", "true");
+  // Scrolled under the sticky header, the avatar takes the picker with it.
+  // (The wheel over the picker would scroll the picker.)
+  await page.mouse.move(1420, 420);
+  for (let i = 0; i < 12 && (await picker.count()); i++) {
+    await page.mouse.wheel(0, 150);
+    await page.waitForTimeout(50);
+  }
+  await expect(picker).toHaveCount(0);
+});
+
 test("speaker chips list every character, even in an empty collection, and follow a speaker change", async ({
   page,
 }) => {
