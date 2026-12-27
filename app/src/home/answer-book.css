@@ -170,6 +170,11 @@
 .book-caption {
   letter-spacing: 0.1em;
 }
+.book-caption span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 :is(.book-title, .book-caption)::before,
 :is(.book-title, .book-caption)::after {
   content: "";

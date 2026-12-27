@@ -35,13 +35,15 @@ function openBook(app: HomeContext, cover: HTMLButtonElement) {
   const selected = new Set<CharacterId>();
   if (speakers.length) {
     heading.append(phrase("此刻，"), phrase("想听谁的回答？"));
-    const caption = element("div", "book-caption", "选签 · 可多选");
+    const caption = element("div", "book-caption");
+    const names = element("span", "", "选签 · 可多选");
+    caption.append(names);
     caption.setAttribute("aria-live", "polite");
     const strip = element("div", "book-cards");
     const slips = element("div", "book-slips");
     slips.setAttribute("role", "group");
     slips.setAttribute("aria-label", "选签 · 可多选");
-    const turn = button("翻书", confirmSelection, "book-start");
+    const turn = button("翻阅", confirmSelection, "book-start");
     turn.append(icon("right"));
     turn.disabled = true;
 
@@ -50,7 +52,9 @@ function openBook(app: HomeContext, cover: HTMLButtonElement) {
         if (!selected.delete(id)) selected.add(id);
         slip.setAttribute("aria-pressed", String(selected.has(id)));
         turn.disabled = !selected.size;
-        caption.textContent = selected.size > 1 ? "随机一人作答" : "选签 · 可多选";
+        names.textContent = speakers.filter(s => selected.has(s.id)).map(s => s.name).join(" · ")
+          || "选签 · 可多选";
+        names.title = names.textContent;
       }, "book-slip", name);
       slip.setAttribute("aria-pressed", "false");
       slip.style.setProperty("--character", color);
@@ -97,7 +101,7 @@ function openBook(app: HomeContext, cover: HTMLButtonElement) {
     heading.replaceChildren(phrase(speaker?.name ?? "静候回音"));
     const prompt = element("div", "book-think");
     prompt.setAttribute("role", "status");
-    prompt.append(phrase("请在心里"), phrase("默念一个问题。"));
+    prompt.append(phrase("那个问题"), phrase("在心里了吗？"));
     right.replaceChildren(prompt);
     const [line] = await Promise.all([
       app.quotes.drawAnswer(ids),

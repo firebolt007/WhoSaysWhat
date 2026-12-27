@@ -64,7 +64,7 @@ the ground between its feet. Painted shadows do not set depth.
 | Moment | Left page | Right page |
 | --- | --- | --- |
 | Open | 「答案之书」 above 「此刻，」 and 「想听谁的回答？」 | 「选签 · 可多选」 above the name slips. 「翻书」 starts disabled. |
-| Choose | Keep the question visible. | Toggle each slip independently. A selected slip lifts and gains a check mark and a red edge. With two or more selected, show 「随机一人作答」. Enable 「翻书」 whenever at least one is selected. |
+| Choose | Keep the question visible. | Toggle each slip independently. A selected slip lifts and gains a check mark and a red edge. Show the selected names in slip order, separated by 「、」. Restore 「选签 · 可多选」 when the selection clears. Enable 「翻书」 whenever at least one is selected. |
 | Think | Show the selected name for one slip or 「静候回音」 for several. | After 「翻书」, reveal 「请在心里」 then 「默念一个问题。」. Lock the selection and start the draw while the prompt is visible. |
 | Turn | The last turning page reveals the speaker. | Turn a random two to five leaves from right to left around the spine. Reveal the text after the final leaf settles. |
 | Read | Show the speaker's name above the landscape. | Show one answer with its source in smaller type below. The book fades away after reading time. |

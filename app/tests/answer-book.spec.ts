@@ -30,7 +30,7 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
   const dialog = book(page);
   await expect(dialog).toBeVisible();
   const slips = dialog.getByRole("group").getByRole("button");
-  const turn = dialog.getByRole("button", { name: "翻书" });
+  const turn = dialog.getByRole("button", { name: "翻阅" });
   await expect(slips).toHaveText(["桂", "高杉"]);
   await expect(slips.first()).toBeFocused();
   await expect(turn).toBeDisabled();
@@ -40,12 +40,13 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
   await page.keyboard.press("ArrowRight");
   await expect(slips.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialog.getByText("随机一人作答")).toBeVisible();
+  await expect(dialog.locator(".book-caption")).toHaveText("桂、高杉");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
-  await expect(dialog.getByText("选签 · 可多选")).toBeVisible();
+  await expect(dialog.locator(".book-caption")).toHaveText("高杉");
   await expect(slips.last()).toHaveAttribute("aria-pressed", "true");
   await slips.last().click();
+  await expect(dialog.locator(".book-caption")).toHaveText("选签 · 可多选");
   await expect(turn).toBeDisabled();
   await slips.first().click();
   await page.keyboard.press("Escape");
@@ -95,13 +96,13 @@ test("only eligible slips appear in roster order, including a user with no backs
   const slips = dialog.getByRole("group").getByRole("button");
   await expect(slips).toHaveText(["高杉", "小樱"]);
   await slips.last().click();
-  await dialog.getByRole("button", { name: "翻书" }).click();
-  await expect(dialog.getByText("默念一个问题。")).toBeVisible();
+  await dialog.getByRole("button", { name: "翻阅" }).click();
+  await expect(dialog.getByText("在心里了吗？")).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveText("春日的问候", { timeout: 8000 });
   await expect(dialog.locator(".book-leaf")).toHaveCount(0);
   await expect(dialog.getByText("小樱")).toBeVisible();
   await expect(dialog.getByRole("group")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "翻书" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "翻阅" })).toHaveCount(0);
   await dialog.getByRole("button", { name: spring.name }).click();
   await expect(page.locator(`.reading-line.search-hit[data-id="${line.id}"]`)).toBeInViewport();
   await expect(page.locator(".reading-line.search-hit")).toBeFocused();
@@ -124,7 +125,7 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await cover(page).click();
   const dialog = book(page);
   const slips = dialog.getByRole("group").getByRole("button");
-  const turn = dialog.getByRole("button", { name: "翻书" });
+  const turn = dialog.getByRole("button", { name: "翻阅" });
   const start = await turn.boundingBox();
   await expect(slips.last()).not.toBeInViewport();
   const strip = dialog.locator('[data-drag-scroll="x"]');
@@ -143,7 +144,7 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await expect(slips.last()).toBeFocused();
   await expect(slips.last()).toBeInViewport();
   await page.keyboard.press("Space");
-  await expect(dialog.getByText("随机一人作答")).toBeVisible();
+  await expect(dialog.locator(".book-caption")).toHaveText("一、八");
   expect(await turn.boundingBox()).toEqual(start);
   await page.setViewportSize({ width: 568, height: 320 });
   await expect(dialog.getByRole("button", { pressed: true })).toHaveCount(2);
@@ -168,14 +169,14 @@ test("a delayed answer cannot replace a newly opened picker", async ({ page }) =
   const dialog = book(page);
   await dialog.getByRole("button", { name: "桂", exact: true }).click();
   const pending = page.waitForRequest("**/episodes/**/lines.jsonl");
-  await dialog.getByRole("button", { name: "翻书" }).click();
+  await dialog.getByRole("button", { name: "翻阅" }).click();
   const request = await pending;
   await page.keyboard.press("Escape");
   await cover(page).click();
   const failed = page.waitForEvent("requestfailed", req => req === request);
   release();
   await failed;
-  await expect(dialog.getByRole("button", { name: "翻书" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "翻阅" })).toBeDisabled();
   await expect(dialog.getByRole("group")).toBeVisible();
 });
 
@@ -192,7 +193,7 @@ test("turn two to five leaves, then follow the episode and restore the cast", as
   await cover(page).click();
   const dialog = book(page);
   await dialog.getByRole("button", { name: "高杉", exact: true }).click();
-  await dialog.getByRole("button", { name: "翻书" }).click();
+  await dialog.getByRole("button", { name: "翻阅" }).click();
   const leaves = dialog.locator(".book-leaf");
   await expect(leaves.first()).toBeAttached({ timeout: 8000 });
   const count = await leaves.count();
@@ -219,7 +220,7 @@ test("a copied off-stage line has plain attribution and fades after reading", as
   await cover(page).click();
   const dialog = book(page);
   await dialog.getByRole("button", { name: "桂", exact: true }).click();
-  await dialog.getByRole("button", { name: "翻书" }).click();
+  await dialog.getByRole("button", { name: "翻阅" }).click();
   await expect(dialog.locator(".book-source")).toHaveText("第 3 集 · 01:05", {timeout:8000});
   await expect(dialog.getByRole("button")).toHaveCount(1);
   await expect(dialog).toHaveCount(0, {timeout:15000});
