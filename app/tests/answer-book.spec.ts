@@ -107,7 +107,7 @@ test("only eligible slips appear in roster order, including a user with a person
   await expect(page.locator(`.reading-line.search-hit[data-id="${line.id}"]`)).toBeInViewport();
   await expect(page.locator(".reading-line.search-hit")).toBeFocused();
   await page.goBack();
-  await expect(page.locator(".cast-chip .cast-name").first()).toHaveText("高杉");
+  await expect(page.locator(".cast-chip .name-slip-name").first()).toHaveText("高杉");
   await expect(dialog).toHaveCount(0);
 });
 
@@ -136,6 +136,9 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await page.mouse.up();
   expect(await strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(40);
   await expect(turn).toBeDisabled();
+  // The wheel over the strip scrolls it back.
+  const area = (await strip.boundingBox())!;
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
   await page.mouse.wheel(0, -100);
   await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBe(0);
   await slips.first().click();
@@ -203,7 +206,7 @@ test("turn two to five leaves, then follow the episode and restore the cast", as
   await dialog.getByRole("button", { name: /第 16 集 · \d+:\d+/ }).click();
   await expect(page.locator(".reading-line.search-hit")).toBeInViewport();
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
-  await expect(page.locator(".cast-chip .cast-name")).toHaveText(["桂", "高杉"]);
+  await expect(page.locator(".cast-chip .name-slip-name")).toHaveText(["桂", "高杉"]);
 });
 
 test("a copied off-stage line has plain attribution and fades after reading", async ({ page }) => {

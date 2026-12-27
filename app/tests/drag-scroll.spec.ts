@@ -35,41 +35,45 @@ test("dragging a list scrolls it and never presses the item under the pointer", 
   page,
 }) => {
   const strip = page.locator(".cast-members");
-  await expect(strip).toHaveAttribute("data-drag-scroll", "y");
+  await expect(strip).toHaveAttribute("data-drag-scroll", "x");
   expect(
-    await strip.evaluate((s) => s.scrollHeight > s.clientHeight),
+    await strip.evaluate((s) => s.scrollWidth > s.clientWidth),
   ).toBe(true);
-  // Start on a name (a click removes the member) and drag up.
+  // Start on a slip (a click sends it off stage) and drag left.
   const box = (await strip.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x, y - 3);
-  await page.mouse.move(x, y - 120, { steps: 6 });
+  await page.mouse.move(x - 3, y);
+  await page.mouse.move(x - 120, y, { steps: 6 });
   await page.mouse.up();
-  const scrolled = await strip.evaluate((s) => s.scrollTop);
-  expect(scrolled).toBeGreaterThan(100);
+  // As far as the drag went, or to the end of a shorter overflow.
+  const [scrolled, max] = await strip.evaluate((s) => [s.scrollLeft, s.scrollWidth - s.clientWidth]);
+  expect(scrolled).toBeGreaterThanOrEqual(Math.min(100, max - 1));
   await expect(strip.locator(".cast-chip")).toHaveCount(8);
 
   const chip = strip.locator(".cast-chip").nth(2);
   await chip.scrollIntoViewIfNeeded();
   const target = (await chip.boundingBox())!;
-  await page.mouse.move(target.x + 10, target.y + 10);
+  const [cx, cy] = [target.x + target.width / 2, target.y + target.height / 2];
+  await page.mouse.move(cx, cy);
   await page.mouse.down();
-  await page.mouse.move(target.x + 10, target.y + 13);
+  await page.mouse.move(cx + 3, cy);
   await page.mouse.up();
   await expect(page.locator(".cast-chip")).toHaveCount(7);
 });
 
-test("the wheel scrolls the vertical cast list", async ({
+test("the wheel scrolls the cast's slips sideways", async ({
   page,
 }) => {
   const strip = page.locator(".cast-members");
   const box = (await strip.boundingBox())!;
   await page.mouse.move(box.x + 40, box.y + box.height / 2);
+  const max = await strip.evaluate((s) => s.scrollWidth - s.clientWidth);
+  expect(max).toBeGreaterThan(0);
   await page.mouse.wheel(0, 200);
   await expect
-    .poll(() => strip.evaluate((s) => s.scrollTop))
-    .toBeGreaterThan(100);
+    .poll(() => strip.evaluate((s) => s.scrollLeft))
+    .toBeGreaterThanOrEqual(Math.min(100, max - 1));
 });

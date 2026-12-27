@@ -561,7 +561,7 @@ test("a quote opens its personal collection with the speaker as main and restore
   await page.goto("/data/manifest.json");
   await page.evaluate((data) => localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data)), data);
   await page.goto("/");
-  const names = page.locator(".cast-chip .cast-name");
+  const names = page.locator(".cast-chip .name-slip-name");
   await expect(names).toHaveText(["小明", "小雨"]);
   const actor = page.locator(`.backstage-figure[data-id="${user}"]`);
   await expect(actor).toHaveAttribute("data-render-state", "ready");

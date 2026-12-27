@@ -367,7 +367,8 @@ select {
   stroke-width: 1.2;
   opacity: 0.65;
 }
-/* The curtain hangs from the beam (scenery/noren.svg, two sagging panels). */
+/* The curtain hangs from the beam (scenery/noren.svg inline, home/curtain.ts:
+   the rod and two snowy panels). */
 .home-curtain {
   position: absolute;
   z-index: 2;
@@ -375,8 +376,13 @@ select {
   left: 22.5%;
   width: 55%;
   height: 26.3%;
-  background: url("./home/scenery/noren.svg") 0 0 / 100% 100% no-repeat;
   pointer-events: none;
+}
+.home-curtain svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 /* Utilities, title and choices; only their controls take the pointer. */
 .home-board {
@@ -443,109 +449,134 @@ select {
   min-width: 28px;
   letter-spacing: 0;
 }
-/* Each column stays on its own half of the curtain. */
+/* The two panels' contents (prototype/noren/seasons.html), laid over the
+   curtain: each half centred on its panel. Places are shares of the curtain. */
 .home-choices {
+  --title-top: 15.8%;
+  --row-top: 28.5%;
   position: absolute;
-  top: 5.9%;
+  top: 2.1%;
   left: 22.5%;
   width: 55%;
-  height: 20%;
+  height: 26.3%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  font-size: clamp(14px, 1.27cqw, 21px);
-  font-weight: 500;
+  color: var(--ink);
+  font-family: var(--song);
 }
 .cast-strip,
 .home-action {
-  display: grid;
-  min-height: 0;
-  padding-inline: 9%;
-  grid-template-rows: 6cqh minmax(0, 1fr);
+  position: relative;
+  min-width: 0;
+}
+/* 「与彼相会」 and 「如是我闻」: the same size and height, each centred. */
+.home-title {
+  position: absolute;
+  top: var(--title-top);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
   align-items: center;
-}
-.cast-strip {
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 6px;
-}
-.cast-label {
-  grid-column: 1 / -1;
-  font-size: var(--size-section);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  translate: 4px -3px;
+  gap: 0.8em;
+  margin: 0;
+  font: 600 clamp(12px, 1.14cqw, 19px) / 1.35 var(--song);
+  letter-spacing: 0.18em;
   white-space: nowrap;
 }
-/* Scroll only the names. The heading and roster button stay in place. */
+.home-title::before,
+.home-title::after {
+  content: "";
+  width: 1.55em;
+  height: 1px;
+  background: #7c9d9a;
+}
+/* The cast's slips and ＋; a long cast scrolls sideways. */
+.cast-row {
+  position: absolute;
+  top: var(--row-top);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.91cqw;
+  max-width: 94%;
+  height: 60%;
+}
 .cast-members {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  align-self: stretch;
-  min-height: 0;
+  gap: 0.91cqw;
   min-width: 0;
-  padding-inline-start: min(41px, 15%);
-  overflow-x: hidden;
-  gap: 3px;
-  scrollbar-width: thin;
+  height: 100%;
+  /* Room for a slip's lift, tilt and ×. */
+  padding: 0.3cqw 0.6cqw 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 .home-board .cast-chip {
-  flex: none;
-  max-width: 100%;
-  min-height: 28px;
-  padding-inline: 0;
-  gap: 0.35em;
-  font-size: var(--size-control);
+  display: block;
+  width: max(30px, 2.99cqw);
+  height: calc(100% - 0.9cqw);
+  padding: 0;
+  border-radius: 0;
+  color: var(--character);
+  font-size: clamp(14px, 1.36cqw, 22px);
+  letter-spacing: normal;
 }
-.cast-name {
-  font-size: var(--size-heading);
-  overflow: hidden;
-  text-overflow: ellipsis;
+.home-board .cast-chip:active {
+  box-shadow: none;
 }
-.cast-chip .glyph {
-  width: 0.8em;
-  height: 0.8em;
+.home-board .cast-chip:nth-child(even) {
+  margin-top: 0.57cqw;
+}
+.home-board .cast-chip:hover:not(:disabled) {
+  color: var(--character);
 }
 .home-board .cast-empty {
-  justify-self: start;
-  white-space: normal;
-  text-align: left;
-  font-size: 0.8em;
+  font-size: clamp(13px, 1.1cqw, 18px);
 }
 .home-board .cast-add {
-  align-self: start;
-  min-height: 28px;
-  width: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(24px, 1.9cqw);
+  height: max(24px, 1.9cqw);
+  min-width: 0;
+  min-height: 0;
   padding: 0;
-  font-size: var(--size-body);
+  border-radius: 50%;
+  background: #fffdf366;
+  color: #3b686d;
 }
 .cast-add .glyph {
-  width: 0.85em;
-  height: 0.85em;
+  width: 55%;
+  height: 55%;
+  stroke-width: 1.4;
 }
-.home-action {
-  --inset: clamp(0px, 50% - 65px, 65px);
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 6cqh 10cqh;
-  justify-items: start;
-}
+/* The collection lies on the snow bank drawn on the right panel. */
 .home-action .collection-picker {
-  margin-left: var(--inset);
-  max-width: calc(100% - var(--inset));
-  min-height: 2em;
-  padding-inline: 0;
-  gap: 0.7em;
-  border-bottom: 1px solid currentColor;
-  border-radius: 0;
-  translate: 0 min(20px, 2.4cqh);
-  letter-spacing: 0.07em;
+  position: absolute;
+  top: var(--row-top);
+  left: 50%;
+  translate: -50% 0;
+  width: 75.8%;
+  height: 34.2%;
+  gap: 0.6em;
+  padding: 0 1.2em;
+  font: 700 clamp(14px, 1.28cqw, 21px) / 1.4 var(--song);
+  letter-spacing: 0.095em;
+  transition: translate 0.28s;
+}
+.home-action .collection-picker:hover {
+  translate: -50% -1.5px;
 }
 .collection-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 500 20px "Kaiti SC", KaiTi, serif;
-  translate: 0 -1px;
 }
 .collection-picker .glyph {
+  flex: none;
   width: 0.75em;
 }
 .collection-name-input {
@@ -558,34 +589,56 @@ select {
   font: inherit;
   outline: none;
 }
+/* 「开始」 between two brush strokes; grey while it cannot start. */
 .home-action .start {
-  justify-self: end;
-  padding: 0 0.85em;
-  min-height: 1.85em;
-  font: 600 clamp(14px, 1.3cqw, 21px)/1.2 var(--jp);
-  letter-spacing: 0.09em;
-  gap: 0.65em;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  color: var(--accent);
-  translate: 0 min(30px, 3.6cqh);
+  position: absolute;
+  top: 63.9%;
+  left: 50%;
+  translate: -50% 0;
+  width: 27.6%;
+  height: 20.9%;
+  isolation: isolate;
+  font: 700 clamp(15px, 1.43cqw, 24px) / 1.25 var(--song);
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  color: #9e3f29;
 }
-.home-action .start:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--paper);
+.home-board .start:hover:not(:disabled) {
+  color: #9e3f29;
 }
-.start-arrow {
-  width: 26px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 0.15s;
+.start-strokes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-.start:hover:not(:disabled) .start-arrow {
-  transform: translateX(2px);
+.start-stroke {
+  fill: #b75940;
+  transition: transform 0.5s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.start-word {
+  display: block;
+  transition: transform 0.32s ease;
+}
+.start:is(:hover, :focus-visible):not(:disabled) .start-word {
+  transform: translateY(-0.14cqw);
+}
+.start:is(:hover, :focus-visible):not(:disabled) .start-stroke {
+  transform: translate(11px, -5px) rotate(6deg);
+}
+.start:is(:hover, :focus-visible):not(:disabled) .start-stroke-left {
+  transform: translate(-11px, 3px) rotate(6deg);
+}
+.home-board .start:disabled {
+  color: #9aa7a8;
+  opacity: 1;
+}
+.start:disabled .start-stroke {
+  fill: #b7c0bf;
 }
 /* Narrow wide boards and landscape phones: utilities stack by the post;
    two to a row would run onto the curtain. */
@@ -634,6 +687,13 @@ select {
     width: 74%;
     height: 33.7%;
   }
+  /* The shorter slit clears the second row. */
+  .home-curtain .noren-left .noren-cloth {
+    clip-path: url(#noren-cloth-left-short);
+  }
+  .home-curtain .noren-right .noren-cloth {
+    clip-path: url(#noren-cloth-right-short);
+  }
   .home-utility {
     top: 4.7%;
     left: 50%;
@@ -648,59 +708,18 @@ select {
   .home-utility button {
     min-height: 20px;
   }
+  /* The panels' contents follow the curtain (the portrait layout is to
+     come; see the wide one above). */
   .home-choices {
     left: 13%;
     width: 74%;
-    top: 10%;
-    height: 22%;
-    font-size: clamp(14px, 3.8cqw, 20px);
-  }
-  .cast-strip,
-  .home-action {
-    padding-inline: 7%;
-  }
-  .cast-strip {
-    column-gap: 3px;
-  }
-  .home-action .collection-name {
-    font-size: min(20px, 5cqw);
-  }
-  .home-board .cast-add {
-    width: 20px;
-  }
-  .home-action .start {
-    font-size: 16px;
+    height: 33.7%;
   }
 }
 /* Very tall phones: the lantern drops below the curtain's right edge. */
 @media (max-width: 660px) and (max-aspect-ratio: 3/5) {
   .home-scenery .pendant path:not(.cord):not(:nth-child(2)) {
     transform: translateY(60px) scaleY(0.75);
-  }
-}
-@media (max-height: 490px) {
-  .home-choices {
-    top: 5.1%;
-    height: 21.5%;
-    font-size: 14px;
-  }
-  .cast-strip {
-    grid-template-rows: 8cqh minmax(0, 1fr);
-  }
-  .home-board .cast-chip {
-    min-height: 22px;
-  }
-  .cast-members {
-    gap: 1px;
-  }
-  .home-action {
-    grid-template-rows: 1fr 1fr;
-  }
-  .home-action .collection-picker,
-  .home-action .start {
-    min-height: 22px;
-    translate: none;
-    font-size: 14px;
   }
 }
 @media (max-height: 370px) and (orientation: landscape) {

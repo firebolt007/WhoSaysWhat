@@ -123,7 +123,9 @@ class ReaderApp {
   contextReveals = new Map<string, () => void>();
 
   async init() {
+    document.title = "WhoSaysWhat · 数据加载中";
     await this.archive.init();
+    document.title = "WhoSaysWhat · 存档初始化";
     const saved = loadData(this.archive.characters, this.archive.lineSpeakers);
     this.data = saved.data;
     if (saved.warning) {
@@ -135,6 +137,7 @@ class ReaderApp {
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
+    document.title = "WhoSaysWhat · 头像目录就绪";
       this.avatarLibrary.useCharacters(
         (id) => this.character(id),
         (id) => this.data.groups.find((group) => group.id === id)?.memberIds,
@@ -180,6 +183,7 @@ class ReaderApp {
     // Started: data loaded and saved once. Tests wait for this before
     // editing saved data, so the startup save cannot overwrite their edits.
     document.documentElement.dataset.ready = "true";
+    document.title = "WhoSaysWhat · 界面就绪";
     window.addEventListener("scroll", () => updateVisible(this), {
       passive: true,
     });

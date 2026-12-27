@@ -5,6 +5,7 @@ import type { CharacterId } from "../types";
 import { button, element, icon, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import type { HomeContext } from "./context";
+import { nameSlip } from "./name-slip";
 import "./answer-book.css";
 
 /** The book belongs to the room, even when nobody is standing on the veranda. */
@@ -48,17 +49,16 @@ function openBook(app: HomeContext, cover: HTMLButtonElement) {
     turn.disabled = true;
 
     for (const { id, name, color } of speakers) {
-      const slip = button("", () => {
+      // The home curtain's slip (./name-slip.ts), pressed while picked.
+      const slip = nameSlip({ name, color }, () => {
         if (!selected.delete(id)) selected.add(id);
         slip.setAttribute("aria-pressed", String(selected.has(id)));
         turn.disabled = !selected.size;
         names.textContent = speakers.filter(s => selected.has(s.id)).map(s => s.name).join(" · ")
           || "选签 · 可多选";
         names.title = names.textContent;
-      }, "book-slip", name);
+      }, { mark: "check", className: "book-slip" });
       slip.setAttribute("aria-pressed", "false");
-      slip.style.setProperty("--character", color);
-      slip.append(element("span", "book-thread"), element("b", "", name), icon("check", "book-knot"));
       slips.append(slip);
     }
     strip.append(slips);

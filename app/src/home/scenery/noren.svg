@@ -1,28 +1,89 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 248" preserveAspectRatio="none">
-<!-- The two hems repeat the same sag. The shorter slit clears the second row on phones. -->
-<style>
- .short-split{display:none}
- @media(max-aspect-ratio:2/1){
-  .short-split{display:inline}
-  .long-split{display:none}
- }
-</style>
+<!-- The first-snow curtain (prototype/noren/seasons.html): the rod, then two
+     panels that home/curtain.ts can move apart. Each panel is clipped to its
+     cloth; home/index.ts lays the titles and controls over them. -->
 <defs>
- <path id="loop" d="M0 0H34L36 24H-1Z"/>
- <path id="selvedge" d="M0 0Q195 16 402 0" fill="none" stroke="#fffdf3" stroke-width="2.5"/>
+ <g id="noren-ice" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+  <path id="noren-icearm" d="M0-8V8M-2.2-6L0-4 2.2-6M-2.2 6L0 4 2.2 6"/>
+  <use href="#noren-icearm" transform="rotate(60)"/><use href="#noren-icearm" transform="rotate(-60)"/>
+ </g>
+ <path id="noren-loop" d="M0 0H34L36 24H-1Z"/>
+ <linearGradient id="noren-snow" x2=".12" y2="1">
+  <stop stop-color="#ffe4c2" stop-opacity=".85"/>
+  <stop offset=".48" stop-color="#fffdf3" stop-opacity=".87"/>
+  <stop offset="1" stop-color="#edf6f1" stop-opacity=".57"/>
+ </linearGradient>
+ <linearGradient id="noren-sun" x2=".07" y2="1">
+  <stop stop-color="#f4cfac" stop-opacity=".73"/>
+  <stop offset=".65" stop-color="#fff5df" stop-opacity=".5"/>
+  <stop offset="1" stop-color="#dae5de" stop-opacity=".24"/>
+ </linearGradient>
+ <linearGradient id="noren-eaves" x2=".07" y2="1">
+  <stop stop-color="#6e89a6" stop-opacity=".85"/>
+  <stop offset=".66" stop-color="#90b0c1" stop-opacity=".72"/>
+  <stop offset="1" stop-color="#dae5de" stop-opacity=".55"/>
+ </linearGradient>
+ <linearGradient id="noren-lantern" x2=".26" y2="1">
+  <stop stop-color="#6599b9"/>
+  <stop offset=".6" stop-color="#93b9ce"/>
+  <stop offset="1" stop-color="#c5dcd9"/>
+ </linearGradient>
+ <!-- The slit: long on the wide board, short on the portrait one (style.css). -->
+ <clipPath id="noren-cloth-left"><path d="M14 18Q220 25 420 18L420 140Q419 140 418 146L410 238Q203 254 8 238Z"/></clipPath>
+ <clipPath id="noren-cloth-right"><path d="M420 18Q620 25 826 18L832 238Q625 254 430 238L422 146Q421 140 420 140Z"/></clipPath>
+ <clipPath id="noren-cloth-left-short"><path d="M14 18Q220 25 420 18L420 212Q419 212 418 217L410 238Q203 254 8 238Z"/></clipPath>
+ <clipPath id="noren-cloth-right-short"><path d="M420 18Q620 25 826 18L832 238Q625 254 430 238L422 217Q421 212 420 212Z"/></clipPath>
 </defs>
-<path fill="#94aca9" d="M4 8H836V12H4Z"/>
-<g fill="#b9d8d6">
- <use href="#loop" x="30"/><use href="#loop" x="178"/><use href="#loop" x="353"/>
- <use href="#loop" x="453"/><use href="#loop" x="628"/><use href="#loop" x="776"/>
+<g class="noren-rod">
+ <path fill="#94aca9" d="M4 8H836V12H4Z"/>
+ <path d="M14 18Q220 25 420 18Q620 25 826 18" fill="none" stroke="#fffdf3" stroke-width="2"/>
+ <g fill="#b9d8d6">
+  <use href="#noren-loop" x="30"/><use href="#noren-loop" x="178"/><use href="#noren-loop" x="353"/>
+  <use href="#noren-loop" x="453"/><use href="#noren-loop" x="628"/><use href="#noren-loop" x="776"/>
+ </g>
 </g>
-<g fill="#c6e2de" opacity=".8">
- <path class="long-split" d="M14 18Q220 25 420 18Q620 25 826 18L832 238Q625 254 430 238L422 146Q420 134 418 146L410 238Q203 254 8 238Z"/>
- <path class="short-split" d="M14 18Q220 25 420 18Q620 25 826 18L832 238Q625 254 430 238L422 217Q420 212 418 217L410 238Q203 254 8 238Z"/>
+<g class="noren-panel noren-left">
+ <g class="noren-cloth" clip-path="url(#noren-cloth-left)">
+  <rect width="420" height="248" fill="#cbdfea" opacity=".82"/>
+  <!-- Snow on the left: a drift by the hem, a flake, a few flecks. -->
+  <path fill="#f3f5ef" opacity=".63" d="M-8 161Q24 187 35 215T84 251H-5Z"/>
+  <use href="#noren-ice" color="#fffdf3" transform="translate(51 60)rotate(18)scale(.94)"/>
+  <circle cx="361" cy="78" r="3" fill="#fffff5"/><circle cx="33" cy="89" r="2" fill="#85adbd"/>
+  <circle cx="391" cy="189" r="2.5" fill="#fffdf3"/>
+  <path fill="#84b4b1" opacity=".24" d="M14 18L29 19 18 239 8 238Z"/>
+  <path stroke="#fffdf3" stroke-width="2" fill="none" d="M8 224Q203 240 410 224"/>
+ </g>
 </g>
-<path fill="#84b4b1" opacity=".24" d="M14 18L29 19 18 239 8 238ZM826 18L832 238 821 239 811 19Z"/>
-<path fill="#84b4b1" opacity=".22" class="long-split" d="M410 238L400 239 419 142Z"/>
-<path stroke="#f6faf1" stroke-width="2" fill="none" d="M14 18Q220 25 420 18Q620 25 826 18"/>
-<use href="#selvedge" x="8" y="224"/>
-<use href="#selvedge" x="430" y="224"/>
+<g class="noren-panel noren-right">
+ <g class="noren-cloth" clip-path="url(#noren-cloth-right)">
+  <rect width="420" x="420" height="248" fill="#cbdfea" opacity=".82"/>
+  <!-- Winter sun in the corner, the snow bank under the collection, a
+       building with a lantern by the outer edge. -->
+  <path fill="url(#noren-sun)" d="M621 6Q649 32 713 46C783 62 746 114 849 161L845 10Z"/>
+  <path fill="url(#noren-eaves)" opacity=".55" d="M411 153Q454 140 471 185T545 250H412Z"/>
+  <path fill="url(#noren-snow)" d="M462 112Q465 91 492 88L554 80C575 77 583 73 606 74L710 81Q731 82 747 91L764 101Q780 111 770 127C760 142 746 144 726 144L656 150Q629 154 600 151L487 146Q455 143 462 112Z"/>
+  <g fill="#fffdf5">
+   <circle cx="473" cy="54" r="3.3"/><circle cx="514" cy="192" r="4.3"/>
+   <circle cx="698" cy="35" r="2.5"/><circle cx="445" cy="141" r="2.15"/>
+   <circle cx="694" cy="162" r="2.65"/><circle cx="575" cy="218" r="2.25"/>
+  </g>
+  <use href="#noren-ice" color="#537886" transform="translate(789 74)rotate(-14)scale(.8)"/>
+  <use href="#noren-ice" color="#86afc3" transform="translate(732 40)rotate(12)scale(.84)"/>
+  <use href="#noren-ice" color="#739eaf" transform="translate(488 164)rotate(21)scale(.71)"/>
+  <use href="#noren-ice" color="#fffdf4" transform="translate(672 213)rotate(-20)scale(.65)"/>
+  <g opacity=".82">
+   <path fill="url(#noren-eaves)" d="M715 146Q752 168 836 144V183Q740 184 715 146Z"/>
+   <path fill="url(#noren-snow)" d="M708 139Q742 157 781 145T845 121V149Q782 164 737 155Q719 152 708 139Z"/>
+   <path fill="url(#noren-sun)" d="M795 168L834 164V251H800Z"/>
+   <path fill="url(#noren-eaves)" d="M796 171L801 172 803 243H797Z"/>
+   <path d="M733 154Q735 167 751 165Q757 175 770 171Q778 182 794 175L840 170M745 160L748 156M761 164L765 158M780 167L785 157M802 165L809 155M750 165V179" fill="none" stroke="#527180" stroke-width="1.5" stroke-linecap="round"/>
+   <path fill="url(#noren-lantern)" d="M743 180C725 187 733 211 745 212H755C772 206 772 186 757 180Z"/>
+   <path d="M741 180H758M743 212H756M749 214Q748 221 744 224" stroke="#436273" stroke-width="2.2" fill="none"/>
+   <path d="M742 185Q736 194 742 205M755 186Q761 194 757 203" fill="none" stroke="#fff9e8" stroke-width="1.6"/>
+   <path fill="#cc705a" d="M745 221Q740 226 730 227L735 233Q742 230 745 221Z"/>
+  </g>
+  <path fill="#84b4b1" opacity=".24" d="M826 18L832 238 821 239 811 19Z"/>
+  <path stroke="#fffdf3" stroke-width="2" fill="none" d="M430 224Q625 240 832 224"/>
+ </g>
+</g>
 </svg>

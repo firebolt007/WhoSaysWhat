@@ -1,0 +1,100 @@
+/* home/name-slip.ts: a character's name slip. Where it hangs sets its width,
+   height and font size; the slip fills that box. */
+.name-slip {
+  /* The paper: a light tint of the character's colour. */
+  --tint: color-mix(in oklch, var(--character) 42%, #fff);
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--character);
+  font-family: var(--song, serif);
+  transform-origin: 50% 1%;
+  transition: transform 0.38s cubic-bezier(0.27, 0.78, 0.2, 1.3);
+}
+@supports (color: oklch(from red l c h)) {
+  .name-slip {
+    --tint: oklch(from var(--character) 0.84 max(c, 0.06) h);
+  }
+}
+.name-slip:hover,
+.name-slip:focus-visible {
+  transform: translateY(-0.14em) rotate(3deg);
+}
+.name-slip-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.name-slip-tint {
+  fill: var(--tint);
+  opacity: 0.68;
+}
+.name-slip-name {
+  position: absolute;
+  left: 50%;
+  top: 48.6%;
+  max-height: 70%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  padding-top: 0.12em;
+}
+.name-slip.long .name-slip-name {
+  font-size: 0.82em;
+  letter-spacing: 0.065em;
+  padding-top: 0.065em;
+}
+/* × (send off stage) by the top right corner; ✓ while picked. */
+.name-slip-mark {
+  position: absolute;
+  top: 3%;
+  right: -10%;
+  width: 0.78em;
+  height: 0.78em;
+  padding: 0.12em;
+  border-radius: 50%;
+  background: #fffdf3cc;
+  color: var(--character);
+  stroke-width: 2.4;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+.name-slip:hover .name-slip-mark,
+.name-slip:focus-visible .name-slip-mark {
+  opacity: 1;
+}
+.name-slip[aria-pressed="false"] .name-slip-mark {
+  opacity: 0;
+}
+.name-slip[aria-pressed="true"] {
+  transform: translateY(-0.3em);
+}
+.name-slip[aria-pressed="true"] .name-slip-tint {
+  opacity: 1;
+}
+.name-slip[aria-pressed="true"] .name-slip-mark {
+  top: auto;
+  bottom: 22%;
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: var(--seal, #b75940);
+  color: #fffdf3;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .name-slip {
+    transition: none;
+  }
+}

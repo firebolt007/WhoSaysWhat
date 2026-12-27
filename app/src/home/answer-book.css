@@ -236,99 +236,16 @@
   margin: auto;
   padding: 0 6%;
 }
+/* The slips (home/name-slip.ts): the book sets their size. */
 .book-slip {
-  flex: none;
-  position: relative;
-  width: clamp(54px, 8cqw, 74px);
-  height: 70%;
-  top: 6%;
+  width: clamp(34px, 5.4cqw, 50px);
+  height: 74%;
+  top: 4%;
   font-size: 1.24em;
-  font-family: inherit;
-  color: var(--character);
   scroll-margin-inline: 5px;
-  border: 1px solid #ceac77;
-  border-radius: 0;
-  box-shadow:
-    2px 3px #855d301c,
-    inset 0 0 0 3px #fff8e6,
-    inset 0 0 0 4px #caa568ab;
-  background: #fff5d8;
-  transition:
-    transform 0.22s,
-    background 0.22s;
-  padding: 0;
 }
-.book-slip:hover,
-.book-slip:focus-visible {
-  transform: translateY(-3%);
-}
-.book-slip[aria-pressed="true"] {
-  transform: translateY(-8%);
-  border-color: var(--seal);
-  background: #fae8c3;
-  box-shadow:
-    2px 3px #855d302b,
-    inset 0 0 0 3px #fff8e6,
-    inset 0 0 0 4px var(--gold);
-}
-.book-slip b {
-  position: absolute;
-  inset: 18% 0 19%;
-  margin: auto;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
-  font-weight: 500;
-  letter-spacing: 0.15em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  line-height: 1;
-  width: 1.2em;
-}
-.book-thread {
-  z-index: 1;
-  position: absolute;
-  left: 50%;
-  top: 9%;
-  width: 0.34em;
-  height: 0.34em;
-  border-radius: 50%;
-  background: #944332;
-  box-shadow: 0 0 0 2px #e6c997;
-  transform: translateX(-50%);
-}
-.book-thread::before,
-.book-thread::after {
-  content: "";
-  position: absolute;
-  width: 0.43em;
-  height: 1.18em;
-  bottom: 40%;
-  border-radius: 50%;
-  border: 2px solid #ba4f3d;
-  transform-origin: 50% 100%;
-  transform: translateX(-85%) rotate(-19deg);
-}
-.book-thread::after {
-  transform: translateX(-20%) rotate(21deg);
-}
-.book-slip .book-knot {
-  position: absolute;
-  bottom: 8%;
-  width: 0.64em;
-  height: 0.64em;
-  left: 50%;
-  transform: translateX(-50%);
-  stroke-width: 2.5;
-  color: var(--accent);
-}
-.book-slip[aria-pressed="false"] .book-knot {
-  width: 0.29em;
-  height: 0.29em;
-  bottom: 11%;
-  transform: translateX(-50%) rotate(45deg);
-  stroke: none;
-  background: var(--gold);
+.book-slip.long {
+  font-size: 1.1em;
 }
 .book-start {
   display: flex;
@@ -540,7 +457,7 @@
     padding: 0 1.15cqw;
   }
   .book-slip {
-    width: clamp(44px, 11.3cqw, 68px);
+    width: clamp(34px, 8.4cqw, 48px);
   }
   .book-slips:has(> :nth-child(3)) {
     gap: 1.4cqw;
@@ -560,7 +477,7 @@
     inset-inline: 6.5%;
   }
   .book-slips:has(> :nth-child(3)) .book-slip {
-    width: max(44px, 12.45cqw);
+    width: max(34px, 9.2cqw);
   }
 }
 @media (max-height: 490px) and (orientation: landscape) {
@@ -574,7 +491,7 @@
   }
   .book-slip {
     font-size: 1.1em;
-    width: 48px;
+    width: 40px;
   }
   .book-slips {
     gap: 2cqw;

@@ -105,7 +105,7 @@ test("speaker chips list every character, even in an empty collection, and follo
   await page.getByRole("button", { name: "请桂上场" }).click();
   await page.getByRole("button", { name: "请高杉上场" }).click();
   await page.getByRole("button", { name: "关上拉门" }).click();
-  await page.getByRole("button", { name: "go", exact: true }).click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
   await page.getByRole("button", { name: "添加第一句台词", exact: true }).click();
   const editing = page.locator(".reading-line.editing");
   await editing
@@ -147,8 +147,8 @@ test("reader remembers a viewpoint independently of backstage order", async ({ p
   await page.locator(".people-options").first().getByRole("button", { name: "高杉" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
-  await expect(page.locator(".cast-name")).toHaveText(["桂", "高杉"]);
+  await expect(page.locator(".cast-chip .name-slip-name")).toHaveText(["桂", "高杉"]);
   await page.reload();
-  await page.getByRole("button", { name: "go", exact: true }).click();
+  await page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(page.locator(".mini-avatar").first()).toHaveAttribute("title", "高杉");
 });

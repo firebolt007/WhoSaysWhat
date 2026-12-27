@@ -12,13 +12,14 @@ import {
   element,
   icon,
   iconButton,
-  svgPath,
   switchButton,
   tool,
 } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openPopover } from "../ui/overlay";
 import { answerBook } from "./answer-book";
+import { curtain } from "./curtain";
+import { nameSlip } from "./name-slip";
 import { type HomeContext, view } from "./context";
 import { openCreate, openNewCollection } from "./manage";
 import { renderDoor } from "./door";
@@ -36,11 +37,9 @@ export type { HomeContext } from "./context";
 export function renderHome(app: HomeContext): HTMLElement {
   const page = element("section", "home");
   const scene = element("div", "home-scene");
-  const curtain = element("div", "home-curtain");
-  curtain.setAttribute("aria-hidden", "true");
   scene.append(
     scenery(),
-    curtain,
+    curtain(),
     board(app),
     renderDoor(app),
     newSign(app),
@@ -87,29 +86,32 @@ function board(app: HomeContext): HTMLElement {
   return board;
 }
 
+/** The left panel: 「与彼相会」 over the cast's name slips and ＋. */
 function castStrip(app: HomeContext): HTMLElement {
   const strip = element("section", "cast-strip");
   strip.setAttribute("aria-label", "上场人物");
-  strip.append(element("h2", "cast-label", "与彼相会"));
+  strip.append(element("h2", "home-title", "与彼相会"));
   const ids = app.castIds().filter((id) => app.character(id));
   const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
+  const row = element("div", "cast-row");
+  strip.append(row);
   if (!ids.length) {
-    strip.append(button("还没有人上场", () => openRoster(app), "cast-empty"), add);
+    row.append(button("还没有人上场", () => openRoster(app), "cast-empty"), add);
     return strip;
   }
+  // A long cast scrolls sideways; ＋ stays beside it.
   const members = element("div", "cast-members");
-  dragScroll(members, "y");
+  dragScroll(members, "x");
   for (const id of ids) {
     const character = app.character(id)!;
-    const chip = button("", () => {
-      removeFromCast(app.data.settings, id);
-      app.changed();
-    }, "cast-chip", `让${character.name}下场`);
-    chip.style.setProperty("--character", character.color);
-    chip.append(element("span", "cast-name", character.name), icon("x"));
-    members.append(chip);
+    members.append(
+      nameSlip(character, () => {
+        removeFromCast(app.data.settings, id);
+        app.changed();
+      }, { label: `让${character.name}下场`, mark: "remove", className: "cast-chip" }),
+    );
   }
-  strip.append(members, add);
+  row.append(members, add);
   return strip;
 }
 
@@ -121,9 +123,10 @@ function openRoster(app: HomeContext) {
   app.redraw();
 }
 
-/** The collection picker and reading action. */
+/** The right panel: 「如是我闻」 over the collection picker and 「开始」. */
 function action(app: HomeContext): HTMLElement {
   const action = element("div", "home-action");
+  action.append(element("h2", "home-title", "如是我闻"));
   const picker = button(
     "",
     () => openPicker(app, picker),
@@ -135,9 +138,17 @@ function action(app: HomeContext): HTMLElement {
   const name = chosen ? app.collection().name : "选择台词集";
   picker.title = name;
   picker.append(element("span", "collection-name", name), icon("down"));
-  const start = button("go", () => app.start(), "start");
+  const start = button("", () => app.start(), "start");
   start.title = "开始阅读";
-  start.append(svgPath("M2 12h33m-8-8 8 8-8 8", "start-arrow", "0 0 38 24"));
+  // Two brush strokes either side of the word.
+  start.insertAdjacentHTML(
+    "afterbegin",
+    `<svg class="start-strokes" viewBox="0 0 110 50" aria-hidden="true">
+      <path class="start-stroke start-stroke-left" d="M6 29Q11 20 21 24 17 29 6 29Z"/>
+      <path class="start-stroke" d="M89 25Q99 20 104 22 98 29 89 25Z"/>
+    </svg>`,
+  );
+  start.append(element("span", "start-word", "开始"));
   start.disabled = !app.castIds().length || !chosen;
   action.append(picker, start);
   return action;
