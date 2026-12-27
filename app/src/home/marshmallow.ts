@@ -101,6 +101,7 @@ export class Marshmallow {
     const base = this.draw(edge.width * width, height, this.face ?? "neutral", shadow);
     return {
       width: Math.max(width, 2 * Math.abs(x) + base.width),
+      baseWidth: base.width,
       height: height * edge.bottomY - base.imageY,
     };
   }

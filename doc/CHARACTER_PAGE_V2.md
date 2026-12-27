@@ -169,7 +169,7 @@ for the rules while the picker is open.
 
 Draw backstage figures at **112% of their base size**. Apply this scale to
 chibis, full-body and half-body models, and groups. Keep full-body figures
-anchored at the feet with their heads below the lower door rail at rest.
+anchored at the feet anywhere from the lower door rail to the front of the floor.
 
 ### Who appears
 

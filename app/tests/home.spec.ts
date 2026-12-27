@@ -1062,7 +1062,7 @@ test("the screen and the table are always in the room, in depth order with the f
     for (const piece of furniture(bounds)) {
       if (x <= piece.left || x >= piece.left + piece.width) continue;
       const edge = groundAt(piece, x);
-      expect(Math.abs(y - edge)).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(y - edge)).toBeGreaterThanOrEqual(4.5);
       if (y < edge) expect(depth).toBeLessThan(Math.round(piece.foot));
       else expect(depth).toBeGreaterThanOrEqual(Math.round(piece.foot));
     }
@@ -1300,6 +1300,8 @@ test("a figure can be carried: put down where released, never a body click; Esca
   await expect(takasugi).toHaveAttribute("data-render-state", "ready");
   const x = async () => Number(await takasugi.getAttribute("data-x"));
   await expect.poll(x).toBeGreaterThan(0);
+  // Rendering can finish while the entrance still prevents grabbing.
+  await expect(takasugi).not.toHaveAttribute("data-activity", "enter");
   const before = await x();
   // Figures stand where they were placed at random and may overlap: press
   // on a point of 高杉 that no other figure covers.
@@ -1449,6 +1451,7 @@ test("a phone drop can stay behind the paper or overlap the sloping frame in fro
     await expect(actor).toHaveAttribute("data-carried", "");
     await page.mouse.up();
     await expect(actor).not.toHaveAttribute("data-carried");
+    await expect.poll(async () => Number(await actor.getAttribute("data-x"))).toBeCloseTo(x, -1);
     await expect.poll(async () => Number(await actor.getAttribute("data-y"))).toBeCloseTo(y, -1);
     return actor.evaluate(el => Number((el as HTMLElement).style.zIndex));
   }

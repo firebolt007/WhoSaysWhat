@@ -8,7 +8,7 @@ export const FIGURE_SIZE = {
   width: { share: 0.085, min: 64, max: 140, margin: 0.2 },
   /**
    * Height band: at most this share of the scene's height (before the
-   * room's 112%), so a resting figure's head stays below the door's rail.
+   * room's 112%).
    */
   height: { maxShare: 0.2, minOfWidth: 0.7 },
 } as const;

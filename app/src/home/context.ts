@@ -1,5 +1,6 @@
 import type { AvatarLibrary } from "../avatar/library";
 import type { LineChoice } from "../characters";
+import type { QuoteLibrary, ReaderQuote } from "../quotes";
 import type {
   CastSettings,
   Character,
@@ -11,6 +12,8 @@ import type {
 /** What the home page uses of the app (main.ts provides it). */
 export interface HomeContext {
   data: ReaderData;
+  readonly quotes: Pick<QuoteLibrary, "canAnswer" | "drawAnswer">;
+  openQuote(quote: ReaderQuote): void;
   /** Characters offered in lists: hidden built-ins left out, all built-ins while 「属性关闭」. */
   characters(): Character[];
   /** In the floating window now (the roster marks it 「浮窗中」). */

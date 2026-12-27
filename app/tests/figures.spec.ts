@@ -55,13 +55,10 @@ test("sizing: a shared width at 112%, kept inside the height band", () => {
   expect(300 * wide).toBeCloseTo(target * (1 + FIGURE.width.margin));
 });
 
-test("whole bodies stand on the floor, their heads below the door's rail", () => {
+test("whole bodies stand on the floor, their feet at or below the door's rail", () => {
   const { floor } = areas(stage);
   expect(floor.top).toBeCloseTo(stage.height * ROOM.rail);
   expect(floor.bottom).toBeCloseTo(stage.height * ROOM.front);
-  // A taller figure stands nearer the front.
-  expect(areas(stage, 100).floor.top).toBeCloseTo(stage.height * ROOM.rail + 100);
-  expect(areas(stage, 9999).floor.top).toBe(floor.bottom);
   const placed = placeFigure(floor, sequence(0.5));
   expect(placed.x).toBeCloseTo((floor.left + floor.right) / 2);
   expect(placed.activity).toBe("idle");
@@ -85,10 +82,13 @@ test("the frame and table legs determine depth, excluding painted shadows", () =
       expect(depthAt(pieces, {x, y: y - 1})).toBeLessThan(screen!.foot);
       expect(depthAt(pieces, {x, y: y + 1})).toBeGreaterThan(screen!.foot);
       // A foot centre off to one side can still overlap the rail.
-      const touching = { x: x + 17, y: y - 8 };
+      const touching = { x: x + 17, y: y - 4 };
       expect(canWalkBetween(floor, touching, touching)).toBe(false);
     }
     const x = table!.left + table!.width / 2;
+    const close = { x, y: table!.foot + 5 };
+    expect(nearestFreePoint(floor, close)).toEqual(close);
+    expect(nearestFreePoint(floor, { x, y: table!.foot + 2 })).toMatchObject(close);
     expect(groundAt(table!, x)).toBeCloseTo(table!.foot);
     expect(canWalkBetween(floor, { x, y: table!.top }, { x, y: floor.bottom })).toBe(false);
   }
@@ -128,7 +128,7 @@ test("a figure can stay behind the paper and must round the end to reach its car
   for (const stage of compositions) {
     const pieces = furniture(stage);
     const [screen] = pieces;
-    const floor = walkArea(areas(stage, 50).floor, pieces, 24);
+    const floor = walkArea(areas(stage).floor, pieces, 24);
     const x = stage.width * 0.15;
     const from = standing({ x, y: floor.top });
     const target = { x, y: floor.bottom };
@@ -158,15 +158,17 @@ test("a figure can stay behind the paper and must round the end to reach its car
   }
 });
 
-test("a narrow pocket behind the hinge cannot trap a tall model", () => {
+test("a drop behind the hinge needs clear feet even when walking out is impossible", () => {
   const stage = compositions[0]!;
   const pieces = furniture(stage);
-  const area = walkArea(areas(stage, 155).floor, pieces, 20);
+  const area = walkArea({ ...areas(stage).floor, top: stage.height * ROOM.rail + 155 }, pieces, 20);
   const pocket = { x: area.left, y: area.top };
   const front = { x: area.left, y: area.bottom };
   expect(canWalkBetween(area, pocket, pocket)).toBe(true);
   expect(findPath(area, pocket, front)).toBeUndefined();
-  const free = nearestFreePoint(area, pocket);
+  const body = standing({ ...pocket, activity: "carried" });
+  expect(update({ body, voice: silent() }, { type: "put" }, context({ area })).body).toMatchObject(pocket);
+  const free = nearestFreePoint(area, pocket, true);
   expect(free.y).toBeGreaterThan(groundAt(pieces[0]!, free.x));
   expect(findPath(area, free, front)).toBeDefined();
 });

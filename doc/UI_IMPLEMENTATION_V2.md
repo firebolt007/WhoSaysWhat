@@ -270,7 +270,7 @@ as the roster footer.
 Hover or focus reveals a nameplate and a separate cast button. The name
 opens the roster at that row. The body triggers a temporary interaction.
 Scale backstage figures to 112% of their base drawing size. Anchor full-body
-figures at the feet and keep their heads below the lower rail at rest.
+figures at the feet. The lower rail marks the back edge of the floor.
 During a drag, suppress the body click and mark the lantern with a dashed
 ring. Show amber and 「松开以悬浮」 on entry. Clear feedback on release
 or cancellation. The lantern accepts individuals and groups.

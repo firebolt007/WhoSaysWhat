@@ -215,7 +215,7 @@ export function placeFigure(
   area: WalkArea,
   random: () => number,
 ): FigureState {
-  const { x, y } = nearestFreePoint(area, pointIn(area, random));
+  const { x, y } = nearestFreePoint(area, pointIn(area, random), true);
   return {
     x,
     y,

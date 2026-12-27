@@ -1,6 +1,7 @@
 # The Book of Answers · 答案之书
 
-**The room, screen and quote selection are implemented. The book UI is still a prototype.**
+**The book is implemented through step 4.**
+
 Open the book on the backstage floor, choose one or more characters and think of a question.
 One character answers with one of their lines. The question stays in the
 reader's head. The app never asks for it, records it or uses it to pick a line.
@@ -40,8 +41,7 @@ The two bottom edges of the screen run from (0, 215) through the hinge
 at (114, 238) to (469, 189) in its 480 × 252 drawing. The table occupies
 the ground between its feet. Painted shadows do not set depth.
 
-- `walkArea` allows clearance for the model's feet, base and contact
-  shadow. The ground shapes block both stops and paths. Figures may appear,
+- `walkArea` allows clearance for the model's feet, base. Soft shadows may overlap the furniture. The ground shapes block both stops and paths. Figures may appear,
   walk and stop behind furniture wherever there is space to walk out.
   Automatic stops leave room for the book when possible. A user may still
   place a figure there.
@@ -50,7 +50,7 @@ the ground between its feet. Painted shadows do not set depth.
   follows those points for ordinary walks, movement towards a card and
   making room for the selected character.
 - While carried, a figure draws above the furniture. On release it settles
-  on the nearest clear ground connected to the front of the room. A
+  on the nearest clear ground, even across a blocked path. A
   resize or model change rechecks the position and remaining route.
 - The [scene](../app/src/home/scene.ts) uses `depthAt` to order whole
   figures against the frame at their position. Behind the paper the feet,
@@ -162,14 +162,18 @@ and move the close control beside the book.
    history throughout the visit, even after leaving the veranda. Leaving
    home clears all buffers and stops pending draws. The dialog ignores
    results that arrive after it closes.
-3. **Book and picker.** Mount the cover from `home/index.ts`. Give
-   `home/answer-book.ts` the required actions through `HomeContext`, with
-   `main.ts` providing access to the existing quote and reader actions.
-   Implement the dialog, scrolling slips, keyboard selection and empty state.
-4. **Reveal and reader handoff.** Add the prompt, overlapping leaves, timed
-   dismissal and cancellation. Reuse `backstageLanguages`, `lineLanguages`,
-   `joinBreaks`, `time` and `openQuote`. Resolve source labels separately
-   from link eligibility. Keep book state local to one opening.
+3. **Book and picker (implemented).** [The book](../app/src/home/answer-book.ts)
+   opens from the cover in `home/index.ts`. Each opening starts with an
+   empty selection. Use the arrow keys to move between slips, Space or
+   Enter to toggle a slip and Tab to reach 「翻书」 or the close button.
+   The slip strip also supports touch, mouse dragging and wheel scrolling.
+   The picker uses the roster order and the shared quote library through
+   `HomeContext`. When no one can answer, only the close button remains.
+4. **Reveal and reader handoff (implemented).** The prompt remains visible
+   during the draw. After the last page settles, the answer uses the
+   backstage languages and shows its source. Reader links use the same
+   temporary visit as speech bubbles. Reading time pauses during interaction
+   and the book fades away at the end of the visit.
 5. **Browser verification.** Cover single and multiple selections, a speaker
    already on stage, both language toggles, all three source types, closing
    during loading or turning, automatic dismissal and reduced motion.

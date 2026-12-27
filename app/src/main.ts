@@ -86,7 +86,7 @@ const pageFromHash = (): Page =>
 class ReaderApp {
   archive = new Archive();
   data!: ReaderData;
-  private quotes = new QuoteLibrary(this.archive, () => this.data);
+  readonly quotes = new QuoteLibrary(this.archive, () => this.data);
   private quoteVisit?: { settings: CastSettings; episode: number };
   page: Page = "home";
   mode: "text" | "stage" = "text";
@@ -547,8 +547,8 @@ class ReaderApp {
     );
     homeView.dropping = null;
   }
-  /** Follow a bubble with the reader's usual automatic collection members. */
-  private openQuote(quote: ReaderQuote) {
+  /** Follow a quote with the reader's usual automatic collection members. */
+  openQuote(quote: ReaderQuote) {
     if (this.page !== "home") return;
     const target = this.quotes.readerTarget(quote);
     if (!target || !this.characterLists().ids.has(quote.speaker)) {
@@ -822,6 +822,10 @@ class ReaderApp {
         ...document.querySelectorAll<HTMLElement>(".reading-line"),
       ].find((r) => r.dataset.id === this.shown[index].id);
       row?.scrollIntoView({ block: "center", behavior: "instant" });
+      if (row && this.quoteVisit) {
+        row.tabIndex = -1;
+        row.focus({ preventScroll: true });
+      }
       row?.classList.add("search-hit");
       setTimeout(() => row?.classList.remove("search-hit"), 1600);
     }

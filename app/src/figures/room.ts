@@ -4,14 +4,14 @@
 /**
  * The room (doc/UI_IMPLEMENTATION_V2.md "Character page" and "Half-body
  * models"), in shares of the scene. Whole bodies stand on the floor in the
- * lower part of the scene, their heads below the sliding door's lower rail.
+ * lower part of the scene, their feet at or below the sliding door's lower rail.
  * The furniture (`PIECES`) is always there. Only solid cover, currently
  * the low table, can hide the cut of a half-framed animated model.
  */
 export const ROOM = {
   /** Backstage figures are drawn at 112% of their base size. */
   scale: 1.12,
-  /** A resting head stays below this (the door's lower rail). */
+  /** Back edge of the floor at the door's lower rail. */
   rail: 0.65,
   /** The nearest feet. */
   front: 0.98,
@@ -104,18 +104,15 @@ export function isPortrait(stage: Stage): boolean {
   return (stage.width <= 660 && stage.height >= stage.width) || stage.width / stage.height <= 0.9;
 }
 
-/**
- * Where whole bodies stand. A figure of this height keeps its head below
- * the rail, so a tall one stands nearer the front.
- */
-export function areas(stage: Stage, height = 0): { floor: Area } {
+/** All whole bodies share the floor, anchored at the feet. */
+export function areas(stage: Stage): { floor: Area } {
   const side = Math.min(stage.width * ROOM.side.share, ROOM.side.max);
   const bottom = stage.height * ROOM.front;
   return {
     floor: {
       left: side,
       right: stage.width - side,
-      top: Math.min(bottom, stage.height * ROOM.rail + height),
+      top: stage.height * ROOM.rail,
       bottom,
     },
   };
@@ -258,8 +255,8 @@ function expand(shape: Point[], radius: number): Point[] {
   const points = shape
     .flatMap(({ x, y }) =>
       [x - radius, x + radius].flatMap((x) => [
-        { x, y: y - 9 },
-        { x, y: y + 9 },
+        { x, y: y - 5 },
+        { x, y: y + 5 },
       ]),
     )
     .sort((a, b) => a.x - b.x || a.y - b.y);
@@ -275,8 +272,8 @@ function expand(shape: Point[], radius: number): Point[] {
   return [...chain(points), ...chain(points.reverse())];
 }
 
-/** Rebuild only on layout or model changes. Nine pixels clear the
- * contact shadow (centre two pixels below the feet, radius six). */
+/** Rebuild only on layout or model changes. Allow five pixels
+ * either side of the foot line. Soft shadows can overlap furniture. */
 export function walkArea(area: Area, pieces: readonly Piece[], radius: number): WalkArea {
   return {
     ...area,
@@ -287,7 +284,7 @@ export function walkArea(area: Area, pieces: readonly Piece[], radius: number): 
 }
 
 /** Clip the segment against each convex obstacle's interior. Its boundary
- * is safe because expansion already includes the full contact shadow. */
+ * is safe because expansion already includes the feet. */
 export function canWalkBetween(area: WalkArea, from: Point, to: Point): boolean {
   return !area.obstacles?.some((shape) => {
     let enter = 0,
@@ -319,16 +316,15 @@ function inside(area: Area, p: Point) {
 
 /** Project a drop onto the nearest free edge, including where a piece
  * meets an edge of the usable floor. */
-export function nearestFreePoint(area: WalkArea, point: Point): Point {
+export function nearestFreePoint(area: WalkArea, point: Point, requireExit = false): Point {
   const at = { x: clamp(point.x, area.left, area.right), y: clamp(point.y, area.top, area.bottom) };
-  // A tall model can fit behind the hinge but have no way out between
-  // the rail and the far tip. Only settle where it can reach the front.
+  // A new arrival needs a way out. A carried figure can be lifted out again.
   const front = { x: at.x, y: area.bottom };
-  const reachable = (p: Point) => canWalkBetween(area, p, p) && !!findPath(area, front, p);
-  if (reachable(at)) return at;
+  const free = (p: Point) => canWalkBetween(area, p, p) && (!requireExit || !!findPath(area, front, p));
+  if (free(at)) return at;
   let best: Point | undefined;
   const consider = (p: Point) => {
-    if (inside(area, p) && (!best || distance(p, point) < distance(best, point)) && reachable(p))
+    if (inside(area, p) && (!best || distance(p, point) < distance(best, point)) && free(p))
       best = p;
   };
   for (const shape of area.obstacles ?? []) {

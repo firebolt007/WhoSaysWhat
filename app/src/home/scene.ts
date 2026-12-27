@@ -573,19 +573,22 @@ export class BackstageScene {
     placed.width = support?.width ?? width;
     placed.height = support?.height ?? height * (edge?.bottomY ?? 1);
     placed.shadowX = edge ? (edge.centerX - 0.5) * width : 0;
-    const { floor } = areas(stage, placed.height);
+    const { floor } = areas(stage);
     if (image) {
       // A wide picture may extend beyond the usual side margin on phones.
       floor.left = Math.min(stage.width / 2, Math.max(floor.left, placed.width / 2));
       floor.right = stage.width - floor.left;
     }
-    // Both the contact shadow and the marshmallow fit within this span.
-    placed.floor = walkArea(floor, this.furnishings, placed.width * 0.6);
+    // A picture can face either way. Include its offset from the anchor on both sides.
+    const span = width * (edge?.width ?? 1);
+    const radius = edge
+      ? Math.abs(placed.shadowX) + (support?.baseWidth ?? span) / 2
+      : width * (placed.body ? 0.3 : 0.5);
+    placed.floor = walkArea(floor, this.furnishings, radius);
     scene.fit(id, scale, placed.height, image?.base);
     if (support) return;
     shadow.clear();
     if (placed.framing === "half") return;
-    const span = width * (edge?.width ?? 1);
     shadow
       .ellipse(span * 0.08, 2, span / 2.1, 6)
       .fill({ color: 0x385570, alpha: 0.08 })

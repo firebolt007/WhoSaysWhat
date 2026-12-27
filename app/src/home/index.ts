@@ -19,6 +19,7 @@ import {
 } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openPopover } from "../ui/overlay";
+import { answerBook } from "./answer-book";
 import { type HomeContext, view } from "./context";
 import { openCreate, openNewCollection } from "./manage";
 import { renderDoor } from "./door";
@@ -44,6 +45,7 @@ export function renderHome(app: HomeContext): HTMLElement {
     board(app),
     renderDoor(app),
     newSign(app),
+    answerBook(app),
   );
   app.showBackstage(scene);
   page.append(scene);
