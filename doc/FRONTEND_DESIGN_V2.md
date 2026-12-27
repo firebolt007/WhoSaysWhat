@@ -307,7 +307,8 @@ The toolbar sits under the line being edited.
 #### Avatar and model
 
 Clicking the avatar opens the current model picker (`avatar-ui/picker.ts`) for that line:
-- sections 「模型」, 「状态 / 表情」 and 「动作」;
+- sections 「模型」, 「状态 / 表情」 and 「动作」, each only when the model has
+  such choices (pictures and chibis have no 「动作」);
 - hovering previews, clicking saves; the hint reads 「悬停预览，点击保存；默认恢复模型设置。」;
 - 「沿用」, which restores inheritance. It is marked as selected when the line has
   no model of its own, and names the model it carries on, for example

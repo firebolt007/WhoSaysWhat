@@ -661,3 +661,41 @@ test("the chibi is every character's model: drawn on the stage, chosen on a line
   await expect(page.locator('.stage-portrait[data-model-kind="chibi"]')).not.toHaveCount(0);
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
 });
+
+test("a line's chibi takes a 表情 from the faces it draws, saved under 「chibi」 and shown on the stage", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page);
+  const first = page.locator(".reading-line").first();
+  const uuid = (await first.getAttribute("data-id"))!;
+  await linePicker(first);
+  await page
+    .locator(".avatar-model-options")
+    .getByRole("button", { name: "Q版", exact: true })
+    .click();
+  // 默认 and the seven faces; no 动作.
+  const states = page.locator(".avatar-state-options .avatar-choice");
+  await expect(states).toHaveCount(8);
+  await expect(page.locator(".avatar-motion-options")).toHaveCount(0);
+  await page
+    .locator(".avatar-state-options")
+    .getByRole("button", { name: /犯困/ })
+    .click();
+  const line = (await saved(page)).collections[0].avatars.lines[uuid][
+    "gintama:katsura"
+  ];
+  expect(line).toMatchObject({ modelId: "chibi", stateByModel: { chibi: "sleepy" } });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const portrait = page.locator(".stage-slot.speaking .stage-portrait");
+  await expect(portrait).toHaveAttribute("data-model-kind", "chibi");
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  await portrait.click();
+  await page.getByRole("button", { name: "管理模型", exact: true }).click();
+  await expect(
+    page.locator(".avatar-state-options").getByRole("button", { name: /犯困/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
+});

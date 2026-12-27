@@ -94,7 +94,9 @@ The chibi is a model with no file: the site's code draws it with Pixi `Graphics`
 (`app/src/chibi/`), from a table of adjustable sizes and offsets. It implements the
 same `AvatarInstance` interface as image, PNGTuber and Live2D models, so the stage, the
 reader and the floating window treat it like any other model. Its expressions and
-motions are fixed by the code and listed through `choices()`, like a real model's.
+motions are fixed by the code and listed through `choices()`, like a real model's:
+its expressions are the face words it draws (BACKSTAGE_BEHAVIOUR.md §2.8
+"Faces"), saved in `stateByModel["chibi"]`, and it has no motions.
 
 - Its `ModelId` is `"chibi"` for every character and group. It never appears without its owner's ID (`defaultModelId` and the keys of `avatars.lines`), so the shared ID is never ambiguous.
 - In memory each chibi has its own ID, `chibi:<look>:<owner>`, where the look covers the design and the owner's colour. The avatar library builds it when it reads `"chibi"` with an owner, and saving turns it back into `"chibi"`. One ID therefore always means one picture, and a colour change redraws every canvas and thumbnail.

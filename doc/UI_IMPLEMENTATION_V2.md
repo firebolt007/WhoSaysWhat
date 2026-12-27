@@ -394,7 +394,8 @@ can wrap. Changing cast membership leaves existing line assignments intact.
 An annotation retains only the type switch and 「移除」. Original dialogue allows notes and model changes. Keep its
 words read-only and omit insertion, removal and reorder controls.
 
-Click an avatar to open 「模型」「状态 / 表情」「动作」. Preview on hover
+Click an avatar to open 「模型」「状态 / 表情」「动作」; a section shows
+only when the model has such choices. Preview on hover
 and save on click. 「沿用」 restores the last choice for this character,
 falling back to the character's default. The selection bar provides count,
 「全选」, 「台下 / 从台下移除」, 「＋台词集」, personal 「移除」, 「复制」

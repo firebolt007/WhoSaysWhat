@@ -5,7 +5,7 @@ import type { ImportOptions, ModelKind, ModelPackage } from './types'
 import type { Appearance, ModelInfo } from './types'
 import type { Character, CharacterId } from '../types'
 import { AvatarRepository } from './repository'
-import { CHIBI_KIND, chibiPackage } from '../chibi/adapter'
+import { CHIBI_KIND, chibiExpressions, chibiPackage } from '../chibi/adapter'
 import { CHIBI, chibiId, chibiLook, chibiOwner, isChibiId, type ChibiDesign, type ChibiLook } from '../chibi/id'
 import {
   measureBottomEdge,
@@ -253,7 +253,8 @@ export class AvatarLibrary {
       name: 'members' in look ? '趴趴叠叠乐' : 'Q版',
       kind: CHIBI_KIND,
       framing: 'full',
-      states: [],
+      // The faces it draws, as its adapter lists them (chibi/adapter.ts).
+      states: chibiExpressions(look),
       motions: [],
       source: 'chibi',
       thumbnail: this.pictures.get(id) ?? undefined,

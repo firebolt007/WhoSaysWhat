@@ -284,6 +284,13 @@ otherwise the designed one.
 The chibi's `serious` is a placeholder emoticon (eyes set at a slant, a
 firm mouth) until its face is designed.
 
+The face words a chibi draws are also its 表情 in the reader's pickers
+(2026-12-27): those that are picture states take the state's name and
+icon and its order, then `sleepy`, which is no state, as 犯困 😪.
+`neutral` is 默认. A group chibi offers only 犯困. A pose's face wins over
+the chosen expression, so on the backstage it shows only while the pose
+has no face (a passing expression).
+
 What a click shows is the reaction table's (§2.8c): a face word, or the
 model's own expression or motion. A picture's
 expressions are its character's psychological states (the engine's

@@ -414,3 +414,66 @@ test("prone hit area, shadow, speech and sleep marks follow the head at both pho
     inBounds: true, head: true, ground: true, wider: true, cleared: true,
   });
 });
+
+test("a chibi offers the faces it draws as 表情, and shows the one chosen until the backstage gives its own", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const result = await page.evaluate(async () => {
+    const path = "/src/chibi/adapter.ts";
+    const { chibiAdapter, chibiPackage } = await import(path);
+    const look = { base: "stick", color: "#2f8f83" };
+    const stackLook = { members: [look, { base: "elizabeth", color: "#2f8f83" }] };
+    const options = (await chibiAdapter.choices(chibiPackage(look))).expressions;
+    const stackOptions = (await chibiAdapter.choices(chibiPackage(stackLook))).expressions;
+    const ticker = { add() {}, remove() {} };
+    const model = await chibiAdapter.create(chibiPackage(look), { ticker });
+    // What the head shows: the size of every part that is visible.
+    const face = () => {
+      const head = model.view.children[0].children[1];
+      return JSON.stringify(head.children.map((part: { visible: boolean; getLocalBounds(): { width: number; height: number } }) => {
+        if (!part.visible) return null;
+        const { width, height } = part.getLocalBounds();
+        return [Math.round(width * 10), Math.round(height * 10)];
+      }));
+    };
+    const pose = { flip: 1, lean: 0, squash: 1, phase: "loop", progress: 0, pose: "stand" };
+    const neutral = face();
+    model.setExpression("smug");
+    const smug = face();
+    model.setPose({ ...pose, face: "surprised" });
+    const posed = face();
+    model.setPose(pose);
+    const back = face();
+    model.setExpression(null);
+    const reset = face();
+    let unknown = "";
+    try { model.setExpression("speechless"); } catch (error) { unknown = String(error); }
+    const stack = await chibiAdapter.create(chibiPackage(stackLook), { ticker });
+    stack.setExpression("sleepy");
+    let stackUnknown = "";
+    try { stack.setExpression("happy"); } catch (error) { stackUnknown = String(error); }
+    return {
+      options: options.map((option: { id: string; label: string; emoji: string }) => `${option.id}:${option.label}:${option.emoji}`),
+      stackOptions: stackOptions.map((option: { id: string }) => option.id),
+      chosen: smug !== neutral,
+      backstageWins: posed !== smug && posed !== neutral,
+      returns: back === smug,
+      reset: reset === neutral,
+      unknown,
+      stackUnknown,
+    };
+  });
+  // Named and ordered like the picture states (image/states.ts), then 犯困.
+  expect(result.options).toEqual([
+    "happy:开心:😊",
+    "surprised:惊讶:😮",
+    "angry:生气:😠",
+    "touched:感动:🥹",
+    "smug:得意:😏",
+    "serious:认真:🧐",
+    "sleepy:犯困:😪",
+  ]);
+  expect(result.stackOptions).toEqual(["sleepy"]);
+  expect(result).toMatchObject({ chosen: true, backstageWins: true, returns: true, reset: true });
+  expect(result.unknown).toContain("Unknown chibi expression");
+  expect(result.stackUnknown).toContain("Unknown chibi expression");
+});

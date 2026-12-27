@@ -90,7 +90,7 @@ function board(app: HomeContext): HTMLElement {
 function castStrip(app: HomeContext): HTMLElement {
   const strip = element("section", "cast-strip");
   strip.setAttribute("aria-label", "上场人物");
-  strip.append(element("h2", "cast-label", "他们的故事："));
+  strip.append(element("h2", "cast-label", "与彼相会"));
   const ids = app.castIds().filter((id) => app.character(id));
   const add = tool("plus", () => openRoster(app), "cast-add", "选择人物");
   if (!ids.length) {

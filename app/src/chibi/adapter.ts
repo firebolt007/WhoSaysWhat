@@ -5,6 +5,7 @@ import type {
   AvatarInstance,
 } from "untitled-pixi-live2d-engine/avatar";
 import type { ModelPackage } from "untitled-pixi-live2d-engine/import";
+import { STATES, type StateId } from "../image/states";
 import { drawChibi, drawStack, RIG, type ChibiParts } from "./draw";
 import type { ChibiDesign, ChibiLook } from "./id";
 
@@ -23,6 +24,27 @@ const MOTION = {
   speak: { period: 300, lift: 5 },
 };
 
+/** The faces a chibi draws: a single figure, and a stack (only asleep or not). */
+const FIGURE_FACES: readonly FaceName[] = ["neutral", "happy", "surprised", "sleepy", "angry", "serious", "touched", "smug"];
+const STACK_FACES: readonly FaceName[] = ["neutral", "sleepy"];
+const facesOf = (look: ChibiDesign) => ("members" in look ? STACK_FACES : FIGURE_FACES);
+
+/** `sleepy` is no picture state, so the chibi names it itself. */
+const SLEEPY = { label: "犯困", emoji: "😪" };
+
+/**
+ * A chibi's 表情 in the pickers: the face words it draws (BACKSTAGE_BEHAVIOUR
+ * §2.8 "Faces"), named and ordered like the picture states of the same id
+ * (image/states.ts), then `sleepy`. `neutral` is 默认, so it is not listed.
+ */
+export function chibiExpressions(look: ChibiDesign): { id: string; label: string; emoji: string }[] {
+  const faces = facesOf(look);
+  const states = (Object.keys(STATES) as StateId[])
+    .filter((id) => faces.includes(id as FaceName))
+    .map((id) => ({ id, label: STATES[id].label, emoji: STATES[id].icon }));
+  return faces.includes("sleepy") ? [...states, { id: "sleepy", ...SLEEPY }] : states;
+}
+
 export function chibiPackage(look: ChibiDesign): ModelPackage {
   return {
     version: 1,
@@ -34,8 +56,7 @@ export function chibiPackage(look: ChibiDesign): ModelPackage {
         blob: new Blob([JSON.stringify(look)], { type: "application/json" }),
       },
     ],
-    // The backstage drives faces through Pose, independently of model choices.
-    emotions: [],
+    emotions: chibiExpressions(look),
     motions: [],
     warnings: [],
   };
@@ -51,12 +72,22 @@ export async function chibiLookOf(data: ModelPackage): Promise<ChibiDesign> {
 export const chibiAdapter: AvatarAdapter = {
   format: CHIBI_KIND,
   extensions: [],
-  choices: () => ({ expressions: [], motions: [] }),
+  choices: async (data) => ({
+    expressions: chibiExpressions(await chibiLookOf(data)),
+    motions: [],
+  }),
   async create(data, { ticker }): Promise<AvatarInstance> {
     const look = await chibiLookOf(data);
     return "members" in look ? stack(look.members, ticker) : animate(look, ticker);
   },
 };
+
+/** A chosen expression as a face the chibi draws; none (默认) for null. */
+function expressionOf(id: string | null, faces: readonly FaceName[]): FaceName | undefined {
+  if (id === null) return undefined;
+  if (id === "neutral" || !faces.includes(id as FaceName)) throw new Error("Unknown chibi expression");
+  return id as FaceName;
+}
 
 type Drawing = "stand" | "sit" | "lie";
 
@@ -105,6 +136,8 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
   const drawings: Partial<Record<Drawing, typeof stand>> = { stand };
   let current = stand;
   let pose: Pose | undefined;
+  /** The expression chosen (a line's 表情, a click); none: 默认. */
+  let expression: FaceName | undefined;
   let face: FaceName = "neutral";
   let speaking = false;
   let reduced = false;
@@ -124,7 +157,8 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
       current.parts.view.visible = true;
     }
     const { parts } = current;
-    face = pose?.face ?? "neutral";
+    // The pose's face wins (the backstage); without one, the expression.
+    face = pose?.face ?? expression ?? "neutral";
     if (name === "lie" && face !== "sleepy") face = "neutral";
     parts.setFace(face);
     if (name === "stand") {
@@ -172,11 +206,15 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     height: RIG.height,
     poses: ["stand", "walk", "sit", "lie"],
     views: ["front"],
-    faces: ["neutral", "happy", "surprised", "sleepy", "angry", "serious", "touched", "smug"],
+    faces: FIGURE_FACES,
     setPose(value) {
       pose = value;
       select();
       return current.layout;
+    },
+    setExpression(id) {
+      expression = expressionOf(id, FIGURE_FACES);
+      select();
     },
     setSpeaking(value) {
       speaking = value;
@@ -211,6 +249,15 @@ function stack(members: ChibiLook[], ticker: Ticker): AvatarInstance & Poseable 
   let reduced = false;
   let speaking = false;
   let asleep = false;
+  /** The pose's face (the backstage) and the expression chosen; the pose's wins. */
+  let poseFace: FaceName | undefined;
+  let expression: FaceName | undefined;
+  function show() {
+    const sleep = (poseFace ?? expression) === "sleepy";
+    if (sleep === asleep) return;
+    asleep = sleep;
+    for (const layer of layers) layer.setFace(asleep ? "sleepy" : "neutral");
+  }
   function breathe(dt: number) {
     time += dt;
     const motion = asleep ? MOTION.sleepy : MOTION.breathe;
@@ -234,14 +281,15 @@ function stack(members: ChibiLook[], ticker: Ticker): AvatarInstance & Poseable 
     view, width, height,
     poses: ["stand"],
     views: ["front"],
-    faces: ["neutral", "sleepy"],
+    faces: STACK_FACES,
     setPose(pose) {
-      const sleep = pose.face === "sleepy";
-      if (sleep !== asleep) {
-        asleep = sleep;
-        for (const layer of layers) layer.setFace(asleep ? "sleepy" : "neutral");
-      }
+      poseFace = pose.face;
+      show();
       return layout;
+    },
+    setExpression(id) {
+      expression = expressionOf(id, STACK_FACES);
+      show();
     },
     setSpeaking(value) {
       speaking = value;

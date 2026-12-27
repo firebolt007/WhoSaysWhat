@@ -87,6 +87,7 @@ new scene or picker branches. No GIF adapter is added in this change.
 | Live2D | Manifest expression names | Manifest motion groups and indexes |
 | PNGTuber | Imported source states (`state:1`, etc.) | None currently; normal physics, blink and speaking continue |
 | Image | Its owner's psychological states (`usercustomed`, `katsura` or `takasugi`; `app/src/image/states.ts`) | None |
+| Chibi | The face words it draws (`app/src/chibi/adapter.ts`): those that are also picture states, named and ordered like them, then 犯困 (`sleepy`); a group chibi only 犯困 | None |
 
 Images use the engine's `ImageAvatarModel`, not a plain Sprite, through the site's
 own `imageAdapter`. A state is played as an engine motion preset (its base motion,
@@ -102,6 +103,10 @@ instance's `background`). On the backstage an image also takes a pose's face
 word (`Poseable`, `app/src/avatar/faces.ts`): the face's movement plays
 instead of the expression while it lasts, and the backstage draws the face's
 symbol and background beside the model.
+A chibi's expression is one of its face words, drawn as its eyes and mouth.
+A pose's face (the backstage) wins over it; the expression shows while the
+pose has none, and always in the reader and the floating window, which set
+no pose.
 An image no longer reacts to speaking or follows the pointer. If a spritesheet
 was supplied via `ImportOptions.imageAnimation.spritesheet`, frame playback
 remains independent of
@@ -118,6 +123,8 @@ source assets combine visually. Motion audio is not enabled by this interface.
 ## Reader UI and saved values
 
 The normal picker lists **状态 / 表情** and **动作** separately when available.
+A model shows only the groups its adapter lists: an image and a chibi have
+状态 / 表情 only, so they show no 动作.
 The stage's existing outer ring switches between the two lists when both exist;
 image models use it for their states. Emoji icons remain arbitrary stable IDs,
 except an image's states, which carry their own icons.
