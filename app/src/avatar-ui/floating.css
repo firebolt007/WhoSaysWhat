@@ -164,3 +164,55 @@
 .floating-avatar[data-sharing] .floating-status {
   right: 96px;
 }
+/* A line said here (the reaction table): Japanese above the smaller
+   translation, as on the veranda (style.css .backstage-bubble). Under the
+   toolbar, over the head. */
+.floating-bubble {
+  position: absolute;
+  z-index: 1;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border: 1px solid #fffc;
+  border-radius: 6px;
+  background: linear-gradient(110deg, #fff5e9f5, #f3effaf7);
+  box-shadow: 0 2px 7px #3a28461c;
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.floating-bubble[hidden] {
+  display: none;
+}
+.floating-bubble span,
+.floating-bubble small {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.floating-bubble small {
+  color: #546c72;
+  font-size: 11px;
+}
+/* Announced to screen readers only. */
+.floating-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* The hint after 「透明」 fell back: flag names stay selectable to search for. */
+.floating-hint p {
+  user-select: text;
+  overflow-wrap: anywhere;
+}

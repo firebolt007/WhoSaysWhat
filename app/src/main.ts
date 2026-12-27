@@ -140,8 +140,14 @@ class ReaderApp {
         (id) => this.character(id),
         (id) => this.data.groups.find((group) => group.id === id)?.memberIds,
       );
-      this.floating = new FloatingAvatarController(this.avatarLibrary, () =>
-        this.render(),
+      this.floating = new FloatingAvatarController(
+        this.avatarLibrary,
+        {
+          // The backstage's off-stage lines, in its languages.
+          drawQuote: (id) => this.quotes.draw(id, "both"),
+          languages: () => backstageLanguages(this.data.settings),
+        },
+        () => this.render(),
       );
       this.avatarLibrary.subscribe((change) => {
         this.avatarResolutions.clear();

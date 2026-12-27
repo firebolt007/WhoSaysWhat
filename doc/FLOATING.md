@@ -12,9 +12,15 @@ The implementation uses the existing Pixi adapters for Live2D, PNGTuber and imag
 3. The native window opens. Only after its initial model loads does the reader
    hide that character's avatar. Reading and other website avatars continue.
 4. Hover or focus inside PiP to reveal the compact overlaid model selector and
-   upload control. Click the character (or press Enter/Space while focused) for
-   a random native expression/state or supported motion. PNGTuber baseline is
-   included so a model with one additional state can return to baseline.
+   upload control. The character lives by the backstage's rules
+   (BACKSTAGE_BEHAVIOUR.md §2.8b), in place: it stands, sits, dozes, sleeps
+   and hops, but never walks or uses a place; with the pointer over it, it
+   pauses. Click it (or press Enter/Space while focused) for a reaction from
+   the backstage's reaction table (§2.8c): a face (its symbol and background
+   beside the model), a hop, a line, or a motion of the model. A line shows
+   in a bubble under the toolbar, in the backstage's line languages, without
+   a link to its source. A passing face or expression returns to the
+   window's own choice, not the model's default.
 5. Close using the window's × (or the native close). The reader resolves the
    current line again; floating choices never overwrite the reader's model,
    expression or motion settings.
@@ -51,7 +57,8 @@ vendor/pipthrough-0.0.0.tgz   PipThrough (source: ~/PipThrough): the window, its
 app/src/
   main.ts                     bindAvatarDrag(), reader exclusion and close restoration
   avatar-ui/floating.ts       FloatingAvatarController: the content, its independent
-                              selection and reactions, 「透明」
+                              selection, one figure driven by figures/ (its
+                              state machine and reaction table), 「透明」
   avatar-ui/floating.css      compact layout, brought inside the content
   avatar/scene.ts             shared renderer implementation, target-window frame clock
 ```
@@ -81,6 +88,15 @@ stops frame callbacks and releases the floating scene before restoring the reade
 The controller uses `AvatarScene` directly, avoiding a second format dispatcher.
 The scene continues to load packages through the shared avatar registry. Its
 `playMotion()` operation deliberately permits replaying a selected one-shot clip.
+The scene uses free placement, as the backstage does: the controller fits the
+model to the window (a picture on its visible bottom edge), places it at one
+point above the bottom and poses it each frame. The figure's rules are the
+pure functions of `figures/` (`update`, `reactionTo` through it, `poseOf`,
+`marksOf`); only `dispatch` changes its state. Drawing them for one figure
+(the face's marks, the bubble) is the controller's own copy of what
+`home/scene.ts` does for the veranda: `BackstageScene` keeps veranda state
+in private methods and is not called. Lines come from main.ts
+(`quotes.draw(id, "both")`), with the backstage's language setting.
 
 PiP uses a separate canvas so another character can stay in the reader canvas.
 The PiP window's requestAnimationFrame drives its supplied Pixi ticker; this
@@ -116,6 +132,9 @@ npm run typecheck
 npm run test:frontend -- app/tests/floating.spec.ts
 AVATAR_LIVE2D=/path/to/model.zip npm run test:frontend -- app/tests/floating.spec.ts
 ```
+
+Playwright reuses a dev server already listening on port 4175; when one from
+another checkout is running, the tests run against that checkout's code.
 
 Floating tests use headed installed Chrome so native PiP and actual opener-window
 minimization can be checked. These desktop-specific tests are skipped when `CI`

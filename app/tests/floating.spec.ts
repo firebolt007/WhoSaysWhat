@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "./fixtures";
 import { readFile, writeFile } from "node:fs/promises";
 import { castKatsuraTakasugi } from "./cast";
-import { setOf, stateIn } from "../src/image/states";
 
 // These tests read with 桂 and 高杉 in the cast.
 test.beforeEach(({ page }) => castKatsuraTakasugi(page));
@@ -101,12 +100,40 @@ function pipState(page: Page) {
       model: pip.document.querySelector<HTMLSelectElement>("select")?.value,
       state: root?.dataset.stateId,
       motion: root?.dataset.motionId,
+      // What the last click led to (the reaction table) and what it does now.
+      reaction: root?.dataset.reaction,
+      activity: root?.dataset.activity,
+      bubble:
+        pip.document.querySelector(".floating-bubble:not([hidden])")
+          ?.textContent ?? null,
       status: pip.document.querySelector(".floating-status")?.textContent,
       error: pip.document
         .querySelector(".floating-status")
         ?.getAttribute("data-error"),
     };
   });
+}
+
+/** Click the character in the window, as a person would (a click, not a drag). */
+function clickFigure(page: Page) {
+  return page.evaluate(() => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window;
+    const root = pip.document.querySelector<HTMLElement>(".floating-avatar")!;
+    delete root.dataset.reaction;
+    (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
+  });
+}
+function chooseModel(page: Page, name: string) {
+  return page.evaluate((name) => {
+    const pip = (
+      window as Window & { documentPictureInPicture: { window: Window } }
+    ).documentPictureInPicture.window;
+    const select = pip.document.querySelector("select")!;
+    select.value = [...select.options].find((o) => o.text === name)!.value;
+    select.dispatchEvent(new Event("change"));
+  }, name);
 }
 
 test("drag floats one character independently; native close restores current reader settings", async ({
@@ -137,34 +164,32 @@ test("drag floats one character independently; native close restores current rea
     await expect(pipPage.locator(".floating-tools")).toHaveCSS("opacity", "1");
     await pipPage.screenshot({ path: "/private/tmp/floating-window.png" });
   }
-  await page.evaluate(() => {
-    const pip = (
-      window as Window & { documentPictureInPicture: { window: Window } }
-    ).documentPictureInPicture.window;
-    (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
-  });
-  // An image's click picks one of its owner's states (image/states.ts).
-  await expect.poll(async () => (await pipState(page))?.state).not.toBe("");
-  // A state whose base motion is none leaves the picture still: pick one that
-  // moves, so the minimized-window check measures actual rendered changes.
-  const still = (id = "") =>
-    stateIn(setOf("gintama:katsura"), id)?.motion === "none";
-  for (
-    let attempt = 0;
-    still((await pipState(page))?.state) && attempt < 20;
-    attempt++
-  ) {
-    const previous = (await pipState(page))?.state;
-    await page.evaluate(() => {
-      const pip = (
-        window as Window & { documentPictureInPicture: { window: Window } }
-      ).documentPictureInPicture.window;
-      (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
-    });
-    await expect
-      .poll(async () => (await pipState(page))?.state)
-      .not.toBe(previous);
+  // It lives as on the veranda (figures/machine.ts), staying in place.
+  await expect.poll(async () => (await pipState(page))?.activity).toBeTruthy();
+  // A click gets a reaction from the reaction table (figures/reactions.ts);
+  // most of 桂's say a line. Quick clicks in a row have their own rows, so
+  // each try waits until the next click would not count as one of them.
+  const initialState = (await pipState(page))?.state;
+  let said = false;
+  for (let attempt = 0; !said && attempt < 12; attempt++) {
+    if (attempt) await page.waitForTimeout(1100);
+    await clickFigure(page);
+    await expect.poll(async () => (await pipState(page))?.reaction).toBeTruthy();
+    said = /\bline\b/.test((await pipState(page))!.reaction!);
   }
+  expect(said).toBe(true);
+  // A line may wait for its episode to load.
+  await expect
+    .poll(async () => (await pipState(page))?.bubble, { timeout: 20000 })
+    .toBeTruthy();
+  // The click picks no model expression (the table has none).
+  expect((await pipState(page))?.state).toBe(initialState);
+  // The chibi breathes and blinks: the minimized-window check measures
+  // actual rendered changes.
+  await chooseModel(page, "Q版");
+  await expect
+    .poll(async () => (await pipState(page))?.status, { timeout: 20000 })
+    .toBe("点击角色，看看反应");
   const pixelHash = () =>
     page.evaluate(() => {
       const pip = (
@@ -212,28 +237,16 @@ test("drag floats one character independently; native close restores current rea
     await cdp.detach();
   }
 
-  await page.evaluate(() => {
-    const pip = (
-      window as Window & { documentPictureInPicture: { window: Window } }
-    ).documentPictureInPicture.window;
-    const select = pip.document.querySelector("select")!;
-    select.value = "site:k-png";
-    select.dispatchEvent(new Event("change"));
-  });
+  await chooseModel(page, "桂分层模型");
   await expect
-    .poll(async () => (await pipState(page))?.status)
-    .toBe("点击角色，随机表情或动作");
-  await page.evaluate(() => {
-    const pip = (
-      window as Window & { documentPictureInPicture: { window: Window } }
-    ).documentPictureInPicture.window;
-    (pip.document.querySelector(".floating-viewport") as HTMLElement).click();
-  });
-  await expect.poll(async () => (await pipState(page))?.state).toBe("state:1");
+    .poll(async () => (await pipState(page))?.status, { timeout: 20000 })
+    .toBe("点击角色，看看反应");
+  await page.waitForTimeout(1100);
+  await clickFigure(page);
+  await expect.poll(async () => (await pipState(page))?.reaction).toBeTruthy();
   expect(await readerPreferences(page)).toEqual(before);
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   expect((await pipState(page))?.model).toBe("site:k-png");
-  expect((await pipState(page))?.state).toBe("state:1");
   expect(await readerPreferences(page)).toEqual(before);
   await page.screenshot({ path: "/private/tmp/floating-reader.png" });
   await page.evaluate(() =>
@@ -330,8 +343,8 @@ test("floating window imports a real Live2D model without changing the reader mo
       }),
     )
     .toBeGreaterThan(1000);
-  await pip.locator(".floating-viewport").click();
-  await expect.poll(async () => (await pipState(page))?.state).not.toBe("");
+  await clickFigure(page);
+  await expect.poll(async () => (await pipState(page))?.reaction).toBeTruthy();
   await expect(pip.locator(".floating-tools")).toHaveCSS("opacity", "1");
   await pip.screenshot({ path: "/private/tmp/floating-live2d.png" });
   expect(await readerPreferences(page)).toEqual(before);

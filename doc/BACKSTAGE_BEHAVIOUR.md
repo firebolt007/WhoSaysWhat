@@ -425,7 +425,8 @@ Set by hand 2026-12-26 (guide step 14) and built (14a–e). What a figure
 does back when the user does something to it. The rows are the same as
 `REACTIONS` in `app/src/figures/reactions.ts`; after a change on one
 side, the other is brought in line. Characters only; the cat's rows come
-with guide step 12.
+with guide step 12. The floating window (FLOATING.md) uses the same table
+for its character's clicks and hovers.
 
 | When you | Who | While | Only if | It does (weights) |
 | --- | --- | --- | --- | --- |

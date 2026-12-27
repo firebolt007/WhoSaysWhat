@@ -1,17 +1,58 @@
-import { createPip, isPipError, type Phase, type PipCode } from 'pipthrough'
+import type { Container, Ticker } from 'pixi.js'
+import {
+  browserInfo,
+  createPip,
+  isPipError,
+  type Phase,
+  type PipCode,
+} from 'pipthrough'
 import styles from './floating.css?inline'
+import { transparencyHint } from './floating-hints'
 import { avatarFormats } from '../avatar/formats'
+import type { BottomEdge } from '../avatar/framing'
 import type { AvatarLibrary, AvatarModel } from '../avatar/library'
+import type { PoseLayout } from '../avatar/pose'
 import type { AvatarScene } from '../avatar/scene'
-import type { Character } from '../types'
+import { CHIBI_KIND, chibiLookOf } from '../chibi/adapter'
+import {
+  marksOf,
+  placeFigure,
+  poseOf,
+  silent,
+  styleOf,
+  update,
+  type Body,
+  type Can,
+  type Context,
+  type FigureEffect,
+  type FigureEvent,
+  type FigureState,
+  type Picked,
+  type Voice,
+  type WalkArea,
+} from '../figures'
+import { BackgroundView } from '../image/backgrounds'
+import { setOf, type BackgroundName, type SymbolName } from '../image/states'
+import { SymbolView } from '../image/symbols'
+import type { Quote } from '../quotes'
+import { joinBreaks, lineLanguages } from '../text'
+import type { Character, CharacterId, Languages } from '../types'
 
-// The floating character (doc/FLOATING.md): dragged out of the reader into
-// an always-on-top Document Picture-in-Picture window. PipThrough (vendor/)
-// opens and closes the window, moves our content into it and back, and can
-// make its background the desktop behind it ("透明", which shares the
-// screen). This file owns the content: the character's Pixi scene, the model
-// menu, upload and reactions, with a selection of its own that never
-// changes the reader's settings. One floating character at a time.
+// The floating character (doc/FLOATING.md): dragged out of the reader, or
+// dropped on the backstage's lantern, into an always-on-top Document
+// Picture-in-Picture window. PipThrough (vendor/) opens and closes the
+// window, moves our content into it and back, and can make its background
+// the desktop behind it ("透明", which shares the screen). This file owns
+// the content: the character's Pixi scene, the model menu and upload, with
+// a selection of its own that never changes the reader's settings. One
+// floating character at a time.
+// The character lives by the backstage's rules (figures/): one state
+// machine (`update`) for what it does on its own (it stands, sits, dozes,
+// sleeps and hops, staying in place: it never walks) and what it does back
+// when clicked (the reaction table: a face, a hop, a line, a motion).
+// Drawing them for one figure in a small window is this file's (the
+// veranda's is home/scene.ts): its pose each frame, the face's symbol and
+// background beside it, a line's bubble.
 
 export interface AvatarSelection {
   modelId: string | null
@@ -29,8 +70,25 @@ export type FloatingAvatarState =
     }
   | { status: 'error'; message: string }
 
+/** What the window needs from the site (main.ts): the backstage's lines. */
+export interface FloatingActions {
+  /** One of the character's off-stage lines, possibly waiting for its episode to load. */
+  drawQuote(id: CharacterId): Promise<Quote | undefined>
+  /** The languages a line shows in: the backstage's setting. */
+  languages(): Languages
+}
+
 const WIDTH = 300
 const HEIGHT = 360
+/**
+ * How the figure stands in the window: its standing drawing at most these
+ * shares of the window, its feet `floor` px above the bottom; the room over
+ * the head is for the toolbar and a line's bubble. A drawing wider than
+ * `edge` of the window (lying down) shrinks to fit.
+ */
+const FIT = { width: 0.86, height: 0.74, floor: 8, edge: 0.96 } as const
+/** A stride (two steps) is this share of the figure's drawn width, as on the veranda. */
+const STRIDE = 0.4
 
 // What a stop to transparency means, in the window's status line.
 const REASONS: Partial<Record<PipCode, string>> = {
@@ -38,13 +96,15 @@ const REASONS: Partial<Record<PipCode, string>> = {
   CAPTURE_FAILED: '共享屏幕失败',
   PLAYBACK_FAILED: '共享屏幕失败',
   MONITOR_REQUIRED: '透明需要共享整个屏幕，不是窗口或标签页',
-  NOT_HIDDEN: '浏览器把悬浮窗也录进了共享画面，无法透明，已改回纯色背景',
+  NOT_HIDDEN: '浏览器无法检测悬浮窗',
   SCALE_MISMATCH: '连接了多个显示器或缩放不是 100%，无法透明',
   GEOMETRY_CHANGED: '显示器或画面大小变了，已停止透明',
   CAPTURE_ENDED: '已停止共享屏幕',
   TIMEOUT: '检查时窗口一直在移动，已改回纯色背景',
   UNSUPPORTED: '此浏览器不支持共享屏幕',
 }
+
+const READY_HINT = '点击角色，看看反应'
 
 interface Session {
   window: Window
@@ -55,7 +115,27 @@ interface Session {
   scene?: AvatarScene
   revision: number
   loading: boolean
-  queue: Promise<void>
+  /** The figure's body and voice layers (figures/machine.ts): only `dispatch` changes them. */
+  state: FigureState
+  voice: Voice
+  /** The model's standing size as fitted, and the window size it was fitted to. */
+  standing?: { width: number; height: number; edge?: BottomEdge | null; fitted: string }
+  /** The chibi's body design; none for other models. */
+  body?: Body
+  /** The face's symbol beside the head and its background, once it has had one. */
+  marks?: { symbol: SymbolView; background: BackgroundView }
+  /** The pointer is on the figure: its own activities pause (as on the veranda). */
+  held: boolean
+  /** Only the latest line asked for may show. */
+  pendingQuote?: Promise<Quote | undefined>
+  reducedMotion: MediaQueryList
+}
+
+/** Where the figure stands: one point, centred above the bottom, so it never walks. */
+function standAt({ width, height }: { width: number; height: number }): WalkArea {
+  const x = width / 2
+  const y = height - FIT.floor
+  return { left: x, right: x, top: y, bottom: y }
 }
 
 export class FloatingAvatarController {
@@ -72,6 +152,7 @@ export class FloatingAvatarController {
   readonly supported: boolean
   constructor(
     private library: AvatarLibrary,
+    private actions: FloatingActions,
     private onLocationChange: () => void,
   ) {
     this.supported = this.pip.support().pip && window.top === window
@@ -121,7 +202,8 @@ export class FloatingAvatarController {
     const view = createView(character, {
       selectModel: (id) =>
         void this.selectModel(id).catch((error) => this.error(error)),
-      react: () => void this.react().catch((error) => this.error(error)),
+      click: () => this.click(),
+      hold: (on) => this.hold(on),
       importModel: (file) =>
         void this.importModel(file).catch((error) => this.error(error)),
       share: () => this.share(),
@@ -149,20 +231,30 @@ export class FloatingAvatarController {
         view,
         revision: 0,
         loading: true,
-        queue: Promise.resolve(),
+        // Placed for the window asked for; the first frame moves it to the actual size.
+        state: placeFigure(standAt({ width: WIDTH, height: HEIGHT }), Math.random),
+        voice: silent(),
+        held: false,
+        reducedMotion: host.matchMedia('(prefers-reduced-motion: reduce)'),
       }
       this.session = session
       view.status('正在准备模型…')
       // The content is in the window now: the scene follows the window's
       // own animation frames, which keep running if the page is minimized.
+      // Free placement, as on the veranda: this file sizes, places and poses the figure.
       const { AvatarScene } = await import('../avatar/scene')
       if (this.session !== session) return
-      const scene = await AvatarScene.create(view.viewport)
+      const scene = await AvatarScene.create(view.viewport, {
+        capacity: 1,
+        dimListeners: false,
+        placement: 'free',
+      })
       if (this.session !== session) {
         scene.dispose()
         return
       }
       session.scene = scene
+      scene.ticker.add((ticker) => this.frame(session, ticker))
       await this.selectModel(initial.modelId, initial)
       if (this.session !== session) return
       this.state = {
@@ -189,10 +281,12 @@ export class FloatingAvatarController {
   ): Promise<void> {
     const session = this.session
     if (!session?.scene) return
+    const id = session.character.id
     const model = this.library.get(modelId)
-    if (modelId && model?.characterId !== session.character.id)
+    if (modelId && model?.characterId !== id)
       throw new Error('模型属于其他角色或已删除')
     const revision = ++session.revision
+    const stale = () => this.session !== session || revision !== session.revision
     const previous = session.appearance
     if (previous.modelId) session.choices.set(previous.modelId, { ...previous })
     const next = initial ??
@@ -203,14 +297,25 @@ export class FloatingAvatarController {
       }
     session.loading = true
     session.view.status('正在加载模型…')
-    if (modelId) {
-      const data = await this.library.package(modelId)
-      if (this.session !== session || revision !== session.revision) return
-      await session.scene.setModel(session.character.id, data)
-      if (this.session !== session || revision !== session.revision) return
+    if (model) {
+      const data = await this.library.package(model.id)
+      if (stale()) return
+      // A picture stands on its visible hem; a chibi moves as its body does.
+      const edge =
+        model.kind === 'image'
+          ? await this.library.bottomEdgeOf(model, data)
+          : undefined
+      const look =
+        model.kind === CHIBI_KIND ? await chibiLookOf(data) : undefined
+      if (stale()) return
+      await session.scene.setModel(id, data)
+      if (stale()) return
+      session.body = look && 'base' in look ? look.base : undefined
+      session.standing = { width: 0, height: 0, edge, fitted: '' }
+      this.fit(session)
       const choices = await avatarFormats.choices(data)
       const selection = {
-        modelId,
+        modelId: model.id,
         stateId: choices.expressions.some((item) => item.id === next.stateId)
           ? next.stateId
           : null,
@@ -218,81 +323,274 @@ export class FloatingAvatarController {
           ? next.motionId
           : null,
       }
-      await session.scene.setState(session.character.id, selection.stateId)
-      await session.scene.setMotion(session.character.id, selection.motionId)
-      if (this.session !== session || revision !== session.revision) return
+      await session.scene.setState(id, selection.stateId)
+      await session.scene.setMotion(id, selection.motionId)
+      if (stale()) return
       session.appearance = selection
     } else {
-      session.scene.removeAvatar(session.character.id)
+      session.scene.removeAvatar(id)
+      // The figure's layer went with the model, and the marks in it.
+      for (const mark of session.marks
+        ? [session.marks.symbol, session.marks.background]
+        : [])
+        if (!mark.destroyed) mark.destroy({ children: true })
+      session.marks = undefined
+      session.standing = undefined
+      session.body = undefined
       session.appearance = { modelId: null, stateId: null, motionId: null }
     }
     session.loading = false
+    this.publish(session)
+    session.view.models(this.library.list(id), modelId)
+    session.view.loaded(Boolean(model))
+    session.view.status(model ? READY_HINT : '选择或上传此角色的模型')
+  }
+  /** A click on the character (or Enter): what it does back, by the reaction table. */
+  click(): void {
+    const session = this.session
+    if (!session?.scene) return
+    if (!session.loading) session.view.status('')
+    this.dispatch(session, {
+      type: 'click',
+      can: this.canOf(session),
+      character: session.character.id,
+    })
+  }
+  /** The pointer comes onto the character (the reaction table's hover rows) or leaves it. */
+  private hold(on: boolean): void {
+    const session = this.session
+    if (!session?.scene) return
+    if (on && !session.held)
+      this.dispatch(session, {
+        type: 'hover',
+        can: this.canOf(session),
+        character: session.character.id,
+      })
+    session.held = on
+  }
+  /**
+   * What the model shown can do now, for the reaction table (as on the
+   * veranda): its own expressions and motions; a face shows beside any
+   * model, none beside the name's initial. A click never switches models.
+   */
+  private canOf(session: Session): Can {
+    const { scene, character, appearance } = session
+    const choices = scene?.choices(character.id)
+    return {
+      expressions: choices?.expressions.map((option) => option.id) ?? [],
+      picture: this.library.get(appearance.modelId)?.kind === 'image',
+      motions: !!choices?.motions.length,
+      switch: false,
+      faces: scene?.has(character.id) ?? false,
+    }
+  }
+  /** What the figure's rules need to know: it stands in one place, alone. */
+  private context(session: Session): Context {
+    return {
+      area: standAt(session.scene?.size ?? { width: WIDTH, height: HEIGHT }),
+      canWalk: false,
+      canSpring: false,
+      random: Math.random,
+      still: session.reducedMotion.matches,
+      held: session.held,
+    }
+  }
+  /**
+   * Pass an event to the figure's state machine, keep the new state and
+   * carry out its effects. The only place the figure's state changes.
+   */
+  private dispatch(session: Session, event: FigureEvent): void {
+    const next = update(
+      { body: session.state, voice: session.voice },
+      event,
+      this.context(session),
+    )
+    session.state = next.body
+    session.voice = next.voice
+    for (const effect of next.effects) this.carryOut(session, effect)
+  }
+  private carryOut(session: Session, effect: FigureEffect): void {
+    if (typeof effect === 'object') this.react(session, effect.react)
+    else if (effect === 'hush') this.hush(session)
+    else if (effect === 'resetFace') {
+      // A passing expression is over: back to this window's own choice.
+      const { scene, character, appearance } = session
+      if (scene?.has(character.id))
+        void scene.setState(character.id, appearance.stateId).catch(() => {})
+    }
+    // "poof" and "gone" follow an exit, which a floating figure never gets.
+  }
+  /**
+   * A reaction, as it happened (the "react" effect): its line and the
+   * model's own expression or motion are carried out here; its face, hop
+   * and activity are already the figure's.
+   */
+  private react(session: Session, reaction: Picked): void {
+    const { scene, character, view } = session
+    const id = character.id
+    view.reaction(reactionWords(reaction))
+    session.pendingQuote = undefined
+    const pick = <T>(items: readonly T[]) =>
+      items[Math.floor(Math.random() * items.length)]!
+    if (reaction.line) {
+      const request = this.actions.drawQuote(id)
+      session.pendingQuote = request
+      void request
+        .catch(() => undefined)
+        .then((quote) => {
+          if (this.session !== session || session.pendingQuote !== request)
+            return
+          session.pendingQuote = undefined
+          this.say(session, quote ?? { ja: '……', zh: '' })
+        })
+    }
+    if (!scene?.has(id)) return
+    if (reaction.expression?.length) {
+      void scene.setState(id, pick(reaction.expression)).catch(() => {})
+      // A passing expression: the face layer resets it after a while (a
+      // face word in the same reaction has already set that time).
+      if (!reaction.face) this.dispatch(session, { type: 'express' })
+    }
+    if (reaction.motion) {
+      const motions = scene.choices(id)?.motions ?? []
+      if (motions.length) {
+        const motionId = pick(motions).id
+        const revision = session.revision
+        scene
+          .playMotion(id, motionId)
+          .then(() => {
+            if (this.session !== session || session.revision !== revision)
+              return
+            session.appearance = { ...session.appearance, motionId }
+            this.publish(session)
+          })
+          .catch((error) => this.error(error))
+      }
+    }
+  }
+  /** A speech bubble, until the voice layer hushes it. */
+  private say(session: Session, line: { ja: string; zh: string }): void {
+    const text = session.view.say(line, this.actions.languages())
+    session.scene?.speak(session.character.id, true)
+    this.dispatch(session, { type: 'say', text })
+  }
+  /** The "hush" effect: the bubble goes, the avatar stops speaking. */
+  private hush(session: Session): void {
+    session.view.hush()
+    session.scene?.speak(session.character.id, false)
+  }
+  /** The window's appearance changed: the state for main, the hook for tests. */
+  private publish(session: Session): void {
     if (this.state.status === 'open')
       this.state = { ...this.state, appearance: session.appearance }
-    session.view.models(this.library.list(session.character.id), modelId)
-    session.view.loaded(Boolean(modelId))
     session.view.selection(
       session.appearance.stateId,
       session.appearance.motionId,
     )
-    session.view.status(
-      modelId ? '点击角色，随机表情或动作' : '选择或上传此角色的模型',
-    )
   }
-  react(): Promise<void> {
-    const session = this.session
-    if (!session) return Promise.resolve()
-    const command = session.queue
-      .catch(() => {})
-      .then(async () => {
-        if (this.session !== session) return
-        const model = this.library.get(session.appearance.modelId)
-        if (!model || !session.scene || session.loading) return
-        const revision = session.revision
-        const choices = [
-          ...(model.states.length
-            ? [{ kind: 'state' as const, id: null, label: '默认' }]
-            : []),
-          ...model.states.map((item) => ({ kind: 'state' as const, ...item })),
-          ...model.motions.map((item) => ({
-            kind: 'motion' as const,
-            ...item,
-          })),
-        ].filter(
-          (item) =>
-            item.kind === 'motion' || item.id !== session.appearance.stateId,
-        )
-        if (!choices.length) {
-          session.view.status('此模型没有额外可选表情或动作')
-          return
-        }
-        const different = choices.filter(
-          (item) =>
-            item.kind === 'state' || item.id !== session.appearance.motionId,
-        )
-        const available = different.length ? different : choices
-        const choice = available[Math.floor(Math.random() * available.length)]!
-        if (choice.kind === 'state')
-          await session.scene.setState(session.character.id, choice.id)
-        else await session.scene.playMotion(session.character.id, choice.id)
-        if (this.session !== session || session.revision !== revision) return
-        session.appearance = {
-          ...session.appearance,
-          [choice.kind === 'state' ? 'stateId' : 'motionId']: choice.id,
-        }
-        this.state = {
-          status: 'open',
-          characterId: session.character.id,
-          appearance: session.appearance,
-        }
-        session.view.selection(
-          session.appearance.stateId,
-          session.appearance.motionId,
-        )
-        session.view.status(choice.label)
-      })
-    session.queue = command
-    return command
+  /** Every frame of the window: a new size first, then the figure's rules, then its pose. */
+  private frame(session: Session, ticker: Ticker): void {
+    if (this.session !== session) return
+    const dt = Math.min(ticker.deltaMS, 100)
+    this.fit(session)
+    this.dispatch(session, { type: 'tick', dt })
+    this.draw(session, dt)
+  }
+  /** Size the model to the window: once loaded, and whenever the window changes size. */
+  private fit(session: Session): void {
+    const { scene, character, standing } = session
+    const drawing = scene?.drawing(character.id)
+    if (!scene || !drawing || !standing) return
+    const size = scene.size
+    const fitted = `${size.width}x${size.height}`
+    if (standing.fitted === fitted) return
+    const bottom = standing.edge?.bottomY ?? 1
+    const scale = Math.min(
+      (size.width * FIT.width) / drawing.width,
+      (size.height * FIT.height) / (drawing.height * bottom),
+    )
+    const height = drawing.height * scale * bottom
+    scene.fit(character.id, scale, height)
+    session.standing = {
+      width: drawing.width * scale,
+      height,
+      edge: standing.edge,
+      fitted,
+    }
+    // Its place moves with the window's bottom.
+    this.dispatch(session, { type: 'resize' })
+  }
+  /** Draw the figure as its state says: its pose, its place, its face's marks. */
+  private draw(session: Session, dt: number): void {
+    const { scene, character, standing, state, voice } = session
+    const id = character.id
+    const figure = scene?.figure(id)
+    if (!scene || !figure || !standing?.width) return
+    const pose = poseOf(
+      state,
+      voice,
+      {
+        stride: standing.width * STRIDE,
+        height: standing.height,
+        caps: scene.capabilities(id),
+        canWalk: false,
+        styles: styleOf({ body: session.body, characterId: id }),
+      },
+      session.reducedMotion.matches,
+    )
+    const layout = scene.pose(id, pose, character.color)
+    const width = layout?.width ?? standing.width
+    figure.scale.set(Math.min(1, (scene.size.width * FIT.edge) / width))
+    figure.position.set(state.x, state.y)
+    this.drawMarks(
+      session,
+      figure,
+      marksOf(pose.face, voice, setOf(id)),
+      pose.lift,
+      layout,
+    )
+    session.marks?.symbol.update(dt)
+    session.marks?.background.update(dt)
+    session.view.activity(state.activity)
+  }
+  /**
+   * A face's symbol beside the head and its background behind the model
+   * (design §2.9), as on the veranda (home/scene.ts `drawMarks`): in the
+   * figure's layer, kept above the model when the model is replaced.
+   */
+  private drawMarks(
+    session: Session,
+    figure: Container,
+    { symbol, background }: { symbol?: SymbolName; background?: BackgroundName },
+    lift: number,
+    layout?: PoseLayout,
+  ): void {
+    const standing = session.standing!
+    let marks = session.marks
+    if (!marks && !symbol && !background) return
+    if (!marks || marks.symbol.destroyed) {
+      marks = { symbol: new SymbolView(), background: new BackgroundView() }
+      session.marks = marks
+    }
+    const still = session.reducedMotion.matches
+    if (figure.children.at(-1) !== marks.symbol) figure.addChild(marks.symbol)
+    if (figure.children[0] !== marks.background)
+      figure.addChildAt(marks.background, 0)
+    const { width, height } = layout ?? standing
+    const headX = layout?.headX ?? 0
+    const facing = headX ? Math.sign(headX) : session.state.facing
+    const size = Math.min(standing.width, standing.height) * 0.21
+    marks.symbol.still = still
+    marks.symbol.set(symbol ?? null)
+    marks.symbol.scale.set(size / 100)
+    marks.symbol.position.set(
+      headX || facing * width * 0.32,
+      -height - lift - size * 0.3,
+    )
+    marks.background.still = still
+    marks.background.set(background ?? null)
+    marks.background.size(width, height)
+    marks.background.position.set(0, -height / 2)
   }
   /**
    * 「透明」, confirmed: share the screen. Called from the click on the
@@ -316,8 +614,13 @@ export class FloatingAvatarController {
     session.view.sharing(['requesting', 'checking', 'running'].includes(phase))
     if (phase === 'checking') session.view.status('正在检查能否透明…')
     else if (phase === 'running') session.view.status('')
-    else if (phase === 'plain' && reason && REASONS[reason])
-      session.view.status(REASONS[reason]!, reason !== 'CAPTURE_ENDED')
+    else if (phase === 'plain' && reason) {
+      if (REASONS[reason])
+        session.view.status(REASONS[reason]!, reason !== 'CAPTURE_ENDED')
+      // What the visitor could change in this browser (floating-hints.ts).
+      const hint = transparencyHint(reason, browserInfo())
+      if (hint) session.view.hint(hint)
+    }
   }
   private async importModel(file: File): Promise<void> {
     const session = this.session
@@ -356,6 +659,7 @@ export class FloatingAvatarController {
     if (this.state.status !== 'error') this.state = { status: 'closed' }
     if (session) {
       ++session.revision
+      session.pendingQuote = undefined
       session.scene?.dispose()
       session.view.root.remove()
     }
@@ -368,6 +672,23 @@ export class FloatingAvatarController {
   }
 }
 
+/**
+ * A reaction in words, for the test hook `data-reaction` (as on the
+ * veranda): its parts in a fixed order, for example "line hop".
+ */
+function reactionWords(reaction: Picked): string {
+  return [
+    reaction.line && 'line',
+    reaction.expression && 'expression',
+    reaction.motion && 'motion',
+    reaction.face && `face:${reaction.face}`,
+    reaction.flourish,
+    reaction.activity && `activity:${reaction.activity}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 type View = ReturnType<typeof createView>
 
 /** The window's content, built on the page and moved into the window. */
@@ -375,7 +696,8 @@ function createView(
   character: FloatingCharacter,
   actions: {
     selectModel(id: string | null): void
-    react(): void
+    click(): void
+    hold(on: boolean): void
     importModel(file: File): void
     share(): void
     stopSharing(): void
@@ -404,16 +726,25 @@ function createView(
   const viewport = make('div', 'floating-viewport')
   viewport.tabIndex = 0
   viewport.setAttribute('role', 'button')
-  viewport.setAttribute('aria-label', `${character.name}：随机表情或动作`)
-  viewport.addEventListener('click', () => actions.react())
+  viewport.setAttribute('aria-label', character.name)
+  viewport.addEventListener('click', () => actions.click())
   viewport.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      actions.react()
+      actions.click()
     }
   })
+  // Under the pointer, the figure pauses what it does on its own.
+  viewport.addEventListener('pointerenter', () => actions.hold(true))
+  viewport.addEventListener('pointerleave', () => actions.hold(false))
   const initial = make('span', 'floating-initial', character.name[0]!)
   viewport.append(initial)
+  // A line: Japanese above the smaller translation, as on the veranda.
+  const bubble = make('div', 'floating-bubble')
+  bubble.hidden = true
+  // Lines said here, announced to screen readers.
+  const spoken = make('p', 'floating-spoken')
+  spoken.setAttribute('aria-live', 'polite')
   const toolbar = make('div', 'floating-tools')
   const label = make('label')
   label.append('模型')
@@ -455,18 +786,28 @@ function createView(
     make(
       'p',
       '',
-      '透明背景要共享整个屏幕：页面能看到整个显示器（包括其他应用和通知），只在本机用来画悬浮窗的背景，不上传、不保存。',
+      '透明背景要共享整个屏幕：只在本地操作，安心哦～',
     ),
     actionsRow,
   )
   const transparent = button('透明', () => (explain.hidden = false))
+  // After 「透明」 fell back to the solid background: what this browser could
+  // change (floating-hints.ts), until dismissed or the next share.
+  const hint = make('div', 'floating-share floating-hint')
+  hint.hidden = true
+  hint.setAttribute('role', 'dialog')
+  hint.setAttribute('aria-label', '透明设置提示')
+  const hintText = make('p')
+  const hintRow = make('div')
+  hintRow.append(button('知道了', () => (hint.hidden = true), 'primary'))
+  hint.append(hintText, hintRow)
   toolbar.append(label, upload, transparent, file)
   // Stopping stays visible the whole time the screen is shared.
   const stop = button('停止共享', () => actions.stopSharing(), 'floating-stop')
   stop.hidden = true
   const status = make('p', 'floating-status')
   status.setAttribute('role', 'status')
-  root.append(viewport, toolbar, explain, stop, status)
+  root.append(viewport, bubble, toolbar, explain, hint, stop, status, spoken)
   return {
     root,
     viewport,
@@ -493,11 +834,44 @@ function createView(
       root.dataset.stateId = stateId ?? ''
       root.dataset.motionId = motionId ?? ''
     },
+    /** The line's bubble (home/scene.ts `writeBubble`); its main text, for its time on screen. */
+    say(line: { ja: string; zh: string }, languages: Languages): string {
+      const visible = lineLanguages(line, languages)
+      const primary = visible.ja && line.ja.trim() ? 'ja' : 'zh'
+      const text = joinBreaks(line[primary], primary)
+      const main = make('span', '', text)
+      main.lang = primary === 'ja' ? 'ja' : 'zh-Hans'
+      bubble.replaceChildren(main)
+      if (primary === 'ja' && visible.zh && line.zh.trim()) {
+        const translation = make('small', '', joinBreaks(line.zh, 'zh'))
+        translation.lang = 'zh-Hans'
+        bubble.append(translation)
+      }
+      bubble.hidden = false
+      spoken.textContent = `${character.name}：${text}`
+      return text
+    },
+    hush(): void {
+      bubble.hidden = true
+      bubble.replaceChildren()
+    },
+    /** For tests: what the last click (or hover) led to, and what the figure does. */
+    reaction(words: string): void {
+      root.dataset.reaction = words
+    },
+    activity(name: string): void {
+      if (root.dataset.activity !== name) root.dataset.activity = name
+    },
     /** Whether 「透明」 is offered (the browser can share the screen). */
     transparency(available: boolean): void {
       transparent.hidden = !available
     },
+    hint(text: string): void {
+      hintText.textContent = text
+      hint.hidden = false
+    },
     sharing(active: boolean): void {
+      if (active) hint.hidden = true
       stop.hidden = !active
       transparent.disabled = active
       root.toggleAttribute('data-sharing', active)
