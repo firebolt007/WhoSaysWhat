@@ -80,10 +80,11 @@ test("reader imports native model states, remembers each model state, and shows 
   );
   await linePicker(first);
   // Every model has a picture from its import (the PNGTuber and the image),
-  // and the chibi (Q版) has its own.
+  // the site's 立绘0 from its file, and the chibi (Q版) its own; the site's
+  // pngtuber0 has none.
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   // An image offers its owner's states (image/states.ts), and no 动作.
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),
@@ -560,6 +561,78 @@ test("a later line shows its inherited state and can explicitly reset it to defa
   await expect(
     page.locator(".avatar-state-options .avatar-choice").first(),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a picture ignores a saved 动作, and swapped out and back it still draws its state's background", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page);
+  const uuid = (await page
+    .locator(".reading-line")
+    .first()
+    .getAttribute("data-id"))!;
+  // 桂's first line on his site picture, 开心, with a 动作 saved while
+  // pictures still listed them.
+  await page.evaluate((uuid) => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const picture = "site:katsura:portrait";
+    data.collections[0].avatars ??= { lines: {} };
+    data.collections[0].avatars.lines[uuid] = {
+      "gintama:katsura": {
+        modelId: picture,
+        stateByModel: { [picture]: "happy" },
+        motionByModel: { [picture]: "breath" },
+      },
+    };
+    localStorage.setItem(key, JSON.stringify(data));
+  }, uuid);
+  await page.reload();
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const portrait = page.locator(".stage-slot.speaking .stage-portrait");
+  await expect(portrait).toHaveAttribute("data-character-id", "gintama:katsura");
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  await expect(portrait.locator(".avatar-load-error")).toHaveCount(0);
+  // Let 开心's background appear, preview the chibi, and come back.
+  await page.waitForTimeout(300);
+  await portrait.click();
+  await page.locator('.avatar-ring-item.model[aria-label="Q版"]').hover();
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".popover")).toHaveCount(0);
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  // 认真's aura is drawn from the picture: the new one, not the old.
+  await portrait.click();
+  await page.getByRole("button", { name: "管理模型", exact: true }).click();
+  await page
+    .locator(".avatar-state-options")
+    .getByRole("button", { name: /认真/ })
+    .click();
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
+test("a model that loads after failing drops its 加载失败 note", async ({
+  page,
+}) => {
+  // 桂's site picture cannot be fetched at first.
+  const file = "**/avatars/katsura/layer1.png";
+  await page.route(file, (route) => route.abort());
+  await open(page);
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const portrait = page.locator(".stage-slot.speaking .stage-portrait");
+  await expect(portrait).toHaveAttribute("data-character-id", "gintama:katsura");
+  await expect(portrait).toHaveAttribute("data-render-state", "error");
+  await expect(portrait.locator(".avatar-load-error")).toHaveCount(1);
+  // Previewing it again loads it into the same portrait.
+  await page.unroute(file);
+  await portrait.click();
+  await page.locator('.avatar-ring-item.model[aria-label="立绘0"]').hover();
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  await expect(portrait.locator(".avatar-load-error")).toHaveCount(0);
 });
 
 test("the chibi is every character's model: drawn on the stage, chosen on a line, saved as 「chibi」", async ({

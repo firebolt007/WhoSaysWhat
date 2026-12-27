@@ -392,6 +392,8 @@ export class AvatarScene {
     }
     const root = new Container()
     root.addChild(model)
+    // The old model's background holds its picture, which goes with it.
+    this.dropBackground(id)
     this.instances.get(id)?.dispose()
     if (this.options.placement === 'free') {
       // Hidden until the owner fits it, so it never flashes at full size.
@@ -473,10 +475,13 @@ export class AvatarScene {
     if (transform.rotation !== undefined) root.rotation = transform.rotation
     if (transform.zIndex !== undefined) root.zIndex = transform.zIndex
   }
-  removeAvatar(id: string): void {
-    this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1)
+  private dropBackground(id: string): void {
     this.backgrounds.get(id)?.destroy({ children: true })
     this.backgrounds.delete(id)
+  }
+  removeAvatar(id: string): void {
+    this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1)
+    this.dropBackground(id)
     this.instances.get(id)?.dispose()
     this.instances.delete(id)
     this.slots.delete(id)

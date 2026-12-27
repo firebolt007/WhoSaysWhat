@@ -1,7 +1,4 @@
-import {
-  imageFrameSize,
-  imageMotionOptions,
-} from 'untitled-pixi-live2d-engine/image/config'
+import { imageFrameSize } from 'untitled-pixi-live2d-engine/image/config'
 import { avatarFormats } from './formats'
 import { ModelImporter } from 'untitled-pixi-live2d-engine/import'
 import type { ImportOptions, ModelKind, ModelPackage } from './types'
@@ -274,14 +271,10 @@ export class AvatarLibrary {
       source: 'site',
       ...(model.kind === 'image' && { framing: 'full' as const }),
       states: model.states ?? [],
-      motions: (model.kind === 'image'
-        ? imageMotionOptions
-        : (model.motions ?? [])
-      ).map((motion) => ({
+      // Each format's own choices (avatar/formats.ts): an image has none.
+      motions: (model.motions ?? []).map((motion) => ({
         ...motion,
-        emoji:
-          model.motions?.find((item) => item.id === motion.id)?.emoji ??
-          stateEmoji(model.id, `motion:${motion.id}`),
+        emoji: motion.emoji ?? stateEmoji(model.id, `motion:${motion.id}`),
       })),
       warnings: [],
       thumbnail: model.thumbnail
@@ -310,10 +303,7 @@ export class AvatarLibrary {
             model.stateEmojis?.[state.id] ??
             stateEmoji(model.id, state.id),
         })),
-        motions: (model.kind === 'image'
-          ? imageMotionOptions
-          : (model.motions ?? [])
-        ).map((motion) => ({
+        motions: (model.motions ?? []).map((motion) => ({
           ...motion,
           emoji: stateEmoji(model.id, `motion:${motion.id}`),
         })),

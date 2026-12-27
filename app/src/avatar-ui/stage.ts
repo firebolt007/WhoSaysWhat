@@ -106,6 +106,7 @@ export class AvatarStage {
       if (this.disposed || this.revisions.get(id) !== revision) return
       anchor.dataset.renderState = 'ready'
       anchor.title = ''
+      anchor.querySelector('.avatar-load-error')?.remove()
       this.layout()
     } catch (error) {
       if (this.revisions.get(id) !== revision) return
