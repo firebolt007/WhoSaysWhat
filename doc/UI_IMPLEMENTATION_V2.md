@@ -141,7 +141,7 @@ actions stay in place. Keep the page and the card still while the list moves.
 
 | Axis | Home | Reader |
 | --- | --- | --- |
-| Horizontal | Names in 「今天上场」, model tiles, collection labels in 「出现在」 | Initials beside ▾ and speaker chips under the edited line |
+| Horizontal | Name slips under 「与彼相会」, model tiles, collection labels in 「出现在」 | Initials beside ▾ and speaker chips under the edited line |
 | Vertical | Cast management menu, collection dropdown, right-hand roster, 「台下台词」 | Rows in 「选择人物」 |
 
 - **Layout.** Use a single non-wrapping row with a shrinkable viewport
@@ -185,36 +185,58 @@ on portrait screens up to 660 px wide or at a width-to-height ratio of
 
 | Element | Wide board · 1440 × 840 | Portrait board · 650 × 1040 |
 | --- | --- | --- |
-| Curtain | Left 22.5%, top 2.1%, width 55%, height 26.3% | Left 13%, same top, width 74%, height 33.7% |
-| Utilities | 「导入」 and 「导出全部」 together at left 10.9% | Centre at top 5% |
-| Title | Centred at top 7.1% | Centred at top 10.5% |
-| Choices | Centred strip at top 18%, width 50%. Cast left, collection and Start right, equal halves. | Top 19.2%, width 70%. Cast above the collection and Start row. |
+| Curtain | Left 22.5%, top 2.1%, width 55%, height 26.3%. The first-snow design (`home/scenery/noren.svg`, from `prototype/noren/seasons.html`), drawn inline so each panel can move | Left 13%, same top, width 74%, height 33.7%, with the shorter slit |
+| Utilities | At left 10.9%: 「导入」 and 「导出全部」 on one row, 「属性开启」 and Aa on the next | Centre at top 5% |
+| Titles | 「与彼相会」 and 「如是我闻」, the same size and height, each centred on its panel at 15.8% of the curtain's height | To be designed |
+| Choices | Over the curtain, each half centred on its panel. Left: the cast's name slips and ＋ from 28.5% of the curtain's height, 60% tall. Right: the collection on the snow bank drawn on the panel (28.5%, 34.2% tall, 75.8% of the half wide), 「开始」 below at 63.9% | To be designed |
 | Right door | Top 2.143%, height 62.143%, width 27.7cqw, expose 5.7cqw | Same rails, width 66cqw, expose 9.5cqw |
 | 「＋ 新角色」 | Lower right on the floor, clear of the low table | Same corner, with room for the sign below the figures |
 | [「答案之书」](ANSWER_BOOK.md#layout-and-timing) | Lean against the screen, centred at 13.62% from the left and 9.5% above the floor edge | Centre at 20% from the left, 11% above the floor edge |
 | Activity area | Reserve the lower 37% for figures | Keep the same depth and stagger the feet |
 
-Up to 940px in the wide composition, stack utilities beside the left post
-and widen the choices to 53%. On tall tablets, centre the stacked choices
-at top 17%. Leave space around the curtain split and Start arrow. Truncate
-a long collection title before its chevron.
+Up to 940px in the wide composition, stack utilities beside the left post.
+Leave space around the curtain split and 「开始」. Truncate a long collection
+title before its chevron.
 
 ### Choose a cast and collection
 
-1. **Cast.** Keep 「今天上场」 and ＋ fixed. Between them, scroll every name
-   horizontally in cast order. Use × beside each name for removal and ＋
-   to open the roster. Disable 「开始！」 when the roster is empty.
+1. **Cast.** Keep 「与彼相会」 and ＋ fixed. Hang a name slip for each
+   cast member in cast order (`home/name-slip.ts`): a paper slip tinted from
+   the character's colour, the name set vertically, an × at its top right
+   corner. A click on a slip sends that character off stage. A long cast
+   scrolls sideways by drag or wheel. ＋ opens the roster. Grey 「开始」 when
+   the roster is empty.
 2. **Collection.** List the visible original and every personal collection.
    Selecting the original clears the roster. Selecting a personal collection
    fills it once with its visible speakers. The reader owns viewpoint selection.
-3. **Start.** Pair accent text with a long thin right arrow. Open the chosen
-   collection in text mode. Keep import, backup and the browser storage
-   reminder available before any choice.
+3. **Start.** Set 「开始」 between two brush strokes; grey it while it
+   cannot start. It lifts the curtain ([Curtain lift](#curtain-lift)) and
+   opens the chosen collection in text mode. Keep import, backup and the
+   browser storage reminder available before any choice.
 
 Show every character as a backstage figure except cast members, hidden
 characters and anyone currently floating. 「属性开启 /
 属性关闭」 sits beside import and export and applies to the whole site
 (CHARACTER_PAGE_V2.md §1).
+
+### Curtain lift
+
+「开始」 lifts the curtain into the reader (`home/lift.ts`, from
+`prototype/noren/seasons.html`); 「← 角色后台」 and the brand bring it down.
+
+| Time | Opening, 1080ms | Returning, 810ms |
+| --- | --- | --- |
+| Start | The reading data starts loading. The cloth lifts from the slit outwards; the outer edges follow. The slips swing and shorten with the hem; the titles, collection and 「开始」 ride the cloth and fade. The backstage figures fade by 30% of the time. | Home renders under the reader with the curtain lifted. |
+| 37%–95% | Once the data is in, home waits in a cover over the page while the reader renders under it, then the two cross-fade; the reader rises 2% as it comes in. A slow load holds the lifted curtain until the data arrives. | The reader fades in the cover while the curtain comes down. |
+| End | The cover goes; the curtain is put back at rest for the next visit. | The controls are back at rest and 「开始」 has focus. |
+
+- **One at a time.** A click on 「开始」 or 「角色后台」 while the curtain moves
+  does nothing. The cover takes the pointer, so nothing under it is pressed.
+- **Failure.** A load that fails still opens the reader, with its error and
+  「重试」.
+- **Reduced motion.** The curtain stays still; the pages cross-fade in 140ms.
+- **Other ways in and out.** The browser's back and forward buttons, a
+  deleted collection and a reload change page without the lift.
 
 ### Sliding roster and character card
 

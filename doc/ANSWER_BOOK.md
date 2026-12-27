@@ -64,7 +64,7 @@ the ground between its feet. Painted shadows do not set depth.
 | Moment | Left page | Right page |
 | --- | --- | --- |
 | Open | 「答案之书」 above 「此刻，」 and 「想听谁的回答？」 | 「选签 · 可多选」 above the name slips. 「翻书」 starts disabled. |
-| Choose | Keep the question visible. | Toggle each slip independently. A selected slip lifts and gains a check mark and a red edge. Show the selected names in slip order, separated by 「 · 」. Restore 「选签 · 可多选」 when the selection clears. Enable 「翻书」 whenever at least one is selected. |
+| Choose | Keep the question visible. | Toggle each slip independently. A selected slip lifts, its paper deepens and a red check mark appears on it. Show the selected names in slip order, separated by 「 · 」. Restore 「选签 · 可多选」 when the selection clears. Enable 「翻书」 whenever at least one is selected. |
 | Think | Show the selected name for one slip or 「静候回音」 for several. | After 「翻书」, reveal 「请在心里」 then 「默念一个问题。」. Lock the selection and start the draw while the prompt is visible. |
 | Turn | The last turning page reveals the speaker. | Turn a random two to five leaves from right to left around the spine. Reveal the text after the final leaf settles. |
 | Read | Show the speaker's name above the landscape. | Show one answer with its source in smaller type below. The book fades away after reading time. |
@@ -124,8 +124,10 @@ restores the previous backstage selection and episode. Edits still save.
 
 Use the site's ink, warm paper, indigo binding and red accents. Keep edges
 straight, shadows short and flat, and the inset rules thin. Use the system
-Kai or Song faces for the prompt. Lay out vertical names in each character's
-colour on pale slips tied with red thread. Preserve the two-page spread on
+Kai or Song faces for the prompt. The slips are the home curtain's name
+slips (`home/name-slip.ts`, shared with 「与彼相会」): the name set
+vertically in the character's colour on a paper slip tinted from that
+colour, hung from a pin. Preserve the two-page spread on
 phones. Scroll excess slips horizontally and keep 「翻书」 in place.
 
 | Prototype measurement | Wide | Portrait |

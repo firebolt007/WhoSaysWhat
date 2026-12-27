@@ -2,7 +2,7 @@
 
 **Status — Design draft, pending implementation.** The character page (「角色后台」)
 is the home page. Users choose a cast, choose or create a collection, then press
-「开始！」 to open that collection in the reader's text mode.
+「开始」 to open that collection in the reader's text mode.
 
 Start the [local prototype server](../prototype/README.md) to review the
 [empty cast](http://127.0.0.1:8765/) or [five selected characters](http://127.0.0.1:8765/?cast=k,t,s,o,a).
@@ -17,8 +17,9 @@ for the curtain, door and card layout. All growing lists support
 ## 1. Home page and reader
 
 ```text
-导入   导出全部   属性开启         万 WhoSaysWhat
-              今天上场  桂 ×  高杉  ＋    原作台词 ▾   开始！ →
+导入  导出全部        ── 与彼相会 ──          ── 如是我闻 ──
+属性开启  Aa         ┃桂┃ ┃高┃  ＋         原作台词 ▾
+                     ┗━┛ ┃杉┃              ⸝ 开始 ⸜
 
                       Backstage scene                       ◀ 人物
 
@@ -26,7 +27,7 @@ for the curtain, door and card layout. All growing lists support
 ```
 
 - **Home** owns the collection picker and 「＋ 新建台词集」 (New collection).
-  Place the selected title just left of 「开始！」 on the curtain.
+  Place the selected title on the right panel, above 「开始」.
 - **Start** is the only reader entry in the home page header. Remove 「阅读页 →」.
   Start always opens text mode, even after the last visit ended in stage mode.
   Users can switch to stage mode in the reader.
@@ -41,7 +42,7 @@ for the curtain, door and card layout. All growing lists support
 | First visit | None | None | 「原作台词」 (Original) |
 | Return from the reader or reopen the site | Restore the last main character | Restore the last cast | Restore the last selection |
 
-The first visit starts with an empty cast: 「还没有人上场」, and 「开始！」 is
+The first visit starts with an empty cast: 「还没有人上场」, and 「开始」 is
 disabled until someone is added.
 
 Selections persist in this browser. The reader's people panel and the home page
@@ -96,7 +97,7 @@ Turning it off changes no saved choice: the cast, the main character,
 hidden built-ins and the selected collection stay saved, and turning it on
 restores them. While it is off, built-ins in the saved cast are left out;
 if the main character is one, the first character left stands in. With the
-original selected, the picker reads 「选择台词集」. Either way 「开始！」 waits
+original selected, the picker reads 「选择台词集」. Either way 「开始」 waits
 for a character and a collection of the user's own. There is no default
 main character in either state.
 
@@ -104,9 +105,10 @@ main character in either state.
 
 ### Choosing characters
 
-Keep 「今天上场」 and ＋ fixed. Scroll the names in one horizontal row.
-Click ＋ to open the roster. A name with × removes that member. Dragging
-scrolls the strip. Disable 「开始！」 when the visible cast is empty.
+Keep 「与彼相会」 and ＋ fixed. Hang a name slip for each member in one
+horizontal row; an × at a slip's top right corner marks that a click
+sends the member off stage. Click ＋ to open the roster. Dragging or the
+wheel scrolls the row. Grey 「开始」 when the visible cast is empty.
 
 Choose the viewpoint in the reader. Use the saved choice if present in the
 visible cast, otherwise the first visible member. Switching viewpoint preserves
@@ -132,7 +134,7 @@ anchored at the feet anywhere from the lower door rail to the front of the floor
 
 ### Who appears
 
-1. The veranda shows every character that is **not** in 「今天上场」. Cast
+1. The veranda shows every character that is **not** in 「与彼相会」. Cast
    members have gone on stage, so they never appear on the veranda,
    including characters added by the current collection. Adding a
    character to the cast sends it off the veranda; removing it brings it
@@ -176,7 +178,7 @@ the on-screen instructions so it can be discovered through play.
 The [approved design and implementation steps](ANSWER_BOOK.md) cover the
 book, the new translucent screen and the resulting change to half-body
 placement. The slips include eligible characters already on stage. Opening
-the book and choosing slips leave 「今天上场」 unchanged. A source link
+the book and choosing slips leave 「与彼相会」 unchanged. A source link
 opens the same temporary reader visit as a speech bubble.
 
 ### Half-body models

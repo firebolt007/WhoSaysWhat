@@ -472,14 +472,15 @@ select {
 /* 「与彼相会」 and 「如是我闻」: the same size and height, each centred. */
 .home-title {
   position: absolute;
+  color: #929898;
   top: var(--title-top);
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 0.8em;
   margin: 0;
-  font: 600 clamp(12px, 1.14cqw, 19px) / 1.35 var(--song);
+  font: 600 clamp(12px, 1.0cqw, 19px) / 1.35 var(--song);
   letter-spacing: 0.18em;
   white-space: nowrap;
 }
@@ -559,17 +560,17 @@ select {
   position: absolute;
   top: var(--row-top);
   left: 50%;
-  translate: -50% 0;
   width: 75.8%;
   height: 34.2%;
   gap: 0.6em;
   padding: 0 1.2em;
-  font: 700 clamp(14px, 1.28cqw, 21px) / 1.4 var(--song);
+  font: 700 clamp(14px, 2cqw, 21px) / 1.4 var(--song);
   letter-spacing: 0.095em;
-  transition: translate 0.28s;
+  transform: translateX(-50%);
+  transition: transform 0.28s;
 }
 .home-action .collection-picker:hover {
-  translate: -50% -1.5px;
+  transform: translate(-50%, -1.5px);
 }
 .collection-name {
   overflow: hidden;
@@ -594,7 +595,7 @@ select {
   position: absolute;
   top: 63.9%;
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   width: 27.6%;
   height: 20.9%;
   isolation: isolate;
@@ -639,6 +640,30 @@ select {
 }
 .start:disabled .start-stroke {
   fill: #b7c0bf;
+}
+/* home/lift.ts: the page going away waits over the page coming in. */
+.page-lift {
+  position: fixed;
+  inset: 0;
+  z-index: 90000;
+  overflow: hidden;
+  background: var(--paper);
+}
+.page-lift-content,
+.page-lift-sheet {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.page-lift-content {
+  bottom: 0;
+}
+/* While the curtain lifts, the slips leave the cast's row. */
+.home-lifting .cast-members {
+  overflow: visible;
+}
+.home-lifting .cast-chip {
+  transition: none;
+  transform-origin: 50% 5%;
 }
 /* Narrow wide boards and landscape phones: utilities stack by the post;
    two to a row would run onto the curtain. */
@@ -2021,7 +2046,8 @@ body[data-view="text"] #nav {
   top: 0;
   z-index: 9;
 }
-#nav {
+#nav,
+.page-lift-nav {
   display: flex;
   align-items: center;
   gap: 21px;
@@ -2438,7 +2464,8 @@ body[data-view="text"] #nav {
     --nav-h: 49px;
     --reader-side: 14px;
   }
-  #nav {
+  #nav,
+  .page-lift-nav {
     gap: 10px;
     height: 45px;
     border-top-width: 4px;
@@ -2542,7 +2569,8 @@ body[data-view="text"] #nav {
   :root {
     --reader-side: 10px;
   }
-  #nav {
+  #nav,
+  .page-lift-nav {
     gap: 6px;
   }
   .brand {
@@ -2556,7 +2584,8 @@ body[data-view="text"] #nav {
   :root {
     --nav-h: 46px;
   }
-  #nav {
+  #nav,
+  .page-lift-nav {
     height: 41px;
   }
   .reader-header {

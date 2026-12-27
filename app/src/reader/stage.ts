@@ -35,7 +35,7 @@ function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
   const steps = app.stageSteps;
   const top = element("div", "stage-top");
   top.append(
-    button("← 角色后台", () => app.navigate("home"), "text-button stage-back"),
+    button("← 角色后台", () => app.goHome(), "text-button stage-back"),
   );
   if (collection.type === "orig") {
     const select = element("select", "episode-select");

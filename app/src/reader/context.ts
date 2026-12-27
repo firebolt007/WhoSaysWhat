@@ -71,7 +71,9 @@ export interface ReaderContext {
   render(): void;
   refresh(focusId?: string): Promise<void>;
   setEpisode(episode: number): Promise<void>;
-  navigate(page: Page): void;
+  navigate(page: Page): Promise<void>;
+  /** 「角色后台」: home, the curtain coming down (home/lift.ts). */
+  goHome(): void;
   snapshot(): ReaderData;
   undo(before: ReaderData, selected?: string[]): void;
   // Reordering a personal collection (main.ts); its other actions are in

@@ -303,7 +303,8 @@ is limited. Preview changes on the visible portrait.
 
 - Home uses the [veranda](../prototype/palette/veranda.svg),
   [folding screen](ui-v2/answer-book/screen.svg), [low table](../app/src/home/scenery/zataku.svg),
-  [curtain](../prototype/palette/noren.svg)
+  [curtain](../app/src/home/scenery/noren.svg) (first snow, from
+  [the seasons prototype](../prototype/noren/seasons.html), with its lift)
   and [figures](../prototype/palette/figures.svg).
   See the [home layout](../prototype/index.html), [screen styles](../prototype/palette/shoji.css),
   [controls](../prototype/controls/controls.css) and [interactions](../prototype/controls/controls.js).

@@ -42,6 +42,7 @@ import {
 import { storedModelId } from "./chibi/id";
 import { createGroup, groupName, groupOf } from "./groups";
 import { renderHome } from "./home/index";
+import { liftCurtain, lifting, lowerCurtain, settleLift } from "./home/lift";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
 import {
@@ -123,9 +124,7 @@ class ReaderApp {
   contextReveals = new Map<string, () => void>();
 
   async init() {
-    document.title = "WhoSaysWhat · 数据加载中";
     await this.archive.init();
-    document.title = "WhoSaysWhat · 存档初始化";
     const saved = loadData(this.archive.characters, this.archive.lineSpeakers);
     this.data = saved.data;
     if (saved.warning) {
@@ -137,7 +136,6 @@ class ReaderApp {
       this.archive.episodes[0].episode;
     try {
       this.avatarLibrary = await AvatarLibrary.open();
-    document.title = "WhoSaysWhat · 头像目录就绪";
       this.avatarLibrary.useCharacters(
         (id) => this.character(id),
         (id) => this.data.groups.find((group) => group.id === id)?.memberIds,
@@ -174,6 +172,7 @@ class ReaderApp {
     await readShare(this);
     if (this.page === "home") this.page = pageFromHash();
     window.addEventListener("popstate", () => {
+      settleLift();
       this.page = pageFromHash();
       this.selected.clear();
       this.disposeModels();
@@ -183,7 +182,6 @@ class ReaderApp {
     // Started: data loaded and saved once. Tests wait for this before
     // editing saved data, so the startup save cannot overwrite their edits.
     document.documentElement.dataset.ready = "true";
-    document.title = "WhoSaysWhat · 界面就绪";
     window.addEventListener("scroll", () => updateVisible(this), {
       passive: true,
     });
@@ -390,11 +388,11 @@ class ReaderApp {
     brand.href = location.pathname + location.search;
     brand.onclick = (event) => {
       event.preventDefault();
-      this.navigate("home");
+      this.goHome();
     };
     nav.append(
       brand,
-      button("← 角色后台", () => this.navigate("home"), "nav-link"),
+      button("← 角色后台", () => this.goHome(), "nav-link"),
       element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
     );
   }
@@ -639,21 +637,42 @@ class ReaderApp {
   previewModel(id: CharacterId, modelId: string) {
     if (this.backstage) this.backstage.visit.preview = { id, look: storedModelId(modelId) };
   }
-  /** 「开始！」: the selected collection in text mode. */
+  /**
+   * 「开始」: the selected collection in text mode. From home the curtain
+   * lifts while its lines load (home/lift.ts); a click while it moves waits.
+   */
   start(focusId?: string) {
-    this.mode = "text";
-    this.current = 0;
-    this.revealed.clear();
-    if (focusId) this.revealed.add(focusId);
-    this.navigate("read", focusId);
+    if (lifting()) return;
+    const go = () => {
+      this.mode = "text";
+      this.current = 0;
+      this.revealed.clear();
+      if (focusId) this.revealed.add(focusId);
+      return this.navigate("read", focusId);
+    };
+    if (this.page === "home")
+      void liftCurtain({ root, nav }, () => this.preload(), go);
+    else void go();
   }
-  navigate(page: Page, focusId?: string) {
+  /** 「角色后台」 in the reader: home, the curtain coming down over it. */
+  goHome() {
+    if (lifting() || this.page === "home") return;
+    void lowerCurtain({ root, nav }, () => this.navigate("home"));
+  }
+  /** The reading data of the selected collection, fetched ahead (cached). */
+  preload(): Promise<unknown> {
+    const collection = this.collection();
+    return collection.type === "orig"
+      ? this.archive.load(this.episode)
+      : this.archive.resolve(collection.lines ?? [], this.data.locations);
+  }
+  navigate(page: Page, focusId?: string): Promise<void> {
     this.editingLine = null;
     this.page = page;
     this.selected.clear();
     this.disposeModels();
     window.scrollTo(0, 0);
-    void this.refresh(focusId);
+    return this.refresh(focusId);
   }
   render() {
     this.cancelAvatarDrag?.();

@@ -8,10 +8,10 @@
   <use href="#noren-icearm" transform="rotate(60)"/><use href="#noren-icearm" transform="rotate(-60)"/>
  </g>
  <path id="noren-loop" d="M0 0H34L36 24H-1Z"/>
- <linearGradient id="noren-snow" x2=".12" y2="1">
-  <stop stop-color="#ffe4c2" stop-opacity=".85"/>
-  <stop offset=".48" stop-color="#fffdf3" stop-opacity=".87"/>
-  <stop offset="1" stop-color="#edf6f1" stop-opacity=".57"/>
+ <linearGradient id="noren-snow" x2=".58" y2="0.58">
+  <stop stop-color="#ebebdb" stop-opacity=".60"/>
+  <stop offset=".3" stop-color="#788c92" stop-opacity=".30"/>
+  <stop offset="1" stop-color="#dae5de" stop-opacity=".30"/>
  </linearGradient>
  <linearGradient id="noren-sun" x2=".07" y2="1">
   <stop stop-color="#f4cfac" stop-opacity=".73"/>
@@ -27,6 +27,10 @@
   <stop stop-color="#6599b9"/>
   <stop offset=".6" stop-color="#93b9ce"/>
   <stop offset="1" stop-color="#c5dcd9"/>
+ </linearGradient>
+ <!-- The crease shading a lifting panel shows (home/lift.ts). -->
+ <linearGradient id="noren-tuck" x1="0" x2="1" y1="0" y2=".28">
+  <stop stop-color="#213e4c" stop-opacity=".04"/><stop offset=".23" stop-color="#fffae6" stop-opacity=".75"/><stop offset=".46" stop-color="#244651" stop-opacity=".35"/><stop offset=".78" stop-color="#fffdec" stop-opacity=".6"/><stop offset="1" stop-color="#44606a" stop-opacity=".38"/>
  </linearGradient>
  <!-- The slit: long on the wide board, short on the portrait one (style.css). -->
  <clipPath id="noren-cloth-left"><path d="M14 18Q220 25 420 18L420 140Q419 140 418 146L410 238Q203 254 8 238Z"/></clipPath>
@@ -52,6 +56,7 @@
   <circle cx="391" cy="189" r="2.5" fill="#fffdf3"/>
   <path fill="#84b4b1" opacity=".24" d="M14 18L29 19 18 239 8 238Z"/>
   <path stroke="#fffdf3" stroke-width="2" fill="none" d="M8 224Q203 240 410 224"/>
+  <path class="noren-fold" fill="url(#noren-tuck)" opacity="0" d="M170 18Q258 107 195 248H423V18Z"/>
  </g>
 </g>
 <g class="noren-panel noren-right">
@@ -84,6 +89,7 @@
   </g>
   <path fill="#84b4b1" opacity=".24" d="M826 18L832 238 821 239 811 19Z"/>
   <path stroke="#fffdf3" stroke-width="2" fill="none" d="M430 224Q625 240 832 224"/>
+  <path class="noren-fold" fill="url(#noren-tuck)" opacity="0" d="M670 18Q582 107 645 248H417V18Z"/>
  </g>
 </g>
 </svg>
