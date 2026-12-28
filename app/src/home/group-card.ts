@@ -65,7 +65,7 @@ function identity(app: HomeContext, name: string, members: Character[]): HTMLEle
   section.append(
     portraits,
     element("h3", "card-name", name),
-    element("small", "card-origin", "你结成的小组 · 保存在这个浏览器"),
+    element("small", "card-origin", ""),
   );
   return section;
 }

@@ -306,18 +306,26 @@ The toolbar sits under the line being edited.
 
 #### Avatar and model
 
-Clicking the avatar opens the current model picker (`avatar-ui/picker.ts`) for that line:
-- sections 「模型」, 「状态 / 表情」 and 「动作」, each only when the model has
-  such choices (pictures and chibis have no 「动作」);
-- hovering previews, clicking saves; the hint reads 「悬停预览，点击保存；默认恢复模型设置。」;
-- 「沿用」, which restores inheritance. It is marked as selected when the line has
-  no model of its own, and names the model it carries on, for example
-  「沿用 · 立绘0」. When the line has its own model, that model's tile is
-  marked instead. Either way, it is the only place that shows where the
-  line's model comes from;
-- 「上传模型」;
-- 「应用到本集」, plus 「应用到整部原作」 for the original collection;
-- 「删除此模型」.
+Clicking the avatar opens the model picker (`avatar-ui/picker.ts`) for that
+line. It hangs from the avatar: 11px below it, or above it when there is
+more room there, aligned with the line's side and kept 8px inside the
+screen, its pin pointing at the avatar. It follows the avatar as the page
+scrolls or redraws, and closes once the avatar has gone under the sticky
+header or off the screen. In it:
+- the models, then 「沿用」 and 「上传模型」. 「沿用」 restores inheritance. It is
+  marked as selected when the line has no model of its own, and names the
+  model it carries on, for example 「沿用 · 立绘0」. When the line has its own
+  model, that model's tile is marked instead. Either way, it is the only
+  place that shows where the line's model comes from;
+- under them, the model's 表情 and 动作 as emoji, eight to a row, each
+  starting with ◌ 「默认」 and shown only when the model has such choices
+  (pictures and chibis have no 「动作」). An emoji's name shows in a tip on
+  hover or keyboard focus. Clicking saves; in stage mode hovering also
+  previews on the portrait;
+- 「部分模型不可用」 when the line's own model is not in this browser;
+- the model's compatibility notes, and 「删除此模型」 for an uploaded model.
+
+There is no hint line, no section heading and no bulk apply (2026-12-28).
 
 **Model inheritance.** In a new collection, each character starts with the
 default chosen on their character card. Selecting a model on a line changes
@@ -505,8 +513,9 @@ playback order intact. Normal playback then resumes one step at a time.
 These controls exist only on the speaking character.
 
 - **Opening:** hovering the speaking portrait for 380 ms with a mouse, or clicking it, opens the inner ring above the portrait. Keep the original portrait in place as the live preview.
-- **Inner ring:** models, with 「沿用」 (marked the same way as in the picker of §3.5), 「管理模型」 (⚙, opens the full picker of §3.5), and 「更多模型」 when there are many.
-- **Outer ring:** reveal the available expressions and motions after the user hovers over or chooses a model in the inner ring, each with 「默认」 and 「更多表情」 or 「更多动作」.
+- **Inner ring:** the models, then 「沿用」 (marked the same way as in the picker of §3.5) and 「管理模型」 (⚙, opens the full picker of §3.5). 「沿用」 and 「管理模型」 stay at the end; the models scroll when there are more than fit.
+- **Outer ring:** the expressions of the line's model from the moment the ring opens, each row starting with ◌ 「默认」; hovering or choosing another model shows its options instead. With both, expressions take the upper arc and motions the lower.
+- **Scrolling:** a row longer than its arc shows ‹ and › at its ends. Each click, wheel step or trackpad swipe moves it one item (at most one step every 155ms), wrapping round. The choice in use starts in view. Items move without animation.
 - Hovering previews on the portrait. Clicking a model saves it and keeps the ring open for the second choice. Clicking an expression or motion saves it with the model.
 - Leaving both the character and the rings closes them and restores the saved look.
 
@@ -618,7 +627,7 @@ final step. *Changed:*
   「＋台词集」 in the existing selection bar.
 - **An extra filter for character interactions.** Keep the existing character
   selection, episode distribution and search.
-- **A separate model default for personal collections and 「应用到整个台词集」.**
+- **A separate model default for personal collections, or bulk apply (「应用到本集」, 「应用到整个台词集」).**
   To use one model throughout, choose it on the character's first line and
   leave later lines on 「沿用」.
 - **A writing box fixed at the bottom of the page.** Lines are added at the line.

@@ -28,7 +28,7 @@ export function groupName(
   group: Pick<Group, "memberIds">,
   name: (id: string) => string | undefined,
 ): string {
-  return group.memberIds.map((id) => name(id) ?? "？").join("x");
+  return group.memberIds.map((id) => name(id) ?? "？").join(" x ");
 }
 
 /**

@@ -416,10 +416,16 @@ can wrap. Changing cast membership leaves existing line assignments intact.
 An annotation retains only the type switch and 「移除」. Original dialogue allows notes and model changes. Keep its
 words read-only and omit insertion, removal and reorder controls.
 
-Click an avatar to open 「模型」「状态 / 表情」「动作」; a section shows
-only when the model has such choices. Preview on hover
-and save on click. 「沿用」 restores the last choice for this character,
-falling back to the character's default. The selection bar provides count,
+Click an avatar to open its model picker: the models, 「沿用」 and
+「上传模型」, then the model's expressions and motions as emoji, each row
+only when the model has such choices, the emoji's name in a tip on hover
+or focus. Size it from the prototype (`prototype/pickers/`): 270px wide
+(310px on phones), 10px padding, 60px model tiles with 32px thumbnails,
+eight 32px emoji to a row (36px on phones). Mark the selection with a
+light tint of the character's colour and a thin outline. Hang it 11px
+from the avatar and keep it there as the page scrolls or redraws
+(`ui/overlay.ts` `followAnchor`). Save on click. 「沿用」 restores the last
+choice for this character, falling back to the character's default. The selection bar provides count,
 「全选」, 「台下 / 从台下移除」, 「＋台词集」, personal 「移除」, 「复制」
 and 「完成」. Copying to another collection creates independent editable
 lines and preserves the current reading position.
@@ -496,12 +502,22 @@ current step. Suppress advance after scrolling, dragging or selecting text.
 ![Two open arcs above the live speaking portrait](ui-v2/arcs.jpg)
 
 Open above the speaker on click or 380ms hover. Keep the actor visible as
-the preview. Use 40px circular targets, 37px on phones. The inner arc
-(radius 96px) holds models, 「沿用」 and management. Choosing a model
-keeps the picker open. The outer arc (149px) adds solid expression and
-dashed motion controls. Outline the selection in the character colour.
-Leaving both areas restores the saved appearance. Turn the arcs inward
-when overhead space is short and scale to fit below 245px of player height.
+the preview. Size them from the prototype (`prototype/pickers/radial.ts`):
+
+| Part | Wide | Phone (≤700px) |
+| --- | --- | --- |
+| Inner arc | Radius 112px (the outer less 52px), 40px targets 46px apart, over 144° | 37px targets |
+| Outer arc | Radius 164px, 34px targets 39px apart, over 148°, or 68° each for expressions above and motions below | 32px targets |
+| ‹ › | 29px, filled, the chevron along the arc | 27px |
+
+The inner arc holds the models, then 「沿用」 and 「管理模型」, which stay at
+its end. Choosing a model keeps the picker open. The outer arc shows the
+line's model's solid expression and dashed motion controls as soon as the
+arcs open. A row that does not fit scrolls one item a step by ‹ ›, the
+wheel or a trackpad (one step per 155ms), wrapping round, with the choice
+in use in view; items move without animation. Outline the selection in
+the character colour. Leaving both areas restores the saved appearance.
+Shrink the arcs to the window; on phones keep them above the dialogue box.
 
 ## Implementation checks
 

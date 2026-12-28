@@ -81,7 +81,7 @@ export function renderRoster(app: HomeContext, close: () => void): HTMLElement {
   );
   if (groups.length) {
     const entry = button(
-      `小组 ${groups.length}`,
+      `小组 `,
       () => {
         view.groupsOpen = !view.groupsOpen;
         view.pinned = true;

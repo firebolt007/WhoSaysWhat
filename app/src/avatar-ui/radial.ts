@@ -11,7 +11,19 @@ import { inheritLabel } from './picker'
 import { thumbnail } from './thumbnails'
 import { hoverIntent } from '../ui/gestures'
 
-/** A transient radial view; hovering never writes collection data. */
+/** Centre-to-centre distances along the arcs, px (prototype/pickers/radial.ts). */
+const PITCH = { inner: 46, outer: 39 }
+/** The arcs' spans, degrees: models; one row of options, or each of two. */
+const SPAN = { models: 144, options: 148, half: 68 }
+
+/**
+ * The stage's arcs (UI_IMPLEMENTATION_V2 "Model and expression arcs"): the
+ * inner one holds the models, then 「沿用」 and 「管理模型」; the outer one the
+ * expressions of the model shown, and its motions on a second arc. A row
+ * longer than its arc scrolls one item at a time, with ‹ and › at its ends,
+ * the wheel or a trackpad, wrapping round. A transient view: hovering never
+ * writes collection data.
+ */
 export function openAvatarRing(
   anchor: HTMLElement,
   library: AvatarLibrary,
@@ -27,26 +39,29 @@ export function openAvatarRing(
   const options = element('div', 'avatar-ring-options')
   content.append(models, options)
   const right = context.side === 'right'
-  let page = 0,
-    explored: string | undefined,
-    disposed = false
+  content.classList.toggle('reverse', right)
+  // The line's model shows its options at once.
+  let explored = context.read().model?.id
+  let disposed = false
   let centerX = 0,
     centerY = 0,
-    radius = 140
+    radius = 164,
+    inner = 112
   let closeTimer: ReturnType<typeof setTimeout> | undefined
   // Pending hover previews of a model (cancelled by a click or by closing).
   const pending = new Set<() => void>()
   const stopExploring = () => pending.forEach((cancel) => cancel())
   let keyboard = false
-  const pages = { state: 0, motion: 0 }
+  /** Where each row's window starts. */
+  const offsets = { model: 0, state: 0, motion: 0 }
   const position = () => {
     const trigger = refreshPopoverAnchor()
     if (!trigger || !content.parentElement) return
     const rect = trigger.getBoundingClientRect()
     const width = Math.min(420, innerWidth - 16)
-    // Outer arc 149px, inner 96px (UI_IMPLEMENTATION_V2 "Model and
-    // expression arcs"), smaller when the window is.
-    radius = Math.min(149, (width - 72) / 2, (innerHeight - 88) / 2)
+    // Outer arc 164px, inner 112px, smaller when the window is.
+    radius = Math.min(164, (innerWidth - 68) / 2, (innerHeight - 88) / 2)
+    inner = radius - 52
     const height = radius * 2 + 72
     const left = Math.max(
       8,
@@ -55,14 +70,25 @@ export function openAvatarRing(
         innerWidth - width - 8,
       ),
     )
+    // On a phone the arcs stay above the dialogue box.
+    const narrow = innerWidth <= 660
+    const dialogue = narrow
+      ? document.querySelector('.dialogue-box')?.getBoundingClientRect().top
+      : undefined
     const top = Math.max(
       8,
-      Math.min(rect.y + rect.height / 2 - height / 2, innerHeight - height - 8),
+      Math.min(
+        rect.y + rect.height / 2 - height / 2,
+        innerHeight - height - 8,
+        (dialogue ?? Infinity) - height,
+      ),
     )
+    // The arcs open a little beside the portrait, towards the stage.
+    const shift = narrow ? 0 : Math.min(44, rect.width * 0.14) * (right ? -1 : 1)
     centerX = Math.max(
       right ? radius + 24 : 28,
       Math.min(
-        rect.x + rect.width / 2 - left,
+        rect.x + rect.width / 2 - left + shift,
         right ? width - 28 : width - radius - 24,
       ),
     )
@@ -75,7 +101,7 @@ export function openAvatarRing(
     })
     content.style.setProperty('--ring-x', `${centerX}px`)
     content.style.setProperty('--ring-y', `${centerY}px`)
-    content.style.setProperty('--inner-radius', `${(radius * 96) / 149}px`)
+    content.style.setProperty('--inner-radius', `${inner}px`)
     content.style.setProperty('--outer-radius', `${radius}px`)
   }
   const place = (pick: HTMLElement, angle: number, outer: boolean) => {
@@ -83,10 +109,15 @@ export function openAvatarRing(
     pick.style.setProperty('--direction', right ? '-1' : '1')
     pick.classList.add('avatar-ring-item', outer ? 'outer' : 'inner')
   }
-  const bubble = (label: string, icon: HTMLElement, action: () => void) => {
+  const bubble = (
+    label: string,
+    icon: HTMLElement,
+    action: () => void,
+    tip = label,
+  ) => {
     const pick = button('', action, 'avatar-choice', label)
     pick.removeAttribute('title')
-    pick.append(icon, element('small', '', label))
+    pick.append(icon, element('small', '', tip))
     return pick
   }
   const save = (modelId: string | null, choice?: AvatarChoice) => {
@@ -110,13 +141,124 @@ export function openAvatarRing(
     )) {
       const model = saved.model?.id === pick.dataset.modelId
       const kind = pick.dataset.channel
-      const selected =
-        model &&
-        (kind ? true : saved.source === 'line') &&
-        (!kind ||
+      const selected = kind
+        ? model &&
           (kind === 'state' ? saved.stateId : saved.motionId) ===
-            (pick.dataset.choiceId || null))
+            (pick.dataset.choiceId || null)
+        : model && saved.source === 'line'
       pick.setAttribute('aria-pressed', String(selected))
+    }
+  }
+
+  /**
+   * One row on an arc, centred on `middle` (degrees) within `span`: as many
+   * items as fit at the row's pitch, then `fixed` (they never scroll). A
+   * longer row shows a window with ‹ and › at its ends; each step moves it
+   * one item, wrapping round, and the choice in use starts in view. The
+   * items keep their elements while the window moves.
+   */
+  const wheel = (
+    host: HTMLElement,
+    kind: keyof typeof offsets,
+    items: HTMLButtonElement[],
+    middle: number,
+    span: number,
+    fixed: HTMLButtonElement[] = [],
+  ) => {
+    const outer = kind !== 'model'
+    const label = { state: '表情', motion: '动作', model: '模型' }[kind]
+    const distance = outer ? radius : inner
+    const pitch = outer ? PITCH.outer : PITCH.inner
+    const step =
+      (2 * Math.asin(Math.min(0.96, pitch / (2 * distance))) * 180) / Math.PI
+    const slots = Math.max(3, 1 + Math.floor(span / step) - fixed.length)
+    const scrollable = items.length > slots
+    const count = scrollable ? slots - 2 : items.length
+    const size = count + (scrollable ? 2 : 0) + fixed.length
+    const start = middle - (step * (size - 1)) / 2
+    const angleAt = (slot: number) => start + step * slot
+    const arc = element('div', `avatar-ring-arc ${kind}`)
+    arc.setAttribute('role', 'group')
+    arc.setAttribute('aria-label', label)
+    host.append(arc)
+    const n = items.length
+    if (scrollable) {
+      const saved = context.read()
+      const active = items.findIndex((pick) =>
+        outer
+          ? (pick.dataset.choiceId || null) ===
+            (kind === 'state' ? saved.stateId : saved.motionId)
+          : saved.source === 'line' && pick.dataset.modelId === saved.model?.id,
+      )
+      offsets[kind] %= n
+      const shown = (active - offsets[kind] + n) % n
+      if (active >= 0 && shown >= count) offsets[kind] = (active - count + 1 + n) % n
+    }
+    /** The two end controls: their chevrons follow the arc. */
+    const arrow = (delta: -1 | 1) => {
+      const icon = element('span', 'arc-arrow')
+      icon.setAttribute('aria-hidden', 'true')
+      const pick = bubble(
+        `${delta < 0 ? '上一个' : '下一个'}${label}`,
+        icon,
+        () => advance(delta),
+      )
+      pick.classList.add('stepper')
+      const angle = angleAt(delta < 0 ? 0 : count + 1)
+      place(pick, angle, outer)
+      icon.style.transform = `rotate(${angle * (right ? -1 : 1) + 90 + (delta < 0 ? 180 : 0)}deg)`
+      return pick
+    }
+    const previous = scrollable ? arrow(-1) : undefined
+    const next = scrollable ? arrow(1) : undefined
+    if (previous) arc.append(previous)
+    let visible: HTMLButtonElement[] = []
+    const paint = (direction = 0) => {
+      const before = visible
+      visible = Array.from(
+        { length: count },
+        (_, i) => items[(i + offsets[kind]) % n]!,
+      )
+      for (const pick of before) if (!visible.includes(pick)) pick.remove()
+      const entering = visible.filter((pick) => !before.includes(pick))
+      // In tab order with the rest: new items join at the end they come in.
+      if (direction < 0 && previous) previous.after(...entering)
+      else if (next) next.before(...entering)
+      else arc.append(...entering)
+      visible.forEach((pick, index) =>
+        place(pick, angleAt(index + (scrollable ? 1 : 0)), outer),
+      )
+      markSelections()
+    }
+    const advance = (delta: number) => {
+      stopExploring()
+      offsets[kind] = (offsets[kind] + delta + n) % n
+      paint(delta)
+    }
+    if (next) arc.append(next)
+    paint()
+    fixed.forEach((pick, i) => {
+      place(pick, angleAt(count + (scrollable ? 2 : 0) + i), outer)
+      arc.append(pick)
+    })
+    if (scrollable) {
+      // A trackpad sends many small deltas: one step at most every 155ms.
+      let last = -Infinity
+      arc.addEventListener(
+        'wheel',
+        (event) => {
+          if (event.ctrlKey) return
+          event.preventDefault()
+          const amount =
+            Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+              ? event.deltaY
+              : event.deltaX
+          if (!amount || event.timeStamp - last < 155) return
+          last = event.timeStamp
+          advance(Math.sign(amount))
+        },
+        { passive: false },
+      )
     }
   }
   const drawOptions = () => {
@@ -127,26 +269,18 @@ export function openAvatarRing(
       (kind) => (kind === 'state' ? model.states : model.motions).length,
     )
     groups.forEach((kind, group) => {
-      const choices = [
+      const name = kind === 'state' ? '表情' : '动作'
+      const items = [
         { id: null, label: '默认', emoji: '◌' },
         ...(kind === 'state' ? model.states : model.motions),
-      ]
-      const total = Math.ceil(choices.length / 4)
-      pages[kind] %= total
-      const visible = choices.slice(pages[kind] * 4, pages[kind] * 4 + 4)
-      const arc = element('div', `avatar-ring-arc ${kind}`)
-      arc.setAttribute('role', 'group')
-      arc.setAttribute('aria-label', kind === 'state' ? '表情' : '动作')
-      const start = groups.length === 1 ? -85 : group === 0 ? -100 : 12
-      const end = groups.length === 1 ? 85 : group === 0 ? -12 : 100
-      const count = visible.length + (total > 1 ? 1 : 0)
-      visible.forEach((option, index) => {
+      ].map((option) => {
         const choice =
           kind === 'state' ? { stateId: option.id } : { motionId: option.id }
         const pick = bubble(
-          `${kind === 'state' ? '表情' : '动作'}：${option.emoji} ${option.label}`,
+          `${name}：${option.emoji} ${option.label}`,
           element('span', 'avatar-state-icon', option.emoji),
           () => save(model.id, choice),
+          option.label,
         )
         pick.classList.add(kind)
         pick.dataset.modelId = model.id
@@ -154,39 +288,20 @@ export function openAvatarRing(
         pick.dataset.choiceId = option.id ?? ''
         pick.onpointerenter = pick.onfocus = () =>
           context.preview(model.id, choice)
-        place(
-          pick,
-          count === 1
-            ? (start + end) / 2
-            : start + (index * (end - start)) / (count - 1),
-          true,
-        )
-        arc.append(pick)
+        return pick
       })
-      if (total > 1) {
-        const next = bubble(
-          `更多${kind === 'state' ? '表情' : '动作'}`,
-          element('span', 'avatar-state-icon', '›'),
-          () => {
-            pages[kind]++
-            drawOptions()
-          },
-        )
-        place(next, end, true)
-        arc.append(next)
-      }
-      options.append(arc)
+      // One row centred; two split above and below the middle.
+      const middle = groups.length === 1 ? 0 : group === 0 ? -44 : 44
+      wheel(options, kind, items, middle, groups.length === 1 ? SPAN.options : SPAN.half)
     })
-    markSelections()
   }
-  const explore = async (model: AvatarModel) => {
+  const explore = async (model: AvatarModel, preview = true) => {
     stopExploring()
     if (explored !== model.id) {
       explored = model.id
-      pages.state = pages.motion = 0
-      options.replaceChildren()
+      offsets.state = offsets.motion = 0
     }
-    context.preview(model.id)
+    if (preview) context.preview(model.id)
     drawOptions()
     try {
       await library.package(model.id)
@@ -195,34 +310,25 @@ export function openAvatarRing(
       if (!disposed && explored === model.id) notify(String(error))
     }
   }
+  /** After a save: the options of the model the line now shows. */
+  const showSaved = () => {
+    const current = context.read().model
+    if (current) void explore(current, false)
+    else {
+      explored = undefined
+      drawOptions()
+    }
+  }
   const drawModels = () => {
-    models.replaceChildren()
-    const entries = library.list(context.characterId)
-    const total = Math.max(1, Math.ceil(entries.length / 3))
-    page %= total
-    const inherit = bubble(
-      inheritLabel(context.read()),
-      element('span', 'avatar-state-icon', '↶'),
-      () => {
-        save(null)
-        explored = undefined
-        drawOptions()
-      },
-    )
-    inherit.dataset.inherit = 'true'
     // Old orbs are gone: forget their pending previews.
     stopExploring()
     pending.clear()
-    const picks = [inherit]
-    for (const model of entries.slice(page * 3, page * 3 + 3)) {
-      const pick = bubble(
-        model.name,
-        thumbnail(model, context.name[0]!),
-        () => {
-          save(model.id)
-          void explore(model)
-        },
-      )
+    models.replaceChildren()
+    const picks = library.list(context.characterId).map((model) => {
+      const pick = bubble(model.name, thumbnail(model, context.name[0]!), () => {
+        save(model.id)
+        showSaved()
+      })
       pick.classList.add('model')
       pick.dataset.modelId = model.id
       // Resting on a model for 140ms previews its expressions and motions.
@@ -234,26 +340,20 @@ export function openAvatarRing(
       pick.onfocus = () => {
         if (keyboard) void explore(model)
       }
-      picks.push(pick)
-    }
-    picks.push(
-      bubble('管理模型', element('span', 'avatar-state-icon', '⚙'), manage),
-    )
-    if (total > 1)
-      picks.push(
-        bubble('更多模型', element('span', 'avatar-state-icon', '›'), () => {
-          page++
-          drawModels()
-        }),
-      )
-    picks.forEach((pick, index) => {
-      place(
-        pick,
-        picks.length === 1 ? 0 : -95 + (index * 190) / (picks.length - 1),
-        false,
-      )
-      models.append(pick)
+      return pick
     })
+    const inherit = bubble(
+      inheritLabel(context.read()),
+      element('span', 'avatar-state-icon', '↶'),
+      () => {
+        save(null)
+        showSaved()
+      },
+    )
+    inherit.dataset.inherit = 'true'
+    const gear = bubble('管理模型', element('span', 'avatar-state-icon', '⚙'), manage)
+    gear.classList.add('manage')
+    wheel(models, 'model', picks, 0, SPAN.models, [inherit, gear])
     markSelections()
   }
   const cancelClose = () => {
@@ -328,6 +428,7 @@ export function openAvatarRing(
   }
   position()
   drawModels()
+  showSaved()
   unsubscribe = library.subscribe((change) => {
     if (change !== 'states') drawModels()
     drawOptions()

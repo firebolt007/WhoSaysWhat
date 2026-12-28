@@ -156,7 +156,7 @@ export function updateProgress(app: ReaderContext) {
     label.textContent =
       app.mode === "stage"
         ? `${app.collection().type === "orig" ? `第 ${app.episode} 集 · ` : ""}${app.stageEnded ? `已结束 · 共 ${app.stageSteps.length} 条` : `第 ${app.stageSteps.length ? app.current + 1 : 0} / ${app.stageSteps.length} 条`}`
-        : `正在看第 ${app.visible.length ? app.visible[0] + 1 : 0}–${app.visible.length ? app.visible[app.visible.length - 1] + 1 : 0} 条对话 / 共 ${app.shown.length} 条对话`;
+        : `第 ${app.visible.length ? app.visible[0] + 1 : 0}–${app.visible.length ? app.visible[app.visible.length - 1] + 1 : 0} 条 / 共 ${app.shown.length} 条对话`;
 }
 
 export function updateVisible(app: ReaderContext) {

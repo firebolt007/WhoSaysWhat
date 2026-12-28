@@ -105,8 +105,8 @@ function identity(app: HomeContext, character: Character): HTMLElement {
       "small",
       "card-origin",
       builtin
-        ? "内置角色 · 改动只保存在这个浏览器"
-        : "你创造的角色 · 保存在这个浏览器",
+        ? "内置角色"
+        : "",
     ),
   );
   return section;
@@ -414,7 +414,7 @@ function speakersOf(
 /** 「出现在」: read-only labels; only the top picker selects a collection. */
 function appearances(app: HomeContext, character: Character): HTMLElement {
   const section = element("section", "card-section card-appears");
-  section.append(element("h3", "", "出现在"));
+  section.append(element("h3", "", "台词集"));
   const collections = appearsIn(
     character,
     app.data.collections,

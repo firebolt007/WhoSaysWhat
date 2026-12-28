@@ -43,17 +43,7 @@ export function collectionTitle(app: ReaderContext): HTMLElement {
 export function collectionSubtitle(app: ReaderContext): HTMLElement {
   const collection = app.collection();
   const row = element("div", "reader-subtitle");
-  row.append(
-    element(
-      "span",
-      "subtitle-text",
-      `${app.shown.length} 句 · ${
-        collection.type === "orig"
-          ? `原作台词：可修改备注、模型与状态 · 当前第 ${app.episode} 集`
-          : "拖动排序，点文字直接编辑"
-      }`,
-    ),
-  );
+
   // The collection's actions; on phones they move up into the nav row.
   const actions = element("span", "subtitle-actions");
   if (collection.type !== "orig")

@@ -61,7 +61,7 @@
   --size-heading: 18px; /* modal and end-of-stage headings */
   --size-body: 16px; /* panel headings, card header, fields that must not zoom */
   --size-section: 15px; /* card sections, setting rows */
-  --size-control: 14px; /* buttons, menu items, panel text, toasts */
+  --size-control: 15px; /* buttons, menu items, panel text, toasts */
   --size-label: 13px; /* secondary actions, toolbars, subtitles, hints */
   --size-meta: 12px; /* line names, captions, tags, small notes */
   --size-micro: 11px; /* progress captions, chips, compact phone labels */
@@ -1012,6 +1012,7 @@ h1.collection-title {
   font-family: var(--song);
 }
 .roster-name,
+.roster-group,
 .group-member {
   font-size: var(--size-control);
 }
@@ -1057,7 +1058,7 @@ h1.collection-title {
   min-width: 0;
   border-inline: 0.4cqw solid var(--wood);
   background: var(--roster);
-  font-size: 1.35cqw;
+  font-size: 1.4cqw;
   visibility: hidden;
   transition: visibility 0s 0.35s;
 }
@@ -1079,6 +1080,9 @@ h1.collection-title {
 }
 .door-top h2 {
   margin: 0;
+}
+.door-top h2,
+.roster-groups {
   font-size: inherit;
   font-weight: 500;
 }
@@ -1172,6 +1176,8 @@ h1.collection-title {
 .roster-hidden {
   align-self: flex-start;
   margin: var(--pad);
+}
+.roster-hidden:not(.roster-groups) {
   font-size: 0.85em;
 }
 .roster-unhide {
@@ -4625,7 +4631,35 @@ body[data-view="text"]::before {
 }
 .avatar-ring-item.outer {
   --radius: var(--outer-radius);
-  background: var(--veil);
+  width: 34px;
+  height: 34px;
+  background: #f6faf3fa;
+}
+.avatar-ring-item .avatar-state-icon {
+  font: 20px/1 var(--ui);
+}
+/* ‹ and › at the ends of a row that scrolls; the chevron follows the arc. */
+.avatar-ring-item.stepper {
+  z-index: 2;
+  width: 29px;
+  height: 29px;
+  border: 1px solid #fffdf1;
+  background: var(--primary);
+  color: var(--paper);
+}
+.arc-arrow {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.arc-arrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateX(-1.5px) rotate(45deg);
 }
 /* Expressions solid, motions dashed; the choice outlined in the
    character's colour. */
@@ -4644,6 +4678,14 @@ body[data-view="text"]::before {
   .avatar-ring-item {
     width: 37px;
     height: 37px;
+  }
+  .avatar-ring-item.outer {
+    width: 32px;
+    height: 32px;
+  }
+  .avatar-ring-item.stepper {
+    width: 27px;
+    height: 27px;
   }
 }
 .avatar-ring-item:hover,
@@ -4672,6 +4714,16 @@ body[data-view="text"]::before {
 .avatar-ring-item:hover small,
 .avatar-ring-item:focus-visible small {
   visibility: visible;
+}
+/* An outer item's name sits beside it, away from the inner arc. */
+.avatar-ring-item.outer small {
+  top: 50%;
+  left: calc(100% + 6px);
+  transform: translateY(-50%);
+}
+.avatar-rings.reverse .avatar-ring-item.outer small {
+  left: auto;
+  right: calc(100% + 6px);
 }
 .avatar-compatibility {
   max-height: 90px;

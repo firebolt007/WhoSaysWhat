@@ -328,7 +328,8 @@ test("site defaults retain both models, draw the listener dimmed beside the spea
   await expect(
     page.locator(".avatar-picker-hint, .avatar-option-tabs, .avatar-bulk"),
   ).toHaveCount(0);
-  await expect(page.locator(".avatar-ring-item.outer")).toHaveCount(0);
+  // The line's model shows its options at once.
+  await expect(page.locator(".avatar-ring-item.outer").first()).toBeVisible();
   const beforeExplore = await saved(page);
   await page.getByRole("button", { name: "桂 PNGTuber", exact: true }).hover();
   await expect(page.locator(".avatar-ring-item.state")).toHaveCount(2);
@@ -339,7 +340,8 @@ test("site defaults retain both models, draw the listener dimmed beside the spea
   await portrait.hover();
   await expect(page.locator(".avatar-rings")).toBeVisible();
   await page.getByRole("button", { name: "桂 PNGTuber", exact: true }).hover();
-  const state = page.locator(".avatar-ring-item.state").last();
+  // The outer arc changes from the saved model's options to the hovered one's.
+  const state = page.locator('.avatar-ring-item.state[data-model-id="site:k-png"]').last();
   await expect(state).toBeVisible();
   const chosenState = await state.getAttribute("data-choice-id");
   await state.click();
@@ -635,6 +637,56 @@ test("a model that loads after failing drops its 加载失败 note", async ({
   await page.locator('.avatar-ring-item.model[aria-label="立绘0"]').hover();
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
   await expect(portrait.locator(".avatar-load-error")).toHaveCount(0);
+});
+
+test("a long row on the stage's arcs moves one item a step, wraps round and opens on the choice", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const portrait = page.locator(".stage-slot.speaking .stage-portrait");
+  await expect(portrait).toHaveAttribute("data-render-state", "ready");
+  await portrait.click();
+  // 桂's picture: 「默认」 and all of his set's states, more than the arc holds.
+  const all = ["默认", ...statesIn(setOf("gintama:katsura")).map(([id]) => id)];
+  const shown = () =>
+    page
+      .locator(".avatar-ring-arc.state .avatar-ring-item.state")
+      .evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.choiceId || "默认"));
+  const first = await shown();
+  expect(first.length).toBeGreaterThan(2);
+  expect(first.length).toBeLessThan(all.length);
+  const window = (offset: number) =>
+    Array.from({ length: first.length }, (_, i) => all[(i + offset + all.length) % all.length]);
+  expect(first).toEqual(window(0));
+  const next = page.getByRole("button", { name: "下一个表情", exact: true });
+  const previous = page.getByRole("button", { name: "上一个表情", exact: true });
+  await next.click();
+  expect(await shown()).toEqual(window(1));
+  await previous.click();
+  await previous.click();
+  expect(await shown()).toEqual(window(-1));
+  // The wheel: one step however many events come at once.
+  const item = (await page.locator(".avatar-ring-arc.state .avatar-ring-item.state").nth(2).boundingBox())!;
+  await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+  await page.mouse.wheel(0, 100);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(shown).toEqual(window(0));
+  // The models, then 「沿用」 and 「管理模型」, which never scroll.
+  const models = page.locator(".avatar-ring-arc.model .avatar-ring-item");
+  await expect(models.nth(-2)).toHaveAttribute("aria-label", /^沿用/);
+  await expect(models.last()).toHaveAttribute("aria-label", "管理模型");
+  // A choice out of the first window is in view when the arcs open again.
+  const last = all.at(-1)!;
+  await previous.click();
+  await page.locator(`.avatar-ring-item.state[data-choice-id="${last}"]`).click();
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".avatar-rings")).toHaveCount(0);
+  await portrait.click();
+  await expect(page.locator(`.avatar-ring-item.state[data-choice-id="${last}"]`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("the chibi is every character's model: drawn on the stage, chosen on a line, saved as 「chibi」", async ({
