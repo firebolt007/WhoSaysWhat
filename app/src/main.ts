@@ -43,6 +43,7 @@ import {
 import { storedModelId } from "./chibi/id";
 import { createGroup, groupName, groupOf } from "./groups";
 import { renderHome } from "./home/index";
+import { siteInfoButtons } from "./shell/site-info";
 import { liftCurtain, lifting, lowerCurtain, settleLift } from "./home/lift";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
@@ -404,6 +405,7 @@ class ReaderApp {
       brand,
       button("← 角色后台", () => this.goHome(), "nav-link"),
       //element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
+      siteInfoButtons("nav-info"),
     );
   }
   /** Home's 「导入」 (doc/CHARACTER_PAGE_V2.md): a backup or a collection. */

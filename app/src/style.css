@@ -2527,9 +2527,14 @@ body[data-view="text"] #nav {
   .subtitle-actions {
     position: absolute;
     top: -39px;
-    right: var(--reader-side);
+    /* Left of 公告 and 关于 (shell/site-info.ts), at the nav's end. */
+    right: calc(var(--reader-side) + 64px);
     padding-left: 0;
     border-left: 0;
+  }
+  :is(.nav-info, .stage-info) .tool {
+    width: 28px;
+    min-height: 28px;
   }
   .subtitle-actions .text-button {
     padding: 7px 4px;
@@ -2569,6 +2574,17 @@ body[data-view="text"] #nav {
   }
   #nav:has(~ #app .subtitle-actions .text-button:nth-child(3)) .brand {
     display: none;
+  }
+  /* Room for 公告 and 关于: the brand keeps its seal; the name stays for
+     screen readers. */
+  .brand {
+    gap: 0;
+    padding-inline: 12px;
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  .brand .seal {
+    font-size: 14px;
   }
 }
 @media (max-width: 360px) {
@@ -3571,6 +3587,22 @@ body[data-view="text"]::before {
 .stage-top .tool-divider {
   margin: 12px 4px;
 }
+/* Narrow wide screens: closer, the switch without its glyphs, so 公告 and
+   关于 still fit at the end of the row. */
+@media (min-width: 701px) and (max-width: 960px) {
+  .stage-top {
+    gap: 6px;
+  }
+  .stage-top .mode-switch .glyph {
+    display: none;
+  }
+  .stage-top .tool-divider {
+    margin: 12px 0;
+  }
+  .stage-top .text-button {
+    padding-inline: 6px;
+  }
+}
 .stage-progress {
   grid-row: 2;
   position: relative;
@@ -3967,7 +3999,7 @@ body[data-view="text"]::before {
   .stage-top {
     display: grid;
     grid-template-areas:
-      "back back back back mode"
+      "back back back mode info"
       "title . counter previous log";
     grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     gap: 2px 7px;
@@ -3980,6 +4012,9 @@ body[data-view="text"]::before {
   }
   .stage-top .mode-switch {
     grid-area: mode;
+  }
+  .stage-top .stage-info {
+    grid-area: info;
   }
   .stage-top .episode-select,
   .stage-title {

@@ -1,0 +1,19 @@
+name = "whosayswhat-feedback"
+main = "feedback.ts"
+compatibility_date = "2026-03-10"
+workers_dev = true
+
+# Store GITHUB_TOKEN as a Worker secret. The Pages build only needs the public
+# VITE_FEEDBACK_URL = https://<worker-host>/feedback repository variable.
+[vars]
+ALLOWED_ORIGIN = "https://firebolt007.github.io"
+
+[[ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "674301"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "ISSUE_LIMIT"
+namespace_id = "674302"
+simple = { limit = 15, period = 60 }

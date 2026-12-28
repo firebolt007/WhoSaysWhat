@@ -282,7 +282,7 @@ export class AvatarLibrary {
         ? new URL(model.thumbnail, this.base).href
         : model.kind === 'image'
           ? new URL(model.file, this.base).href
-          : undefined,
+          : this.urls.get(model.id),
     }))
     const local: AvatarModel[] = [...this.local.values()].map((model) => {
       if (model.thumbnail && !this.urls.has(model.id))
@@ -513,7 +513,16 @@ export class AvatarLibrary {
     let pending = this.siteFraming.get(id)
     if (!pending) {
       pending = this.package(id).then(
-        async (data) => (await picture(data))?.framing ?? 'full',
+        async (data) => {
+          const drawn = await picture(data)
+          // Reuse the framing shot unless the catalog supplied a picture or
+          // the library was disposed while this model was loading.
+          if (drawn && !model.thumbnail && this.siteFraming.has(id)) {
+            this.urls.set(id, URL.createObjectURL(drawn.thumbnail))
+            this.emit('thumbnail')
+          }
+          return drawn?.framing ?? 'full'
+        },
         () => 'full' as const,
       )
       this.siteFraming.set(id, pending)
@@ -546,6 +555,7 @@ export class AvatarLibrary {
   }
   dispose(): void {
     this.listeners.clear()
+    this.siteFraming.clear()
     this.urls.forEach((url) => URL.revokeObjectURL(url))
     this.urls.clear()
     this.packages.clear()

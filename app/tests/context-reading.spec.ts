@@ -293,7 +293,8 @@ for (const viewport of [
       .boundingBox())!;
     expect(portrait.y).toBeGreaterThanOrEqual(header.y + header.height);
     const back = (await page.locator(".stage-back").boundingBox())!;
-    const modes = (await page.locator(".stage-top .mode-switch").boundingBox())!;
+    // The row ends with 公告 and 关于 (shell/site-info.ts), over the panel's edge.
+    const modes = (await page.locator(".stage-top .stage-info").boundingBox())!;
     expect(panel.x + (await page.locator(".stage").boundingBox())!.x).toBeCloseTo(back.x, 0);
     expect(panel.x + panel.width).toBeCloseTo(modes.x + modes.width, 0);
     await expect(page.locator(".stage-speaking-status")).toHaveText("发言中");

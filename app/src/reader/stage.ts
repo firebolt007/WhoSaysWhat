@@ -1,3 +1,4 @@
+import { siteInfoButtons } from "../shell/site-info";
 import type { StageAvatar } from "../avatar-ui/stage";
 import { thumbnail } from "../avatar-ui/thumbnails";
 import { speaks } from "../characters";
@@ -75,7 +76,14 @@ function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
   previous.disabled = !steps.length || (!ended && app.current === 0);
   // 记录: back to the text, centred on this step.
   const log = iconButton("history", "记录", () => app.setMode("text"), "text-button stage-log");
-  top.append(previous, log, element("span", "tool-divider"), modeSwitch(app));
+  top.append(
+    previous,
+    log,
+    element("span", "tool-divider"),
+    modeSwitch(app),
+    element("span", "tool-divider"),
+    siteInfoButtons("stage-info"),
+  );
   app.progress = element("div", "progress stage-progress");
   renderProgress(app);
   return [top, app.progress];

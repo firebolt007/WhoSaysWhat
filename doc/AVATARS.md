@@ -165,10 +165,13 @@ respecting reduced-motion preferences. The former scene-level bob was removed. P
 speaking indicator, not microphone input or phoneme detection. Live2D expressions
 and idle motions continue normally; no audio/lip-sync pipeline is added.
 
-Thumbnails are cached small still images, not additional continuous renderers.
-Static images receive thumbnails immediately on import. Imported animated models
-receive a default-pose thumbnail when first rendered on stage. Until then their library icon is shown. Site assets can provide thumbnails
-explicitly. `snapshot()` is a rendering operation, independent of persistence.
+The library generates thumbnails at import and saves them in IndexedDB. It
+retries missing pictures in the background on startup. A site model uses its
+catalog thumbnail if supplied. Otherwise a static image uses its own file,
+and an animated model starts generating its thumbnail when it first appears
+backstage or the user opens its character card. Both paths share the same
+default-pose picture used for framing, cached until the page reloads.
+Opening the roster or a reader picker alone does not download the animated model.
 
 The original `createAvatars({host})` API and `/avatar-preview.html` remain for
 isolated importer/rendering tests. That developer preview uses its legacy exact
@@ -196,10 +199,8 @@ from names or filenames.
 }
 ```
 
-The checked-in catalog is empty: no character artwork was supplied. Initials are
-shown until you provide images or choose imported models. No third-party artwork
-or private user uploads were added. Declare animated site models with kind
-`pngtuber` or `live2d`, a self-contained ZIP/RAR `file`, a thumbnail, and optional
+Declare animated site models with kind
+`pngtuber` or `live2d`, a self-contained `file`, an optional `thumbnail`, and optional
 `states: [{id, label, emoji}]` matching its source expression/state IDs. Source
 states are discovered from the package on first render; supplied emojis are kept
 for matching IDs. A character's default model is its `defaultModelId` in

@@ -205,6 +205,9 @@ function models(app: HomeContext, character: Character): HTMLElement {
   dragScroll(tiles, "x");
   const tile = (model: AvatarModel | undefined) => {
     const id = model?.id ?? "chibi";
+    // Share the backstage framing shot even when this character is in the cast.
+    if (model?.source === "site" && !model.thumbnail)
+      void library?.framingOf(id);
     const label = model?.name ?? "Q版";
     const wrap = element("div", "card-model");
     const pick = button(

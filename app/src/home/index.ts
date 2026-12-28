@@ -5,6 +5,7 @@ import {
   shownCollectionId,
 } from "../cast";
 import { SITE_NAME } from "../ui/brand";
+import { siteInfoButtons } from "../shell/site-info";
 import { backstageLanguages } from "../store";
 import { displayButton } from "../ui/display";
 import {
@@ -82,7 +83,7 @@ function board(app: HomeContext): HTMLElement {
   const title = element("h1", "visually-hidden", SITE_NAME);
   const choices = element("div", "home-choices");
   choices.append(castStrip(app), action(app));
-  board.append(utility, title, choices);
+  board.append(utility, siteInfoButtons(), title, choices);
   return board;
 }
 

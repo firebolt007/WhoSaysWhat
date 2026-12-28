@@ -810,6 +810,14 @@ test("a heavy model switched to is drawn backstage within the budget", async ({
   page,
 }) => {
   test.setTimeout(60000);
+  // Exercise the runtime fallback for site models without a bundled picture.
+  await page.route("**/avatars/catalog.json", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    for (const model of catalog.models)
+      if (model.id === "site:katsura:pngtuber") delete model.thumbnail;
+    await route.fulfill({ response, json: catalog });
+  });
   await page.goto("/");
   await castMenu(page, "让桂小太郎下场");
   // 桂 shows his chibi until his switch button takes him to the PNGTuber.
@@ -818,6 +826,33 @@ test("a heavy model switched to is drawn backstage within the budget", async ({
   await switchTo(katsura, "pngtuber");
   // Loading the site's PNGTuber package takes ~10 s alone, more in a full run.
   await expect(katsura).toHaveAttribute("data-render-state", "ready", { timeout: 40000 });
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
+  const tile = page.getByRole("button", { name: "pngtuber0（PNGTuber）" });
+  await expect(tile.locator("img")).toHaveAttribute("src", /^blob:/, { timeout: 10_000 });
+});
+
+test("the card shows the bundled PNGTuber thumbnail without downloading the model", async ({ page }) => {
+  let downloads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/avatars/katsura/inm.pngRemix")) downloads++;
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  const open = page.getByRole("button", { name: "打开桂小太郎的角色卡" });
+  await expect(open).toBeVisible();
+  expect(downloads).toBe(0);
+  await open.click();
+  const tile = page.getByRole("button", { name: "pngtuber0（PNGTuber）" });
+  const image = tile.locator("img");
+  await expect(image).toHaveAttribute("src", /\/avatars\/katsura\/inm-thumb\.png$/);
+  await image.evaluate((img: HTMLImageElement) => img.decode());
+  await expect(tile).toHaveAttribute("aria-pressed", "false");
+  const url = await image.getAttribute("src");
+  await page.getByRole("button", { name: "返回人物栏" }).click();
+  await open.click();
+  await expect(image).toHaveAttribute("src", url!);
+  expect(downloads).toBe(0);
 });
 
 test("a model is drawn at import: its thumbnail and framing are there before it is shown", async ({

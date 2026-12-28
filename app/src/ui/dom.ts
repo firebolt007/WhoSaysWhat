@@ -62,6 +62,8 @@ export function highlighted(text: string, query: string) {
 
 /** Line icons on a 24 × 24 grid with 1.8-unit round strokes (style.css .glyph). */
 export const ICONS = {
+  bell: "M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1",
+  info: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 7.5v.2M10.5 11H12v5.5m-1.5 0h3",
   plus: "M4 12h16M12 4v16",
   minus: "M5 12h14",
   back: "M19 12H5m6-6-6 6 6 6",

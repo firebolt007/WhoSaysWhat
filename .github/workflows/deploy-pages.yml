@@ -2,7 +2,7 @@ name: Deploy website to GitHub Pages
 
 on:
   push:
-    branches: [v2]
+    branches: [v2.1]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,8 @@ jobs:
       - run: npm run setup:avatar
       - run: npm run build:engine
       - run: npm run build
+        env:
+          VITE_FEEDBACK_URL: ${{ vars.VITE_FEEDBACK_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

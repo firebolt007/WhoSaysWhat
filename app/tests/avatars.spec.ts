@@ -79,12 +79,10 @@ test("reader imports native model states, remembers each model state, and shows 
     "app/public/models/layered-demo/layers/67f7b418c23281a77805e39e.png",
   );
   await linePicker(first);
-  // Every model has a picture from its import (the PNGTuber and the image),
-  // the site's 立绘0 from its file, and the chibi (Q版) its own; the site's
-  // pngtuber0 has none.
+  // Two imports, the site's portrait and bundled PNGTuber thumbnail, and the chibi.
   await expect(
     page.locator(".avatar-model-options .avatar-choice img"),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   // An image offers its owner's states (image/states.ts), and no 动作.
   await expect(
     page.locator(".avatar-state-options .avatar-choice"),

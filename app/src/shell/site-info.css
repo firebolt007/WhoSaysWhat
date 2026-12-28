@@ -1,0 +1,203 @@
+/* 「公告」 and 「关于」 (site-info.ts), at the top right of every page. */
+.site-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.site-actions .tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  color: inherit;
+}
+.site-actions .glyph {
+  width: 18px;
+  height: 18px;
+}
+/* Home: the scene's top right corner, under the beam, just left of the
+   sliding door's strip (style.css .sliding-door --lip), which would cover
+   them. The open door covers them too; then its roster has the corner. */
+.home-info {
+  position: absolute;
+  top: calc(2.2% + 6px);
+  right: calc(5.7cqw + 6px);
+  color: var(--ink);
+}
+/* On the paper screen: a soft backing keeps them legible. */
+.home-board .home-info .tool {
+  border-radius: 50%;
+  background: #fffdf5c4;
+  box-shadow: 0 1px 3px #264b5b1f;
+}
+/* The reader's nav and stage row: their far right. */
+.nav-info {
+  margin-left: auto;
+}
+.stage-info {
+  flex: none;
+}
+
+.modal:has(.site-info, .site-feedback) {
+  max-width: 32rem;
+  color: var(--ink);
+}
+.site-info,
+.site-feedback {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  font-size: var(--size-control);
+  line-height: 1.75;
+}
+.site-info p,
+.site-feedback p {
+  margin: 0;
+}
+.site-links,
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.site-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.site-link:hover {
+  color: var(--accent);
+}
+.site-info details {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+.site-info summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.site-info details p {
+  margin-top: 0.625rem;
+  font-size: var(--size-label);
+  color: var(--muted);
+}
+
+.feedback-types {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.feedback-types legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.feedback-types label {
+  position: relative;
+}
+.feedback-types input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.feedback-types span {
+  display: block;
+  padding: 6px 0;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  text-align: center;
+  font-size: var(--size-label);
+}
+.feedback-types input:checked + span {
+  border-color: var(--primary);
+  background: var(--veil);
+  color: var(--primary);
+  font-weight: 600;
+}
+.feedback-types input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.feedback-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.feedback-field :is(input, textarea) {
+  min-width: 0;
+  width: 100%;
+  font-size: var(--size-body);
+  line-height: 1.5;
+  border-radius: 3px;
+}
+.feedback-field textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+.feedback-count,
+.feedback-notice,
+.feedback-status {
+  color: var(--muted);
+  font-size: var(--size-label);
+}
+.feedback-count {
+  margin-top: -0.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.feedback-status:empty {
+  display: none;
+}
+.feedback-status {
+  color: var(--accent);
+}
+.feedback-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.feedback-actions .text-button {
+  color: var(--muted);
+}
+
+@media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
+  /* The portrait corner: above the utilities' row. */
+  .home-info {
+    top: 4px;
+    right: calc(9.5cqw + 4px);
+    gap: 0;
+  }
+  .site-actions .tool {
+    width: 28px;
+    min-height: 28px;
+  }
+  .site-actions .glyph {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .site-info,
+  .site-feedback {
+    gap: 0.875rem;
+    padding: 1rem;
+  }
+  .feedback-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

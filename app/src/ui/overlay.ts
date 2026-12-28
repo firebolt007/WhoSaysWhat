@@ -190,7 +190,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Tab" || !panel?.closest(".modal-backdrop")) return;
   const focusable = [
     ...panel.querySelectorAll<HTMLElement>(
-      "button, input, textarea, select, [tabindex='0']",
+      "button, input, textarea, select, a[href], summary, [tabindex='0']",
     ),
   ].filter((n) => !n.hasAttribute("disabled"));
   const first = focusable[0],
