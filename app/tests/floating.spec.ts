@@ -21,9 +21,9 @@ async function open(page: Page) {
     (url) => url.pathname === "/characters.json",
     async (route) => {
       const json = await (await route.fetch()).json();
-      const defaults: Record<string, string> = { "桂": "site:k-image", "高杉": "site:t-image" };
+      const defaults: Record<string, string> = { "gintama:katsura": "site:k-image", "gintama:takasugi": "site:t-image" };
       for (const c of json.characters)
-        c.defaultModelId = defaults[c.name] ?? "chibi";
+        c.defaultModelId = defaults[c.id] ?? "chibi";
       await route.fulfill({ json });
     },
   );
@@ -65,7 +65,7 @@ async function open(page: Page) {
   await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(
     page.locator('.stage-portrait[data-render-state="ready"]'),
   ).toHaveCount(2);

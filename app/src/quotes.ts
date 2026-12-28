@@ -61,10 +61,20 @@ function available<T>(
 interface CollectionEntry {
   collectionId: string;
   lineId: string;
+  /** Short enough for a bubble (`fits`) when indexed. */
+  short: boolean;
 }
 
 function hasDialogue(line: CustomLine): boolean {
   return line.kind === "dialogue" && !!(line.ja.trim() || line.zh.trim());
+}
+
+/** A backstage bubble's line: Japanese and Chinese each at most this many
+ * characters, about two rows of the 240px bubble. The answer book has no limit. */
+export const BUBBLE_LENGTH = 24;
+export function fits({ ja, zh }: { ja: string; zh: string }): boolean {
+  const length = (text: string) => [...text.replace(/\s/g, "")].length;
+  return length(ja) <= BUBBLE_LENGTH && length(zh) <= BUBBLE_LENGTH;
 }
 
 /** One entry per personal dialogue line, regardless of the selected collection.
@@ -78,19 +88,25 @@ export function buildCollectionIndex(data: ReaderData): Map<CharacterId, Collect
     for (const lineId of collection.lines ?? []) {
       const line = lines.get(lineId);
       if (!line || !hasDialogue(line) || line.speakerIds.length !== 1) continue;
-      index.get(line.speakerIds[0])?.push({ collectionId: collection.id, lineId });
+      index.get(line.speakerIds[0])?.push({ collectionId: collection.id, lineId, short: fits(line) });
     }
   }
   return index;
 }
 
-function drawCollection(entries: CollectionEntry[], recent: Quote[], random: Random) {
-  return pick(available(entries, recent, (entry) => [entry.lineId]), random);
+/** A bubble's draw (`short`) takes only the short entries; none: undefined. */
+function drawCollection(entries: CollectionEntry[], recent: Quote[], random: Random, short = false) {
+  const choices = short ? entries.filter((entry) => entry.short) : entries;
+  if (!choices.length) return;
+  return pick(available(choices, recent, (entry) => [entry.lineId]), random);
 }
 
 /** Resolve the buffered IDs against today's text, owner and speaker. */
 function collectionQuote(
-  data: ReaderData, speaker: CharacterId, entry: CollectionEntry,
+  data: ReaderData,
+  speaker: CharacterId,
+  entry: Pick<CollectionEntry, "collectionId" | "lineId">,
+  short = false,
 ): CollectionQuote | undefined {
   const { collectionId, lineId } = entry;
   if (!data.userCharacters.some((c) => c.id === speaker)) return;
@@ -99,6 +115,8 @@ function collectionQuote(
   const line = data.userLines.find((l) => l.id === lineId);
   if (!line || !hasDialogue(line) || line.speakerIds.length !== 1 || line.speakerIds[0] !== speaker)
     return;
+  // Edited since it was indexed: a bubble still takes only a short line.
+  if (short && !fits(line)) return;
   return { id: lineId, speaker, source: "collection", collectionId, ja: line.ja, zh: line.zh };
 }
 
@@ -106,14 +124,16 @@ function poolLineIds(data: ReaderData, owner: CharacterId | GroupId) {
   return data.collections.find((c) => c.type === "pool" && c.owner === owner)?.lines;
 }
 
-/** Read the current pool on every draw, including after edits, undo or import. */
+/** Read the current pool on every draw, including after edits, undo or import.
+ * The pool only speaks in bubbles, so its lines are short ones (`fits`). */
 function poolQuotes(data: ReaderData, speaker: CharacterId, group?: GroupId): PoolQuote[] {
   const ids = poolLineIds(data, group ?? speaker);
   if (!ids?.length) return [];
   const lines = new Map(data.userLines.map((line) => [line.id, line]));
   return ids.flatMap((id): PoolQuote[] => {
     const line = lines.get(id);
-    if (!line || !hasDialogue(line) || (group && !line.speakerIds.includes(speaker))) return [];
+    if (!line || !hasDialogue(line) || !fits(line) || (group && !line.speakerIds.includes(speaker)))
+      return [];
     const { ja, zh, copiedFrom } = line;
     return [{ id, speaker, source: "pool", ja, zh, copiedFrom }];
   });
@@ -167,56 +187,96 @@ export class QuoteLibrary {
     return this.index.entries.get(id);
   }
 
-  /** Possible sources for a name slip. No random draw, preload or episode fetch. */
+  /**
+   * Possible sources for a name slip: the original for 桂 and 高杉, personal
+   * collections for a user character. Never 台下台词. No random draw,
+   * preload or episode fetch.
+   */
   canAnswer(id: CharacterId): boolean {
     const data = this.getData();
     if (originalSpeakers.has(id)) {
       if (!gintamaShown(data.settings) || data.hiddenBuiltins.includes(id)) return false;
-      if (this.archive.characterLines.get(id)?.some(({ uuid }) => indexedSolo(this.archive, id, uuid)))
-        return true;
-    } else {
-      const entries = this.collectionEntries(data, id);
-      if (!entries) return false;
-      if (entries.length) return true;
+      return !!this.archive.characterLines
+        .get(id)
+        ?.some(({ uuid }) => indexedSolo(this.archive, id, uuid));
     }
-    const ids = poolLineIds(data, id);
-    if (!ids?.length) return false;
-    const pool = new Set(ids);
-    return data.userLines.some((line) => pool.has(line.id) && hasDialogue(line));
+    return !!this.collectionEntries(data, id)?.length;
   }
 
   /** Draw speakers uniformly without replacement, stopping at the first usable line. */
-  async drawAnswer(ids: readonly CharacterId[]): Promise<Quote | undefined> {
+  async drawAnswer(ids: readonly CharacterId[]): Promise<ReaderQuote | undefined> {
     const visit = this.states;
     const remaining = [...new Set(ids)];
     while (remaining.length) {
       const index = remaining.length === 1 ? 0 : Math.floor(this.random() * remaining.length);
       const [id] = remaining.splice(index, 1);
       if (!this.canAnswer(id)) continue;
-      const quote = await this.draw(id);
+      const quote = await this.answer(id);
       if (this.states !== visit) return; // Don't try another speaker after leaving home.
       if (quote) return quote;
     }
   }
 
+  /**
+   * The answer book's line: the original or a personal collection, any
+   * length, drawn now. It skips the bubbles' buffer, but counts as recent.
+   */
+  private async answer(id: CharacterId): Promise<ReaderQuote | undefined> {
+    const state = this.state(id);
+    const data = this.getData();
+    let quote: ReaderQuote | undefined;
+    if (originalSpeakers.has(id)) {
+      quote = await drawOriginal(this.archive, id, this.random, state.recent);
+    } else {
+      const entries = this.collectionEntries(data, id);
+      const entry = entries?.length ? drawCollection(entries, state.recent, this.random) : undefined;
+      if (entry) quote = collectionQuote(data, id, entry);
+    }
+    if (quote) {
+      this.remember(state, quote);
+      this.skipBuffered(state, quote);
+    }
+    return quote;
+  }
+
+  /** The bubbles' buffered line, when the book has just said it: draw another. */
+  private skipBuffered(state: SpeakerState, quote: ReaderQuote): void {
+    const next = state.next;
+    if (!next) return;
+    const { speaker, id } = quote;
+    if (next.source === "collection") {
+      if (next.entry.lineId === id) state.next = this.drawAutomatic(speaker, state);
+      return;
+    }
+    next.pending = next.pending.then((line) => {
+      if (this.states.get(speaker) !== state || line?.id !== id) return line;
+      return drawOriginal(this.archive, speaker, this.random, state.recent, true);
+    });
+  }
+
+  /** The bubbles' next automatic line, short (`fits`). */
   private drawAutomatic(id: CharacterId, state: SpeakerState): Prepared | undefined {
     if (originalSpeakers.has(id)) {
       if (!this.archive.characterLines.get(id)?.length) return;
-      return { source: "original", pending: drawOriginal(this.archive, id, this.random, state.recent) };
+      return {
+        source: "original",
+        pending: drawOriginal(this.archive, id, this.random, state.recent, true),
+      };
     }
     const entries = this.collectionEntries(this.getData(), id);
-    if (!entries?.length) return;
-    return { source: "collection", entry: drawCollection(entries, state.recent, this.random) };
+    const entry = entries?.length ? drawCollection(entries, state.recent, this.random, true) : undefined;
+    return entry && { source: "collection", entry };
   }
 
   private readCollection(id: CharacterId, state: SpeakerState, entry: CollectionEntry) {
     const data = this.getData();
-    const quote = collectionQuote(data, id, entry);
+    const quote = collectionQuote(data, id, entry, true);
     if (quote) return quote;
     // The collection, speaker or line changed while this entry was buffered.
     this.invalidateCollections();
     const replacement = this.drawAutomatic(id, state);
-    if (replacement?.source === "collection") return collectionQuote(data, id, replacement.entry);
+    if (replacement?.source === "collection")
+      return collectionQuote(data, id, replacement.entry, true);
   }
 
   private remember(state: SpeakerState, quote: Quote): void {
@@ -231,7 +291,7 @@ export class QuoteLibrary {
     } else {
       next.pending = next.pending.then((line) => {
         if (this.states.get(speaker) !== state || !line?.memberIds.includes(copiedFrom)) return line;
-        return drawOriginal(this.archive, speaker, this.random, state.recent);
+        return drawOriginal(this.archive, speaker, this.random, state.recent, true);
       });
     }
   }
@@ -249,6 +309,10 @@ export class QuoteLibrary {
     this.invalidateCollections();
   }
 
+  /**
+   * A backstage bubble's line (the home page, the floating window): its
+   * automatic source and its 台下台词, short lines only (`fits`).
+   */
   async draw(
     id: CharacterId,
     source: QuoteSource | "both" = "both",
@@ -322,7 +386,7 @@ function onlySounds(line: Line): boolean {
 
 /** Check the previous dialogue in episode order, even when another person
  * spoke it or it was itself ineligible. Annotations aren't spoken lines. */
-function eligibleUnits(units: ReadingUnit[], speaker: CharacterId, lines: Line[]) {
+function eligibleUnits(units: ReadingUnit[], speaker: CharacterId, lines: Line[], short = false) {
   const eligible = new Map<string, ReadingUnit>();
   let previousContinues = false;
   for (const unit of units) {
@@ -331,6 +395,7 @@ function eligibleUnits(units: ReadingUnit[], speaker: CharacterId, lines: Line[]
     const fragment = previousContinues || continuesNext;
     previousContinues = continuesNext;
     if (fragment || !solo(unit, speaker, lines) || onlySounds(unit.line)) continue;
+    if (short && !fits(unit.line)) continue;
     for (const member of unit.members) eligible.set(member.id, unit);
   }
   return eligible;
@@ -344,6 +409,8 @@ export async function drawOriginal(
   speaker: CharacterId,
   random: Random,
   recent: readonly Quote[] = [],
+  /** A bubble's draw: short lines only (`fits`). */
+  short = false,
 ): Promise<OriginalQuote | undefined> {
   let entries = (archive.characterLines.get(speaker) ?? []).filter(
     ({ uuid }) => indexedSolo(archive, speaker, uuid),
@@ -365,7 +432,7 @@ export async function drawOriginal(
         // The reader can retry this episode later. Don't block the pool on it.
         return;
       }
-      eligible = eligibleUnits(archive.reading.get(episode) ?? [], speaker, lines);
+      eligible = eligibleUnits(archive.reading.get(episode) ?? [], speaker, lines, short);
       checked.set(episode, eligible);
       entries = entries.filter((entry) =>
         checked.get(entry.episode)?.has(entry.uuid) ?? (checked.size < 3),

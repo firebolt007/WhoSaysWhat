@@ -239,8 +239,8 @@ test("the collection index covers every personal collection and only solo user d
   spring.lines!.push("missing");
   const index = buildCollectionIndex(data);
   expect(index.get(user)).toEqual([
-    { collectionId: spring.id, lineId: a.id },
-    { collectionId: summer.id, lineId: b.id },
+    { collectionId: spring.id, lineId: a.id, short: true },
+    { collectionId: summer.id, lineId: b.id, short: true },
   ]);
   expect(index.has(katsura)).toBe(false);
 });
@@ -425,23 +425,22 @@ test("book slips use the visible speakers' possible sources without loading or d
   solo.zh = "";
   quotes.invalidateCollections();
   expect(quotes.canAnswer(user)).toBe(false);
-  const own = add(pool, "卡片");
-  expect(quotes.canAnswer(user)).toBe(true);
-  own.zh = " ";
+  // 台下台词 never gives a slip.
+  add(pool, "卡片");
   expect(quotes.canAnswer(user)).toBe(false);
   expect(archive.loads).toEqual([]);
 });
 
-test("an original needs an indexed solo candidate or a usable off-stage line", async () => {
+test("the book answers from an indexed solo original only, never from 台下台词", async () => {
   const archive = archiveOf([line("both", { speakers: [katsura, takasugi] })]);
   const data = withPool(takasugi);
   const quotes = new QuoteLibrary(archive, () => data, first);
   expect(quotes.canAnswer(katsura)).toBe(false);
-  expect(quotes.canAnswer(takasugi)).toBe(true);
-  expect(await quotes.drawAnswer([katsura, takasugi])).toMatchObject({
-    source: "pool", speaker: takasugi, zh: "我的台词",
-  });
+  expect(quotes.canAnswer(takasugi)).toBe(false);
+  expect(await quotes.drawAnswer([katsura, takasugi])).toBeUndefined();
   expect(archive.loads).toEqual([]);
+  // The bubbles still speak it.
+  expect(await quotes.draw(takasugi)).toMatchObject({ source: "pool", zh: "我的台词" });
 });
 
 test("each selected speaker gets one equal share regardless of duplicates or line count", async () => {
@@ -465,15 +464,15 @@ test("a rejected original falls through to another speaker once, and an empty bo
   expect(archive.loads).toEqual([]);
   expect(quotes.canAnswer(katsura)).toBe(true);
   expect(await quotes.drawAnswer([katsura, katsura])).toBeUndefined();
-  // The rejected line and its single automatic refill.
-  expect(archive.loads).toHaveLength(2);
+  // The rejected line, once: the book draws no buffer for the bubbles.
+  expect(archive.loads).toHaveLength(1);
   add(summer, "こちら");
   quotes.invalidateCollections();
   expect(await quotes.drawAnswer([katsura, user])).toMatchObject({ speaker: user, zh: "こちら" });
-  expect(archive.loads).toHaveLength(3);
+  expect(archive.loads).toHaveLength(2);
 });
 
-test("the book and bubbles share a buffer and recent history across veranda redraws", async () => {
+test("the book and bubbles share recent history; the book skips the bubbles' buffer", async () => {
   const archive = archiveOf([line("a")], [line("b")], [line("c")]);
   const data = initialData([]);
   const quotes = new QuoteLibrary(archive, () => data, first);
@@ -481,12 +480,11 @@ test("the book and bubbles share a buffer and recent history across veranda redr
   const bubble = quotes.draw(katsura);
   quotes.prepare([]);
   expect(await bubble).toMatchObject({ id: "a" });
+  // The bubbles have b ready; the book draws b itself, so the bubbles move on.
   const pending = quotes.drawAnswer([katsura]);
   quotes.prepare([]);
   expect(await pending).toMatchObject({ id: "b" });
-  quotes.prepare([]);
   quotes.prepare([katsura]);
-  expect(archive.loads).toHaveLength(3);
   expect(await quotes.draw(katsura)).toMatchObject({ id: "c" });
 });
 
@@ -519,6 +517,43 @@ test("drawing for one speaker leaves another speaker's pending line alone", asyn
   expect(await personal).toMatchObject({ zh: "第一句" });
   expect(await quotes.draw(katsura)).toMatchObject({ id: "b" });
   expect(await quotes.draw(user)).toMatchObject({ zh: "第二句" });
+});
+
+test("bubbles speak lines of at most 24 characters per language; the book any length", async () => {
+  const long = "长".repeat(25);
+  const fits24 = "短".repeat(24);
+  // A personal collection and the pool, each with one short and one long line.
+  const { data, user, spring, pool, add } = personalLines();
+  add(spring, fits24);
+  add(spring, long);
+  add(pool, "台下短句");
+  add(pool, long).ja = "ja";
+  for (const roll of [0, 0.3, 0.6, 0.99]) {
+    const quotes = new QuoteLibrary(archiveOf(), () => data, () => roll);
+    for (let i = 0; i < 4; i++) {
+      const quote = await quotes.draw(user);
+      expect(quote?.zh.length).toBeLessThanOrEqual(24);
+    }
+  }
+  // Japanese counts too, spaces and line breaks do not.
+  const archive = archiveOf(
+    [line("侍".repeat(25))],
+    [line("武".repeat(12) + "\n" + "士".repeat(12) + " ")],
+  );
+  const bubbles = new QuoteLibrary(archive, () => initialData([]), first);
+  expect(await bubbles.draw(katsura)).toMatchObject({ ja: "武".repeat(12) + "\n" + "士".repeat(12) + " " });
+  // Only long lines: the bubble has nothing to say (it shows 「……」).
+  // (Ordinary words: a line of only interjections is never spoken anyway.)
+  const longOnly = new QuoteLibrary(archiveOf([line("刀".repeat(30))]), () => initialData([]), first);
+  expect(await longOnly.draw(katsura)).toBeUndefined();
+  // The book still answers with them.
+  const book = new QuoteLibrary(archiveOf([line("刀".repeat(30))]), () => initialData([]), first);
+  expect(await book.drawAnswer([katsura])).toMatchObject({ ja: "刀".repeat(30) });
+  const { data: own, user: writer, summer, add: write } = personalLines();
+  write(summer, long);
+  const shelf = new QuoteLibrary(archiveOf(), () => own, first);
+  expect(await shelf.draw(writer)).toBeUndefined();
+  expect(await shelf.drawAnswer([writer])).toMatchObject({ zh: long });
 });
 
 test("backstage speaks from an unselected personal collection without loading an episode", async ({ page }) => {
@@ -635,7 +670,7 @@ test("backstage prepares both originals, speaks bilingual lines and leaves the p
   await original.click();
   await expect(current).toHaveText("因为我听说有祭典啊");
   await expect(current.locator("span")).toHaveAttribute("lang", "zh-Hans");
-  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("高杉：因为我听说有祭典啊");
+  await expect(page.locator(".backstage-actors [aria-live]")).toHaveText("高杉晋助：因为我听说有祭典啊");
   await original.click();
   await page.getByRole("switch", { name: "翻译" }).click();
   await expect(current).toHaveText("祭りがあるって聞いてよ");
@@ -648,7 +683,7 @@ test("backstage prepares both originals, speaks bilingual lines and leaves the p
   await link.press("Enter");
   const hit = page.locator('.reading-line.search-hit[data-id="6be108de-0273-40df-a651-aab2fec1ffbd"]');
   await expect(hit).toBeInViewport();
-  await expect(page.locator(".mini-avatar")).toHaveAttribute("title", "高杉");
+  await expect(page.locator(".mini-avatar")).toHaveAttribute("title", "高杉晋助");
   await page.goBack();
   await expect(page.locator(".cast-empty")).toBeVisible();
   await page.goForward();
@@ -670,7 +705,7 @@ test("an unavailable episode leaves the empty bubble fallback and live card edit
   await expect(actor.locator(".backstage-bubble")).toHaveText("……");
   await expect(actor.locator(".backstage-quote-link")).toHaveCount(0);
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
+  await page.getByRole("button", { name: "打开高杉晋助的角色卡" }).click();
   await page.getByRole("button", { name: "加一句台下台词" }).click();
   await page.getByRole("textbox", { name: "中文翻译" }).fill("刚写的台词");
   await page.getByRole("button", { name: "关上拉门" }).click();
@@ -709,6 +744,6 @@ test("a late line cannot replace a newer bubble or speak as the character leaves
     await Promise.resolve();
     return { bubble, announcement: live.textContent };
   });
-  expect(spoken).toEqual({ bubble: "new", announcement: "高杉：new" });
+  expect(spoken).toEqual({ bubble: "new", announcement: "高杉晋助：new" });
   await expect(actor).toHaveCount(0);
 });

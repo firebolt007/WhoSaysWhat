@@ -218,7 +218,7 @@ occasional blink. Leave the scene quiet while the reader is choosing a cast.
 Open [湖畔 · original collection](http://127.0.0.1:8765/#reader)
 for the episode histogram, or [祭りの夜 · personal collection](http://127.0.0.1:8765/?book=1#reader)
 for inline editing and a playable annotation on the second step. Switch between
-「文字」 and 「逐句」 in the header. 「角色后台」 takes the sample collection and
+「文字」 and 「演绎」 in the header. 「角色后台」 takes the sample collection and
 cast back to the curtain. The prototype keeps edits only for the current
 visit. See the [reader specification](FRONTEND_DESIGN_V2.md#3-reader-page)
 for the full product behaviour.

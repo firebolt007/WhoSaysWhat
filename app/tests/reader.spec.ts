@@ -54,7 +54,7 @@ test("episode 17 individual translations stay visible in reading and stage modes
   await expect(takasugi.locator(".zh")).toHaveText("哼哼 假发");
   await expect(katsura.locator(".shared-label")).toHaveCount(0);
   await expect(takasugi.locator(".shared-label")).toHaveCount(0);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(page.locator(".dialogue-box .zh")).toHaveText("你是谁");
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await expect(page.locator(".dialogue-box .zh")).toHaveText("哼哼 假发");
@@ -68,7 +68,7 @@ test("full-episode stage progress fits a mobile viewport with hundreds of steps"
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("317");
   await expect(page.locator(".episode-divider")).toContainText("第 317 集");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   expect(await page.locator(".line-tick").count()).toBeGreaterThan(100);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -268,10 +268,10 @@ test("line bar, stage progress, model picker and return to current record", asyn
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(page.locator(".line-bar")).toHaveCount(1);
   const cells = page.locator(".line-tick");
-  const cell = page.getByRole("button", { name: /条：桂$/ }).nth(1);
+  const cell = page.getByRole("button", { name: /条：桂小太郎$/ }).nth(1);
   const index = Number(await cell.getAttribute("data-index"));
   const id = (await cell.getAttribute("data-id"))!;
   await cell.click();
@@ -515,7 +515,7 @@ test("episode one can skip its final unlabeled block, revisit it, and proceed to
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("1");
   await expect(page.locator(".episode-divider")).toContainText("第 1 集");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const ticks = page.locator(".line-tick");
   await expect(ticks).toHaveCount(474);
   await ticks.nth(398).click();

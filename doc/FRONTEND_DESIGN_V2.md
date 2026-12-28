@@ -76,13 +76,13 @@ These are unchanged from the current site (`overlay.ts`, `main.ts`) unless marke
 
 ### 3.1 Layout (*new*)
 
-Keep the 「文字 / 逐句」 switch visible in both modes. Text mode uses the
+Keep the 「文字 / 演绎」 switch visible in both modes. Text mode uses the
 fixed header below and scrolls the content area. Stage mode replaces the
 header with one compact row and a thin progress bar (§3.6).
 
 ```
 ┌ 銀魂台詞   ← 角色后台 ──────────────────────────────────────────┐  fixed
-├ [Title]                      [people ▾] 🔍 Aa │ [文字 | 逐句]       ┤  fixed
+├ [Title]                      [people ▾] 🔍 Aa │ [文字 | 演绎]       ┤  fixed
 ├ N 句 · description    按原作排序  分享  ⋯                          ┤  fixed
 ├ Progress bar (§3.4)                                              ┤  fixed
 ├──────────────────────────────────────────────────────────────────┤
@@ -150,7 +150,7 @@ character page (「导出全部」) preserves all notes.
   - **At least one of 「原文」 and 「翻译」 stays on.** Turning off the last one shows the toast 「至少显示一种语言」.
 
   The existing display rule still applies. With 「原文」 off, Chinese is shown at body size.
-- **Mode switch:** the existing two-icon control, 文字模式 and 逐句模式. The current mode is highlighted.
+- **Mode switch:** the existing two-icon control, 文字模式 and 演绎模式. The current mode is highlighted.
 
 ### 3.4 Progress bar
 
@@ -387,7 +387,7 @@ On touch screens:
 - dragging uses a touch-capable drag library;
 - tapping text edits.
 
-### 3.6 Stage mode (逐句模式)
+### 3.6 Stage mode (演绎模式)
 
 Keep the current stage behaviour except for the changes described below.
 See `renderStage()`, `stageSlot()`, `renderStageEnd()`, `avatar-ui/radial.ts`
@@ -416,7 +416,7 @@ sharing, export, deletion, cast selection, search and display settings.
 Preserve the current cast and display settings across mode changes.
 
 ```text
-← 角色后台    [Title or episode ▾]    [x / N]    上一句    记录    [文字 | 逐句]
+← 角色后台    [Title or episode ▾]    [x / N]    上一句    记录    [文字 | 演绎]
 ────────────────────────────── Progress ──────────────────────────────
      Left slot                  Timeline                  Right slot
 
@@ -553,7 +553,7 @@ final step. *Changed:*
 2. Switch a line to 「注记」. It moves to the centre at once and loses its speaker. Switch it back: it gets a speaker on the right.
 3. Turn 「原文」 off. Lines show and edit only Chinese. Turning 「翻译」 off as well is refused with 「至少显示一种语言」.
 4. Click ⋮⋮ on a line, then Shift-click another. Only visible dialogue lines in the range are selected, and clicking text no longer edits. A click on empty space clears the selection.
-5. Select a line, switch to 逐句, advance three lines, switch back. The content area is centred on the third line after the selected one, with no highlight.
+5. Select a line, switch to 演绎, advance three lines, switch back. The content area is centred on the third line after the selected one, with no highlight.
 6. Repeat with that line's speaker unticked. The line still shows when you return.
 7. In both collection types, select 桂 and 高杉. Play an unassigned line,
    then a line by an unselected speaker, then a line by 高杉. The first line

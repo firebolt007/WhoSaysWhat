@@ -14,11 +14,11 @@ import { openSearch } from "./search";
 // initials and 「选择人物」, search, Aa and its display switches, the mode
 // switch), and the row 「N 句 · description」 with 按原作排序, 分享 and ⋯.
 
-/** 「文字 | 逐句」: in the text header and in stage mode's compact row. */
+/** 「文字 | 演绎」: in the text header and in stage mode's compact row. */
 export function modeSwitch(app: ReaderContext): HTMLElement {
   const switcher = element("div", "mode-switch");
   const text = iconButton("lines", "文字", () => app.setMode("text"), "tool", "文字模式");
-  const stage = iconButton("bubble", "逐句", () => app.setMode("stage"), "tool", "逐句模式");
+  const stage = iconButton("bubble", "演绎", () => app.setMode("stage"), "tool", "演绎模式");
   text.setAttribute("aria-pressed", String(app.mode === "text"));
   stage.setAttribute("aria-pressed", String(app.mode === "stage"));
   switcher.append(text, stage);
@@ -90,7 +90,7 @@ export function collectionSubtitle(app: ReaderContext): HTMLElement {
 
 /**
  * Text mode's fixed header (UI_IMPLEMENTATION_V2 "Fixed header"): the title
- * row with the cast initials, search, Aa and 「文字 / 逐句」, the metadata
+ * row with the cast initials, search, Aa and 「文字 / 演绎」, the metadata
  * row, and an empty progress area (progress.ts fills it).
  */
 export function renderHeader(app: ReaderContext): HTMLElement {

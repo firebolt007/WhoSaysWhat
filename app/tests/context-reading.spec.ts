@@ -202,7 +202,7 @@ test("stage visits all dialogue groups; foldable annotations take no step; an un
 }) => {
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText(
     "一つ目の日本語二つ目の日本語",
   );
@@ -230,9 +230,9 @@ test("stage visits all dialogue groups; foldable annotations take no step; an un
   ).toBeVisible();
   // Leaving stage mode centres the line without highlighting it.
   await expect(page.locator(".reading-line.search-hit")).toHaveCount(0);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await page
-    .getByRole("button", { name: "第 5 条：高杉", exact: true })
+    .getByRole("button", { name: "第 5 条：高杉晋助", exact: true })
     .click();
   await expect(page.locator(".trailing-annotations")).toHaveCount(0);
   await page.getByRole("button", { name: "结束本集", exact: true }).click();
@@ -261,7 +261,7 @@ for (const viewport of [
     }));
     await fixture(page, false, longRows);
     await expect(page.locator(".reading-line")).toHaveCount(2);
-    await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+    await page.getByRole("button", { name: "演绎模式", exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
     const geometry = () =>
       page.locator(".stage").evaluate((stage) => {
@@ -572,7 +572,7 @@ test("unlabeled stage dialogue offers a one-off skip beside the advance hint", a
 }) => {
   await fixture(page);
   await expect(page.locator(".reading-line")).toHaveCount(2);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const skip = page.getByRole("button", {
     name: "跳过",
     exact: true,
@@ -633,7 +633,7 @@ test("skip finishes an all-unlabeled collection and its lines remain accessible"
     localStorage.setItem("whosayswhat.reader.v2", JSON.stringify(data));
   });
   await page.reload();
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const skip = page.getByRole("button", {
     name: "跳过",
     exact: true,
@@ -675,7 +675,7 @@ test("finishing the last episode retains trailing annotations and permits return
     rows.map((row) => (row.uuid === "jp-3" ? { ...row, speakers: [] } : row)),
   );
   await expect(page.locator(".reading-line").first()).toBeVisible();
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await page.getByRole("button", { name: "下一句", exact: true }).click();
   await page
     .getByRole("button", { name: "跳过", exact: true })

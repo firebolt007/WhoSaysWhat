@@ -31,7 +31,7 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
   await expect(dialog).toBeVisible();
   const slips = dialog.getByRole("group").getByRole("button");
   const turn = dialog.getByRole("button", { name: "翻阅" });
-  await expect(slips).toHaveText(["桂", "高杉"]);
+  await expect(slips).toHaveText(["桂小太郎", "高杉晋助"]);
   await expect(slips.first()).toBeFocused();
   await expect(turn).toBeDisabled();
   await page.keyboard.press("Space");
@@ -40,10 +40,10 @@ test("on-stage speakers have slips even on an empty veranda, without loading epi
   await page.keyboard.press("ArrowRight");
   await expect(slips.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialog.locator(".book-caption")).toHaveText("桂 · 高杉");
+  await expect(dialog.locator(".book-caption")).toHaveText("桂小太郎 · 高杉晋助");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
-  await expect(dialog.locator(".book-caption")).toHaveText("高杉");
+  await expect(dialog.locator(".book-caption")).toHaveText("高杉晋助");
   await expect(slips.last()).toHaveAttribute("aria-pressed", "true");
   await slips.last().click();
   await expect(dialog.locator(".book-caption")).toHaveText("选签 · 可多选");
@@ -94,7 +94,7 @@ test("only eligible slips appear in roster order, including a user with a person
   await cover(page).click();
   const dialog = book(page);
   const slips = dialog.getByRole("group").getByRole("button");
-  await expect(slips).toHaveText(["高杉", "小樱"]);
+  await expect(slips).toHaveText(["高杉晋助", "小樱"]);
   await slips.last().click();
   await dialog.getByRole("button", { name: "翻阅" }).click();
   await expect(dialog.getByText("在心里了吗？")).toBeVisible();
@@ -107,7 +107,7 @@ test("only eligible slips appear in roster order, including a user with a person
   await expect(page.locator(`.reading-line.search-hit[data-id="${line.id}"]`)).toBeInViewport();
   await expect(page.locator(".reading-line.search-hit")).toBeFocused();
   await page.goBack();
-  await expect(page.locator(".cast-chip .name-slip-name").first()).toHaveText("高杉");
+  await expect(page.locator(".cast-chip .name-slip-name").first()).toHaveText("高杉晋助");
   await expect(dialog).toHaveCount(0);
 });
 
@@ -115,10 +115,12 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await page.setViewportSize({ width: 320, height: 568 });
   const data = initialData([]);
   data.settings.showGintama = false;
+  // Each answers from a personal collection (台下台词 never answers).
+  const answers = newCollection("回答");
+  data.collections.push(answers);
   for (const name of ["一", "二", "三", "四", "五", "六", "七", "八"]) {
     const user = createCharacter(data, name, "#bc637a")!;
-    const pool = data.collections.find(c => c.owner === user.id)!;
-    insertCustom(data, pool, undefined, [user.id]).zh = "回答" + name;
+    insertCustom(data, answers, undefined, [user.id]).zh = "回答" + name;
   }
   await visit(page, data);
   await cover(page).click();
@@ -154,8 +156,9 @@ test("on a narrow phone the slips scroll while the action stays in place", async
   await expect(turn).toBeInViewport();
   await turn.click();
   await expect(dialog.getByRole("status")).toHaveText(/^回答[一八]$/, { timeout: 8000 });
-  await expect(dialog.locator(".book-source")).toHaveText(/的台下台词$/);
-  await expect(dialog.getByRole("button")).toHaveCount(1);
+  // A personal collection's answer links to it.
+  await expect(dialog.locator(".book-source")).toHaveText("回答");
+  await expect(dialog.getByRole("button", { name: "回答", exact: true })).toHaveCount(1);
 });
 
 test("a delayed answer cannot replace a newly opened picker", async ({ page }) => {
@@ -169,7 +172,7 @@ test("a delayed answer cannot replace a newly opened picker", async ({ page }) =
   });
   await cover(page).click();
   const dialog = book(page);
-  await dialog.getByRole("button", { name: "桂", exact: true }).click();
+  await dialog.getByRole("button", { name: "桂小太郎", exact: true }).click();
   const pending = page.waitForRequest("**/episodes/**/lines.jsonl");
   await dialog.getByRole("button", { name: "翻阅" }).click();
   const request = await pending;
@@ -194,7 +197,7 @@ test("turn two to five leaves, then follow the episode and restore the cast", as
   await page.goto("/");
   await cover(page).click();
   const dialog = book(page);
-  await dialog.getByRole("button", { name: "高杉", exact: true }).click();
+  await dialog.getByRole("button", { name: "高杉晋助", exact: true }).click();
   await dialog.getByRole("button", { name: "翻阅" }).click();
   const leaves = dialog.locator(".book-leaf");
   await expect(leaves.first()).toBeAttached({ timeout: 8000 });
@@ -206,10 +209,10 @@ test("turn two to five leaves, then follow the episode and restore the cast", as
   await dialog.getByRole("button", { name: /第 16 集 · \d+:\d+/ }).click();
   await expect(page.locator(".reading-line.search-hit")).toBeInViewport();
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
-  await expect(page.locator(".cast-chip .name-slip-name")).toHaveText(["桂", "高杉"]);
+  await expect(page.locator(".cast-chip .name-slip-name")).toHaveText(["桂小太郎", "高杉晋助"]);
 });
 
-test("a copied off-stage line has plain attribution and fades after reading", async ({ page }) => {
+test("a character with only 台下台词 has no slip, and with none left the book is blank", async ({ page }) => {
   await page.goto("/");
   await page.goto("/data/manifest.json");
   const saved: ReaderData = await page.evaluate(() => JSON.parse(localStorage.getItem("whosayswhat.reader.v2")!));
@@ -217,14 +220,12 @@ test("a copied off-stage line has plain attribution and fades after reading", as
   const line = insertCustom(saved, list, undefined, [list.owner as CharacterId]);
   line.zh = "自己的台词";
   line.origin = { uuid: "source", episode: 3, start_ms: 65000, end_ms: 66000 };
+  // No original lines to answer from.
   await page.route("**/data/character_index.jsonl", route => route.fulfill({body:""}));
   await visit(page, saved);
   await cover(page).click();
   const dialog = book(page);
-  await dialog.getByRole("button", { name: "桂", exact: true }).click();
-  await dialog.getByRole("button", { name: "翻阅" }).click();
-  await expect(dialog.locator(".book-source")).toHaveText("第 3 集 · 01:05", {timeout:8000});
-  await expect(dialog.getByRole("button")).toHaveCount(1);
-  await expect(dialog).toHaveCount(0, {timeout:15000});
-  await expect(cover(page)).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "桂小太郎", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("group")).toHaveCount(0);
+  await expect(dialog).toContainText("此页留白");
 });

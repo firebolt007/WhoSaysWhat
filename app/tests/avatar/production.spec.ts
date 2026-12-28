@@ -148,7 +148,7 @@ test('built reader draws a published image before loading the PNGTuber adapter',
   await expect(page.locator('.reading-line').first()).toBeVisible()
   await page.getByLabel('跳到集数', { exact: true }).selectOption('17')
   await expect(page.locator('.episode-divider')).toContainText('第 17 集')
-  await page.getByRole('button', { name: '逐句模式', exact: true }).click()
+  await page.getByRole('button', { name: '演绎模式', exact: true }).click()
   const portrait = page.locator('.stage-slot.speaking .stage-portrait')
   const pixels = () =>
     page.locator('canvas').evaluate((canvas) => {

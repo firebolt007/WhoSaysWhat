@@ -450,7 +450,10 @@ until the next explicit choice.
   from the original and their own off-stage lists. A user character draws
   from all personal collections and their own list. Each source has an
   equal chance when both are available. If only one is available, use it.
-  If neither provides a line, show 「……」.
+  A bubble's line is at most 24 characters in Japanese and in Chinese
+  each, not counting spaces and line breaks (about two rows of the 240px
+  bubble; `BUBBLE_LENGTH` in `quotes.ts`): longer lines are skipped in all
+  three sources. If neither provides a line, show 「……」.
   [QuoteLibrary](../app/src/quotes.ts) prepares one automatic line per
   visible speaker. For user characters, each nonempty solo dialogue line
   in any personal collection has equal weight regardless of which collection

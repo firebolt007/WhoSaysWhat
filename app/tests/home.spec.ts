@@ -27,7 +27,7 @@ test("home shows the cast; go opens the reader in text mode; back and brand retu
   await expect(page.locator("#nav")).toBeHidden();
   await expect(page.getByRole("heading", { name: SITE_NAME, exact: true })).toBeVisible();
   const chips = page.locator(".cast-chip");
-  await expect(chips.first()).toHaveText("桂");
+  await expect(chips.first()).toHaveText("桂小太郎");
   await expect(chips.first()).not.toContainText("主视角");
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   await expect(page.getByRole("button", { name: "阅读", exact: true })).toHaveCount(0);
@@ -45,7 +45,7 @@ test("home shows the cast; go opens the reader in text mode; back and brand retu
   await page.goForward();
   await expect(page.locator(".reading-line").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "逐句模式" }).click();
+  await page.getByRole("button", { name: "演绎模式" }).click();
   await page.getByRole("button", { name: "← 角色后台", exact: true }).click();
   await expect(page).not.toHaveURL(/#/);
   await expect(page.locator(".home")).toBeVisible();
@@ -88,7 +88,7 @@ test("the scene fills the window: the wide board, then the portrait board on a p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   // The drawing is kept across redraws.
   await page.evaluate(() => ((document.querySelector(".home-scenery") as any).marked = true));
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   expect(await page.evaluate(() => (document.querySelector(".home-scenery") as any).marked)).toBe(true);
 });
 
@@ -124,13 +124,13 @@ test("the first visit starts with an empty cast; the strip and the list edit the
   await expect(page.getByRole("button", { name: "开始", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "选择台词集" })).toHaveText("原作台词");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "请桂上场" }).click();
-  await page.getByRole("button", { name: "请高杉上场" }).click();
+  await page.getByRole("button", { name: "请桂小太郎上场" }).click();
+  await page.getByRole("button", { name: "请高杉晋助上场" }).click();
   await expect(chips).toHaveText([/桂/, /高杉/]);
   await expect(chips.first()).not.toContainText("主视角");
 
-  await expect(page.locator(".roster-row").getByRole("button", { name: "让桂下场" })).toHaveCount(1);
-  await castMenu(page, "让高杉下场");
+  await expect(page.locator(".roster-row").getByRole("button", { name: "让桂小太郎下场" })).toHaveCount(1);
+  await castMenu(page, "让高杉晋助下场");
   await expect(chips).toHaveText([/桂/]);
   await expect(chips.first()).not.toContainText("主视角");
 
@@ -200,10 +200,10 @@ test("the picker lists unrelated collections and initializes an editable cast on
   await expect(menu.locator(".collection-delete")).toHaveCount(2);
   await menu.locator(".menu-item").filter({ hasText: "青禾日记" }).click();
   await expect(picker).toHaveText("青禾日记");
-  await expect(chips).toHaveText(["青禾", "桂"]);
+  await expect(chips).toHaveText(["青禾", "桂小太郎"]);
   await castMenu(page, "让青禾下场");
   await page.reload();
-  await expect(chips).toHaveText(["桂"]);
+  await expect(chips).toHaveText(["桂小太郎"]);
   await picker.click();
   await menu.getByRole("button", { name: /原作台词/ }).click();
   await expect(chips).toHaveCount(0);
@@ -283,7 +283,7 @@ test("backstage Aa keeps one language on and saves it separately from reader set
 test("backstage Aa changes the editable fields without losing the other language", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
   const add = page.getByRole("button", { name: "加一句台下台词" });
   const ja = page.getByRole("textbox", { name: "日文台词" });
   const zh = page.getByRole("textbox", { name: "中文翻译" });
@@ -332,7 +332,7 @@ test("the sliding door: hover previews, a click pins, Escape shuts; the card spa
   await expect(pull).toHaveAttribute("aria-expanded", "true");
   await page.mouse.move(300, 700);
   await expect(list).toBeVisible();
-  await list.getByRole("button", { name: "打开桂的角色卡" }).focus();
+  await list.getByRole("button", { name: "打开桂小太郎的角色卡" }).focus();
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden();
   await expect(pull).toBeFocused();
@@ -374,9 +374,9 @@ test("the roster opens a character card: colour, default model, hide and show ag
   await expect(panel.locator(".roster-row").filter({ hasText: "桂" })).not.toContainText(
     "主视角",
   );
-  await panel.getByRole("button", { name: "打开桂的角色卡" }).click();
+  await panel.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
 
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  const card = page.getByRole("dialog", { name: "桂小太郎 的角色卡" });
   await expect(card).toContainText("内置角色 · 改动只保存在这个浏览器");
   // A built-in's name is read-only.
   await expect(card.getByRole("textbox", { name: "名字" })).toHaveCount(0);
@@ -396,13 +396,13 @@ test("the roster opens a character card: colour, default model, hide and show ag
   await expect(chibi).toHaveAttribute("aria-pressed", "false");
 
   // Hiding takes 桂 off the cast; 「已隐藏 1」 shows him again, outside it.
-  await card.getByRole("button", { name: "隐藏桂" }).click();
+  await card.getByRole("button", { name: "隐藏桂小太郎" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator(".cast-chip")).toHaveText([/高杉/]);
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
   await page.getByRole("button", { name: "已隐藏 1" }).click();
-  await page.getByRole("button", { name: "显示桂" }).click();
-  await expect(panel.getByRole("button", { name: "打开桂的角色卡" })).toBeVisible();
+  await page.getByRole("button", { name: "显示桂小太郎" }).click();
+  await expect(panel.getByRole("button", { name: "打开桂小太郎的角色卡" })).toBeVisible();
   await expect(page.getByRole("button", { name: "已隐藏 1" })).toHaveCount(0);
   await expect(page.locator(".cast-chip")).toHaveText([/高杉/]);
 });
@@ -449,8 +449,8 @@ test("a model added on the card becomes the default; deleting it falls back", as
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂小太郎 的角色卡" });
   await card.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
@@ -507,8 +507,8 @@ test("the card's 台下台词 edit inline; 出现在 lists where the character s
       );
     });
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂小太郎 的角色卡" });
   // 出现在: read-only labels.
   await expect(card.locator(".card-appears-label")).toHaveText(["原作台词", "桂语录"]);
 
@@ -615,10 +615,10 @@ test("deleting a user character shows what it affects; its lines can go to anoth
   const confirm = page.getByRole("dialog", { name: "删除角色" });
   await expect(confirm).toContainText("0 个模型 · 0 句台下台词");
   // Its groups by their names (「阿星x桂」), then where it speaks.
-  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星x桂", "阿星语录 · 2 句"]);
+  await expect(confirm.locator(".delete-list li")).toHaveText(["阿星 x 桂小太郎", "阿星语录 · 2 句"]);
   await expect(confirm.getByRole("radio", { name: "不指定说话人" })).toBeChecked();
   // Choosing someone selects 「改给」.
-  await confirm.getByRole("combobox", { name: "改给谁" }).selectOption({ label: "高杉" });
+  await confirm.getByRole("combobox", { name: "改给谁" }).selectOption({ label: "高杉晋助" });
   await expect(confirm.getByRole("radio", { name: /^改给/ })).toBeChecked();
   await confirm.getByRole("button", { name: "删除角色" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -729,16 +729,16 @@ test("the veranda shows the characters off the cast; 下场 brings one back; 「
     figures.evaluateAll((items) => items.map((item) => item.dataset.name));
   // Both built-ins are on stage.
   await expect.poll(names).toEqual([]);
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   await expect(figures.first()).toHaveAttribute("data-render-state", "ready");
   await expect(figures.first()).toHaveAttribute("data-model-kind", "chibi");
-  await expect.poll(names).toEqual(["高杉"]);
+  await expect.poll(names).toEqual(["高杉晋助"]);
 
   // A user character stays when Gintama characters are hidden.
   await page.getByRole("button", { name: "＋ 新角色" }).click();
   await page.getByRole("dialog", { name: "创造角色" }).getByRole("textbox").fill("小樱");
   await page.getByRole("button", { name: "放进后台" }).click();
-  await expect.poll(names).toEqual(["高杉", "小樱"]);
+  await expect.poll(names).toEqual(["高杉晋助", "小樱"]);
   await page.getByRole("button", { name: "关上拉门" }).click();
   // The switch sits beside 导入 / 导出全部; its label names the state.
   const on = page.locator(".home-utility").getByRole("switch", { name: "属性开启" });
@@ -811,7 +811,7 @@ test("a heavy model switched to is drawn backstage within the budget", async ({
 }) => {
   test.setTimeout(60000);
   await page.goto("/");
-  await castMenu(page, "让桂下场");
+  await castMenu(page, "让桂小太郎下场");
   // 桂 shows his chibi until his switch button takes him to the PNGTuber.
   const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
   await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
@@ -904,7 +904,7 @@ test("figures move about the veranda; reduced motion keeps them still", async ({
 }) => {
   await page.clock.install();
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   await expect(page.locator(".backstage-figure").first()).toHaveAttribute(
     "data-x",
     /\d/,
@@ -938,7 +938,7 @@ test("a walking figure steps: its squash and lift change as it goes; reduced mot
   test.setTimeout(45000);
   await addPair(page);
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-squash", /\d/);
   // While some figure walks, its body rises and squashes with each step.
@@ -974,7 +974,7 @@ test("a sleeping figure shows a zzz beside its head; awake, none", async ({ page
   test.setTimeout(90000);
   await page.clock.install();
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-activity", /\w/);
   const states = () =>
@@ -1560,7 +1560,7 @@ test("the screen and the table are always in the room, in depth order with the f
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const figures = page.locator(".backstage-figure");
   await expect(figures.first()).toHaveAttribute("data-framing", "full");
   // Only whole bodies, yet both pieces are drawn, each at its foot line.
@@ -1600,7 +1600,7 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const actor = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
   await expect(actor).toHaveAttribute("data-render-state", "ready");
   // A wide, off-centre cut that used to put the figure behind the screen.
@@ -1614,7 +1614,7 @@ test("a cropped image stands on a marshmallow on the floor and loses it on switc
     );
   });
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
+  await page.getByRole("button", { name: "打开高杉晋助的角色卡" }).click();
   await page.getByRole("button", { name: "添加模型" }).click();
   await page
     .getByLabel("模型文件", { exact: true })
@@ -1671,7 +1671,7 @@ test("a site picture uses the floor when switched from the chibi", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   await switchTo(takasugi, "image");
   await expect(takasugi).toHaveAttribute("data-framing", "full");
   await expect(takasugi).not.toHaveAttribute("data-piece");
@@ -1684,7 +1684,7 @@ test("over the visit a figure keeps its model: only its switch button changes it
   await addPair(page);
   await page.clock.install();
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const png = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(80, 120);
     const context = canvas.getContext("2d")!;
@@ -1792,13 +1792,13 @@ test("a model clicked on the card shows on the figure beside it, drawn on top; c
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
-  await castMenu(page, "让桂下场");
+  await castMenu(page, "让高杉晋助下场");
+  await castMenu(page, "让桂小太郎下场");
   const katsura = page.locator('.backstage-figure[data-id="gintama:katsura"]');
   await expect(katsura).toHaveAttribute("data-model-kind", "chibi");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
-  const card = page.getByRole("dialog", { name: "桂 的角色卡" });
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
+  const card = page.getByRole("dialog", { name: "桂小太郎 的角色卡" });
 
   // Beside the card, 桂 is drawn on top of every other figure.
   const depth = (figure: Locator) =>
@@ -1825,7 +1825,7 @@ test("a model clicked on the card shows on the figure beside it, drawn on top; c
 
   // Showing the picture again, the switch button goes on from it, and that stays.
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开桂的角色卡" }).click();
+  await page.getByRole("button", { name: "打开桂小太郎的角色卡" }).click();
   await picture.click();
   await expect(katsura).toHaveAttribute("data-model-kind", "image");
   await katsura.locator(".backstage-switch").dispatchEvent("click");
@@ -1888,7 +1888,7 @@ test("a figure called back appears in a puff where it stands; one sent on stage 
   const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
   const layer = page.locator(".backstage-layer");
   const puffs = async () => Number((await layer.getAttribute("data-puffs")) ?? 0);
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   // Its first reported place is inside the scene, appearing there in a puff.
   await expect(takasugi).toHaveAttribute("data-x", /\d/);
   const width = await page.locator(".home-scene").evaluate((s) => s.clientWidth);
@@ -1901,7 +1901,7 @@ test("a figure called back appears in a puff where it stands; one sent on stage 
   // Back on stage: marked leaving, a puff where it is, then removed.
   await expect(takasugi).not.toHaveAttribute("data-activity", "enter");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "请高杉上场" }).click();
+  await page.getByRole("button", { name: "请高杉晋助上场" }).click();
   await expect(takasugi).toHaveAttribute("data-leaving", "");
   await expect.poll(puffs).toBeGreaterThan(arrived);
   const leftAt = Number(await takasugi.getAttribute("data-x"));
@@ -1915,11 +1915,11 @@ test("opening a card brings its figure beside the card and keeps it there", asyn
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
   await expect(takasugi).toHaveAttribute("data-render-state", "ready");
   await page.getByRole("button", { name: "人物栏", exact: true }).click();
-  await page.getByRole("button", { name: "打开高杉的角色卡" }).click();
+  await page.getByRole("button", { name: "打开高杉晋助的角色卡" }).click();
   await expect(takasugi).toHaveAttribute("data-activity", "stay");
   // Left of the card, not under it.
   const card = await page.locator(".character-card").boundingBox();
@@ -1937,7 +1937,7 @@ test("a figure can be carried: put down where released, never a body click; Esca
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const takasugi = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
   await expect(takasugi).toHaveAttribute("data-render-state", "ready");
   const x = async () => Number(await takasugi.getAttribute("data-x"));
@@ -2078,7 +2078,7 @@ test("the card remembers which images have clouds, even after changing the defau
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const open = async () => {
     await click("人物栏");
-    await click("打开桂的角色卡");
+    await click("打开桂小太郎的角色卡");
   };
   await open();
   const site = page.getByRole("button", { name: "立绘0（图片）" });
@@ -2119,7 +2119,7 @@ test("a phone drop can stay behind the paper or overlap the sloping frame in fro
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await castMenu(page, "让高杉下场");
+  await castMenu(page, "让高杉晋助下场");
   const actor = page.locator('.backstage-figure[data-id="gintama:takasugi"]');
   // Reduced motion holds whichever free activity follows the entrance.
   await expect(actor).toHaveAttribute("data-activity", /^(idle|walk|sleep|doze)$/);

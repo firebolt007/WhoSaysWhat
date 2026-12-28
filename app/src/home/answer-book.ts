@@ -1,5 +1,5 @@
 import { backstageLanguages } from "../store";
-import type { Quote } from "../quotes";
+import type { ReaderQuote } from "../quotes";
 import { joinBreaks, lineLanguages, time } from "../text";
 import type { CharacterId } from "../types";
 import { button, element, icon, tool } from "../ui/dom";
@@ -188,16 +188,9 @@ async function turnPages(spread: HTMLElement, prompt: HTMLElement, last: HTMLEle
   for (const leaf of leaves) leaf.remove();
 }
 
-function attribution(app: HomeContext, book: HTMLDialogElement, line: Quote) {
+/** Where the answer comes from, a link to it: the original or a personal collection. */
+function attribution(app: HomeContext, book: HTMLDialogElement, line: ReaderQuote) {
   const episode = (n: number, ms: number) => `第 ${n} 集 · ${time(ms)}`;
-  if (line.source === "pool") {
-    const origin = app.character(line.speaker)?.origin === "builtin"
-      ? app.data.userLines.find(item => item.id === line.id)?.origin
-      : undefined;
-    const list = app.data.collections.find(c => c.type === "pool" && c.owner === line.speaker);
-    return element("small", "book-source",
-      origin ? episode(origin.episode, origin.start_ms) : list?.name ?? "台下台词");
-  }
   const label = line.source === "original"
     ? episode(line.episode, line.start)
     : app.data.collections.find(c => c.id === line.collectionId)?.name;

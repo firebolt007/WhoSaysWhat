@@ -19,7 +19,7 @@ import { addMenu, offStageAll, toggleOffStage } from "./selection";
 import { hoverIntent, longPress } from "../ui/gestures";
 import { annotationBox, body, translationVisible } from "./text";
 
-// Stage mode (逐句模式): one step at a time between two character slots, over
+// Stage mode (演绎模式): one step at a time between two character slots, over
 // a shared avatar canvas (FRONTEND_DESIGN_V2 §3.6). A step is a line: dialogue,
 // or an annotation kept out of folds, which waits for its own click.
 
@@ -27,7 +27,7 @@ const root = document.querySelector<HTMLElement>("#app")!;
 
 /**
  * The compact header (§3.6, Layout 1), then the thin progress bar:
- * ← 角色后台 · title or episode · 第 x / N 条 · 上一句 · 记录 · 文字 | 逐句
+ * ← 角色后台 · title or episode · 第 x / N 条 · 上一句 · 记录 · 文字 | 演绎
  * It replaces the page nav and the text header while the stage plays.
  */
 function compactHeader(app: ReaderContext, ended = false): HTMLElement[] {
@@ -150,7 +150,7 @@ export function renderStageEnd(app: ReaderContext, stage: HTMLElement) {
   stage.append(...compactHeader(app, true), middle, box);
   root.append(stage);
 }
-/** Stage mode (逐句): the current step, its two slots and the dialogue box. */
+/** Stage mode (演绎): the current step, its two slots and the dialogue box. */
 export function renderStage(app: ReaderContext) {
   app.avatarResolutions.clear();
   const stage = element("main", "stage");

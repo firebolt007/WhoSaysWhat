@@ -82,13 +82,18 @@ on stage, floating, or have no model on the veranda. Respect hidden
 characters and 「属性关闭」. Offer a slip when the character has a possible
 source. Checking eligibility should not fetch episodes.
 
-- 高杉 and 桂 can answer from the original or their own 「台下台词」.
-  User characters can answer from any personal collection containing their
-  solo dialogue, or from their own 「台下台词」.
+- 高杉 and 桂 can answer from the original only. User characters can
+  answer from any personal collection containing their solo dialogue.
+  「台下台词」 never answers (2026-12-28): a character with only off-stage
+  lines has no slip.
 - Draw a **speaker first**, with equal probability among the selected
-  characters regardless of line counts. Use the same
-  [quote rules as speech bubbles](CHARACTER_PAGE_V2.md#off-stage-lines-and-appearances)
-  for that speaker, including the one-line buffer, filters and recent history.
+  characters regardless of line counts. For that speaker, use the original
+  filters of the
+  [speech bubbles](CHARACTER_PAGE_V2.md#off-stage-lines-and-appearances)
+  and their recent history, but draw now, outside the bubbles' one-line
+  buffer, and at any length: the bubbles' 24-character limit does not
+  apply. When the bubbles' buffered line is the one the book has just
+  drawn, the bubbles draw another.
   If that speaker has no usable answer, try another selected speaker at
   random without replacement. Stop at the first successful draw.
 - If there are no eligible characters, show 「此页留白」 and
@@ -107,7 +112,6 @@ Long answers scroll inside the page. Keep the source reachable.
 | --- | --- | --- |
 | Original | Episode and start time, e.g. 「第 1 集 · 19:37」 | Open the episode at the quoted reading group. |
 | Personal collection | Current collection name | Open that collection at the quoted line. |
-| Off-stage list | List name. For a built-in character's copy with stored original attribution, show the episode and time from `origin`. | Plain text only, including copies. |
 
 For a linked source, make the label and ↗ one button. Use the same
 temporary visit as a [speech-bubble link](FRONTEND_DESIGN_V2.md#1-site-structure).
@@ -157,11 +161,12 @@ and move the close control beside the book.
    is in place, the table covers half bodies and space is reserved for
    the book.
 2. **Quote selection (implemented).** In [QuoteLibrary](../app/src/quotes.ts),
-   `canAnswer(id)` checks the character index, personal collections and
-   off-stage list without loading episodes. `drawAnswer(ids)` calls the
-   same `draw(id)` as a speech bubble, trying each selected speaker at most
-   once in random order. Each speaker keeps one buffered line and recent
-   history throughout the visit, even after leaving the veranda. Leaving
+   `canAnswer(id)` checks the character index and personal collections
+   without loading episodes. `drawAnswer(ids)` draws each selected speaker's
+   line directly (`answer(id)`), trying each at most once in random order.
+   It shares each speaker's recent history with the speech bubbles
+   throughout the visit, even after leaving the veranda, but not their
+   buffered line. Leaving
    home clears all buffers and stops pending draws. The dialog ignores
    results that arrive after it closes.
 3. **Book and picker (implemented).** [The book](../app/src/home/answer-book.ts)

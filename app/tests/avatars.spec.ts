@@ -157,7 +157,7 @@ test("stage shares one persistent canvas, previews without saving, and deletes i
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);
   await page.getByLabel("跳到集数", { exact: true }).selectOption("17");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await portrait.click();
   await page
@@ -228,9 +228,9 @@ test("site defaults retain both models, draw the listener dimmed beside the spea
     (url) => url.pathname === "/characters.json",
     async (route) => {
       const json = await (await route.fetch()).json();
-      const defaults: Record<string, string> = { "桂": "site:katsura" };
+      const defaults: Record<string, string> = { "gintama:katsura": "site:katsura" };
       for (const c of json.characters)
-        c.defaultModelId = defaults[c.name] ?? "chibi";
+        c.defaultModelId = defaults[c.id] ?? "chibi";
       await route.fulfill({ json });
     },
   );
@@ -286,7 +286,7 @@ test("site defaults retain both models, draw the listener dimmed beside the spea
     .locator(".reading-line")
     .first()
     .getAttribute("data-id"))!;
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(
     page.locator('.stage-portrait[data-render-state="ready"]'),
   ).toHaveCount(2);
@@ -506,7 +506,7 @@ test("a registered format exposes expression and motion choices together without
   expect(appearance.stateByModel[appearance.modelId]).toBe("dim");
   expect(appearance.motionByModel[appearance.modelId]).toBe("breath");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   await expect(
     page.locator(".stage-slot.speaking .stage-portrait"),
   ).toHaveAttribute("data-render-state", "ready");
@@ -594,7 +594,7 @@ test("a picture ignores a saved 动作, and swapped out and back it still draws 
     localStorage.setItem(key, JSON.stringify(data));
   }, uuid);
   await page.reload();
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await expect(portrait).toHaveAttribute("data-character-id", "gintama:katsura");
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
@@ -626,7 +626,7 @@ test("a model that loads after failing drops its 加载失败 note", async ({
   const file = "**/avatars/katsura/layer1.png";
   await page.route(file, (route) => route.abort());
   await open(page);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await expect(portrait).toHaveAttribute("data-character-id", "gintama:katsura");
   await expect(portrait).toHaveAttribute("data-render-state", "error");
@@ -643,7 +643,7 @@ test("a long row on the stage's arcs moves one item a step, wraps round and open
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
   await portrait.click();
@@ -710,7 +710,7 @@ test("the chibi is every character's model: drawn on the stage, chosen on a line
     (await saved(page)).collections[0].avatars.lines[uuid!]["gintama:katsura"]
       .modelId,
   ).toBe("chibi");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-portrait").first();
   await expect(page.locator('.stage-portrait[data-model-kind="chibi"]')).not.toHaveCount(0);
   await expect(portrait).toHaveAttribute("data-render-state", "ready");
@@ -742,7 +742,7 @@ test("a line's chibi takes a 表情 from the faces it draws, saved under 「chib
   ];
   expect(line).toMatchObject({ modelId: "chibi", stateByModel: { chibi: "sleepy" } });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   const portrait = page.locator(".stage-slot.speaking .stage-portrait");
   await expect(portrait).toHaveAttribute("data-model-kind", "chibi");
   await expect(portrait).toHaveAttribute("data-render-state", "ready");

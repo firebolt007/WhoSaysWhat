@@ -424,7 +424,7 @@ for (const viewport of [
   test(`stage keeps both portraits in place during a long annotation at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await stepsCollection(page, "（遠くから足音が聞こえる）".repeat(80));
-    await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+    await page.getByRole("button", { name: "演绎模式", exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
     const frames = () =>
       page.locator(".stage-portrait, .dialogue-box").evaluateAll((nodes) =>
@@ -455,7 +455,7 @@ test("stage: an annotation between cast lines is its own step; foldable ones tak
   page,
 }) => {
   await stepsCollection(page);
-  await page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  await page.getByRole("button", { name: "演绎模式", exact: true }).click();
   // Steps: 一つ目, (足音), 二つ目, 阿星, 三つ目. (雨) follows 阿星, outside the
   // cast, so it folds; (幕) comes after the last line, for the end screen.
   await expect(page.locator(".line-tick")).toHaveCount(5);
@@ -481,7 +481,7 @@ test("stage: an annotation between cast lines is its own step; foldable ones tak
   await page.getByRole("button", { name: "跳过", exact: true }).click();
   await expect(page.locator(".dialogue-box .ja")).toHaveText("三つ目");
   // The trailing annotation is on the end screen.
-  await page.getByRole("button", { name: "第 5 条：桂", exact: true }).click();
+  await page.getByRole("button", { name: "第 5 条：桂小太郎", exact: true }).click();
   await expect(page.locator(".trailing-annotations")).toHaveCount(0);
   await page.getByRole("button", { name: "结束台词集", exact: true }).click();
   await expect(page.locator(".trailing-annotations")).toContainText("（幕）");
@@ -495,7 +495,7 @@ test("stage starts at the selected line, else the edited one; leaving returns to
   await stepsCollection(page);
   const counter = page.locator(".stage-counter");
   const toText = () => page.getByRole("button", { name: "记录", exact: true }).click();
-  const toStage = () => page.getByRole("button", { name: "逐句模式", exact: true }).click();
+  const toStage = () => page.getByRole("button", { name: "演绎模式", exact: true }).click();
   // A selected line (二つ目 is step 3); entering clears the selection.
   await page
     .locator('.reading-line[data-id="U_2"]')

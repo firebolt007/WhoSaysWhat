@@ -2,7 +2,7 @@
 
 Build the **daylight veranda** across two pages. On the character page, choose
 the cast, choose or create a collection and press 「开始！」. The reader always
-opens in 「文字」. Switch to 「逐句」 for playback. Return via 「角色后台」
+opens in 「文字」. Switch to 「演绎」 for playback. Return via 「角色后台」
 with the same cast, viewpoint and collection.
 
 [Shared styles](#shared-styles) · [Scrolling](#scrolling-within-controls) · [Character page](#character-page) ·
@@ -119,7 +119,7 @@ at .53em. When only Chinese is visible, promote it to body size.
 | --- | --- | --- |
 | Text or icon action | Transparent surface, short label, 24 × 24 icon grid with 1.8-unit round strokes | Home hover warms the ink. Reader hover uses a faint teal wash. Press adds a thin inset edge. |
 | Disclosure | Label and small chevron. Preserve the chevron when the label truncates. | Tint the open trigger and expose `aria-expanded`. Use a solid triangle on the door. |
-| 「文字 / 逐句」 | Two adjacent actions with 2px corners | Active fill `#c7e2dd`, ink `#234d55`, 2px inset bottom edge `#66918f` and `aria-pressed`. |
+| 「文字 / 演绎」 | Two adjacent actions with 2px corners | Active fill `#c7e2dd`, ink `#234d55`, 2px inset bottom edge `#66918f` and `aria-pressed`. |
 | Type switch | Square segments on pale grey-green | Active segment uses solid primary and light text. |
 | Person or model | Circles for avatars and initials, rectangular model tiles | Selected item gets an outline. Use the filled star only for viewpoint. Backstage visibility has its own check. |
 | Menu or dialog | Warm raised paper, fine dividers, 2–3px corners | Anchor menus to their triggers. Reserve soft elevation for floating surfaces. Keep destructive actions last and labelled. |
@@ -356,7 +356,7 @@ beneath a 4px strip. Allow height for wrapping metadata.
 | Area | Left | Right |
 | --- | --- | --- |
 | Navigation | Small curtain brand and 「← 角色后台」, both return home | `WHO SAYS WHAT / 銀魂` on wide screens |
-| Collection | Title, editable inline for personal collections | Coloured initials ▾, search, Aa, divider, 「文字 / 逐句」 |
+| Collection | Title, editable inline for personal collections | Coloured initials ▾, search, Aa, divider, 「文字 / 演绎」 |
 | Metadata | Count and description | 「按原作排序」 for personal collections, 「分享」 and ⋯ beside the description |
 | Progress | Episode histogram and caption, or personal line range and cells | Previous episode, selector and next episode for the original |
 
@@ -440,7 +440,7 @@ model picker still needs review with the on-screen keyboard open.
 ### Layout
 
 Replace the text header with 「角色后台」, read-only collection title or
-episode picker, one step counter, 「上一句」, 「记录」 and 「文字 / 逐句」.
+episode picker, one step counter, 「上一句」, 「记录」 and 「文字 / 演绎」.
 Disable back-step at the beginning. Keep the 7px progress strip immediately
 below. On phones use two rows, keeping Home and the mode switch on top.
 

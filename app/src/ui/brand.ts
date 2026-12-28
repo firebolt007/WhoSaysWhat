@@ -15,7 +15,7 @@ export const SITE_NAME = "WhoSaysWhat";
 export function brandMark(): HTMLElement {
   const mark = element("span", "brand-mark");
   mark.lang = "en";
-  const seal = element("b", "seal", "万");
+  const seal = element("b", "seal", "銀");
   seal.setAttribute("aria-hidden", "true");
   mark.append(seal, SITE_NAME);
   return mark;

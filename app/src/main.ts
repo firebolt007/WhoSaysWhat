@@ -403,7 +403,7 @@ class ReaderApp {
     nav.append(
       brand,
       button("← 角色后台", () => this.goHome(), "nav-link"),
-      element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
+      //element("span", "nav-caption", "WHO SAYS WHAT / 銀魂"),
     );
   }
   /** Home's 「导入」 (doc/CHARACTER_PAGE_V2.md): a backup or a collection. */
