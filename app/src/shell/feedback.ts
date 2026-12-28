@@ -28,17 +28,7 @@ function issueLink(label: string, path = "") {
 function feedbackForm(back: () => void) {
   const form = element("form", "site-feedback");
   const types = element("fieldset", "feedback-types");
-  types.append(element("legend", "", "反馈类型"));
-  for (const [index, category] of categories.entries()) {
-    const option = element("label");
-    const radio = element("input");
-    radio.type = "radio";
-    radio.name = "category";
-    radio.value = category;
-    radio.checked = index === 0;
-    option.append(radio, element("span", "", category));
-    types.append(option);
-  }
+
 
   const titleLabel = element("label", "feedback-field", "标题");
   const title = element("input");
