@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "./fixtures";
 import { readFile, writeFile } from "node:fs/promises";
 import { castKatsuraTakasugi } from "./cast";
+import { addPair, meetByHand } from "./backstage-figures";
 
 // These tests read with 桂 and 高杉 in the cast.
 test.beforeEach(({ page }) => castKatsuraTakasugi(page));
@@ -446,3 +447,80 @@ test("a backstage figure dropped on the lantern floats; the veranda and roster s
   ).not.toContainText("浮窗中");
 });
 
+
+test("a group figure dropped on the lantern floats; its two leave the veranda, marked in the roster, and both come back on closing", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await addPair(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const key = "whosayswhat.reader.v2";
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.groups = [
+      { id: `group_${crypto.randomUUID()}`, memberIds: ["ch_green", "ch_white"], defaultModelId: "chibi" },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const green = page.locator('.backstage-figure[data-id="ch_green"]');
+  const white = page.locator('.backstage-figure[data-id="ch_white"]');
+  await expect(green).toHaveAttribute("data-render-state", "ready");
+  await expect(white).toHaveAttribute("data-render-state", "ready");
+  // A low roll: their meeting is in group mode.
+  await page.evaluate(() => {
+    const saved = window as unknown as { realRandom: () => number };
+    saved.realRandom = Math.random;
+    Math.random = () => 0.1;
+  });
+  await meetByHand(page, green, white);
+  const group = page.locator('.backstage-figure[data-id^="group_"]');
+  await expect(group).toHaveAttribute("data-render-state", "ready");
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+  // Carried, the lantern has its ring; over it, 「松开以悬浮」.
+  const grab = await group.locator(".backstage-body").evaluate((body) => {
+    const r = body.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height * 0.6 };
+  });
+  const lamp = await page.evaluate(() => {
+    const r = document.querySelector("#paper-lantern")!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 20, grab.y, { steps: 2 });
+  const ring = page.locator(".lamp-target");
+  await expect(ring).toBeVisible();
+  await page.mouse.move(lamp.x, lamp.y, { steps: 8 });
+  await expect(ring).toHaveClass(/ready/);
+  await page.mouse.up();
+  await expect.poll(async () => (await pipState(page))?.canvas).toBe(1);
+  // The group's own stacked chibi, in the window.
+  await expect
+    .poll(async () => (await pipState(page))?.model)
+    .toMatch(/^chibi:[a-f0-9]+:group_/);
+  // The group and its two are off the veranda; the roster marks the two.
+  await expect(group).toHaveCount(0);
+  await expect(green).toHaveCount(0);
+  await expect(white).toHaveCount(0);
+  await page.getByRole("button", { name: "人物栏", exact: true }).click();
+  for (const name of ["青禾", "白露"])
+    await expect(page.locator(".roster-row").filter({ hasText: name })).toContainText("浮窗中");
+  // A click gets a reaction from the reaction table in the window too.
+  await clickFigure(page);
+  await expect.poll(async () => (await pipState(page))?.reaction).toBeTruthy();
+  // Closing brings each back on its own; the group does not come back.
+  await page.evaluate(() =>
+    (
+      window as Window & { documentPictureInPicture: { window: Window | null } }
+    ).documentPictureInPicture.window?.close(),
+  );
+  await expect(green).toHaveCount(1);
+  await expect(white).toHaveCount(1);
+  await expect(group).toHaveCount(0);
+  for (const name of ["青禾", "白露"])
+    await expect(page.locator(".roster-row").filter({ hasText: name })).not.toContainText("浮窗中");
+});

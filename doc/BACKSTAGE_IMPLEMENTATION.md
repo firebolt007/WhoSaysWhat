@@ -1547,8 +1547,10 @@ stacked chibi drawn from their lying poses (CHARACTER_PAGE_V2
 4. Clicking the group figure: one of the group's lines, whoever says it;
    with none, 「……」.
 5. Dragging it ends group mode: the two reappear where it is put down and
-   stand. Dropped on the lantern, the same for now; floating the group
-   comes later (CHARACTER_PAGE_V2 "Floating window").
+   stand. Dropped on the lantern, the group floats (2026-12-28,
+   FLOATING.md): it goes without the two reappearing; they leave the
+   veranda once the window opens and come back on their own when it closes.
+   A refused window brings them back where the group stood.
 6. Opening a member's card, sending a member on stage, hiding a member
    (「属性关闭」) or deleting the group: the group figure splits first.
 7. A puff when it appears and when it goes.
@@ -1584,7 +1586,7 @@ stacked chibi drawn from their lying poses (CHARACTER_PAGE_V2
 | --- | --- | --- |
 | 10e-1 | Group models: look up the members in the avatar library | nothing yet |
 | 10e-2 | The swap: the group figure in group mode, and back into the two | yes |
-| 10e-3 | The group figure's click, drag and lantern | yes |
+| 10e-3 | The group figure's click, drag and lantern (floating: 2026-12-28) | yes |
 | 10e-4 | The stacked group chibi as the default model | yes |
 | 10e-5 | Models the user adds to a group, in the group card | yes |
 
@@ -1593,7 +1595,8 @@ stacked chibi drawn from their lying poses (CHARACTER_PAGE_V2
 the two and shows one figure with the group's id and a stacked chibi;
 after 15 s it is gone, the two are back, and one walks off; deleting the
 group, or opening a member's card, splits it at once; a click on it says
-a group line; a drag splits it where it is put down.
+a group line; a drag put back (Escape) splits it where it stood.
+`floating.spec.ts`: dropped on the lantern, it floats (see FLOATING.md).
 
 **Done when** group mode shows the group figure and the meeting dissolves
 back into the two, as the user designed it.

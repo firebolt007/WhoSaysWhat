@@ -59,6 +59,11 @@ export interface AvatarSelection {
   stateId: string | null
   motionId: string | null
 }
+/**
+ * Who floats: a character, or a group figure by its group's id (main.ts
+ * `groupLook`), with the group's models, lines (its 台下 pool) and the
+ * reaction table's rows for everyone.
+ */
 export type FloatingCharacter = Pick<Character, 'id' | 'name' | 'color'>
 /** Transient presentation state. Never stored in line preferences or model packages. */
 export type FloatingAvatarState =

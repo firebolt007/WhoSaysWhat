@@ -126,8 +126,9 @@ export interface Actions {
   /** Whether this browser can float a character (the lantern takes drops). */
   canFloat(): boolean;
   /**
-   * Float a character in the window, with this model: called straight from
-   * the drop, so the window may open. False when it could not.
+   * Float a character, or a group figure by its group's id, in the window,
+   * with this model: called straight from the drop, so the window may open.
+   * False when it could not.
    */
   float(id: CharacterId, modelId: string): Promise<boolean>;
   /** The nameplate: open the roster at this character's row. */
@@ -1083,9 +1084,8 @@ export class BackstageScene {
           const from = this.toScene(start);
           offset = { x: placed.state.x - from.x, y: placed.state.y - from.y };
           this.actors.get(id)?.root.setAttribute("data-carried", "");
-          // A group figure does not float yet (guide step 10e): no ring, so
-          // a drop on the lantern is a drop like any other.
-          this.showLamp(!this.groupFigures.has(id));
+          // A group figure floats too, in place of its two (see `float`).
+          this.showLamp(true);
         }
         dragging = true;
       } else if (base && placed.state.pullFrom) {
@@ -1161,13 +1161,37 @@ export class BackstageScene {
       ) <= r
     );
   }
-  /** Dropped on the lantern: float the character with the look it has now. */
+  /**
+   * Dropped on the lantern: float the character with the look it has now.
+   * A group figure floats in place of its two (guide step 10e): it goes
+   * without splitting (`split`), they stay set aside until main no longer
+   * lists them (floating), then leave at once; when the window closes,
+   * each comes back on its own. A refused window brings the two back
+   * where the group stood.
+   */
   private float(id: string): void {
-    const figure = this.figures.find((f) => f.id === id);
+    const figure = this.figures.find((f) => f.id === id) ?? this.groupFigures.get(id);
     if (!figure) return;
-    this.floated.add(id);
+    const members = [...this.meetings.values()].find((m) => m.figure === id)?.pair ?? [];
+    const placed = this.placed.get(id);
+    const spot = placed && { x: placed.state.x, y: placed.state.y };
+    for (const one of [id, ...members]) this.floated.add(one);
     void this.actions.float(figure.id, figure.model.id).then((opened) => {
-      if (!opened) this.floated.delete(id);
+      if (opened) return;
+      for (const one of [id, ...members]) this.floated.delete(one);
+      // Still standing: its meeting splits as usual.
+      if (this.placed.has(id)) return;
+      const apart = sharedWidth(this.stage()) * 0.4;
+      members.forEach((member, i) => {
+        if (!this.aside.delete(member)) return;
+        if (spot)
+          this.dispatch(member, {
+            type: "appear",
+            x: spot.x + (i === 0 ? -apart : apart),
+            y: spot.y,
+          });
+        if (this.placed.has(member)) this.apply(member);
+      });
     });
   }
 
@@ -1465,6 +1489,12 @@ export class BackstageScene {
     const id = ongoing.figure;
     if (!id) return;
     ongoing.figure = undefined;
+    // Into the floating window (`float`): the group goes at once; its two
+    // stay set aside until they leave the veranda.
+    if (this.floated.delete(id)) {
+      this.remove(id);
+      return;
+    }
     const placed = this.placed.get(id);
     if (placed) {
       const apart = sharedWidth(this.stage()) * 0.4;

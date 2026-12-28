@@ -13,7 +13,7 @@ export function transparencyHint(
   reason: PipCode,
   info: BrowserInfo,
 ): string | undefined {
-  // Chrome on macOS records the floating window too, unless two flags change.
+  // Chrome and Edge record the floating window too, unless their flags change.
   if (reason !== 'NOT_HIDDEN' || (info.browser !== 'chrome' && info.browser !== 'edge' ) )
     return undefined
   const browser_info =
@@ -21,7 +21,9 @@ export function transparencyHint(
       ? `把「Use ScreenCaptureKit picker for stream selection」设为 Disabled，`
       : ``
   return [
-    `你的版本是${info.version}：在地址栏输入 ${info.browser}://flags，`,
+    // The version only when the browser tells it.
+    info.version === undefined ? '' : `你的版本是${info.version}：`,
+    `在地址栏输入 ${info.browser}://flags，`,
     '把「Exclude Picture-in-Picture windows from screen capture」设为 Enabled，',
     browser_info,
     `完全退出 ${info.browser} 再打开。`,

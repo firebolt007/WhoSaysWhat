@@ -31,7 +31,12 @@ The implementation uses the existing Pixi adapters for Live2D, PNGTuber and imag
    screen is shared, 「停止共享」 stays visible in the window. The browser has
    to leave the floating window out of the shared screen; when it doesn't (the
    usual case on macOS), or with several monitors, the window keeps its solid
-   background and says why.
+   background and says why. In Chrome and Edge it also says which
+   `chrome://flags` (`edge://flags`) settings to change: "Exclude
+   Picture-in-Picture windows from screen capture" Enabled, and in Chrome
+   "Use ScreenCaptureKit picker for stream selection" Disabled, then a full
+   restart. It names the visitor's browser version (PipThrough's
+   `browserInfo()`), or leaves it out when unknown.
 
 The compact PiP uploader accepts self-contained model archives and source files.
 For a JSON model needing a companion folder, use the website's full import form
@@ -49,6 +54,14 @@ character. If a later line uses two other characters, both can remain on the
 website while the detached character stays in PiP. There is no global two-avatar
 limit across windows.
 
+A group figure (CHARACTER_PAGE_V2 "Group mode") floats too, dropped on the
+lantern: by its group's id, with the group's models (the stacked chibi by
+default), the group's 台下 lines and the reaction table's rows for everyone.
+Its two members leave the veranda with it and the roster marks them
+「浮窗中」; when the window closes each comes back on its own. Deleting the
+group, hiding or deleting a member, or sending a member on stage closes the
+window. The reader stage still shows the members.
+
 ## Ownership and code
 
 ```text
@@ -60,6 +73,8 @@ app/src/
                               selection, one figure driven by figures/ (its
                               state machine and reaction table), 「透明」
   avatar-ui/floating.css      compact layout, brought inside the content
+  avatar-ui/floating-hints.ts the flags to change after 「透明」 fell back, from
+                              `browserInfo()` (messages only)
   avatar/scene.ts             shared renderer implementation, target-window frame clock
 ```
 
@@ -140,8 +155,11 @@ Floating tests use headed installed Chrome so native PiP and actual opener-windo
 minimization can be checked. These desktop-specific tests are skipped when `CI`
 is set; the normal reader/rendering checks remain available for headless CI. They cover independent model/state changes, preserved
 reader preferences, native closing, restoration, cancellation, rejected opening,
-changing rendered pixels while the main Chrome window is minimized, and
+changing rendered pixels while the main Chrome window is minimized, a click's
+reaction and line, a group figure floated from the lantern (its two off the
+veranda and marked 「浮窗中」, both back on closing), and
 「透明」 (the explanation first; a refused share keeps the solid background).
+`floating-hints.spec.ts` checks the flag hints for each browser.
 A live transparent background needs a person and a supporting setup: check it
 by hand. The
 optional real Live2D check imports a local archive into PiP and verifies pixels,

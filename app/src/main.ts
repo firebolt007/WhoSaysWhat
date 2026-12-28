@@ -72,6 +72,7 @@ import type {
   Character,
   CharacterId,
   Collection,
+  Group,
   Line,
   ReaderData,
   ReadingUnit,
@@ -276,12 +277,13 @@ class ReaderApp {
     this.characterCache = undefined;
     this.quotes.invalidateCollections();
     // A character no longer offered (a built-in while 「属性关闭」, a hidden
-    // or deleted one) leaves the floating window.
+    // or deleted one), or a group whose members changed, leaves the
+    // floating window.
     const floating = this.floating?.getState();
     if (
       floating &&
       "characterId" in floating &&
-      !this.characterLists().ids.has(floating.characterId)
+      !this.mayFloat(floating.characterId)
     )
       this.floating?.close();
     if (!this.storageWritable) {
@@ -440,9 +442,43 @@ class ReaderApp {
     this.render();
     notify(`已删除${name}`);
   }
-  /** In the floating window now (the roster marks it 「浮窗中」). */
+  /** In the floating window now, itself or with its group (the roster marks it 「浮窗中」). */
   isFloating(id: CharacterId): boolean {
-    return this.floating?.isFloating(id) ?? false;
+    return this.floatingIds().has(id);
+  }
+  /**
+   * Who is in the floating window: its character, or a group with its
+   * members (they leave the veranda with it and come back when it closes).
+   */
+  floatingIds(): Set<string> {
+    const state = this.floating?.getState();
+    if (state?.status !== "open") return new Set();
+    const group = this.data.groups.find((g) => g.id === state.characterId);
+    return new Set([state.characterId, ...(group?.memberIds ?? [])]);
+  }
+  /**
+   * Whether this one may stay in the floating window: a character the lists
+   * offer, or a group still there whose members are all offered and none
+   * on stage (otherwise the backstage would split it too).
+   */
+  private mayFloat(id: string): boolean {
+    const ids = this.characterLists().ids;
+    if (!isGroupId(id as CharacterId)) return ids.has(id as CharacterId);
+    const group = this.data.groups.find((g) => g.id === id);
+    const cast = new Set<string>(this.castIds());
+    return !!group && group.memberIds.every((m) => ids.has(m) && !cast.has(m));
+  }
+  /** A group as one figure: its id, its name, its members' colours mixed. */
+  groupLook(group: Group): { id: CharacterId; name: string; color: string } {
+    const [one, two] = group.memberIds.map((id) => this.character(id));
+    return {
+      id: group.id as string as CharacterId,
+      name: groupName(group, (id) => this.character(id)?.name),
+      color:
+        one && two
+          ? `color-mix(in oklab, ${one.color}, ${two.color})`
+          : (one ?? two)?.color ?? "#888888",
+    };
   }
   /** Hidden built-ins, for the home roster's 「已隐藏 N」. */
   hiddenCharacters(): Character[] {
@@ -472,8 +508,12 @@ class ReaderApp {
     const backstage = (this.backstage ??= new BackstageScene(library, {
       // The lantern (CHARACTER_PAGE_V2 §3 "Floating window").
       canFloat: () => this.floating?.supported ?? false,
+      // A group figure floats by its group's id (guide step 10e).
       float: (id, modelId) => {
-        const character = this.character(id);
+        const group = isGroupId(id)
+          ? this.data.groups.find((g) => g.id === id)
+          : undefined;
+        const character = group ? this.groupLook(group) : this.character(id);
         if (!this.floating || !character) return Promise.resolve(false);
         return this.floating
           .open(character, { modelId, stateId: null, motionId: null })
@@ -517,14 +557,8 @@ class ReaderApp {
         if (!group) return undefined;
         const model = library.defaultFor(group.id);
         if (!model) return undefined;
-        const [one, two] = group.memberIds.map((id) => this.character(id));
         return {
-          id: group.id as string as CharacterId,
-          name: groupName(group, (id) => this.character(id)?.name),
-          color:
-            one && two
-              ? `color-mix(in oklab, ${one.color}, ${two.color})`
-              : (one ?? two)?.color ?? "#888888",
+          ...this.groupLook(group),
           model,
           models: [model.id],
         };
@@ -544,11 +578,7 @@ class ReaderApp {
     backstage.setLanguages(backstageLanguages(settings));
     const appearing = whoAppears(this.characters(), {
       cast: new Set(this.castIds()),
-      floating: new Set(
-        this.characters()
-          .filter((c) => this.floating?.isFloating(c.id))
-          .map((c) => c.id),
-      ),
+      floating: this.floatingIds(),
       showGintama: gintamaShown(settings),
     });
     const visit = backstage.visit;

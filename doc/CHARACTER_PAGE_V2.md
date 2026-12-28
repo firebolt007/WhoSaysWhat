@@ -308,7 +308,9 @@ different time. Like every meeting it ends after its time: the group figure
 disappears, the two reappear side by side, and one walks away. A click on
 the group figure says one of the group's lines (§3 Group lines); dragging
 it, opening a member's card, sending a member on stage or deleting the
-group ends it at once: the two reappear and stand. While the stack loads, a pink ♡ bubble appears above the pair.
+group ends it at once: the two reappear and stand. Dropped on the lantern,
+the group figure floats instead (FLOATING.md): the two leave the veranda
+with it and come back on their own when the window closes. While the stack loads, a pink ♡ bubble appears above the pair.
 Neither member bumps anyone else during the meeting. A group's meeting without group mode looks
 like any meeting, with no heart, for its 15 s; deleting the group then
 changes nothing.
