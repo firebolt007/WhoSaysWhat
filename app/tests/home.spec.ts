@@ -1590,6 +1590,35 @@ test("in a meeting of a group, a member says the group's lines it says, else its
   await expect(green.locator(".backstage-bubble")).not.toContainText("一緒だ");
 });
 
+test("the screen and the table are drawn on an empty veranda, with everyone on stage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // 桂小太郎 and 高杉晋助 are both on stage (beforeEach): nobody is on the veranda.
+  await expect(page.locator(".cast-chip")).toHaveCount(2);
+  await expect(page.locator(".backstage-figure")).toHaveCount(0);
+  const layer = page.locator(".backstage-layer");
+  await expect(layer.locator("canvas")).toHaveCount(1);
+  await expect(layer).toHaveAttribute("data-furniture", /^screen .*;table /);
+  // The table's picture is on the canvas (transparent everywhere else).
+  const tablePixels = () =>
+    layer.evaluate((host) => {
+      const stage = host.querySelector("canvas")!;
+      const table = host.dataset.furniture!.split(";").find((p) => p.startsWith("table "))!;
+      const [left, top, right, foot] = table.split(" ").slice(1).map(Number);
+      const scene = stage.getBoundingClientRect();
+      const sx = stage.width / scene.width, sy = stage.height / scene.height;
+      const strip = new OffscreenCanvas(100, 20);
+      const ctx = strip.getContext("2d")!;
+      ctx.drawImage(stage, left! * sx, top! * sy, (right! - left!) * sx, (foot! - top!) * sy, 0, 0, 100, 20);
+      const pixels = ctx.getImageData(0, 0, 100, 20).data;
+      let opaque = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]! > 200) opaque++;
+      return opaque;
+    });
+  await expect.poll(tablePixels).toBeGreaterThan(400);
+});
+
 test("the screen and the table are always in the room, in depth order with the figures", async ({
   page,
 }) => {

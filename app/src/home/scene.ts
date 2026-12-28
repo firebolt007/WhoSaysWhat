@@ -309,10 +309,21 @@ export class BackstageScene {
     this.actorsLayer.append(this.spoken, this.lamp);
   }
 
-  /** Put the scene into this redraw's page. */
+  /**
+   * Put the scene into this redraw's page. The scene starts now, not with
+   * its first figure: the furniture is drawn on it, even on an empty
+   * veranda (everyone on stage, 「属性关闭」, all hidden).
+   */
   mount(parent: HTMLElement): void {
     parent.prepend(this.host, this.actorsLayer);
     this.scene?.resume();
+    if (!this.scene)
+      void this.getScene()
+        .then((scene) => {
+          // Left home while it started: wait for the next visit (mount resumes it).
+          if (!this.host.isConnected) scene.pause();
+        })
+        .catch(() => {});
   }
 
   /**
