@@ -85,6 +85,11 @@ interface Picture {
   bottomEdge?: BottomEdge | null
 }
 
+/** An edge with today's measurements: none at all (null) counts, a missing `half` does not. */
+function edgeIsCurrent(edge: BottomEdge | null | undefined): edge is BottomEdge | null {
+  return edge === null || (edge !== undefined && edge.half !== undefined)
+}
+
 /** Sample an image's first frame without Pixi, also for site images without a thumbnail record. */
 async function sampleImage(data: ModelPackage) {
   const blob = data.files.find((file) => file.path === data.entry)?.blob
@@ -470,7 +475,7 @@ export class AvatarLibrary {
    */
   async fillPictures(): Promise<void> {
     for (const model of [...this.local.values()]) {
-      const needsEdge = model.kind === 'image' && model.bottomEdge === undefined
+      const needsEdge = model.kind === 'image' && !edgeIsCurrent(model.bottomEdge)
       if (model.thumbnail && model.framing && !needsEdge) continue
       const drawn = await picture(await this.repository.package(model.id))
       const current = this.local.get(model.id)
@@ -486,14 +491,18 @@ export class AvatarLibrary {
       this.emit('thumbnail')
     }
   }
-  /** Imported images already have an edge. Sample a site's picture once per visit. */
+  /**
+   * Imported images already have an edge. Sample a site's picture once per
+   * visit, and a stored one measured before half bodies were (`half`) until
+   * `fillPictures` has updated its record.
+   */
   async bottomEdgeOf(model: AvatarModel, data: ModelPackage): Promise<BottomEdge | null> {
-    if (model.bottomEdge !== undefined) return model.bottomEdge
+    if (edgeIsCurrent(model.bottomEdge)) return model.bottomEdge
     const cached = this.siteEdges.get(model.id)
     if (cached !== undefined) return cached
     try {
       const { bottomEdge } = await sampleImage(data)
-      if (model.source === 'site') this.siteEdges.set(model.id, bottomEdge)
+      this.siteEdges.set(model.id, bottomEdge)
       return bottomEdge
     } catch (error) {
       console.warn(`图片下缘未能测量：${String(error)}`)

@@ -21,6 +21,12 @@ export interface BottomEdge {
   centerX: number
   width: number
   bottomY: number
+  /**
+   * Cut off at the bottom (`classifyFraming`): a half body. Only the
+   * backstage size uses it; every picture still stands on its base. Missing
+   * on edges measured before it was: measure again.
+   */
+  half?: boolean
 }
 
 /**
@@ -66,6 +72,7 @@ export function measureBottomEdge({ data, width, height }: Pixels): BottomEdge |
     centerX: (left + right) / (2 * width),
     width: (right - left) / width,
     bottomY: bottom / height,
+    half: classifyFraming({ data, width, height }) === 'half',
   }
 }
 

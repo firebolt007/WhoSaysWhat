@@ -22,6 +22,7 @@ import {
   chooseMeeting,
   enterFigure,
   figureScale,
+  imageScale,
   walkArea,
   furniture,
   halfLimit,
@@ -704,7 +705,9 @@ export class BackstageScene {
     const stage = scene.size;
     const scale = placed.framing === "half"
       ? halfScale(drawing, stage, this.slotOf(id)?.width ?? halfLimit(stage).width)
-      : figureScale(drawing, stage);
+      : placed.image
+        ? imageScale(drawing, stage, !!placed.image.edge?.half)
+        : figureScale(drawing, stage);
     const width = drawing.width * scale;
     const height = drawing.height * scale;
     const { image, shadow } = placed;
