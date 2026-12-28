@@ -299,6 +299,7 @@ interface ReaderData {                  // key "whosayswhat.reader.v2"
     backstageLanguages?: { ja: boolean; zh: boolean } // Aa on the character page, both on by default
     main: CharacterId | null            // reader viewpoint preference
     cast: CharacterId[]                 // ordered roster
+    foldedSpeakers?: CharacterId[]      // dialogue folded in the reader
     collectionId: string                // the collection selected on the character page; default "orig"
   }
   locations: Record<LineId, number>     // original line → episode; a fetch hint

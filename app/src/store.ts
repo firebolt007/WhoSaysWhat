@@ -119,6 +119,7 @@ export function validateData(value: unknown, lineSpeakers?: ReadonlyMap<string, 
     typeof value.settings.collectionId !== "string" ||
     !["undefined", "boolean"].includes(typeof value.settings.showGintama) ||
     !["undefined", "boolean"].includes(typeof value.settings.showGintamaGuests) ||
+    (value.settings.foldedSpeakers !== undefined && !strings(value.settings.foldedSpeakers)) ||
     !(value.settings.cast === undefined
       ? [value.settings.others, value.settings.castDismissed]
       : [value.settings.cast]).every(

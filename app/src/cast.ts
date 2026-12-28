@@ -33,8 +33,9 @@ export function inCast(settings: CastSettings, id: string): boolean {
 }
 
 export function setMain(settings: CastSettings, id: CharacterId): void {
-  addToCast(settings, id);
+  if (!inCast(settings, id)) return;
   settings.main = id;
+  settings.foldedSpeakers = settings.foldedSpeakers?.filter((member) => member !== id);
 }
 
 export function addToCast(settings: CastSettings, id: CharacterId): void {
@@ -44,11 +45,19 @@ export function addToCast(settings: CastSettings, id: CharacterId): void {
 export function removeFromCast(settings: CastSettings, id: string): void {
   settings.cast = settings.cast.filter((member) => member !== id);
   if (settings.main === id) settings.main = null;
+  settings.foldedSpeakers = settings.foldedSpeakers?.filter((member) => member !== id);
 }
 
 export function toggleOther(settings: CastSettings, id: CharacterId): void {
-  if (inCast(settings, id)) removeFromCast(settings, id);
-  else addToCast(settings, id);
+  if (!inCast(settings, id)) return;
+  const folded = new Set(settings.foldedSpeakers);
+  if (!folded.delete(id)) folded.add(id);
+  settings.foldedSpeakers = [...folded];
+}
+
+/** The viewpoint always stays open, including when it falls back to the first member. */
+export function expandedCast({ cast, main, foldedSpeakers }: CastSettings): CharacterId[] {
+  return cast.filter((id) => id === main || !foldedSpeakers?.includes(id));
 }
 
 export function selectCollection(settings: CastSettings, id: string): void {
@@ -74,6 +83,7 @@ export function chooseCollection(
   const cast = collectionSpeakers(collection, speakersOf).filter((id) => available.has(id));
   settings.collectionId = collection.id;
   settings.cast = cast;
+  delete settings.foldedSpeakers;
   if (settings.main && !cast.includes(settings.main)) settings.main = null;
 }
 
@@ -86,4 +96,6 @@ export function pickerCollections(settings: CastSettings, collections: Collectio
 export function normalizeCast(settings: CastSettings, known: Set<CharacterId>): void {
   settings.cast = [...new Set(settings.cast)].filter((id) => known.has(id));
   if (settings.main && !settings.cast.includes(settings.main)) settings.main = null;
+  if (settings.foldedSpeakers)
+    settings.foldedSpeakers = settings.foldedSpeakers.filter((id) => settings.cast.includes(id));
 }

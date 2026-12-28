@@ -176,6 +176,7 @@ export interface CastSettings {
   backstageLanguages?: Languages;
   cast: CharacterId[]; // Backstage strip order
   main: CharacterId | null; // Reader viewpoint preference
+  foldedSpeakers?: CharacterId[]; // Reader dialogue folded within the backstage cast
   collectionId: string;
   // 「属性开启 / 属性关闭」 on the home page: off hides the Gintama characters
   // and the original (CHARACTER_PAGE_V2.md §1). Missing: on. Was

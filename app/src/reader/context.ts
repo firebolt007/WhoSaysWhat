@@ -56,8 +56,7 @@ export interface ReaderContext {
   name(line: Line): string;
   color(line: Line): string;
   isMain(line: Line): boolean;
-  isCast(id: string): boolean;
-  castIds(): CharacterId[];
+  expandedIds(): CharacterId[];
   /** The cast as shown (cast.ts shownCast). Read it here; change `data.settings`. */
   cast(): CastSettings;
   characters(): Character[];

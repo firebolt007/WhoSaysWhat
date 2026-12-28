@@ -202,7 +202,7 @@ export function defaultSpeakers(
     dialogue
       .flatMap((line) => line.speakers)
       .reverse()
-      .find((id) => id !== main) ?? others[0];
+      .find((id) => others.includes(id)) ?? others[0];
   return [other ?? main];
 }
 /** Add an empty self-written line after `after`, or at the end. */
@@ -269,13 +269,12 @@ export function nextSpeaker(
         : -1;
   return steps[(index + 1) % steps.length];
 }
-/** Speaker chips: the cast in strip order, then everyone else. */
+/** Speaker chips follow the reader cast, main first. */
 export function speakerChoices<T extends { id: CharacterId }>(
   characters: readonly T[],
   cast: readonly CharacterId[],
 ): T[] {
-  const inCast = cast.flatMap((id) => characters.filter((c) => c.id === id));
-  return [...inCast, ...characters.filter((c) => !cast.includes(c.id))];
+  return cast.flatMap((id) => characters.filter((c) => c.id === id));
 }
 export type Field = "ja" | "zh" | "note";
 /**

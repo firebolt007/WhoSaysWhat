@@ -28,14 +28,14 @@ function openBook(app: HomeContext, cover: HTMLButtonElement) {
   const heading = element("div", "book-heading");
   const seal = element("i", "book-seal", "书");
   seal.setAttribute("aria-hidden", "true");
-  left.append(element("div", "book-title", "答案之书"), heading, seal);
+  left.append(element("div", "book-title", "答案之书"), heading);
   spread.append(left, right);
   book.append(spread, close);
 
   const speakers = app.characters().filter(({ id }) => app.quotes.canAnswer(id));
   const selected = new Set<CharacterId>();
   if (speakers.length) {
-    heading.append(phrase("此刻，"), phrase("想听谁的回答？"));
+    heading.append(phrase("此刻，"), phrase("回声从哪里传来？"));
     const caption = element("div", "book-caption");
     const names = element("span", "", "选签 · 可多选");
     caption.append(names);

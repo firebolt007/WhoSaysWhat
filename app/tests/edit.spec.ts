@@ -46,6 +46,46 @@ const editing = (page: Page) =>
 const field = (page: Page, name: string) =>
   editing(page).getByRole("textbox", { name, exact: true });
 
+test("only backstage members are candidates, even after folding and reloading", async ({ page }) => {
+  await collection(page, [["U_a", "gintama:katsura", "攘夷だ"]]);
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const now = new Date().toISOString();
+    data.userCharacters.push({
+      id: "ch_guest", origin: "user", name: "阿星", aliases: [], color: "#5d9b4a",
+      defaultModelId: "chibi", createdAt: now, updatedAt: now,
+    });
+    data.settings.collectionId = "orig";
+    localStorage.setItem(key, JSON.stringify(data));
+  }, KEY);
+  await page.reload();
+  const trigger = page.locator(".people-trigger");
+  await trigger.click();
+  const groups = page.locator(".people-options");
+  await expect(groups.first().locator("button")).toHaveCount(2);
+  await expect(groups.last().locator("button")).toHaveCount(1);
+  await expect(page.locator(".people-panel")).not.toContainText("阿星");
+  await groups.last().locator("button").click();
+  await page.reload();
+  await trigger.click();
+  await expect(groups.last().locator("button")).toHaveAttribute("aria-pressed", "false");
+  await groups.first().locator('[data-character-id="gintama:takasugi"]').click();
+  await expect(page.locator(".mini-avatar")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  expect((await saved(page)).settings.cast).toEqual(["gintama:katsura", "gintama:takasugi"]);
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.settings.collectionId = "mine";
+    localStorage.setItem(key, JSON.stringify(data));
+  }, KEY);
+  await page.reload();
+  await page.locator('.reading-line[data-id="U_a"] .bubble').click();
+  await field(page, "台词").press("Enter");
+  await expect(editing(page)).not.toHaveAttribute("data-id", "U_a");
+  await expect(editing(page).locator(".speaker-chip:not(.unknown)")).toHaveCount(2);
+  await expect(editing(page).getByRole("button", { name: "阿星" })).toHaveCount(0);
+});
+
 test("a click edits a line in place; Enter adds the other party's line; Backspace and Esc", async ({
   page,
 }) => {
@@ -154,17 +194,22 @@ test("the toolbar sets speaker, source and kind; Tab cycles an empty line; 移�
       { key: KEY, id },
     );
   const toolbar = () => editing(page).locator(".line-toolbar");
+  const { characters } = await (await page.request.get("/characters.json")).json();
+  const speaker = (id: string) => toolbar().getByRole("button", {
+    name: characters.find((c: { id: string }) => c.id === id).name,
+    exact: true,
+  });
   await page.locator('.reading-line[data-id="U_a"] .bubble').click();
   await expect(toolbar().getByRole("button", { name: "台词", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(toolbar().getByRole("button", { name: "桂", exact: true })).toHaveAttribute(
+  await expect(speaker("gintama:katsura")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   // A speaker chip moves the line to that side.
-  await toolbar().getByRole("button", { name: "高杉", exact: true }).click();
+  await speaker("gintama:takasugi").click();
   await expect(editing(page)).toHaveClass(/other-side/);
   expect((await line("U_a")).speakerIds).toEqual(["gintama:takasugi"]);
   await expect(field(page, "台词")).toBeFocused();

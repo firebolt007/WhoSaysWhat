@@ -32,6 +32,7 @@ import { renderProgress, updateProgress, updateVisible } from "./reader/progress
 import {
   chooseCollection,
   addToCast,
+  expandedCast,
   gintamaShown,
   inCast,
   pickerCollections,
@@ -237,6 +238,9 @@ class ReaderApp {
   castIds(): CharacterId[] {
     return this.cast().cast;
   }
+  expandedIds(): CharacterId[] {
+    return expandedCast(this.cast());
+  }
   isCast(id: string): boolean {
     return inCast(this.cast(), id);
   }
@@ -327,10 +331,8 @@ class ReaderApp {
     return line.speakers.some((id) => this.character(id));
   }
   hasSelectedSpeaker(line: Line) {
-    return line.speakers.some(
-      (id) =>
-        this.character(id) && this.isCast(id),
-    );
+    const expanded = this.expandedIds();
+    return line.speakers.some((id) => expanded.includes(id));
   }
   focused(line: Line) {
     // The line being edited is never folded away.
@@ -680,6 +682,10 @@ class ReaderApp {
   start(focusId?: string) {
     if (lifting()) return;
     const go = () => {
+      if (this.data.settings.foldedSpeakers?.length) {
+        delete this.data.settings.foldedSpeakers;
+        this.persist();
+      }
       this.mode = "text";
       this.current = 0;
       this.revealed.clear();

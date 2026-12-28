@@ -135,14 +135,17 @@ test("separate shared assignments under one parent alignment each display their 
   );
 });
 
-test("only catalog characters, sticky header, display fallback and per-collection settings", async ({
+test("only backstage cast members, sticky header, display fallback and per-collection settings", async ({
   page,
 }) => {
-  const catalog = await open(page);
+  await open(page);
+  const roster = (await state(page)).settings.cast;
   await page.getByRole("button", { name: "角色选择" }).click();
-  await expect(
-    page.locator(".people-panel .people-options").first().getByRole("button"),
-  ).toHaveCount(catalog.length);
+  const candidates = page.locator(".people-panel .people-options").first().getByRole("button");
+  await expect(candidates).toHaveCount(roster.length);
+  expect(await candidates.evaluateAll((items) =>
+    items.map((item) => item.dataset.characterId).sort(),
+  )).toEqual(roster.sort());
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "显示设置" }).click();
   await page.getByRole("switch", { name: "原文" }).click();

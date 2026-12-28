@@ -1,4 +1,4 @@
-import { addToCast, selectCollection } from "../cast";
+import { selectCollection } from "../cast";
 import { searchEpisodes, searchHits } from "../search";
 import { joinBreaks, plainJapanese, time } from "../text";
 import type { Line } from "../types";
@@ -8,8 +8,8 @@ import type { ReaderContext } from "./context";
 
 // 「搜索台词」 (UI_IMPLEMENTATION_V2 "Search and Aa"): a modal that searches
 // the original episode by episode (search.ts), all characters or only the
-// cast, and groups the hits by episode. A hit opens its line in the
-// original collection, with its speakers added to the cast.
+// expanded speakers, and groups hits by episode. Open the matched line
+// even when its speaker is outside the backstage cast.
 
 export function openSearch(app: ReaderContext) {
   const content = element("div", "search-content");
@@ -31,10 +31,11 @@ export function openSearch(app: ReaderContext) {
     },
     "scope-button",
   );
+  const expanded = new Set(app.expandedIds());
   const selected = button(
     `只搜 ${app
       .characters()
-      .filter((c) => app.isCast(c.id))
+      .filter((c) => expanded.has(c.id))
       .map((c) => c.name)
       .join("、")}`,
     () => {
@@ -75,7 +76,7 @@ export function openSearch(app: ReaderContext) {
     const episodes = searchEpisodes(
       app.archive.episodes,
       app.characters(),
-      new Set(app.castIds()),
+      expanded,
       selectedOnly,
     );
     let count = 0,
@@ -101,8 +102,6 @@ export function openSearch(app: ReaderContext) {
               app.episode = episode;
               app.revealed.add(line.id);
               app.selected.clear();
-              for (const speaker of line.speakers)
-                addToCast(app.data.settings, speaker);
               app.persist();
               closeOverlay();
               void app.refresh(line.id);
@@ -149,7 +148,7 @@ export function openSearch(app: ReaderContext) {
           const hits = searchHits(
             lines,
             query,
-            new Set(app.castIds()),
+            expanded,
             selectedOnly,
           );
           if (hits.length) matches.set(episode.episode, hits);

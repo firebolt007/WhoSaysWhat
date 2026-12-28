@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import {
-  addToCast, chooseCollection, normalizeCast, pickerCollections,
+  addToCast, chooseCollection, expandedCast, normalizeCast, pickerCollections,
   removeFromCast, setMain, shownCast, shownCollectionId, toggleOther,
 } from "../src/cast";
 import type { CastSettings, Collection } from "../src/types";
@@ -20,10 +20,22 @@ test("reader viewpoint follows the visible cast and preserves strip order", () =
   expect(shownCast(data, available).main).toBe("b");
   removeFromCast(data, "b");
   expect(data.main).toBeNull();
-  toggleOther(data, "a");
-  expect(shownCast(data, available).main).toBeNull();
+  expect(shownCast(data, available).main).toBe("a");
   setMain(data, "c");
-  expect(data.cast).toEqual(["c"]);
+  expect(data.cast).toEqual(["a"]);
+});
+
+test("folding leaves the cast intact and changing viewpoint reopens dialogue", () => {
+  const data = settings();
+  data.cast = ["a", "b", "c"];
+  toggleOther(data, "b");
+  expect(expandedCast(shownCast(data, available))).toEqual(["a", "c"]);
+  expect(data.cast).toEqual(["a", "b", "c"]);
+  setMain(data, "b");
+  expect(expandedCast(shownCast(data, available))).toEqual(data.cast);
+  toggleOther(data, "c");
+  toggleOther(data, "c");
+  expect(expandedCast(shownCast(data, available))).toEqual(data.cast);
 });
 
 test("backstage choices replace the roster once, including on reselect", () => {

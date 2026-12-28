@@ -370,14 +370,9 @@ labels visible. The collection title has no collection switcher.
   width at ≤430px. Click to open 「选择人物」. Use a 244px desktop popover
   with a fixed heading and vertically scrolling rows, 40px high on desktop
   and 46px on phones. Put checkbox and name left, star right.
-  - [Original collection](ui-v2/people.jpg) lists the main character, then
-    the rest of the cast, then other available individuals.
-  - [Personal collection](ui-v2/people-personal.jpg) lists only the current
-    cast, including speakers added automatically by that collection.
-  - Keep the main checked with ★ and 「主视角」. Freeze row membership and
-    order while open so a checkbox can be toggled back. Update the cast
-    immediately. Rebuild the list on reopening. Add anyone outside a
-    personal collection's current cast from home.
+  - Both original and personal collections list only the visible backstage cast.
+    The main viewpoint stays expanded. Folded speakers remain available for
+    selection, writing and viewpoint changes. Manage membership backstage.
 - **Search and Aa.** Open 「搜索台词」 as a modal. Group results by episode.
   Aa toggles 「原文」「翻译」「备注」 per collection. Keep at least one
   language visible. Only visible language fields can be edited.

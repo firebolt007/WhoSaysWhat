@@ -15,7 +15,8 @@ export function renderProgress(app: ReaderContext) {
   if (collection.type === "orig" && app.mode === "text") {
     const episodeBar = element("div", "episode-bar");
     episodeBar.setAttribute("aria-label", "按集数浏览");
-    const activeCharacters = app.characters().filter((c) => app.isCast(c.id));
+    const expanded = new Set(app.expandedIds());
+    const activeCharacters = app.characters().filter((c) => expanded.has(c.id));
     const maximum = Math.max(
       1,
       ...app.archive.episodes.map((ep) =>

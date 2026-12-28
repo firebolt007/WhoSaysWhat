@@ -134,21 +134,12 @@ character page (「导出全部」) preserves all notes.
 - **People.** Show all selected initials in one horizontally scrolling row.
   Click an initial or the fixed ▾ to open 「选择人物」. Scroll the rows
   vertically below the heading.
-  - **Original.** List the main character first, then the remaining cast,
-    then all other visible individual characters.
-  - **Personal collection.** List only the current cast in that order,
-    including speakers added automatically. Add anyone else on the
-    [character page](CHARACTER_PAGE_V2.md#choosing-characters).
-  - Click a checkbox or name to expand or fold that character's dialogue.
-    The main character stays checked and speaks on the left. Click a star
-    to set 「主视角」 and select that character. Keep the previous main checked.
-  - Update the shared 「今天上场」 cast and initials immediately. Keep rows
-    and order stable until the picker closes so a user can undo a deselection.
-    Rebuild the rows on reopening. Deselecting a character preserves all
-    existing speaker assignments.
-  - Removing an automatic member lasts until the collection changes.
-    Making them 「主视角」 makes them a manual member. See the
-    [cast rules](CHARACTER_PAGE_V2.md#choosing-a-collection).
+  - Both original and personal collections offer only the visible backstage cast.
+    Choose a viewpoint from this list. The viewpoint stays expanded on the left.
+  - Toggle other speakers to expand or fold their dialogue. Keep folded members
+    available for viewpoint changes and writing, including after reload. Starting
+    again from backstage expands the full cast. Search hits reveal the matched
+    line without adding its speakers to the cast.
 - **Search** (modal 「搜索台词」):
   - placeholder 「输入日文或中文，例如：銀髪、切腹、危险」;
   - scope 「所有角色」 or the selected characters;
@@ -244,7 +235,7 @@ Keep the text-mode behaviour of `renderProgress()`. Stage progress follows playb
 | --- | --- |
 | Enter | Ends this line and starts a new dialogue line below it, with the caret in it. (The current editor's Enter only confirms.) |
 | Shift+Enter | New line inside the same line |
-| Tab, in an empty line | Cycles the speaker: the main character, then the ticked characters, then 注记 |
+| Tab, in an empty line | Cycles the speaker: the main character, then the other cast members, then 注记 |
 | Backspace, in an empty line | Deletes it and moves the caret to the previous self-written line |
 | Esc | Stops editing and selects this line |
 

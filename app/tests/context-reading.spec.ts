@@ -425,18 +425,13 @@ test("reading respects chosen canonical speakers and expands raw labels and situ
   await page
     .locator(".people-options")
     .first()
-    .getByRole("button", { name: "高杉", exact: true })
+    .getByRole("button", { name: /^高杉/ })
     .click();
-  for (const name of ["桂", "冲田"])
-    await page
-      .locator(".people-options")
-      .last()
-      .getByRole("button", { name, exact: true })
-      .click();
+  await page.locator(".people-options").last().getByRole("button", { name: /^桂/ }).click();
   await page.keyboard.press("Escape");
   await expect(
     page.locator(".reading-content > .reading-line .line-name strong"),
-  ).toHaveText("高杉");
+  ).toHaveText(/^高杉/);
   await expect(page.locator(".reading-content > .annotation-box")).toHaveCount(
     0,
   );
@@ -463,7 +458,7 @@ test("reading respects chosen canonical speakers and expands raw labels and situ
   await page
     .locator(".people-options")
     .last()
-    .getByRole("button", { name: "桂", exact: true })
+    .getByRole("button", { name: /^桂/ })
     .click();
   await page.keyboard.press("Escape");
   // A changed selection resets previously expanded context blocks.
@@ -472,7 +467,7 @@ test("reading respects chosen canonical speakers and expands raw labels and situ
   );
   await expect(
     page.locator(".reading-content > .reading-line .line-name strong"),
-  ).toHaveText(["桂", "高杉"]);
+  ).toHaveText([/^桂/, /^高杉/]);
 });
 
 test("user collections follow the same selected-speaker folding rules", async ({
@@ -490,24 +485,19 @@ test("user collections follow the same selected-speaker folding rules", async ({
   await page
     .locator(".people-options")
     .first()
-    .getByRole("button", { name: "高杉", exact: true })
+    .getByRole("button", { name: /^高杉/ })
     .click();
-  for (const name of ["桂", "冲田"])
-    await page
-      .locator(".people-options")
-      .last()
-      .getByRole("button", { name, exact: true })
-      .click();
+  await page.locator(".people-options").last().getByRole("button", { name: /^桂/ }).click();
   await page.keyboard.press("Escape");
   await expect(
     page.locator(".reading-content > .reading-line .line-name strong"),
-  ).toHaveText("高杉");
+  ).toHaveText(/^高杉/);
   await expect(page.locator(".context-block")).toHaveCount(1);
   await page.locator(".context-summary").click();
   // The two Japanese lines that shared a translation are separate copies.
   await expect(page.locator(".context-content .line-name strong")).toHaveText([
-    "桂",
-    "桂",
+    /^桂/,
+    /^桂/,
   ]);
 });
 

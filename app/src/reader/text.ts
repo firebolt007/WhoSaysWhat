@@ -87,7 +87,7 @@ export function translationVisible(app: ReaderContext, line: Line) {
 export function renderText(app: ReaderContext): HTMLElement {
   const section = element(
     "main",
-    `reading-content ${app.castIds().length <= 1 ? "single-speaker" : ""}`,
+    `reading-content ${app.expandedIds().length <= 1 ? "single-speaker" : ""}`,
   );
   if (app.collection().type === "orig") {
     const info = app.archive.episodes.find((e) => e.episode === app.episode)!;
@@ -113,12 +113,13 @@ export function renderText(app: ReaderContext): HTMLElement {
         button("＋", () => insertBelow(app), "insert-below", "添加第一句台词"),
       );
     if (app.collection().type === "orig") {
+      const expanded = new Set(app.expandedIds());
       const next = app.archive.episodes.find(
         (e) =>
           e.episode > app.episode &&
           app
             .characters()
-            .some((c) => app.isCast(c.id) && c.episodes.includes(e.episode)),
+            .some((c) => expanded.has(c.id) && c.episodes.includes(e.episode)),
       );
       if (next)
         empty.append(

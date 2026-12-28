@@ -105,9 +105,8 @@ export function renderHeader(app: ReaderContext): HTMLElement {
   // opens 「选择人物」 (UI_IMPLEMENTATION_V2 "Toolbar and progress").
   const people = tool("down", () => peoplePanel(app, people), "people-trigger", "角色选择");
   people.dataset.uiKey = "people";
-  const active = app.characters().filter((c) =>
-    app.isCast(c.id),
-  );
+  const expanded = new Set(app.expandedIds());
+  const active = app.characters().filter((c) => expanded.has(c.id));
   active.sort(
     (a, b) =>
       Number(b.id === app.cast().main) - Number(a.id === app.cast().main),
@@ -164,7 +163,9 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
   );
   const main = element("div", "people-options");
   main.dataset.peopleGroup = "main";
-  for (const c of app.characters()) {
+  const { main: viewpoint, cast } = app.cast();
+  const candidates = app.characters().filter((c) => cast.includes(c.id));
+  for (const c of candidates) {
     const pick = button(
       c.name,
       () => {
@@ -177,7 +178,7 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
     pick.style.setProperty("--character", c.color);
     pick.setAttribute(
       "aria-pressed",
-      String(c.id === app.cast().main),
+      String(c.id === viewpoint),
     );
     main.append(pick);
   }
@@ -189,9 +190,8 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
   );
   const others = element("div", "people-options");
   others.dataset.peopleGroup = "others";
-  for (const c of app.characters().filter(
-    (c) => c.id !== app.cast().main,
-  )) {
+  const expanded = new Set(app.expandedIds());
+  for (const c of candidates.filter((c) => c.id !== viewpoint)) {
     const pick = button(
       c.name,
       () => {
@@ -204,7 +204,7 @@ export function peoplePanel(app: ReaderContext, anchor: HTMLElement) {
     pick.style.setProperty("--character", c.color);
     pick.setAttribute(
       "aria-pressed",
-      String(app.isCast(c.id)),
+      String(expanded.has(c.id)),
     );
     others.append(pick);
   }

@@ -112,7 +112,8 @@ wheel scrolls the row. Grey 「开始」 when the visible cast is empty.
 
 Choose the viewpoint in the reader. Use the saved choice if present in the
 visible cast, otherwise the first visible member. Switching viewpoint preserves
-strip order. Choosing a new viewpoint outside the cast appends that member.
+strip order. Only visible cast members can be chosen. Folding dialogue
+keeps the speaker in the cast and available for writing and viewpoint changes.
 
 ### Choosing a collection
 

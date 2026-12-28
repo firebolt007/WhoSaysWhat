@@ -222,6 +222,7 @@ test("a new line is said by the other party to the previous dialogue line", () =
   // After main: the most recent other speaker, annotations skipped.
   expect(defaultSpeakers([say(o), say(t), say(k), note], cast)).toEqual([t]);
   // After main with no one else yet: the first other cast member.
+  expect(defaultSpeakers([say("guest"), say(k)], cast)).toEqual([t]);
   expect(defaultSpeakers([say(k)], cast)).toEqual([t]);
   expect(defaultSpeakers([say(k)], [k] as never[])).toEqual([k]);
   expect(defaultSpeakers([say(k)], [])).toEqual([]);
@@ -268,7 +269,5 @@ test("the line toolbar sets kind and speaker; Tab cycles main, the cast, then æ³
   expect(speakerChoices(people, ["c", "a"] as never[]).map((c) => c.id)).toEqual([
     "c",
     "a",
-    "b",
-    "d",
   ]);
 });

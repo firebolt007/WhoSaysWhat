@@ -210,7 +210,7 @@ export function lineToolbar(app: ReaderContext, line: Line): HTMLElement[] {
   );
   return [bar];
 }
-// More chips than this: the cast and the line's speakers, then 「…」.
+// Keep extra cast members in the overflow menu.
 const CHIPS = 8;
 function speakerChips(app: ReaderContext, own: CustomLine): HTMLElement {
   const chips = element("div", "speaker-chips");
@@ -219,10 +219,7 @@ function speakerChips(app: ReaderContext, own: CustomLine): HTMLElement {
   chips.setAttribute("aria-label", "说话角色");
   const cast = readerCast(app);
   const all = speakerChoices(app.characters(), cast);
-  const shown =
-    all.length <= CHIPS
-      ? all
-      : all.filter((c) => cast.includes(c.id) || own.speakerIds.includes(c.id));
+  const shown = all.slice(0, CHIPS);
   const chip = (character: Character) => {
     const pick = button(
       character.name.slice(0, 1),
@@ -247,7 +244,7 @@ function speakerChips(app: ReaderContext, own: CustomLine): HTMLElement {
         openPopover(more, list);
       },
       "speaker-chip more",
-      "所有角色",
+      "上场角色",
     );
     chips.append(more);
   }
