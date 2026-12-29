@@ -11,7 +11,7 @@ import {
   toggleImageBase,
 } from "../characters";
 import { insertCustom, isEmptyCustom, removeLines, setField, setSpeakers } from "../lines";
-import { backstageLanguages } from "../store";
+import { backstageLanguages, offStagePool } from "../store";
 import { lineLanguages } from "../text";
 import { button, element, icon, iconButton, svgPath, tool } from "../ui/dom";
 import { dragScroll } from "../ui/drag-scroll";
@@ -306,7 +306,7 @@ export function offStage(
   const heading = element("div", "card-heading");
   heading.append(element("h3", "", "台下台词"));
   section.append(heading);
-  const pool = app.data.collections.find((c) => c.type === "pool" && c.owner === owner);
+  const pool = offStagePool(app.data, owner);
   if (!pool) return section;
   const focusLine = (id: string) =>
     requestAnimationFrame(() =>

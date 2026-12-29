@@ -1,7 +1,16 @@
 import { expect, test } from "./fixtures";
-import { createGroup, deleteGroup, groupName, groupOf } from "../src/groups";
+import {
+  createGroup,
+  createScript,
+  deleteGroup,
+  deleteScript,
+  groupName,
+  groupOf,
+  scriptsOf,
+} from "../src/groups";
 import { insertCustom } from "../src/lines";
-import { ensurePools, initialData, validateData } from "../src/store";
+import { pickerCollections } from "../src/cast";
+import { ensurePools, initialData, offStagePool, validateData } from "../src/store";
 import type { Character, CharacterId } from "../src/types";
 
 // Groups (groups.ts; BACKSTAGE_IMPLEMENTATION step 10c): two characters made
@@ -109,4 +118,76 @@ test("a group's new line is said by one member: the first, then the other after 
   // A character's own list: its own lines, as before.
   const own = poolOf(data, katsura.id)[0]!;
   expect(insertCustom(data, own).speakerIds).toEqual([katsura.id]);
+});
+
+test("a group's scripts: several, apart from its off-stage list; they save, and the reader never lists them", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  const other = createGroup(data, [katsura.id, okita.id], order, name);
+  const list = offStagePool(data, group.id)!;
+  const one = createScript(data, group.id);
+  const two = createScript(data, group.id);
+  expect([one.name, two.name]).toEqual(["台词集 1", "台词集 2"]);
+  expect(one).toMatchObject({ type: "pool", owner: group.id, script: true, lines: [] });
+  expect(scriptsOf(data, group.id)).toEqual([one, two]);
+  expect(scriptsOf(data, other.id)).toEqual([]);
+  expect(offStagePool(data, group.id)).toBe(list);
+  // Its lines go to the members in turns, as in the group's list.
+  const first = insertCustom(data, one);
+  expect(first.speakerIds).toEqual([katsura.id]);
+  expect(insertCustom(data, one, first.id).speakerIds).toEqual([takasugi.id]);
+  expect(list.lines).toEqual([]);
+  expect(pickerCollections(data.settings, data.collections).map((c) => c.id)).toEqual(["orig"]);
+  // Saved and loaded, nothing is merged or dropped.
+  const saved = validateData(JSON.parse(JSON.stringify(data)));
+  ensurePools(saved, builtins);
+  expect(saved.collections).toEqual(data.collections);
+  // A name set free is used again.
+  one.name = "雨";
+  expect(createScript(data, group.id).name).toBe("台词集 1");
+});
+
+test("a group with scripts that lost its off-stage list gets one again", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  const script = createScript(data, group.id);
+  data.collections = data.collections.filter((c) => c.owner !== group.id || c.script);
+  expect(offStagePool(data, group.id)).toBeUndefined();
+  ensurePools(data, builtins);
+  expect(offStagePool(data, group.id)).toMatchObject({ owner: group.id, lines: [] });
+  expect(scriptsOf(data, group.id)).toEqual([script]);
+});
+
+test("deleting a script takes its lines only; deleting the group takes every script", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  const list = offStagePool(data, group.id)!;
+  const said = insertCustom(data, list);
+  const [one, two] = [createScript(data, group.id), createScript(data, group.id)];
+  insertCustom(data, one);
+  const kept = insertCustom(data, two);
+  deleteScript(data, one.id);
+  expect(scriptsOf(data, group.id)).toEqual([two]);
+  expect(data.userLines.map((line) => line.id)).toEqual([said.id, kept.id]);
+  // Only a script: never the off-stage list.
+  deleteScript(data, list.id);
+  expect(offStagePool(data, group.id)).toBe(list);
+  deleteGroup(data, group.id);
+  expect(poolOf(data, group.id)).toEqual([]);
+  expect(data.userLines).toEqual([]);
+});
+
+test("only a group's pool can be a script", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  createScript(data, group.id);
+  const marked = (id: string, script: unknown) => {
+    const copy = JSON.parse(JSON.stringify(data));
+    copy.collections.find((c: { id: string }) => c.id === id).script = script;
+    return () => validateData(copy);
+  };
+  expect(marked(offStagePool(data, group.id)!.id, true)).not.toThrow();
+  expect(marked(offStagePool(data, group.id)!.id, "yes")).toThrow();
+  expect(marked(offStagePool(data, katsura.id)!.id, true)).toThrow();
+  expect(marked("orig", true)).toThrow();
 });

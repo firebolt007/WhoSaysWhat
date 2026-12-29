@@ -1,5 +1,6 @@
 import { gintamaShown } from "./cast";
 import type { Archive } from "./data";
+import { offStagePool } from "./store";
 import type { CharacterId, CustomLine, GroupId, Line, ReaderData, ReadingUnit } from "./types";
 
 interface QuoteText {
@@ -120,8 +121,9 @@ function collectionQuote(
   return { id: lineId, speaker, source: "collection", collectionId, ja: line.ja, zh: line.zh };
 }
 
+/** The off-stage list's lines: a group's scripts are never said at random. */
 function poolLineIds(data: ReaderData, owner: CharacterId | GroupId) {
-  return data.collections.find((c) => c.type === "pool" && c.owner === owner)?.lines;
+  return offStagePool(data, owner)?.lines;
 }
 
 /** Read the current pool on every draw, including after edits, undo or import.

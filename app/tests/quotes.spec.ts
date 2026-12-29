@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { buildCollectionIndex, drawOriginal, QuoteLibrary } from "../src/quotes";
 import { initialData, newCollection, newPool } from "../src/store";
 import { createCharacter } from "../src/characters";
-import { createGroup } from "../src/groups";
+import { createGroup, createScript } from "../src/groups";
 import { insertCustom } from "../src/lines";
 import { resolveReading } from "../src/reading";
 import type { Character, CharacterId, Line, ReadingView } from "../src/types";
@@ -158,6 +158,23 @@ test("a meeting prefers the member's group lines without consuming the prepared 
   });
   expect(archive.loads).toEqual([1]);
   expect(await quotes.draw(katsura)).toMatchObject({ source: "original", id: "original" });
+});
+
+test("a group's script is never said at random, even when the group has no other line", async () => {
+  const data = initialData([]);
+  const pair = [katsura, takasugi] as const;
+  const group = createGroup(data, pair, pair, (id) => id);
+  // Before the off-stage list, so the first pool of the group is the script.
+  const script = createScript(data, group.id);
+  data.collections.unshift(data.collections.pop()!);
+  insertCustom(data, script, undefined, [katsura]).ja = "台本";
+  const quotes = new QuoteLibrary(archiveOf(), () => data, first);
+  expect(await quotes.draw(katsura, "pool", group.id)).toBeUndefined();
+  expect(await quotes.draw(group.id as string as CharacterId, "pool")).toBeUndefined();
+  const pool = data.collections.find((c) => c.owner === group.id && !c.script)!;
+  const said = insertCustom(data, pool, undefined, [katsura]);
+  said.ja = "台下";
+  expect(await quotes.draw(katsura, "pool", group.id)).toMatchObject({ id: said.id });
 });
 
 test("the original filters never remove a sound deliberately saved in the card", async () => {

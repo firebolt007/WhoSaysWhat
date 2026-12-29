@@ -1,6 +1,6 @@
 import type { CastSettings, Character, CharacterId, Collection, GroupId, Languages, ReaderData } from "./types";
 import { collectionSpeakers, normalizeCast } from "./cast";
-import { allCharacters, visibleCharacters } from "./characters";
+import { allCharacters, isGroupId, visibleCharacters } from "./characters";
 import { groupName } from "./groups";
 
 const KEY = "whosayswhat.reader.v2";
@@ -31,13 +31,20 @@ export function newPool(owner: { id: CharacterId | GroupId; name: string }): Col
     display: defaultDisplay(),
   };
 }
+/** The off-stage list of a character or a group, never one of its scripts. */
+export function offStagePool(
+  data: Pick<ReaderData, "collections">,
+  owner: CharacterId | GroupId,
+): Collection | undefined {
+  return data.collections.find((c) => c.type === "pool" && !c.script && c.owner === owner);
+}
 /**
  * Give every known character exactly one off-stage list: drop lists of unknown
  * owners, create missing ones and merge duplicates into the first.
  */
 export function ensurePools(data: ReaderData, characters: Character[]): void {
   // Groups own pools too; theirs are kept while the group exists, and a
-  // group without one gets one (guide step 10c).
+  // group without one gets one (guide step 10c), whatever scripts it has.
   const known = new Set<string>([
     ...characters.map((c) => c.id),
     ...data.groups.map((g) => g.id),
@@ -65,7 +72,7 @@ export function ensurePools(data: ReaderData, characters: Character[]): void {
   }
   const names = new Map<string, string>(characters.map((c) => [c.id, c.name]));
   for (const group of data.groups)
-    if (!data.collections.some((c) => c.type === "pool" && c.owner === group.id))
+    if (!offStagePool(data, group.id))
       data.collections.push(
         newPool({ id: group.id, name: groupName(group, (id) => names.get(id)) }),
       );
@@ -143,7 +150,9 @@ export function validateData(value: unknown, lineSpeakers?: ReadonlyMap<string, 
         ? c.id !== "orig"
         : !Array.isArray(c.lines) ||
           !c.lines.every((v) => typeof v === "string")) ||
-      (c.type === "pool" && typeof c.owner !== "string")
+      (c.type === "pool" && typeof c.owner !== "string") ||
+      (c.script !== undefined &&
+        (c.script !== true || c.type !== "pool" || !isGroupId(c.owner as GroupId)))
     )
       throw new Error("台词集格式无效");
     if (c.avatars !== undefined) {

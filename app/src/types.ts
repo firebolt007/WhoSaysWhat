@@ -165,7 +165,10 @@ export interface Collection {
   id: string;
   type: "orig" | "pool" | "user";
   name: string;
-  owner?: CharacterId | GroupId; // pool collections only: whose off-stage list it is
+  owner?: CharacterId | GroupId; // pool collections only: whose off-stage list (or script) it is
+  // A group's pools only: a script (小组台词集), lines said in order. The pool
+  // without it is the group's off-stage list, said at random.
+  script?: true;
   lines?: string[];
   notes: Record<string, string>;
   display: Display;

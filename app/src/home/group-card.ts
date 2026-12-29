@@ -1,6 +1,7 @@
 import { thumbnail } from "../avatar-ui/thumbnails";
 import { isGroupId } from "../characters";
 import { deleteGroup, groupName } from "../groups";
+import { offStagePool } from "../store";
 import { button, element, iconButton, tool } from "../ui/dom";
 import { closeOverlay, openModal } from "../ui/overlay";
 import type { Character, Group } from "../types";
@@ -117,7 +118,7 @@ function footer(app: HomeContext, group: Group, name: string): HTMLElement {
  * own lines stay.
  */
 function confirmDeleteGroup(app: HomeContext, group: Group, name: string) {
-  const pool = app.data.collections.find((c) => c.type === "pool" && c.owner === group.id);
+  const pool = offStagePool(app.data, group.id);
   const panel = element("div", "confirm-panel delete-group");
   panel.append(
     element(

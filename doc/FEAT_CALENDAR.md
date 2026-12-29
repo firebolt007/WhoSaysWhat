@@ -10,8 +10,8 @@ with every code change for this feature.
 | --- | --- | --- |
 | 1 | Clock module and its tests | Done 2026-12-29, committed in `59d350b` |
 | UI | Prototype of the calendar, the time and the month view | Design chosen 2026-12-29: pad and wooden tag |
-| 2 | The calendar on the wall: today's date and the time | Done 2026-12-29, not committed |
-| 3 | Month view, opened by clicking the calendar | Done 2026-12-29, not committed |
+| 2 | The calendar on the wall: today's date and the time | Done 2026-12-29, committed in `a462b76` |
+| 3 | Month view, opened by clicking the calendar | Done 2026-12-29, committed in `a462b76` |
 
 **On hold** (2026-12-29): figures that sleep more at night, a sky that
 follows the time of day, birthdays and personal notes, and seasonal
