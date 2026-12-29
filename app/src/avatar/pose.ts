@@ -7,6 +7,8 @@
 
 /** What the body shows. Falls back down `POSE_FALLBACK` when a model cannot. */
 export type PoseName = "stand" | "walk" | "sit" | "lie";
+/** A drawing registered by the chibi renderer. */
+export type DrawingName = "stand" | "sit" | "lie";
 /** Which side faces the viewer. */
 export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
@@ -74,8 +76,9 @@ export interface Pose {
   spring?: { lean: number; stretch: number };
   view: ViewName;
   pose: PoseName;
+  drawing?: DrawingName;
   phase: PhaseName;
-  /** How far through the phase, 0–1. */
+  /** Phase progress, 0–1. A periodic loop wraps to zero each cycle. */
   progress: number;
   /** Where in a stride (two steps), 0–1, while walking. */
   gait?: number;

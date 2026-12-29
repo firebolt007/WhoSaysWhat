@@ -477,3 +477,39 @@ test("a chibi offers the faces it draws as 表情, and shows the one chosen unti
   expect(result.unknown).toContain("Unknown chibi expression");
   expect(result.stackUnknown).toContain("Unknown chibi expression");
 });
+
+test("a character override builds once per drawing, animates, rests and reuses the same view", async ({ page }) => {
+  await page.goto("/data/manifest.json");
+  const result = await page.evaluate(async () => {
+    const source = "/src/chibi/adapter.ts";
+    const registry = "/src/chibi/drawings.ts";
+    const figures = "/src/figures/index.ts";
+    const { chibiAdapter, chibiPackage } = await import(source);
+    const { DRAWINGS } = await import(registry);
+    const { CHARACTER_STYLES, styleOf, poseOf, silent } = await import(figures);
+    const original = DRAWINGS.sit;
+    let builds = 0;
+    const frames: number[] = [];
+    DRAWINGS.sit = (look: unknown) => {
+      builds++;
+      return { ...original(look), animate: (pose?: { progress: number }) => frames.push(pose?.progress ?? -1) };
+    };
+    CHARACTER_STYLES.test = { activities: { idle: { drawing: "sit", period: 1000 } } };
+    const ticker = { add() {}, remove() {} };
+    const model = await chibiAdapter.create(chibiPackage({ base: "stick", color: "#bc4333" }), { ticker });
+    function show(characterId: string, elapsed: number) {
+      const pose = poseOf(
+        { activity: "idle", elapsed, length: 5000, facing: 1 }, silent(),
+        { caps: model, styles: styleOf({ characterId }) }, false,
+      );
+      model.setPose(pose);
+      return model.view.children.findIndex((child: { visible: boolean }) => child.visible);
+    }
+    const selected = [show("other", 0), show("test", 250), show("other", 0), show("test", 500)];
+    model.setReducedMotion(true);
+    const count = model.view.children.length;
+    model.destroy();
+    return { selected, builds, frames, count };
+  });
+  expect(result).toEqual({ selected: [0, 1, 0, 1], builds: 1, frames: [0.25, 0.5, -1], count: 2 });
+});

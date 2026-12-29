@@ -12,13 +12,13 @@ export type Body = "stick" | "elizabeth" | "marshmallow";
 /** Keep the short shoes tucked under the robe. Elizabeth rocks more on each step. */
 export const BODY_STYLES: Record<Body, Style> = {
   stick: {
-    walk: { outer: { rise: 0.015 } },
+    activities: { walk: { outer: { rise: 0.015 } } },
   },
   elizabeth: {
-    walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
+    activities: { walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } } },
   },
   marshmallow: {
-    walk: { outer: { rise: 0.02, rock: 0, squash: 0.015, start: 0, settle: 0.02 } },
+    activities: { walk: { outer: { rise: 0.02, rock: 0, squash: 0.015, start: 0, settle: 0.02 } } },
   },
 };
 

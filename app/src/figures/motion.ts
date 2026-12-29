@@ -15,6 +15,7 @@ import {
   FACE_FALLBACK,
   POSE_FALLBACK,
   type Capabilities,
+  type DrawingName,
   type FaceName,
   type PhaseName,
   type Pose,
@@ -85,6 +86,9 @@ export type FaceChoice = FaceName | Partial<Record<FaceName, number>>;
 /** One row of the motion table. */
 export interface MotionRow {
   pose: PoseName;
+  drawing?: DrawingName;
+  /** Milliseconds per loop, starting after entry. */
+  period?: number;
   /** Back views use the same silhouette on all models. */
   view?: ViewName;
   /** Overrides any passing face (the body wins). */
@@ -191,7 +195,10 @@ export type RowStyle = Partial<Omit<MotionRow, "outer">> & {
   outer?: Partial<Record<string, number | boolean>>;
 };
 /** Overrides of motion rows, per activity (figures/styles.ts). */
-export type Style = Partial<Record<Activity, RowStyle>>;
+export interface Style {
+  poses?: Partial<Record<PoseName, { drawing: DrawingName }>>;
+  activities?: Partial<Record<Activity, RowStyle>>;
+}
 
 /** A row with styles laid over it in order: the later one wins, field by field. */
 export function styled(row: MotionRow, ...styles: (RowStyle | undefined)[]): MotionRow {
@@ -256,13 +263,22 @@ export function pickFace(choice: FaceChoice | undefined, roll: number): FaceName
 export function rowOf(activity: Activity, figure: Pick<Figure, "species" | "styles">): MotionRow {
   const species = figure.species ?? "character";
   const row = MOTION[species === "cat" ? "character" : species][activity];
-  return styled(row, ...(figure.styles ?? []).map((style) => style?.[activity]));
+  const styles = figure.styles;
+  if (!styles) return row;
+  const result = styled(row, ...styles.map((style) => style?.activities?.[activity]));
+  // A dedicated activity drawing takes precedence over a shared posture.
+  if (result.drawing) return result;
+  for (let i = styles.length - 1; i >= 0; i--) {
+    const override = styles[i]?.poses?.[result.pose];
+    if (override) return { ...result, drawing: override.drawing };
+  }
+  return result;
 }
 
 /**
  * Where an activity is: `in` for its first `in` ms, `out` for its last `out`
- * ms (or the shortened `out` of an interruption), `loop` between. Walks and
- * activities without a length are always `loop`.
+ * ms (or the shortened `out` of an interruption), `loop` between. A positive period repeats after entry.
+ * An externally held activity uses an infinite length until released.
  */
 function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progress: number } {
   if (state.length > 0) {
@@ -272,7 +288,9 @@ function phaseOf(state: FigureState, row: MotionRow): { phase: PhaseName; progre
     if (row.in > 0 && state.elapsed < row.in)
       return { phase: "in", progress: clamp01(state.elapsed / row.in) };
   }
-  return { phase: "loop", progress: 0 };
+  const elapsed = state.elapsed - (state.length > 0 ? row.in : 0);
+  const progress = row.period && row.period > 0 ? (elapsed % row.period) / row.period : 0;
+  return { phase: "loop", progress };
 }
 
 /**
@@ -319,6 +337,7 @@ export function poseOf(
     pose,
     phase: "loop",
     progress: 0,
+    ...(pose === row.pose && row.drawing && { drawing: row.drawing }),
     ...(face && { face: resolveFace(face, figure.caps) }),
     ...(row.nod && { nod: true }),
   };
@@ -334,7 +353,10 @@ export function poseOf(
     // Dip onto the feet, switch drawings at the bottom, then settle.
     // An interrupted rest uses the shorter out phase from the state machine.
     const t = phase === "in" ? progress : 1 - progress;
-    if (t < 0.5) result.pose = "stand";
+    if (t < 0.5) {
+      result.pose = "stand";
+      delete result.drawing;
+    }
     const depth = t < 0.5 ? (pose === "lie" ? 0.23 : 0.15) : 0.09;
     result.squash *= 1 - depth * ease(1 - Math.abs(t * 2 - 1));
   }

@@ -22,7 +22,7 @@ import {
   longRunShares,
 } from "./behaviour";
 import type { FaceName } from "../avatar/pose";
-import { BOUNCE, FLOURISH_MOTION, MOTION } from "./motion";
+import { BOUNCE, FLOURISH_MOTION, rowOf, type Figure as MotionFigure } from "./motion";
 import { NO_REACTION, REACTIONS, REPEAT, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
 import {
   findPath, freePath, isPortrait, nearestFreePoint, placeNear, pointIn,
@@ -119,7 +119,7 @@ export interface FigureState {
   y: number;
   facing: 1 | -1;
   activity: Activity;
-  /** Time spent in this activity, and how long it lasts (not for walks). */
+  /** Time spent in this activity, and its length (Infinity while externally held, 0 for walks). */
   elapsed: number;
   length: number;
   /** Where a walk is heading. */
@@ -665,6 +665,7 @@ export type FigureEffect =
 
 /** What `update` needs to know about the figure's surroundings. */
 export interface Context extends Movement {
+  styles?: MotionFigure["styles"];
   /** The figure's own area (the floor, or the line for a half body). */
   area: WalkArea;
   random: () => number;
@@ -785,12 +786,12 @@ function applyReaction(
   const done: Picked = { ...picked };
   if (picked.face) voice = { ...voice, face: RULES.expression, faceName: picked.face };
   const activity = picked.activity;
-  if (activity && activity !== body.activity && !body.pending && mayStart(body, activity, context))
-    body =
-      !context.still && outOf(body) > 0
-        ? beginOut(body, { type: "start", activity })
-        : begin(body, activity, context.area, context.random, context.avoid, context.places);
-  else delete done.activity;
+  if (activity && activity !== body.activity && !body.pending && mayStart(body, activity, context)) {
+    const out = context.still ? 0 : outOf(body, context);
+    body = out > 0
+      ? beginOut(body, { type: "start", activity }, out)
+      : begin(body, activity, context.area, context.random, context.avoid, context.places);
+  } else delete done.activity;
   if (started) done.activity = started;
   const kind = picked.flourish;
   if (kind && !body.flourish && !context.still && flourishRate("character", body.activity, kind) > 0)
@@ -843,19 +844,18 @@ function mayStart(body: FigureState, activity: Activity, context: Context): bool
 }
 
 /** How long an activity takes to get out of (a pose change); 0 for most. */
-function outOf(body: FigureState): number {
+function outOf(body: FigureState, context: Context): number {
   if (body.length <= 0 || body.elapsed >= body.length) return 0;
-  return MOTION.character[body.activity].out;
+  return rowOf(body.activity, context).out;
 }
 /**
  * Hold an event while the activity plays its `out`, shortened to at most
  * `INTERRUPT_OUT`; already partway out, it carries on from there.
  */
-function beginOut(body: FigureState, event: FigureEvent): FigureState {
-  const out = outOf(body);
+function beginOut(body: FigureState, event: FigureEvent, out: number): FigureState {
   const left = body.length - body.elapsed;
   const done = left < out ? 1 - left / out : 0;
-  const shortened = Math.min(left, INTERRUPT_OUT);
+  const shortened = Math.min(left, out, INTERRUPT_OUT);
   return {
     ...body,
     length: body.elapsed + shortened,
@@ -878,8 +878,10 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
   if (interrupts && before.pending)
     return { ...figure, body: { ...before, pending: event }, effects: [] };
   let result = apply(figure, event, context);
-  if (interrupts && result.body.activity !== before.activity && outOf(before) > 0)
-    result = { ...figure, body: beginOut(before, event), effects: [] };
+  if (interrupts && result.body.activity !== before.activity) {
+    const out = outOf(before, context);
+    if (out > 0) result = { ...figure, body: beginOut(before, event, out), effects: [] };
+  }
   let { body } = result;
   // A directed move or departure can interrupt a pull, even during a shortened out.
   if (body.pullFrom && (body.pending || body.activity !== before.activity || body.to !== before.to))

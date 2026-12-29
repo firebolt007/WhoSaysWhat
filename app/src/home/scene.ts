@@ -177,6 +177,11 @@ function movementOf({ image }: Placed) {
   return { canWalk: !image || canSpring, canSpring };
 }
 
+function stylesOf(id: string, placed: Placed) {
+  const body = placed.image?.base ? "marshmallow" : placed.body;
+  return styleOf({ body, characterId: id });
+}
+
 /** A stride (two steps) is this share of the figure's drawn width. */
 const STRIDE = 0.4;
 
@@ -416,6 +421,7 @@ export class BackstageScene {
     if (!placed) return;
     const next = update({ body: placed.state, voice: placed.voice }, event, {
       ...movementOf(placed),
+      styles: stylesOf(id, placed),
       area: this.areaOf(id, placed),
       random: Math.random,
       still: this.reducedMotion.matches,
@@ -878,7 +884,7 @@ export class BackstageScene {
       : slot ? DEPTH.half + y
       : depthAt(this.furnishings, state, placed.floor.radius);
     const { canWalk, canSpring } = movementOf(placed);
-    const styles = styleOf({ body: canSpring ? "marshmallow" : placed.body, characterId: id });
+    const styles = stylesOf(id, placed);
     const pose = poseOf(
       state,
       placed.voice,

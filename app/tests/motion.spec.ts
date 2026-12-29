@@ -354,7 +354,7 @@ test("asleep: lies down if it can, otherwise stands and leans; the sleepy face w
 test("rest changes drawings during the dip, respecting the view and motion preference", () => {
   for (const activity of ["sit", "lie", "doze", "sleep"] as const) {
     const row = MOTION.character[activity];
-    const actor = { ...figure, caps: chibi, styles: [{ [activity]: { view: "back" } }] };
+    const actor = { ...figure, caps: chibi, styles: [{ activities: { [activity]: { view: "back" } } }] };
     const at = (elapsed: number, still = false) =>
       poseOf(standing({ activity, elapsed, length: 3000 }), silent(), actor, still);
     expect(at(0)).toMatchObject({ pose: "stand", squash: 1, view: "back" });
@@ -496,7 +496,7 @@ test("styles: the later one wins, field by field; without styles the row is unch
   const row = MOTION.character.walk;
   expect(rowOf("walk", {})).toEqual(row);
   const waddle = rowOf("walk", { styles: styleOf({ body: "elizabeth" }) });
-  expect(waddle.outer).toMatchObject({ recipe: "step", rock: BODY_STYLES.elizabeth.walk!.outer!.rock });
+  expect(waddle.outer).toMatchObject({ recipe: "step", rock: BODY_STYLES.elizabeth.activities!.walk!.outer!.rock });
   expect(waddle.pose).toBe("walk");
   const both = styled(row, { face: "happy", outer: { rise: 0.1 } }, { face: "angry" });
   expect(both).toMatchObject({ face: "angry", pose: "walk", outer: { rise: 0.1, rock: (row.outer as { rock: number }).rock } });
@@ -547,4 +547,37 @@ test("marks: the face's symbol beside the head and its background behind; zzz as
   });
   expect(marksOf("happy", silent(), "takasugi")).toEqual({ background: "flowers" });
   expect(marksOf(undefined, silent(), "katsura")).toEqual({});
+});
+
+test("activity drawings win over posture defaults, with character overrides within each", () => {
+  const body = { poses: { sit: { drawing: "sit" } }, activities: { doze: { drawing: "lie" } } } as const;
+  const character = { poses: { sit: { drawing: "stand" } } } as const;
+  const styles = [body, character];
+  expect(rowOf("sit", { styles }).drawing).toBe("stand");
+  expect(rowOf("doze", { styles }).drawing).toBe("lie");
+  expect(rowOf("doze", { styles: [body, { activities: { doze: { drawing: "sit" } } }] }).drawing).toBe("sit");
+  const sitting = standing({ activity: "sit", elapsed: 900 });
+  expect(poseOf(sitting, silent(), { ...figure, styles }, false).drawing).toBeUndefined();
+  const actor = { ...figure, caps: chibi, styles };
+  expect(poseOf({ ...sitting, elapsed: 0 }, silent(), actor, false).drawing).toBeUndefined();
+  expect(poseOf(sitting, silent(), actor, false).drawing).toBe("stand");
+});
+
+test("an externally held activity enters, repeats from the end of entry and exits on interruption", () => {
+  const styles = [{ activities: { sit: { in: 200, period: 1000, out: 60 } } }];
+  const actor = { ...figure, caps: chibi, styles };
+  const ctx = context({ styles });
+  let state = { body: standing({ activity: "sit", length: Infinity }), voice: silent() };
+  const tick = (dt: number) => {
+    state = update(state, { type: "tick", dt }, ctx);
+    return poseOf(state.body, state.voice, actor, false);
+  };
+  expect(tick(100)).toMatchObject({ phase: "in", progress: 0.5 });
+  expect(tick(100)).toMatchObject({ phase: "loop", progress: 0 });
+  expect(tick(2250)).toMatchObject({ phase: "loop", progress: 0.25 });
+  expect(poseOf(state.body, state.voice, actor, true).progress).toBe(0);
+  state = update(state, { type: "exit" }, ctx);
+  expect(tick(30)).toMatchObject({ phase: "out", progress: 0.5 });
+  tick(30);
+  expect(state.body.activity).toBe("exit");
 });
