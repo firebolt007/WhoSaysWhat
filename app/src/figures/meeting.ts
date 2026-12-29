@@ -67,6 +67,7 @@ export function canMeet(state: FigureState, voice: Voice): boolean {
     !state.clearing &&
     !state.pending &&
     // On its way to its place it keeps going (and keeps the place).
+    !state.focus &&
     !state.place &&
     voice.speaking <= 0
   );

@@ -25,6 +25,8 @@ import {
   imageScale,
   walkArea,
   furniture,
+  focusFloor,
+  focusKind,
   halfLimit,
   halfScale,
   halfSlots,
@@ -46,6 +48,7 @@ import {
   type Can,
   type FigureEffect,
   type FigureEvent,
+  type FocusActivity,
   type Voice,
   type FigureState,
   type Body,
@@ -269,6 +272,7 @@ export class BackstageScene {
   private laidOut = "";
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
+  private companion?: CharacterId;
   private gesture?: { id: string; cancel: () => void };
   /**
    * Figures just put down: by hand for their bumps in the next frame
@@ -412,6 +416,44 @@ export class BackstageScene {
       if (other !== id) this.dispatch(other, { type: "clear", avoid });
   }
 
+  /** Claim one loaded solo chibi. A failed reservation leaves the clock idle. */
+  startFocus(id: CharacterId, activity: FocusActivity, sessionId: string): boolean {
+    const placed = this.placed.get(id);
+    if (!placed?.body || this.groupFigures.has(id) || this.pinned || this.companion ||
+        this.gesture || !this.loaded.has(id)) return false;
+    const kind = focusKind(activity);
+    if (!this.placesOf(id, placed, activity).some(place => place.kind === kind)) return false;
+    for (const [key, { pair }] of this.meetings)
+      if (pair.includes(id)) this.endMeeting(key);
+    this.dispatch(id, { type: "focusStart", activity, sessionId });
+    if (placed.state.focus?.sessionId !== sessionId) return false;
+    this.companion = id;
+    this.actorsLayer.inert = true;
+    this.held.clear();
+    const actor = this.actors.get(id);
+    if (actor) actor.pendingQuote = undefined;
+    return true;
+  }
+
+  endFocus(sessionId: string): void {
+    this.finishFocus(sessionId, "focusEnd");
+  }
+
+  interruptFocus(sessionId: string): void {
+    this.finishFocus(sessionId, "focusInterrupt");
+  }
+
+  private finishFocus(sessionId: string, type: "focusEnd" | "focusInterrupt"): void {
+    const id = this.companion;
+    if (id && this.placed.get(id)?.state.focus?.sessionId === sessionId)
+      this.dispatch(id, { type, sessionId });
+  }
+
+  private unlockCompanion(): void {
+    this.companion = undefined;
+    this.actorsLayer.inert = false;
+  }
+
   /**
    * Pass an event to a figure's state machine, keep the new state and carry
    * out its effects. The only place a figure's state changes.
@@ -428,8 +470,9 @@ export class BackstageScene {
       avoid,
       held: this.held.has(id),
       flourishing: this.flourishingBesides(id),
-      places: this.placesOf(id, placed),
+      places: this.placesOf(id, placed, event.type === "focusStart" ? event.activity : placed.state.focus?.activity),
     });
+    if (this.companion === id && !next.body.focus) this.unlockCompanion();
     placed.state = next.body;
     placed.voice = next.voice;
     for (const effect of next.effects) this.carryOut(id, effect);
@@ -440,11 +483,13 @@ export class BackstageScene {
    * base, only those on the piece it stands behind, along its line (the
    * table's; the screen has none).
    */
-  private placesOf(id: string, placed: Placed) {
+  private placesOf(id: string, placed: Placed, focus?: FocusActivity) {
     const held = [...this.placed]
       .filter(([other]) => other !== id)
       .map(([, figure]) => figure.state.place?.id);
     const all = places(this.stage());
+    if (focus && focus !== "letterwriting" && placed.framing !== "half")
+      all.push(focusFloor(this.stage(), placed.floor, focus, this.furnishings));
     const half = placed.framing === "half";
     const slot = half ? this.slotOf(id) : undefined;
     if (half && !slot) return [];
@@ -557,6 +602,7 @@ export class BackstageScene {
   }
 
   private remove(id: string): void {
+    if (this.companion === id) this.unlockCompanion();
     if (this.gesture?.id === id) this.gesture.cancel();
     this.hush(id);
     this.bump(id);
@@ -772,16 +818,17 @@ export class BackstageScene {
     this.now = ticker.lastTime;
     const stage = scene.size;
     this.layout(scene);
-    // While a card is open, the others keep clear of its figure's spot.
+    // Keep casual stops clear of the card or the working companion.
     const pinned = this.pinned ? this.placed.get(this.pinned) : undefined;
+    const companion = this.companion ? this.placed.get(this.companion)?.state : undefined;
     const avoid = pinned?.state.pinned
       ? avoidAround(spotFor(stage, this.areaOf(this.pinned!, pinned)), stage)
-      : undefined;
+      : companion ? avoidAround(companion.waypoints?.at(-1) ?? companion.to ?? companion, stage) : undefined;
     const dt = Math.min(ticker.deltaMS, 100);
     for (const id of [...this.placed.keys()]) {
       const bubble = this.actors.get(id)?.bubble;
       const holdSpeech = bubble?.node.matches(":hover, :focus-within");
-      this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned ? undefined : avoid);
+      this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned || id === this.companion ? undefined : avoid);
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
       const marks = this.marks.get(id);

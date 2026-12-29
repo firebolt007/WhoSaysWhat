@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="./favicon.svg">
+<title>高杉坐姿 · 绘图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f1e9;color:#273d43;font:14px/1.6 system-ui,sans-serif}
+header,section,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding:14px 3vw;background:#fffcf6;border-bottom:1px solid #dedcd2}
+h1{font:600 20px serif;letter-spacing:2px;margin:0 auto 0 0}
+main{display:grid;grid-template-columns:1fr 310px;max-width:1240px;margin:auto}
+article{min-width:0;padding:16px;align-self:start;position:sticky;top:0}
+section{justify-content:center}
+aside{padding:20px;background:#fffcf6;border-left:1px solid #dedcd2;min-height:calc(100dvh - 65px)}
+button,input,select{font:inherit;color:inherit;accent-color:#17685e}
+button,input,select{border:1px solid #d5d7cf;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#17685e}
+button[aria-pressed=true],#save{background:#17685e;color:white}
+button:disabled{opacity:.42;cursor:default}
+#stage{position:relative;width:min(100%,calc((100dvh - 200px) * 1.11));aspect-ratio:10/9;margin:14px auto;background:#efe6d5;border:1px solid #dbd3c5;border-radius:6px}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+[hidden]{display:none!important}
+header a{color:#17685e}
+#reader canvas{display:block;width:190px;margin:0 auto}
+#preview{background:#f4ebda;border-radius:8px;margin-bottom:12px;padding:8px}
+#preview .row{justify-content:center}
+#progress{width:128px;padding:0}
+#preview button,#preview select{padding:3px 6px}
+#layers{width:100%;margin:8px 0;padding:4px}
+option{padding:3px 6px}
+option:checked{background:#d8e9e5;color:#16473e}
+p,small,output{font-size:13px;color:#58696a}
+p{margin:9px 0}
+article p{text-align:center}
+input[type=color]{height:34px;width:62px;padding:2px}
+#swatches button{width:27px;height:27px;border-radius:50%;border:1px solid #0002}
+hr{margin:18px 0;border:none;border-top:1px solid #dedcd2}
+code{font-size:12px}
+@media(max-width:780px){main{grid-template-columns:1fr}article{position:static}aside{min-height:0}header{gap:4px}button{padding:5px 7px}}
+</style>
+<header>
+  <h1>高杉 · 坐姿绘图</h1>
+  <a id="switch" href="?art=book">编辑书本</a>
+  <output id="status"></output>
+  <button id="undo">撤销</button><button id="redo">重做</button>
+  <button id="reset">还原源文件</button><button id="copy">复制 SVG</button><button id="save">保存 SVG</button>
+</header>
+<main>
+  <article>
+    <section>
+      <button id="edit">选取 / 改线</button><button id="redraw">重画此层</button><button id="add">新画一层</button>
+      <label><input id="head" type="checkbox" checked>头部</label>
+      <label hidden><input id="solo" type="checkbox">仅此层</label>
+      <label><input id="clean" type="checkbox">净图</label>
+    </section>
+    <div id="stage"><canvas id="overlay" width="1000" height="900"></canvas></div>
+    <p id="hint"></p>
+  </article>
+  <aside>
+    <div id="preview" hidden>
+      <div class="row"><strong>手持预览</strong>
+        <select id="character" aria-label="预览角色">
+          <option value="takasugi">高杉</option><option value="katsura">桂</option><option value="stick">小人</option>
+        </select>
+      </div>
+      <div id="reader"></div>
+      <div class="row"><button id="play">翻页</button>
+        <input id="progress" type="range" min="0" max="100" value="0" aria-label="翻页进度">
+      </div>
+    </div>
+    <div class="row"><strong id="paint">填色</strong><input type="color" id="fill" aria-label="填色"><code id="hex"></code>
+      <label id="outline" hidden>描边 <input type="color" id="stroke" aria-label="描边"></label>
+    </div>
+    <p id="palette">伊丽莎白 · 身体与蹼足</p><div class="row" id="swatches"></div>
+    <hr>
+    <strong id="title">身体图层</strong>　<small>上层遮住下层</small>
+    <select id="layers" size="11" aria-label="身体图层"></select>
+    <div class="row"><button id="up">上移</button><button id="down">下移</button><button id="remove">删除此层</button></div>
+    <hr>
+    <p>草稿自动保存在本机浏览器。保存时选择项目中的文件，或用下载的 SVG 替换它。</p>
+    <code id="file">app/src/chibi/takasugi-sit.svg</code>
+    <p id="note">头发和五官仅供对照，不会写入身体图层。</p>
+  </aside>
+</main>
+<script type="module" src="./takasugi-sit.js"></script>
+</html>

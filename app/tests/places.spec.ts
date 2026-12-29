@@ -5,6 +5,7 @@ import {
   canWalkBetween,
   walkArea,
   canMeet,
+  focusFloor,
   furniture,
   halfSlots,
   places,
@@ -164,4 +165,45 @@ test("half bodies use the table places within their own stretch of its line", ()
   expect(figure).toMatchObject({ activity: "walk", to: { x: spot.x, y: table.area.top }, place: { id: "table-left" } });
   for (let i = 0; i < 2000 && figure.activity === "walk"; i++) figure = tick(figure, 50, { area: line, places: reachable });
   expect(figure).toMatchObject({ activity: "table", x: spot.x, y: table.area.top });
+});
+
+test("reading reserves the corner during travel, survives long frames and releases on completion", () => {
+  for (const stage of [wide, portrait]) {
+    const pieces = furniture(stage);
+    const area = walkArea(areas(stage).floor, pieces, 22);
+    const corner = focusFloor(stage, area, "bookreading");
+    const ctx = { area, places: [...places(stage), corner] };
+    expect(corner.x).toBeGreaterThan(pieces[0]!.reserve!.right);
+    expect(canWalkBetween(area, corner, corner)).toBe(true);
+    const start = body({ x: area.right, y: area.bottom });
+    let reader = send(start, { type: "focusStart", sessionId: "a", activity: "bookreading" }, ctx);
+    expect(reader).toMatchObject({ activity: "walk", place: { id: corner.id } });
+    expect(canMeet(reader, silent())).toBe(false);
+    expect(send(reader, { type: "grab" }, ctx)).toEqual(reader);
+    expect(send(reader, { type: "focusInterrupt", sessionId: "a" }, ctx)).toMatchObject({
+      activity: "idle", place: undefined, focus: undefined, to: undefined,
+    });
+    reader = tick(reader, 100000, ctx);
+    expect(reader).toMatchObject({ activity: "bookreading", x: corner.x, y: corner.y });
+    reader = tick(reader, 1500000, { ...ctx, held: true });
+    expect(reader.activity).toBe("bookreading");
+    expect(send(reader, { type: "focusEnd", sessionId: "old" }, ctx)).toEqual(reader);
+    const leaving = send(reader, { type: "focusEnd", sessionId: "a" }, ctx);
+    expect(leaving.pending?.type).toBe("focusEnd");
+    expect(tick(leaving, 500, ctx)).toMatchObject({ activity: "idle", place: undefined, focus: undefined });
+  }
+});
+
+test("writing claims a free table seat, tracks resize and releases immediately on interruption", () => {
+  const start = { type: "focusStart", sessionId: "b", activity: "letterwriting" } as const;
+  const still = { still: true, places: [right] };
+  expect(send(body(), start, { places: [] }).focus).toBeUndefined();
+  const writing = send(body(), start, still);
+  expect(writing).toMatchObject({ activity: "letterwriting", place: { id: right.id } });
+  expect(placesFor(all, [writing.place!.id])).toEqual([left]);
+  const resized = send(writing, { type: "resize" }, { still: true, places: [{ ...right, x: right.x - 25 }] });
+  expect(resized.x).toBe(right.x - 25);
+  expect(send(resized, { type: "focusInterrupt", sessionId: "b" }, still)).toMatchObject({
+    activity: "idle", place: undefined, focus: undefined,
+  });
 });

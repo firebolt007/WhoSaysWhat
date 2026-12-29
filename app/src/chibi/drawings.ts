@@ -1,3 +1,4 @@
+import { bookreading, seated, takasugiSit } from "./seated";
 import type { DrawingName, Pose } from "../avatar/pose";
 import { drawChibi, RIG, type ChibiParts } from "./draw";
 import type { ChibiLook } from "./id";
@@ -20,12 +21,9 @@ export const DRAWINGS: Record<DrawingName, Builder> = {
       },
     };
   },
-  sit(look) {
-    const parts = drawChibi(look, "sit");
-    parts.head.pivot.set(parts.frame.width / 2, 112);
-    parts.head.position.copyFrom(parts.head.pivot);
-    return { parts };
-  },
+  sit: seated,
+  bookreading,
+  takasugiSit,
   lie: (look) => ({ parts: drawChibi(look, "lie") }),
 };
 

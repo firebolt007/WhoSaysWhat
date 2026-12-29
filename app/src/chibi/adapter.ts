@@ -124,7 +124,7 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
 
   function select() {
     const target = pose?.pose ?? "stand";
-    const name = pose?.drawing ?? (target === "walk" ? "stand" : target);
+    const name = pose?.drawing ?? (target === "walk" || target === "side" ? "stand" : target);
     const changed = current !== drawings[name];
     if (changed) {
       current.parts.view.visible = false;

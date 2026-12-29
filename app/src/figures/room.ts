@@ -1,3 +1,4 @@
+import type { FocusActivity } from "./machine";
 // The backstage room: where whole bodies stand, the furniture, and where
 // half bodies stand behind it. Pure; in scene pixels. Part of ./index.ts.
 
@@ -198,7 +199,7 @@ export function furniture(stage: Stage): Piece[] {
 /** A place in scene pixels: where a figure stands to use it. */
 export interface Place extends Omit<PlaceSpec, "at"> {
   /** The piece it is on. */
-  piece: PieceKind;
+  piece: PieceKind | "floor";
   x: number;
   y: number;
 }
@@ -530,4 +531,30 @@ export function freePath(area: WalkArea, from: Point, random: () => number, avoi
     const route = findPath(area, from, pointIn(area, random, avoid));
     if (route) return route;
   }
+}
+
+/** A writer shares the normal table seats. Only the companion sees the floor stops. */
+export function focusKind(activity: FocusActivity): string {
+  return activity === "letterwriting" ? "table" : activity;
+}
+
+/** Directed stops on the floor. Keep the screen props clear even on a narrow phone. */
+export function focusFloor(
+  stage: Stage,
+  area: WalkArea,
+  activity: Exclude<FocusActivity, "letterwriting">,
+  pieces = furniture(stage),
+): Place {
+  const reading = activity === "bookreading";
+  const screen = pieces.find(piece => piece.kind === "screen") ?? furniture(stage)[0]!;
+  const radius = area.radius ?? 0;
+  const x = reading
+    ? Math.max(screen.left + screen.width * 0.94, (screen.reserve?.right ?? 0) + radius * 2)
+    : (area.left + area.right) / 2;
+  const y = reading ? groundAt(screen, x) + 10 : area.top + (area.bottom - area.top) * 0.73;
+  const spot = nearestFreePoint(area, { x, y });
+  return {
+    ...spot, id: activity, kind: activity, piece: "floor",
+    capacity: 1, for: ["character"], view: "front",
+  };
 }

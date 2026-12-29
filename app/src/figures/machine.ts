@@ -25,7 +25,7 @@ import type { FaceName } from "../avatar/pose";
 import { BOUNCE, FLOURISH_MOTION, rowOf, type Figure as MotionFigure } from "./motion";
 import { NO_REACTION, REACTIONS, REPEAT, reactionTo, type Can, type Picked, type ReactionRow } from "./reactions";
 import {
-  findPath, freePath, isPortrait, nearestFreePoint, placeNear, pointIn,
+  findPath, focusKind, freePath, isPortrait, nearestFreePoint, placeNear, pointIn,
   type Area, type Avoid, type Place, type Point, type Stage, type WalkArea,
 } from "./room";
 import { FIGURE_SIZE, sharedWidth } from "./size";
@@ -36,6 +36,9 @@ import { SPRING_REST, updateSpring, type SpringEvent, type SpringState } from ".
  * the characters, and the room's cat (guide step 12).
  */
 export type Species = "character" | "cat";
+
+/** Directed tasks shared by the room, scene and motion table. */
+export type FocusActivity = "bookreading" | "letterwriting" | "musicplaying" | "swordtraining";
 
 /**
  * What the body is doing (BACKSTAGE_BEHAVIOUR.md §2.8). Free, chosen by the
@@ -56,6 +59,7 @@ export type Species = "character" | "cat";
  * "pet" and the cat's activities come with their steps.
  */
 export type Activity =
+  | FocusActivity
   | "idle"
   | "walk"
   | "bounce"
@@ -115,6 +119,8 @@ export const FIGURE = {
 } as const;
 
 export interface FigureState {
+  /** Held during travel, the repeating task and its exit. */
+  focus?: { sessionId: string; activity: FocusActivity };
   x: number;
   y: number;
   facing: 1 | -1;
@@ -238,7 +244,7 @@ export function clearOf(
   area: WalkArea,
   random: () => number,
 ): FigureState {
-  if (state.pinned || ["enter", "exit", "gone"].includes(state.activity))
+  if (state.focus || state.pinned || ["enter", "exit", "gone"].includes(state.activity))
     return state;
   const near = (x: number) => Math.abs(x - avoid.x) < avoid.radius;
   const goal = destination(state);
@@ -580,6 +586,8 @@ export const silent = (): Voice => ({ speaking: 0, face: 0 });
 
 /** Everything that can happen to a figure. */
 export type FigureEvent =
+  | { type: "focusStart"; sessionId: string; activity: FocusActivity }
+  | { type: "focusEnd" | "focusInterrupt"; sessionId: string }
   /** Time passed. */
   | { type: "tick"; dt: number; holdSpeech?: boolean }
   /**
@@ -720,6 +728,32 @@ function flourishes(
   return body;
 }
 
+function endFocus(body: FigureState): FigureState {
+  return { ...settled(body), focus: undefined, pending: undefined, out: undefined, travelled: 0 };
+}
+
+/** Reserve before walking. Directed tasks never enter the autonomous behaviour table. */
+function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focusStart" }>, context: Context) {
+  if (body.focus || body.pinned || body.pullFrom || body.pending?.type === "exit" ||
+      ["exit", "gone", "carried"].includes(body.activity)) return body;
+  const { activity, sessionId } = event;
+  const kind = focusKind(activity);
+  for (const candidate of context.places ?? []) {
+    if (candidate.kind !== kind || !candidate.for.includes("character")) continue;
+    const spot = nearestFreePoint(context.area, candidate);
+    const place = { id: candidate.id, activity };
+    const base = {
+      ...settled(body), focus: { sessionId, activity }, place,
+      flourish: undefined, pending: undefined, out: undefined,
+    };
+    if (context.still || context.canWalk === false || (body.x === spot.x && body.y === spot.y))
+      return beginAt({ ...base, ...spot }, place, context.random);
+    const route = findPath(context.area, body, spot);
+    if (route?.length) return follow(base, route);
+  }
+  return body;
+}
+
 /**
  * A figure holding a place, each frame: at its place it follows the
  * place's spot (a resize moves it); on its way there, it heads for where
@@ -730,6 +764,7 @@ function keepPlace(body: FigureState, context: Context): FigureState {
   const place = context.places!.find((candidate) => candidate.id === body.place!.id);
   const using = body.activity === body.place!.activity;
   if (!place) {
+    if (body.focus) return endFocus(body);
     const released = { ...body, place: undefined };
     return using
       ? next(released, context.area, context.random, context.canWalk ?? true,
@@ -738,9 +773,13 @@ function keepPlace(body: FigureState, context: Context): FigureState {
   }
   const spot = nearestFreePoint(context.area, place);
   const goal = destination(body) ?? body;
+  if (using) return body.x === spot.x && body.y === spot.y ? body : { ...body, ...spot };
+  if (body.focus && (context.still || context.canWalk === false))
+    return beginAt({ ...body, ...spot }, body.place!, context.random);
   if (goal.x === spot.x && goal.y === spot.y) return body;
-  if (using) return { ...body, ...spot };
-  return follow(body, findPath(context.area, body, spot));
+  const route = findPath(context.area, body, spot);
+  if (body.focus && !route?.length) return endFocus(body);
+  return follow(body, route);
 }
 
 /** Put down after a drag: standing still for a moment. */
@@ -815,7 +854,7 @@ function beginAt(
     ...state,
     activity,
     elapsed: 0,
-    length: between(random, lasts),
+    length: state.focus ? Infinity : between(random, lasts),
     to: undefined,
     waypoints: undefined,
     clearing: false,
@@ -872,9 +911,21 @@ function beginOut(body: FigureState, event: FigureEvent, out: number): FigureSta
  */
 export function update(figure: Figure, event: FigureEvent, context: Context): Result {
   const before = figure.body;
+  if (event.type === "focusEnd" || event.type === "focusInterrupt") {
+    if (before.focus?.sessionId !== event.sessionId ||
+        (before.pending?.type === "focusEnd" && event.type === "focusEnd"))
+      return { ...figure, effects: [] };
+    const out = event.type === "focusEnd" && !context.still ? Math.min(before.elapsed, outOf(before, context)) : 0;
+    const body = out > 0
+      ? { ...before, length: before.elapsed + out, out, pending: event }
+      : endFocus(before);
+    return { ...figure, body, effects: [] };
+  }
+  if (before.focus && !["tick", "resize", "exit", "reframe"].includes(event.type))
+    return { ...figure, effects: [] };
   // A bump never replaces an event already waiting: the figure is busy.
   if (event.type === "meet" && before.pending) return { ...figure, effects: [] };
-  const interrupts = INTERRUPTING.includes(event.type) && !context.still;
+  const interrupts = !before.focus && INTERRUPTING.includes(event.type) && !context.still;
   if (interrupts && before.pending)
     return { ...figure, body: { ...before, pending: event }, effects: [] };
   let result = apply(figure, event, context);
@@ -927,10 +978,22 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
   }
   // A model switch or a removed base ends a free walk before its next step,
   // even when the figure is paused under the pointer.
-  if (context.canWalk === false && body.activity === "walk" && !body.pinned && !body.clearing) {
+  if (context.canWalk === false && body.activity === "walk" && !body.focus && !body.pinned && !body.clearing) {
     body = { ...settled(body), travelled: 0, flourish: undefined };
   }
   switch (event.type) {
+    case "focusStart":
+      body = startFocus(body, event, context);
+      if (body.focus) {
+        if (voice.speaking) effects.push("hush");
+        if (voice.face) effects.push("resetFace");
+        voice = silent();
+      }
+      break;
+    case "focusEnd":
+    case "focusInterrupt":
+      body = endFocus(body);
+      break;
     case "tick": {
       // Hovering and speaking pause free activities, but a push still settles.
       if (!body.pullFrom && (body.spring || body.activity === "bounce"))
@@ -970,7 +1033,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         );
         return { ...next, effects: [...effects, ...next.effects] };
       }
-      const free = RULES.free.includes(body.activity) && !body.pinned;
+      const free = !body.focus && RULES.free.includes(body.activity) && !body.pinned;
       const paused =
         free && (context.held || (RULES.stillWhileSpeaking && voice.speaking > 0));
       // With reduced motion only appearing and disappearing run (a short fade).
@@ -1075,7 +1138,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "exit":
       if (body.activity === "exit" || body.activity === "gone") break;
-      body = exitFigure(body, context.still);
+      body = exitFigure(body.focus ? endFocus(body) : body, context.still);
       if (!context.still) effects.push("poof");
       break;
     case "recall":
@@ -1095,10 +1158,11 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         };
       }
       body = keepInside(body, context.area);
+      if (body.focus && body.place && context.places) body = keepPlace(body, context);
       break;
     }
     case "reframe":
-      body = keepInside(settled(body), context.area);
+      body = keepInside(body.focus ? endFocus(body) : settled(body), context.area);
       break;
     case "pull": {
       if (!canSpring || body.pending || !(RULES.free.includes(body.activity) || body.activity === "stay"))

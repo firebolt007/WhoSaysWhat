@@ -22,14 +22,14 @@ integration checks. Update this page as each step lands.
 | 2 | Drive loops through phase progress and share styled exit timing with the state machine. | Done |
 | 3 | Register and cache chibi drawings with optional per-frame animation. | Done |
 | 4 | Verify character overrides with test builders and existing artwork. | Done |
-| 5 | Add the four directed activities and motion rows. Add a side pose with standing fallback. | Planned |
-| 6 | Draw bookreading for both bodies. Sit by the screen with an open book and turn pages. | Planned |
+| 5 | Add the four directed activities and motion rows. Add a side pose with standing fallback. | Done |
+| 6 | Draw bookreading for both bodies. Sit by the screen with an open book and turn pages. | Prototype |
 | 7 | Draw letterwriting. Align paper, pen and hand above the low table at both seats. | Planned |
 | 8 | Draw musicplaying. Seat the character with an instrument in their lap and animate both hands. | Planned |
 | 9 | Draw swordtraining. Animate a side stance, lift, swing and recovery with stable feet and blade clearance. | Planned |
-| 10 | Reserve the reading corner and table seat. Find open floor for playing and training. Refit on resize. | Planned |
-| 11 | Handle focusStart, focusEnd and focusInterrupt by session ID. Walk to the destination, loop until released and return to idle. | Planned |
-| 12 | Coordinate the scene, release existing meetings and props, and exclude the companion from new meetings, including en route. | Planned |
+| 10 | Reserve the reading corner and table seat. Find open floor for playing and training. Refit on resize. | Done |
+| 11 | Handle focusStart, focusEnd and focusInterrupt by session ID. Walk to the destination, loop until released and return to idle. | Done |
+| 12 | Coordinate the scene, release existing meetings and props, and exclude the companion from new meetings, including en route. | Done |
 | 13 | Share clock scheduling with the calendar. Recompute remaining milliseconds from the deadline each second and on visibility changes. | Planned |
 | 14 | Manage one in-memory session with idle, running and completed states. Finish once and clean up timers. | Planned |
 | 15 | Add the clock button, character, duration and activity selection. Check model and place availability before starting. | Planned |
@@ -68,7 +68,78 @@ swordtraining when its drawing is ready.
    Interruptions respect the styled exit and the existing interruption cap.
    Keep the real deadline in the session.
 
-## Verification
+## Seated prototype and directed activities
+
+![Seated characters, reading, lifting a page and settling it](pomodoro-seated.png)
+
+Rows show Katsura, Takasugi and a user chibi. Read left to right from the
+resting drawing through the open book and two stages of the turn. The
+Takasugi variant keeps Elizabeth's white silhouette and yellow webbed feet.
+One flipper supports the body while the other rests on a raised knee.
+The posture override applies to ordinary seated activities.
+Reading takes both wings, so its activity drawing has priority.
+
+Run `npm run dev` and open `/takasugi-sit.html` on the local server to edit
+the [body artwork](../app/src/chibi/takasugi-sit.svg). Select a shape and
+drag its anchors or curve handles, or draw a closed shape freehand. The
+head is a separate preview layer. Browser drafts stay local. Save the SVG
+over the source file to apply the drawing in backstage. For manual edits,
+keep the 200 × 180 view box and use named paths with solid fills and
+explicit absolute M, L, Q, C and Z commands.
+
+Open `/takasugi-sit.html?art=book` to edit the shared
+[reading book](../app/src/chibi/reading-book.svg). The book and body have
+separate browser drafts. Switch readers and scrub the last 2.52 seconds
+of the loop to check the grips and page turn. The editor brings the
+selected turning page to the front while the preview uses the actual layer
+order. Keep the book view box at `-50 -45 100 90` with the spine at x = 0.
+Draw the `turning-page` path on the right, using the same absolute commands.
+The animation bends its anchors and control points across the spine.
+
+The [seated drawings](../app/src/chibi/seated.ts) use the existing sit
+transition, head, outfit and feet. The reading drawing adds a stitched
+blue cover, cream paper, a moving leaf, a ribbon and two grips.
+The 400 ms entry and exit share the usual seated dip. A 12 second loop
+starts after entry.
+
+| Loop time | Visible movement |
+| --- | --- |
+| 0–9.48 s | Look down at the book, breathe and blink. |
+| 9.48–10.08 s | Raise the right hand or wing toward the paper. |
+| 10.08–11.64 s | Lift one leaf from right to left, tip the book and lower the gaze. |
+| 11.64–12 s | Return the grip to its starting point. |
+
+Reduced motion uses a still open book. The other three directed activities
+have motion rows and destinations. Their artwork comes in steps 7–9.
+The side pose falls back to standing until the side drawing is ready.
+
+## Scene integration for steps 10–12
+
+Call `startFocus(characterId, activity, sessionId)` on BackstageScene with
+a unique session ID. Check its boolean result before starting the timer.
+The prototype accepts one loaded solo chibi. It clears that member's meeting,
+reserves a place before departure and disables actor input. The others
+continue to move and meet. Reading uses the screen edge beyond the book's
+reserved area. Writing shares the two existing table seats. Music and
+training use the open central floor. A resize recalculates the spot.
+
+The [state machine](../app/src/figures/machine.ts) keeps the reservation
+through travel and the loop. Call `endFocus(sessionId)` to play the exit
+or `interruptFocus(sessionId)` to release immediately, including in transit.
+Stale events are ignored. The timer, navigation lock, clock controls and
+completion note belong to steps 13–17. The browser test drives this API
+directly in [focus.spec.ts](../app/tests/focus.spec.ts).
+
+## Prototype checks
+
+Type checking passed. In the 114-test browser run, 113 passed. The one
+failure, a portrait drag producing another reaction after release in
+marshmallow.spec.ts, also reproduced twice in a separate checkout of HEAD.
+The focus tests cover the two bodies, page motion and reset, character
+style selection, travelling, reading through a long tick, stale session IDs,
+actor locking, seat contention, resize, reduced motion and both release paths.
+
+## Previous verification for steps 1–4
 
 Type checking and 110 Playwright checks passed across motion, pose, chibi,
 faces, figures, places, meetings and reactions. The new tests cover drawing

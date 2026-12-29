@@ -23,7 +23,9 @@ export const BODY_STYLES: Record<Body, Style> = {
 };
 
 /** Per-character overrides applied after body styles. */
-export const CHARACTER_STYLES: Record<string, Style> = {};
+export const CHARACTER_STYLES: Record<string, Style> = {
+  "gintama:takasugi": { poses: { sit: { drawing: "takasugiSit" } } },
+};
 
 /** A figure's styles, body first, then character. */
 export function styleOf(figure: { body?: Body; characterId?: string }): (Style | undefined)[] {

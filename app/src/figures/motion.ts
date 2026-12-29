@@ -129,6 +129,13 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
     idle: { pose: "stand", face: "neutral", in: 0, out: 0, outer: STILL },
     bounce: { pose: "stand", face: "happy", in: 0, out: 0, outer: BOUNCE },
     walk: { pose: "walk", face: "neutral", in: 0, out: 0, outer: WALK },
+    bookreading: {
+      pose: "sit", drawing: "bookreading", period: 12000,
+      face: "neutral", in: 400, out: 400, outer: STILL,
+    },
+    letterwriting: { pose: "sit", face: "serious", in: 400, out: 400, period: 6000, outer: STILL },
+    musicplaying: { pose: "sit", face: "neutral", in: 400, out: 400, period: 4000, outer: STILL },
+    swordtraining: { pose: "side", face: "serious", in: 400, out: 400, period: 3200, outer: STILL },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
     // At the bowl (guide step 11), where its look is designed.

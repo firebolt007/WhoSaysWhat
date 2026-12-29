@@ -6,9 +6,9 @@
 // (`Poseable`).
 
 /** What the body shows. Falls back down `POSE_FALLBACK` when a model cannot. */
-export type PoseName = "stand" | "walk" | "sit" | "lie";
+export type PoseName = "side" | "stand" | "walk" | "sit" | "lie";
 /** A drawing registered by the chibi renderer. */
-export type DrawingName = "stand" | "sit" | "lie";
+export type DrawingName = "stand" | "sit" | "lie" | "bookreading" | "takasugiSit";
 /** Which side faces the viewer. */
 export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
@@ -32,6 +32,7 @@ export type FaceName =
 
 /** The next pose to try when a model cannot show one; `stand` is last. */
 export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
+  side: "stand",
   lie: "sit",
   sit: "stand",
   walk: "stand",
