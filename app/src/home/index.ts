@@ -19,6 +19,7 @@ import {
 import { dragScroll } from "../ui/drag-scroll";
 import { closeOverlay, openPopover } from "../ui/overlay";
 import { answerBook } from "./answer-book";
+import { calendar } from "./calendar";
 import { curtain } from "./curtain";
 import { nameSlip } from "./name-slip";
 import { type HomeContext, view } from "./context";
@@ -30,8 +31,8 @@ import { scenery } from "./scenery";
 // drawn as doc/UI_IMPLEMENTATION_V2.md "Character page". One 100dvh scene:
 // the veranda drawing, the backstage figures (main.ts), the curtain with the
 // title, the utilities and the choices (this file), the sliding door with
-// the roster or a card (door.ts) and the 「＋ 新角色」 sign. The home page
-// has no nav.
+// the roster or a card (door.ts), the 「＋ 新角色」 sign, the answer book and
+// the calendar on the left screen (calendar.ts). The home page has no nav.
 
 export type { HomeContext } from "./context";
 
@@ -45,6 +46,7 @@ export function renderHome(app: HomeContext): HTMLElement {
     renderDoor(app),
     newSign(app),
     answerBook(app),
+    calendar(),
   );
   app.showBackstage(scene);
   page.append(scene);

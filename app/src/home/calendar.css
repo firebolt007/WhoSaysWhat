@@ -1,0 +1,199 @@
+/* home/calendar.ts: the pad and its tag on the left paper screen, the first
+   9% of the scene. Its width sets every other size. */
+.home-calendar {
+  --w: clamp(52px, min(4.9cqw, 9.4cqh), 88px);
+  position: absolute;
+  z-index: 2;
+  top: 10.5%;
+  left: 4.45%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w);
+  color: var(--ink);
+  font-family: var(--jp);
+  line-height: 1;
+}
+.calendar-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 100/132;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.calendar-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.calendar-pin {
+  position: absolute;
+  left: 30%;
+  bottom: 97%;
+  width: 40%;
+}
+.calendar-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28% 0 12%;
+  transform-origin: 50% 12%;
+  transition: transform 0.3s cubic-bezier(0.22, 0.75, 0.22, 1);
+}
+.calendar-page > span {
+  position: relative;
+}
+.calendar-month,
+.calendar-weekday {
+  font-size: max(10px, calc(var(--w) * 0.145));
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}
+.calendar-weekday {
+  color: var(--muted);
+}
+.calendar-day {
+  font-size: calc(var(--w) * 0.54);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+}
+/* Pointed at, the top page lifts a little. */
+.calendar-pad:is(:hover, :focus-visible) .calendar-page:not(.torn) {
+  transform: perspective(300px) rotateX(9deg);
+}
+/* At midnight it tears off and falls. */
+.calendar-page.torn {
+  pointer-events: none;
+  animation: calendar-tear 1.1s cubic-bezier(0.45, 0.05, 0.6, 1) forwards;
+}
+@keyframes calendar-tear {
+  30% {
+    transform: perspective(300px) rotateX(38deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(4%, 6%) rotate(5deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(34%, 190%) rotate(31deg);
+    opacity: 0;
+  }
+}
+/* The wooden tag, on two cords. */
+.calendar-tag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  width: 88%;
+  min-width: 50px;
+  margin-top: calc(var(--w) * 0.12);
+  padding: 0.55em 0 0.65em;
+  border: solid #ceb89d;
+  border-width: 1px 1px 0;
+  background: #f0ddbd;
+  box-shadow:
+    inset 0 -3px #d9bc97,
+    0 2px #a38f7c,
+    3px 5px #704d3522;
+  font-size: max(10px, calc(var(--w) * 0.13));
+}
+.calendar-tag::before {
+  content: "";
+  position: absolute;
+  right: 18%;
+  bottom: 100%;
+  left: 18%;
+  height: calc(var(--w) * 0.13);
+  border: solid #997a55;
+  border-width: 0 1.3px;
+}
+.calendar-hour {
+  color: #6b5138;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+}
+.calendar-time {
+  display: flex;
+  font-size: 1.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.calendar-colon {
+  padding: 0 0.06em;
+  translate: 0 -0.06em;
+}
+/* Portrait: the screen is a narrow strip, so the pad becomes a slip. */
+@media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
+  .home-calendar {
+    --w: clamp(24px, 7.4cqw, 62px);
+    top: 7%;
+    left: 4.55%;
+  }
+  .calendar-pad {
+    aspect-ratio: 30/134;
+  }
+  /* A finger's width, from the edge of the screen. */
+  .calendar-pad::after {
+    content: "";
+    position: absolute;
+    inset: -6px auto -6px -4px;
+    width: max(48px, 100% + 8px);
+  }
+  .calendar-page {
+    padding: 82% 0 46%;
+  }
+  .calendar-month,
+  .calendar-weekday {
+    font-size: max(11px, calc(var(--w) * 0.4));
+    letter-spacing: 0.06em;
+    text-indent: 0;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
+  .calendar-day {
+    font-size: calc(var(--w) * 0.7);
+  }
+  .calendar-tag {
+    width: 96%;
+    min-width: 0;
+    margin-top: calc(var(--w) * 0.3);
+    font-size: max(8px, calc(var(--w) * 0.3));
+  }
+  .calendar-tag::before {
+    height: calc(var(--w) * 0.32);
+  }
+  .calendar-hour,
+  .calendar-colon {
+    display: none;
+  }
+  .calendar-time {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.14em;
+  }
+}
+/* Short landscape screens. */
+@media (max-height: 500px) and (min-aspect-ratio: 9/10) {
+  .home-calendar {
+    top: 9%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-page {
+    transition: none;
+  }
+}

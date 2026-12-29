@@ -64,7 +64,8 @@ export function refreshPopoverAnchor(): HTMLElement | null {
   trigger = anchor;
   if (anchor.tagName !== "SUMMARY")
     anchor.setAttribute("aria-expanded", "true");
-  if (panel.classList.contains("avatar-ring-popover")) return anchor;
+  // These place themselves: the picker ring, and the month (home/month-sheet.ts).
+  if (panel.matches(".avatar-ring-popover, .month-popover")) return anchor;
   if (panel.classList.contains("popover-attached")) {
     hang(panel, anchor);
     return panel ? anchor : null;

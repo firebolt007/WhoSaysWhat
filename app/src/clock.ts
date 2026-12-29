@@ -28,6 +28,16 @@ export function momentOf(date: Date): Moment {
   };
 }
 
+const EDO_HOURS = "子丑寅卯辰巳午未申酉戌亥";
+
+/**
+ * The old double hour an hour falls in, by its branch: 子 is centred on
+ * midnight (23:00–0:59), 午 on noon.
+ */
+export function edoHour(hour: number): string {
+  return EDO_HOURS[Math.floor((hour + 1) / 2) % 12]!;
+}
+
 /** Milliseconds until the next whole minute; a full minute when exactly on one. */
 export function untilNextMinute(date: Date): number {
   return MINUTE - (date.getSeconds() * 1000 + date.getMilliseconds());
