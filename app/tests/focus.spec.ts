@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { focusOpenings } from "../src/figures/focus-notes";
 
 test("the scene directs one companion to read, keeps the drawing through a turn and releases it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -22,6 +23,8 @@ test("the scene directs one companion to read, keeps the drawing through a turn 
     scene.scene.pause();
     const p = scene.placed.get(owner.id);
     const id = owner.id;
+    const bubble = () => document.querySelector(".backstage-bubble")?.textContent ?? null;
+    const { x, y } = p.state;
     const ok = scene.startFocus(id, "bookreading", "one");
     const locked = scene.actorsLayer.inert;
     const duplicate = scene.startFocus(id, "letterwriting", "another");
@@ -29,6 +32,10 @@ test("the scene directs one companion to read, keeps the drawing through a turn 
       scene.dispatch(id, { type: "tick", dt });
       scene.apply(id);
     };
+    tick(500);
+    const opening = { text: bubble(), stationary: p.state.x === x && p.state.y === y, activity: p.state.activity };
+    tick(p.voice.speaking);
+    const departing = bubble();
     tick(60000);
     tick(400);
     const reading = { ...p.pose };
@@ -42,13 +49,14 @@ test("the scene directs one companion to read, keeps the drawing through a turn 
     const unlocked = !scene.actorsLayer.inert;
     const again = scene.startFocus(id, "bookreading", "two");
     scene.interruptFocus("two");
-    const interrupted = p.state.focus === undefined;
+    const interrupted = p.state.focus === undefined && !bubble() && p.voice.speaking === 0;
     scene.dispose();
     library.dispose();
-    return { ok, locked, duplicate, unlocked, reading, turning, held, released, again, interrupted };
+    return { ok, locked, duplicate, opening, departing, unlocked, reading, turning, held, released, again, interrupted };
   });
   expect(result).toMatchObject({
     ok: true, locked: true, duplicate: false, unlocked: true, held: "one", released: "idle", again: true, interrupted: true,
+    opening: { text: focusOpenings.bookreading, stationary: true, activity: "idle" }, departing: null,
     reading: { drawing: "bookreading", phase: "loop", progress: 0 },
     turning: { drawing: "bookreading", phase: "loop", progress: 0.9 },
   });
@@ -207,6 +215,7 @@ test("Takasugi plays right-handed over his own feet, whichever way he walked", a
       const { left, right } = p.floor;
       p.state = { ...p.state, activity: "idle", x: facing < 0 ? right - 20 : left + 20 };
       const ok = scene.startFocus(id, "musicplaying", "music" + i);
+      tick(p.voice.speaking);
       const walking = p.state.facing;
       while (p.state.activity === "walk") tick(50);
       const landing = p.pose.flip;

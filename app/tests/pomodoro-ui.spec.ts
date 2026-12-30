@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { byCharacter, chooseFocus, DURATIONS, focusDrawings } from "../src/figures/focus";
+import { focusOpenings } from "../src/figures/focus-notes";
 import { pickWeighted } from "../src/figures/weighted";
 import { castKatsuraTakasugi } from "./cast";
 
@@ -44,8 +45,13 @@ test("dial snaps, locks navigation, keeps one reader and releases on early stop"
   await page.getByRole("button", { name: "开始专注" }).click();
   const time = page.getByRole("timer");
   await expect(time).toHaveText("100:00");
+  const bubble = page.locator(".backstage-bubble");
+  await expect(bubble).toBeVisible();
+  const opening = await bubble.textContent();
   const reader = page.locator('[data-activity="bookreading"], [data-activity="letterwriting"], [data-activity="musicplaying"], [data-activity="swordtraining"]');
   await expect(reader).toHaveCount(1);
+  expect(opening).toBe(focusOpenings[await reader.getAttribute("data-activity") as keyof typeof focusOpenings]);
+  await expect(bubble).toHaveCount(0);
   const id = await reader.getAttribute("data-id");
   await page.keyboard.press("Escape");
   await page.mouse.click(100, 700);

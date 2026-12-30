@@ -531,8 +531,11 @@ test("hover: a hover row reacts; with none, or carried, nothing", () => {
 
 test("the voice and face count down with time, even when nothing may move", () => {
   const body = standing();
-  let figure = update({ body, voice: silent() }, { type: "say", text: "こんにちは" }, context());
-  expect(figure.voice.speaking).toBe(speechLength("こんにちは"));
+  // The line must outlast the expression so their end effects occur on separate ticks.
+  const text = "こんにちは".repeat(6);
+  let figure = update({ body, voice: silent() }, { type: "say", text }, context());
+  expect(figure.voice.speaking).toBe(speechLength(text));
+  expect(figure.voice.speaking).toBeGreaterThan(RULES.expression);
   figure = update(figure, { type: "express" }, context());
   expect(figure.voice.face).toBe(RULES.expression);
   // Reduced motion: the body stays (only its time awake counts), the voice still runs out.

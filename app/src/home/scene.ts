@@ -67,6 +67,7 @@ import { Marshmallow } from "./marshmallow";
 import type { ScriptChoice } from "./script-menu";
 import { PLAY, asChibi, sideBySide, type ScriptLine } from "./script-play";
 import { chooseFocus, focusDrawings, type FocusMinutes } from "../figures/focus";
+import { focusOpenings } from "../figures/focus-notes";
 import { Pomodoro } from "./pomodoro";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
@@ -496,13 +497,16 @@ export class BackstageScene {
     const placed = this.placed.get(id)!;
     for (const [key, { pair }] of this.meetings)
       if (pair.includes(id)) this.endMeeting(key);
-    this.dispatch(id, { type: "focusStart", activity, sessionId });
+    const opening = focusOpenings[activity];
+    this.dispatch(id, { type: "focusStart", activity, sessionId, opening });
     if (placed.state.focus?.sessionId !== sessionId) return false;
     this.companion = id;
     this.actorsLayer.inert = true;
     this.held.clear();
     const actor = this.actors.get(id);
     if (actor) actor.pendingQuote = undefined;
+    const figure = this.focusAuthor(id);
+    if (figure) this.showBubble(figure, { ja: "", zh: opening });
     return true;
   }
 
@@ -1910,6 +1914,12 @@ export class BackstageScene {
 
   /** A speech bubble above the figure, until the voice layer hushes it. */
   private say(figure: Figure, line: Bubble["line"]): void {
+    const text = this.showBubble(figure, line);
+    if (text !== undefined) this.dispatch(figure.id, { type: "say", text });
+  }
+
+  /** Focus starts its own speech clock when the reservation succeeds. */
+  private showBubble(figure: Figure, line: Bubble["line"]): string | undefined {
     const actor = this.actors.get(figure.id);
     if (!actor) return;
     actor.bubble?.node.remove();
@@ -1918,7 +1928,7 @@ export class BackstageScene {
     const text = this.writeBubble(figure, actor.bubble);
     actor.root.append(actor.bubble.node);
     this.scene?.speak(figure.id, true);
-    this.dispatch(figure.id, { type: "say", text });
+    return text;
   }
   /** The "hush" effect (or removal): the bubble goes, the avatar stops speaking. */
   private hush(id: string): void {

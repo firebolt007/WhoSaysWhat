@@ -119,7 +119,7 @@ export const FIGURE = {
 } as const;
 
 export interface FigureState {
-  /** Held during travel, the repeating task and its exit. */
+  /** Held during the opening line (idle), travel, the repeating task and its exit. */
   focus?: { sessionId: string; activity: FocusActivity };
   x: number;
   y: number;
@@ -586,7 +586,7 @@ export const silent = (): Voice => ({ speaking: 0, face: 0 });
 
 /** Everything that can happen to a figure. */
 export type FigureEvent =
-  | { type: "focusStart"; sessionId: string; activity: FocusActivity }
+  | { type: "focusStart"; sessionId: string; activity: FocusActivity; opening: string }
   | { type: "focusEnd" | "focusInterrupt"; sessionId: string }
   /** Time passed. */
   | { type: "tick"; dt: number; holdSpeech?: boolean }
@@ -756,15 +756,13 @@ function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focu
     if (candidate.kind !== kind || !candidate.for.includes("character")) continue;
     const area = approachArea(context.area, candidate);
     const spot = nearestFreePoint(area, candidate);
-    const place = { id: candidate.id, activity };
-    const base = {
-      ...settled(body), focus: { sessionId, activity }, place,
+    // Check reachability now. The room may resize before the line ends.
+    if (!context.still && context.canWalk !== false && (body.x !== spot.x || body.y !== spot.y) &&
+        !findPath(area, body, spot)?.length) continue;
+    return {
+      ...settled(body), focus: { sessionId, activity }, place: { id: candidate.id, activity },
       flourish: undefined, pending: undefined, out: undefined,
     };
-    if (context.still || context.canWalk === false || (body.x === spot.x && body.y === spot.y))
-      return beginAt({ ...base, ...spot }, place, context.random);
-    const route = findPath(area, body, spot);
-    if (route?.length) return follow(base, route);
   }
   return body;
 }
@@ -775,7 +773,7 @@ function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focu
  * the spot is now. Its place gone, using it ends; on its way, it walks on
  * without one.
  */
-function keepPlace(body: FigureState, context: Context): FigureState {
+function keepPlace(body: FigureState, context: Context, voice: Voice): FigureState {
   const place = context.places!.find((candidate) => candidate.id === body.place!.id);
   const using = body.activity === body.place!.activity;
   if (!place) {
@@ -786,11 +784,12 @@ function keepPlace(body: FigureState, context: Context): FigureState {
           !!context.canSpring && !context.still, context.avoid, context.places)
       : released;
   }
+  if (body.focus && voice.speaking > 0) return body;
   const area = approachArea(context.area, place);
   const spot = nearestFreePoint(area, place);
   const goal = destination(body) ?? body;
   if (using) return body.x === spot.x && body.y === spot.y ? body : { ...body, ...spot };
-  if (body.focus && (context.still || context.canWalk === false))
+  if (body.focus && (context.still || context.canWalk === false || (body.x === spot.x && body.y === spot.y)))
     return beginAt({ ...body, ...spot }, body.place!, context.random);
   if (goal.x === spot.x && goal.y === spot.y) return body;
   const route = findPath(area, body, spot);
@@ -931,6 +930,8 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
     if (before.focus?.sessionId !== event.sessionId ||
         (before.pending?.type === "focusEnd" && event.type === "focusEnd"))
       return { ...figure, effects: [] };
+    if (figure.voice.speaking)
+      return { body: endFocus(before, context.area), voice: silent(), effects: ["hush"] };
     const out = event.type === "focusEnd" && !context.still ? Math.min(before.elapsed, outOf(before, context)) : 0;
     const body = out > 0
       ? { ...before, length: before.elapsed + out, out, pending: event }
@@ -964,15 +965,17 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
     body = { ...body, pending: undefined, out: undefined };
   // And draws the number its face is picked with, if given by weight.
   if (body.activity !== before.activity) body = { ...body, roll: context.random() };
-  // A place is held only on the way there and while using it: anything
-  // else (carried, pinned, making room, a bump) lets it go.
+  // Focus also holds its place while speaking before departure.
   if (
-    body.place &&
+    body.place && !body.focus &&
     (body.pinned ||
       body.clearing ||
       (body.activity !== "walk" && body.activity !== body.place.activity))
   )
     body = { ...body, place: undefined };
+  // A disappearing place, exit or reframe can cancel the opening line.
+  if (before.focus && !body.focus && result.voice.speaking)
+    return { body, voice: silent(), effects: [...result.effects, "hush"] };
   // A flourish ends where the new activity does not allow it.
   if (
     body.flourish &&
@@ -1003,7 +1006,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (body.focus) {
         if (voice.speaking) effects.push("hush");
         if (voice.face) effects.push("resetFace");
-        voice = silent();
+        voice = { ...silent(), speaking: speechLength(event.opening) };
       }
       break;
     case "focusEnd":
@@ -1015,7 +1018,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       if (!body.pullFrom && (body.spring || body.activity === "bounce"))
         body = { ...body, spring: advancePicture(body, event.dt) };
       // The voice and face count down whether or not the body moves.
-      const speechDt = event.holdSpeech ? 0 : event.dt;
+      const speechDt = event.holdSpeech && !body.focus ? 0 : event.dt;
       if (voice.speaking > 0 && voice.speaking <= speechDt) effects.push("hush");
       if (voice.face > 0 && voice.face - event.dt <= 0) effects.push("resetFace");
       voice = {
@@ -1055,7 +1058,9 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       // With reduced motion only appearing and disappearing run (a short fade).
       const arriving = body.activity === "enter" || body.activity === "exit";
       const hold = (context.still && !arriving) || body.activity === "carried" || paused;
-      if (body.place && context.places) body = keepPlace(body, context);
+      if (body.place && context.places) body = keepPlace(body, context, voice);
+      if (figure.body.focus && !body.focus) break;
+      if (body.focus && voice.speaking > 0) break;
       // Finish the bounce under a pointer or speech bubble, then wait on the floor.
       if (paused && body.activity === "bounce") {
         const elapsed = body.elapsed + event.dt;
@@ -1063,7 +1068,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       } else if (!hold)
         body = stepFigure(
           body,
-          event.dt,
+          body.focus ? event.dt - figure.voice.speaking : event.dt,
           context.area,
           context.random,
           context.avoid,
@@ -1174,7 +1179,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
         };
       }
       body = keepInside(body, context.area);
-      if (body.focus && body.place && context.places) body = keepPlace(body, context);
+      if (body.focus && body.place && context.places) body = keepPlace(body, context, voice);
       break;
     }
     case "reframe":

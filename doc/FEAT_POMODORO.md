@@ -191,9 +191,15 @@ centered between the open doors at 59% of the scene height. Only the
 companion heading to practice can cross the rail. Releasing the reservation
 returns the figure to the indoor floor. A resize recalculates the spot.
 
-The [state machine](../app/src/figures/machine.ts) keeps the reservation
-through travel and the loop. Call `endFocus(sessionId)` to play the exit
-or `interruptFocus(sessionId)` to release immediately, including in transit.
+The [state machine](../app/src/figures/machine.ts) holds the destination
+while the companion says one line at its starting position. Edit the four
+fixed lines in `focusOpenings` in [focus-notes.ts](../app/src/figures/focus-notes.ts).
+All companions share the same line for each activity. The countdown and
+input lock are already active. When the bubble closes, the companion walks
+to the reserved spot or moves there immediately with reduced motion.
+The reservation lasts through travel and the loop. Call `endFocus(sessionId)`
+to play the exit or `interruptFocus(sessionId)` to release immediately,
+including during the opening line or in transit.
 Stale events are ignored. The browser test drives this API directly in
 [focus.spec.ts](../app/tests/focus.spec.ts).
 

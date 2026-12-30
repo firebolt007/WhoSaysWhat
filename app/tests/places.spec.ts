@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { focusOpenings } from "../src/figures/focus-notes";
 import {
   BEHAVIOUR,
   areas,
@@ -176,7 +177,16 @@ test("reading reserves the corner during travel, survives long frames and releas
     expect(corner.x).toBeGreaterThan(pieces[0]!.reserve!.right);
     expect(canWalkBetween(area, corner, corner)).toBe(true);
     const start = body({ x: area.right, y: area.bottom });
-    let reader = send(start, { type: "focusStart", sessionId: "a", activity: "bookreading" }, ctx);
+    const opening = update({ body: start, voice: silent() }, {
+      type: "focusStart", sessionId: "a", activity: "bookreading", opening: focusOpenings.bookreading,
+    }, context(ctx));
+    expect(opening.body).toMatchObject({ activity: "idle", x: start.x, y: start.y, place: { id: corner.id } });
+    expect(opening.voice.speaking).toBeGreaterThan(0);
+    const waiting = update(opening, { type: "tick", dt: opening.voice.speaking - 1 }, context(ctx));
+    expect(waiting.body).toMatchObject({ activity: "idle", x: start.x, y: start.y, place: { id: corner.id } });
+    const departing = update(waiting, { type: "tick", dt: 1, holdSpeech: true }, context(ctx));
+    expect(departing.effects).toEqual(["hush"]);
+    let reader = departing.body;
     expect(reader).toMatchObject({ activity: "walk", place: { id: corner.id } });
     expect(canMeet(reader, silent())).toBe(false);
     expect(send(reader, { type: "grab" }, ctx)).toEqual(reader);
@@ -205,8 +215,9 @@ test("sword practice crosses the rail, follows the veranda on rotation and relea
   }
   const landscape = training(wide);
   const phone = training(portrait);
-  const start = { type: "focusStart", sessionId: "practice", activity: "swordtraining" } as const;
-  const walking = send(body(), start, landscape);
+  const start = { type: "focusStart", sessionId: "practice", activity: "swordtraining", opening: focusOpenings.swordtraining } as const;
+  const opening = update({ body: body(), voice: silent() }, start, context(landscape));
+  const walking = update(opening, { type: "tick", dt: opening.voice.speaking }, context(landscape)).body;
   expect(walking.activity).toBe("walk");
   const outside = tick(walking, 60000, landscape);
   expect(outside).toMatchObject({ activity: "swordtraining", y: landscape.places[0].y });
@@ -214,16 +225,30 @@ test("sword practice crosses the rail, follows the veranda on rotation and relea
   expect(rotated).toMatchObject({ activity: "swordtraining", x: portrait.width / 2, y: phone.places[0].y });
   const released = send(rotated, { type: "focusInterrupt", sessionId: "practice" }, phone);
   expect(released).toMatchObject({ activity: "idle", y: phone.area.top, focus: undefined });
-  const still = send(body(), start, { ...landscape, still: true });
+  const reduced = context({ ...landscape, still: true });
+  const waiting = update({ body: body(), voice: silent() }, start, reduced);
+  expect(waiting.body.y).toBe(body().y);
+  const still = update(waiting, { type: "tick", dt: waiting.voice.speaking }, reduced).body;
   expect(still.y).toBe(outside.y);
   expect(send(still, { type: "focusEnd", sessionId: "practice" }, landscape).y).toBe(landscape.area.top);
 });
 
 test("writing claims a free table seat, tracks resize and releases immediately on interruption", () => {
-  const start = { type: "focusStart", sessionId: "b", activity: "letterwriting" } as const;
+  const start = { type: "focusStart", sessionId: "b", activity: "letterwriting", opening: focusOpenings.letterwriting } as const;
   const still = { still: true, places: [right] };
   expect(send(body(), start, { places: [] }).focus).toBeUndefined();
-  const writing = send(body(), start, still);
+  const opening = update({ body: body(), voice: silent() }, start, context(still));
+  const resizedOpening = update(opening, { type: "resize" }, context(still));
+  expect(resizedOpening.body).toMatchObject({ activity: "idle", x: body().x, place: { id: right.id } });
+  for (const event of [
+    { type: "focusInterrupt", sessionId: "b" }, { type: "focusEnd", sessionId: "b" }, { type: "resize" },
+  ] as const) {
+    const stopped = update(resizedOpening, event, context({ ...still, places: [] }));
+    expect(stopped.voice).toEqual(silent());
+    expect(stopped.effects).toEqual(["hush"]);
+    expect(stopped.body).toMatchObject({ activity: "idle", place: undefined, focus: undefined });
+  }
+  const writing = update(resizedOpening, { type: "tick", dt: opening.voice.speaking }, context(still)).body;
   expect(writing).toMatchObject({ activity: "letterwriting", place: { id: right.id } });
   expect(placesFor(all, [writing.place!.id])).toEqual([left]);
   const resized = send(writing, { type: "resize" }, { still: true, places: [{ ...right, x: right.x - 25 }] });

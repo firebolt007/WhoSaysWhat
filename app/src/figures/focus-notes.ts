@@ -1,6 +1,14 @@
 import type { FocusActivity } from "./machine";
 import { pickWeightedItem } from "./weighted";
 
+// One line per activity, spoken before departure by every companion.
+export const focusOpenings: Record<FocusActivity, string> = {
+  bookreading: "我去看书了。",
+  letterwriting: "我去写信了。",
+  musicplaying: "我去弹琴了。",
+  swordtraining: "我去练剑了。",
+};
+
 export interface FocusNote {
   id: string;
   weight: number;
