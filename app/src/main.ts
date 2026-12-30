@@ -41,12 +41,14 @@ import {
   shownCollectionId,
 } from "./cast";
 import { storedModelId } from "./chibi/id";
-import { createGroup, groupName, groupOf } from "./groups";
+import { createGroup, groupName, groupOf, playableScripts } from "./groups";
 import { renderHome } from "./home/index";
 import { siteInfoButtons } from "./shell/site-info";
 import { liftCurtain, lifting, lowerCurtain, settleLift } from "./home/lift";
 import { view as homeView } from "./home/context";
 import { BackstageScene } from "./home/scene";
+import { scriptLines } from "./home/script-play";
+import { openScriptMenu } from "./home/script-menu";
 import {
   assignLooks,
   HEAVY_KINDS,
@@ -555,6 +557,19 @@ class ReaderApp {
       openQuote: (quote) => this.openQuote(quote),
       // Groups (guide step 10c): the heart after a bump makes one.
       grouped: (a, b) => !!groupOf(this.data.groups, a, b),
+      // 「播放」 on the group figure: the group's scripts (doc/FEAT_SCRIPT.md).
+      playable: (id) =>
+        (isGroupId(id) ? playableScripts(this.data, id) : []).map((script) => ({
+          id: script.id,
+          name: script.name,
+          lines: script.lines?.length ?? 0,
+        })),
+      chooseScript: openScriptMenu,
+      script: async (id, chosen) => {
+        const scripts = isGroupId(id) ? playableScripts(this.data, id) : [];
+        const script = scripts.find((s) => s.id === chosen);
+        return script ? scriptLines(this.data, script, library) : [];
+      },
       // Build the stack from the group's own member order, whichever way they met.
       groupFigure: (a, b) => {
         const group = groupOf(this.data.groups, a, b);

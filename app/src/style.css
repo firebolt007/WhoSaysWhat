@@ -874,7 +874,9 @@ h1.collection-title {
   pointer-events: auto;
 }
 .backstage-figure:hover .backstage-tag,
-.backstage-figure:focus-within .backstage-tag {
+.backstage-figure:focus-within .backstage-tag,
+.backstage-figure[data-preparing] .backstage-tag,
+.backstage-figure:has(.backstage-play[aria-expanded="true"]) .backstage-tag {
   visibility: visible;
 }
 .backstage-figure:is([data-carried], [data-pulling]) :is(.backstage-tag, .backstage-bubble) {
@@ -887,6 +889,7 @@ h1.collection-title {
 }
 .backstage-plate,
 .backstage-cast,
+.backstage-play,
 .backstage-switch {
   padding: 0.15rem 0.5rem;
   border: 1px solid #fffc;
@@ -905,6 +908,41 @@ h1.collection-title {
   display: inline-flex;
   align-items: center;
   padding-inline: 0.35rem;
+}
+/* 「播放」 on a group's tag: the pink of the two together. */
+.backstage-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #a33a5e;
+  font-weight: 600;
+}
+.backstage-play .glyph {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+/* The menu of a group's scripts, when it has several. */
+.popover:has(> .script-menu) {
+  max-width: min(18rem, calc(100vw - 16px));
+}
+.script-menu .menu-heading {
+  margin: 0;
+  padding: 0 0.7rem 0.6rem;
+}
+.script-menu .menu-item {
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+}
+.script-menu .menu-item span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.script-menu .menu-item small {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
 }
 /* A line said backstage: Japanese above the smaller translation. */
 .backstage-bubble {

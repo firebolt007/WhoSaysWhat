@@ -15,10 +15,11 @@ export function closeOverlay(restoreFocus = false) {
   const onClose = cleanup;
   cleanup = undefined;
   onClose?.();
-  if (trigger?.tagName !== "SUMMARY")
-    trigger?.setAttribute("aria-expanded", "false");
+  // Focus first: a button may be visible only while expanded or focused.
   if (restoreFocus)
     (trigger?.isConnected ? trigger : trigger && redrawn(trigger))?.focus();
+  if (trigger?.tagName !== "SUMMARY")
+    trigger?.setAttribute("aria-expanded", "false");
   trigger = null;
   panel = null;
   staysOnResize = false;

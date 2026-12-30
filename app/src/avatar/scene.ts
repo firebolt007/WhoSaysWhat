@@ -21,6 +21,7 @@ import type {
 import type { ModelPackage } from 'untitled-pixi-live2d-engine/import'
 import { hasStateLayers } from '../image/adapter'
 import { BackgroundView } from '../image/backgrounds'
+import type { BackgroundName } from '../image/states'
 import { avatarFormats } from './formats'
 import { isPoseable, type Capabilities, type Pose, type PoseLayout } from './pose'
 
@@ -514,6 +515,14 @@ export class AvatarScene {
   /** The expressions and motions a figure's model offers. */
   choices(id: string): AvatarChoices | undefined {
     return this.instances.get(id)?.choices
+  }
+  /**
+   * The background of the expression a figure's picture shows now, for the
+   * owner to draw (on the reader's stage the scene draws it itself).
+   */
+  background(id: string): BackgroundName | undefined {
+    const avatar = this.instances.get(id)?.avatar
+    return avatar && hasStateLayers(avatar) ? avatar.background : undefined
   }
   /** Mouth and bounce while a figure says a line. */
   speak(id: string, speaking: boolean): void {

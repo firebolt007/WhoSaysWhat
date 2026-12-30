@@ -591,9 +591,11 @@ export type FigureEvent =
   | { type: "say"; text: string }
   /**
    * A passing face: the model's own expression (a click), or a face word
-   * (a bump), which passes after a while.
+   * (a bump), which passes after a while. `lasts`: another time (ms); a
+   * script being played holds the model's own expression (`Infinity`) until
+   * it ends (0).
    */
-  | { type: "express"; face?: FaceName }
+  | { type: "express"; face?: FaceName; lasts?: number }
   /**
    * A meeting starts (BACKSTAGE_BEHAVIOUR.md §2.11): this free activity,
    * `together`, now (a sitter gets up first).
@@ -641,9 +643,10 @@ export type FigureEvent =
   | { type: "return" }
   /**
    * Comes back into view here, at once, keeping what it does: a member set
-   * aside while its group figure stood in for it (guide step 10e).
+   * aside while its group figure stood in for it (guide step 10e), or one
+   * placed for a script (then `facing` as drawn).
    */
-  | { type: "appear"; x: number; y: number };
+  | { type: "appear"; x: number; y: number; facing?: 1 | -1 };
 
 /** What the scene carries out after an event. */
 export type FigureEffect =
@@ -1030,7 +1033,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       voice = { ...voice, speaking: speechLength(event.text) };
       break;
     case "express":
-      voice = { ...voice, face: RULES.expression, faceName: event.face };
+      voice = { ...voice, face: event.lasts ?? RULES.expression, faceName: event.face };
       break;
     case "meet":
     case "start":
@@ -1169,7 +1172,13 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       body = keepInside({ ...settled(body), ...body.home }, context.area);
       break;
     case "appear":
-      body = keepInside({ ...body, x: event.x, y: event.y, to: undefined, waypoints: undefined }, context.area);
+      body = keepInside(
+        {
+          ...body, x: event.x, y: event.y, to: undefined, waypoints: undefined,
+          facing: event.facing ?? body.facing,
+        },
+        context.area,
+      );
       break;
   }
   return { body, voice, effects };

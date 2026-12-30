@@ -60,6 +60,8 @@ import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
+import type { ScriptChoice } from "./script-menu";
+import { PLAY, asChibi, sideBySide, type ScriptLine } from "./script-play";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
 import type { CharacterId, Languages } from "../types";
@@ -149,6 +151,17 @@ export interface Actions {
    * None when they form no group or there is no model for it.
    */
   groupFigure(a: CharacterId, b: CharacterId): Figure | undefined;
+  /** The scripts a group can play (doc/FEAT_SCRIPT.md), in its card's order; none without lines. */
+  playable(group: CharacterId): ScriptChoice[];
+  /** Choose one of them from a menu (`openScriptMenu`); returns what closes it. */
+  chooseScript(
+    anchor: HTMLElement,
+    scripts: readonly ScriptChoice[],
+    choose: (id: string) => void,
+    onClose: () => void,
+  ): (() => void) | undefined;
+  /** The lines of one of them, once every model in it has been read. */
+  script(group: CharacterId, script: string): Promise<ScriptLine[]>;
 }
 
 /** A figure on the canvas: where it is and how it stands. */
@@ -182,10 +195,10 @@ const STRIDE = 0.4;
 
 /**
  * Canvas depths: half bodies under everything; then the furniture (at its
- * foot line) and whole bodies (at their feet), in one order; a carried
- * figure on top.
+ * foot line) and whole bodies (at their feet), in one order; then the two
+ * playing a script; a carried figure on top.
  */
-const DEPTH = { half: -20000, pinned: 90000, carried: 100000 } as const;
+const DEPTH = { half: -20000, playing: 80000, pinned: 90000, carried: 100000 } as const;
 const DRAWINGS: Record<Piece["kind"], string> = { screen: screenSvg, table: tableSvg };
 /** A drag starts past this many pixels; the lantern's ring reaches this far. */
 const DRAG = { threshold: 6, ring: 16 } as const;
@@ -209,6 +222,24 @@ interface Ongoing {
   mark?: HTMLElement;
   /** In group mode, the group figure standing in for the two (guide step 10e). */
   figure?: string;
+  /** While the menu of 「播放」 is open: the time the meeting has left (ms), which waits. */
+  choosing?: { left: number; close: () => void };
+  /** The script the two are playing (`perform`); it ends with the meeting. */
+  play?: Performance;
+}
+
+/** A script being played (doc/FEAT_SCRIPT.md step 3). */
+interface Performance {
+  lines: readonly ScriptLine[];
+  /** The line said now, or next. */
+  at: number;
+  said: boolean;
+  /** When the next line may start, on the ticker's clock (ms). */
+  next: number;
+  /** Where the group stood, in shares of the scene. */
+  spot: { x: number; y: number };
+  /** The models the two had, given back at the end. */
+  own: Map<string, AvatarModel>;
 }
 
 interface Bubble {
@@ -224,6 +255,8 @@ interface Actor {
   cast: HTMLButtonElement;
   /** The tag's switch button (⇄), shown when its character has two models or more. */
   swap: HTMLButtonElement;
+  /** 「播放」 on a group figure's tag, shown when the group has a script to play. */
+  play: HTMLButtonElement;
   /** The speech bubble while it says a line (until the voice layer hushes it). */
   bubble?: Bubble;
   /** Only the latest reaction of this actor can open a bubble. */
@@ -336,6 +369,13 @@ export class BackstageScene {
     pinned: string | null = null,
     dropping: string | null = null,
   ): void {
+    // The two playing a script keep its models through a redraw.
+    for (const { play } of this.meetings.values())
+      for (const figure of play ? figures : []) {
+        if (!play!.own.has(figure.id)) continue;
+        play!.own.set(figure.id, figure.model);
+        figure.model = this.figures.find((f) => f.id === figure.id)?.model ?? figure.model;
+      }
     this.figures = figures;
     if (dropping) this.dropping = dropping;
     if (pinned !== this.pinned) this.repin(pinned);
@@ -873,8 +913,10 @@ export class BackstageScene {
     const carried = state.activity === "carried";
     figure.visible = !this.aside.has(id);
     const front = !slot && state.pinned && id === this.pinned;
+    const playing = this.playOf(id);
     figure.zIndex = carried ? DEPTH.carried
       : front ? DEPTH.pinned
+      : playing ? DEPTH.playing + y
       : slot ? DEPTH.half + y
       : depthAt(this.furnishings, state, placed.floor.radius);
     const { canWalk, canSpring } = movementOf(placed);
@@ -915,7 +957,11 @@ export class BackstageScene {
     const up = pose.lift;
     const shadowScale = 1 - up / 60;
     placed.shadow.scale.set(shadowScale * (layout ? w / width : 1), shadowScale);
-    this.drawMarks(id, figure, marksOf(pose.face, placed.voice, setOf(id)), up, layout);
+    const marks = marksOf(pose.face, placed.voice, setOf(id));
+    // The model's own expression shows: a picture draws its symbol itself,
+    // and its background is drawn here.
+    if (!pose.face) marks.background = this.scene!.background(id);
+    this.drawMarks(id, figure, marks, up, layout);
     // The actor covers the drawn figure; its tag sits above the head.
     const actor = this.actors.get(id);
     if (!actor) return;
@@ -947,12 +993,15 @@ export class BackstageScene {
       // The body: a click (or Enter) gets a reaction (the reaction table).
       const body = button(
         "",
-        () =>
+        () => {
+          // A reaction would put a face over the line's expression.
+          if (this.playOf(figure.id)) return;
           this.dispatch(figure.id, {
             type: "click",
             can: this.canOf(figure.id),
             character: figure.id,
-          }),
+          });
+        },
         "backstage-body",
       );
       // One focusable button. Its lower strip gives the small base a larger drag target.
@@ -964,19 +1013,22 @@ export class BackstageScene {
       const cast = button("上场", () => this.actions.cast(figure.id), "backstage-cast");
       // The switch: an icon alone; its name is in its label.
       const swap = iconButton("switch", "", () => this.switchModel(figure.id), "backstage-switch");
-      tag.append(plate, cast, swap);
+      const play = iconButton("play", "播放", () => this.pressPlay(figure.id), "backstage-play");
+      tag.append(plate, cast, swap, play);
       root.append(body, tag);
       // Under the pointer or holding focus, the figure pauses.
       const hold = (on: boolean) => {
         if (on) {
           // Coming onto it (not yet held): the reaction table's hover rows.
-          if (!this.held.has(figure.id))
+          if (!this.held.has(figure.id) && !this.playOf(figure.id))
             this.dispatch(figure.id, {
               type: "hover",
               can: this.canOf(figure.id),
               character: figure.id,
             });
           this.held.add(figure.id);
+          // Its scripts may have been edited since it came.
+          this.offerPlay(figure.id);
         } else this.held.delete(figure.id);
       };
       body.addEventListener("pointerdown", (event) =>
@@ -988,7 +1040,7 @@ export class BackstageScene {
       root.addEventListener("focusout", (event) => {
         if (!root.contains(event.relatedTarget as Node)) hold(false);
       });
-      actor = { root, body, plate, cast, swap };
+      actor = { root, body, plate, cast, swap, play };
       this.actors.set(figure.id, actor);
       this.actorsLayer.append(root);
     }
@@ -1008,9 +1060,10 @@ export class BackstageScene {
     );
     cast.hidden = group;
     cast.setAttribute("aria-label", `请${figure.name}上场`);
-    swap.hidden = figure.models.length < 2;
+    swap.hidden = figure.models.length < 2 || !!this.playOf(figure.id);
     swap.setAttribute("aria-label", `给${figure.name}换个模型`);
     swap.title = "换个模型";
+    this.offerPlay(figure.id);
     return actor;
   }
 
@@ -1419,7 +1472,7 @@ export class BackstageScene {
    */
   private placeMeetings(now: number): void {
     for (const [key, ongoing] of this.meetings) {
-      const { pair, mark } = ongoing;
+      const { pair, mark, play } = ongoing;
       const over = this.overPair(pair);
       const met = pair.every((id) => {
         const state = this.placed.get(id)?.state;
@@ -1429,7 +1482,11 @@ export class BackstageScene {
       // the meeting too. While it is carried the meeting waits, its time
       // too; put down, it ends there, and the two come back at that spot.
       const figure = ongoing.figure ? this.placed.get(ongoing.figure)?.state : undefined;
-      if (figure?.activity === "carried") continue;
+      if (figure?.activity === "carried") {
+        ongoing.choosing?.close();
+        continue;
+      }
+      if (ongoing.choosing) ongoing.until = now + ongoing.choosing.left;
       const stays = !figure || inMeeting(figure);
       if (!over || !met || !stays || (ongoing.group && !this.actions.grouped(pair[0], pair[1]))) {
         this.endMeeting(key);
@@ -1439,6 +1496,7 @@ export class BackstageScene {
         this.endMeeting(key, true);
         continue;
       }
+      if (play) this.perform(ongoing, play, now);
       if (!mark) continue;
       mark.style.transform = over;
       if (ongoing.group) {
@@ -1457,8 +1515,10 @@ export class BackstageScene {
     const ongoing = this.meetings.get(key);
     if (!ongoing) return;
     this.meetings.delete(key);
+    ongoing.choosing?.close();
     ongoing.mark?.remove();
     this.split(ongoing);
+    this.endPlay(ongoing);
     const { pair } = ongoing;
     const walker =
       onTime && !this.reducedMotion.matches ? pair[Math.random() < 0.5 ? 0 : 1] : undefined;
@@ -1523,6 +1583,182 @@ export class BackstageScene {
       if (this.placed.has(member)) this.apply(member);
     }
     this.remove(id);
+  }
+  /** The script a figure is playing, as one of the two or as the group waiting to come apart. */
+  private playOf(id: string): Performance | undefined {
+    for (const { pair, figure, play } of this.meetings.values())
+      if (play && (figure === id || pair.includes(id as CharacterId))) return play;
+    return undefined;
+  }
+  /**
+   * 「播放」 on a group figure's tag, when the group has a script to play;
+   * with several it opens a menu of them.
+   * Once pressed it says so until the two come apart: reading a PNGTuber or
+   * a Live2D for the first time can take seconds.
+   */
+  private offerPlay(id: CharacterId): void {
+    const actor = this.actors.get(id);
+    if (!actor) return;
+    const { play, root } = actor;
+    const waiting = [...this.meetings.values()].some((m) => m.figure === id && m.until === Infinity);
+    const scripts = this.groupFigures.has(id) ? this.actions.playable(id) : [];
+    const several = scripts.length > 1 && !waiting;
+    root.toggleAttribute("data-preparing", waiting);
+    play.hidden = !scripts.length && !waiting;
+    play.lastChild!.textContent = waiting ? "准备中…" : "播放";
+    play.title = waiting ? "准备中…" : several ? "选择台词集播放" : `播放「${scripts[0]?.name}」`;
+    play.setAttribute("aria-label", play.title);
+    if (several) play.setAttribute("aria-haspopup", "dialog");
+    else play.removeAttribute("aria-haspopup");
+  }
+  /** 「播放」 pressed: the group's one script starts; of several, one is chosen from a menu. */
+  private pressPlay(id: CharacterId): void {
+    const ongoing = [...this.meetings.values()].find((m) => m.figure === id);
+    const anchor = this.actors.get(id)?.play;
+    if (!ongoing || ongoing.until === Infinity || !anchor) return;
+    const scripts = this.actions.playable(id);
+    if (scripts.length < 2) {
+      if (scripts[0]) void this.play(id, scripts[0].id);
+      return;
+    }
+    const close = this.actions.chooseScript(
+      anchor,
+      scripts,
+      (script) => void this.play(id, script),
+      () => (ongoing.choosing = undefined),
+    );
+    if (close) ongoing.choosing = { left: ongoing.until - this.now, close };
+  }
+  /**
+   * 「播放」 on a group figure (doc/FEAT_SCRIPT.md step 3): its meeting waits
+   * while the script's models are read, then the two put on the models of
+   * their first lines behind the group figure; `perform` does the rest.
+   */
+  private async play(id: CharacterId, script: string): Promise<void> {
+    const ongoing = [...this.meetings.values()].find((m) => m.figure === id);
+    if (!ongoing || ongoing.until === Infinity) return;
+    ongoing.until = Infinity;
+    this.offerPlay(id);
+    const lines = (await this.actions.script(id, script).catch(() => [])).filter((line) =>
+      ongoing.pair.includes(line.speaker),
+    );
+    // It split meanwhile (carried, deleted, left).
+    const at = this.placed.get(id)?.state;
+    if (ongoing.figure !== id || !at) return;
+    if (!lines.length) {
+      ongoing.until = this.now + MEETING.lasts.grouped;
+      this.offerPlay(id);
+      return;
+    }
+    const { width, height } = this.stage();
+    const two = this.figures.filter((f) => ongoing.pair.includes(f.id));
+    ongoing.play = {
+      lines,
+      at: 0,
+      said: false,
+      next: 0,
+      spot: { x: at.x / width, y: at.y / height },
+      own: new Map(two.map((figure) => [figure.id, figure.model])),
+    };
+    for (const figure of two) {
+      const first = lines.find((line) => line.speaker === figure.id);
+      if (first) this.wear(first);
+      this.actorFor(figure);
+      this.actors.get(figure.id)?.root.setAttribute("data-playing", "");
+      // No backstage face from here on: the model's own expression shows.
+      this.dispatch(figure.id, { type: "express", lasts: Infinity });
+    }
+  }
+  /**
+   * The speaker takes this line's model, or its chibi when the veranda has
+   * no heavy slot left. Returns the line as it will be said.
+   */
+  private wear(line: ScriptLine): ScriptLine {
+    const figure = this.figures.find((f) => f.id === line.speaker);
+    if (!figure) return line;
+    const heavy = (f: { model: AvatarModel }) => HEAVY_KINDS.has(f.model.kind);
+    const others = this.figures.filter((f) => f !== figure && this.placed.has(f.id) && heavy(f));
+    const worn = heavy(line) && others.length >= BACKSTAGE.heavyBudget ? asChibi(line) : line;
+    if (figure.model.id !== worn.model.id) {
+      figure.model = worn.model;
+      this.load(figure);
+      this.actorFor(figure);
+    }
+    return worn;
+  }
+  /**
+   * Each frame of a script: once the first models are there, the group comes
+   * apart and the two stand side by side; then line by line, the speaker
+   * puts on the line's model and expression and says it. Who listens keeps
+   * the look of their own last line. After the last one the meeting has a
+   * little longer (`PLAY.rest`) and ends as others do.
+   */
+  private perform(ongoing: Ongoing, play: Performance, now: number): void {
+    const { pair } = ongoing;
+    const loading = () =>
+      pair.some((id) => this.actors.get(id)?.root.dataset.renderState === "loading");
+    if (ongoing.figure) {
+      if (loading()) return;
+      this.split(ongoing);
+      play.next = now + PLAY.pause;
+    }
+    this.standToPlay(pair, play);
+    const line = play.lines[play.at];
+    if (!line || loading()) return;
+    if (play.said) {
+      if ((this.placed.get(line.speaker)?.voice.speaking ?? 0) > 0) return;
+      play.said = false;
+      play.next = now + PLAY.pause;
+      if (++play.at === play.lines.length) ongoing.until = now + PLAY.rest;
+      return;
+    }
+    if (now < play.next) return;
+    const { speaker, stateId, ja, zh } = this.wear(line);
+    const figure = this.figures.find((f) => f.id === speaker);
+    if (!figure || loading()) return;
+    void this.scene?.setState(speaker, stateId).catch(() => {});
+    this.say(figure, { ja, zh });
+    play.said = true;
+  }
+  /** Side by side as drawn, whatever their models' sizes now (home/script-play.ts). */
+  private standToPlay(pair: readonly [CharacterId, CharacterId], play: Performance): void {
+    const [one, two] = pair.map((id) => this.placed.get(id));
+    if (!one || !two) return;
+    const stage = this.stage();
+    const spots = sideBySide(stage, this.furnishings, [one.width, two.width], {
+      x: play.spot.x * stage.width,
+      y: play.spot.y * stage.height,
+    });
+    // Once in front of the furniture they stay there, even as smaller models.
+    play.spot.y = spots[0].y / stage.height;
+    pair.forEach((id, i) => {
+      const { state } = this.placed.get(id)!;
+      const { x, y } = spots[i]!;
+      if (Math.abs(state.x - x) < 0.5 && Math.abs(state.y - y) < 0.5 && state.facing === 1) return;
+      this.dispatch(id, { type: "appear", x, y, facing: 1 });
+      this.apply(id);
+    });
+  }
+  /** The script is over or was interrupted: the two get their own faces and models back. */
+  private endPlay(ongoing: Ongoing): void {
+    const { pair, play } = ongoing;
+    if (!play) return;
+    ongoing.play = undefined;
+    for (const id of pair) {
+      const figure = this.figures.find((f) => f.id === id);
+      const root = this.actors.get(id)?.root;
+      const own = play.own.get(id);
+      if (figure && own) figure.model = own;
+      root?.removeAttribute("data-playing");
+      const placed = this.placed.get(id);
+      if (!placed) continue;
+      void this.scene?.setState(id, null).catch(() => {});
+      // A drag's own face may have taken over already.
+      if (placed.voice.face === Infinity) this.dispatch(id, { type: "express", lasts: 0 });
+      if (!figure || root?.hasAttribute("data-leaving")) continue;
+      if (this.loaded.get(id) !== figure.model.id) this.load(figure);
+      this.actorFor(figure);
+    }
   }
   /**
    * Where a meeting's mark goes: between the two, `MARK.above` px over the

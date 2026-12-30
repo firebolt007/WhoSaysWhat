@@ -83,6 +83,7 @@ export const ICONS = {
   history: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4.5l3 2",
   right: "M9 6l6 6-6 6",
   export: "M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5",
+  play: "M7 5l12 7-12 7Z",
   /** Two arrows, one each way (⇄): switch to another model. */
   switch: "M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4",
 } as const;

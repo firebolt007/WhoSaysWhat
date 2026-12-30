@@ -75,6 +75,17 @@ export function scriptsOf(
   return data.collections.filter((c) => c.type === "pool" && c.script && c.owner === group);
 }
 
+/** The scripts 「播放」 can play: the group's, without those that say nothing. */
+export function playableScripts(
+  data: Pick<ReaderData, "collections" | "userLines">,
+  group: GroupId,
+): Collection[] {
+  const written = new Set(
+    data.userLines.filter((line) => line.ja.trim() || line.zh.trim()).map((line) => line.id),
+  );
+  return scriptsOf(data, group).filter((script) => script.lines?.some((id) => written.has(id)));
+}
+
 /** Add an empty script to a group, named with the first free 「台词集 N」. */
 export function createScript(data: Pick<ReaderData, "collections">, group: GroupId): Collection {
   const names = new Set(scriptsOf(data, group).map((script) => script.name));
