@@ -3,7 +3,7 @@ import { Archive } from "./data";
 import { QuoteLibrary, type ReaderQuote } from "./quotes";
 import { brandMark } from "./ui/brand";
 import { button, element } from "./ui/dom";
-import { closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
+import { closeOnResize, closeOverlay, notify, refreshPopoverAnchor } from "./ui/overlay";
 import { backstageLanguages, loadData, saveData } from "./store";
 import { FloatingAvatarController } from "./avatar-ui/floating";
 import { AvatarLibrary } from "./avatar/library";
@@ -195,7 +195,7 @@ class ReaderApp {
       passive: true,
     });
     window.addEventListener("resize", () => {
-      closeOverlay();
+      closeOnResize();
       updateVisible(this);
     });
     document.addEventListener("click", (event) =>

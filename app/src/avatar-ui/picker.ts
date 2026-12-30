@@ -37,6 +37,103 @@ export function inheritLabel(appearance: ResolvedAppearance): string {
     : `沿用 · ${appearance.model?.name ?? '姓名首字'}`
 }
 
+/** A model tile: its picture and name. */
+function tile(
+  label: string,
+  icon: HTMLElement,
+  selected: boolean,
+  action: () => void,
+): HTMLButtonElement {
+  const pick = button('', action, 'avatar-choice', label)
+  pick.setAttribute('aria-pressed', String(selected))
+  pick.append(icon, element('small', '', label))
+  return pick
+}
+/** An expression or motion: its emoji, its name in the tip. */
+function option(
+  label: string,
+  emoji: string,
+  selected: boolean,
+  action: () => void,
+): HTMLButtonElement {
+  const pick = button('', action, 'avatar-choice', `${emoji} ${label}`)
+  pick.removeAttribute('title')
+  pick.dataset.tip = label
+  pick.setAttribute('aria-pressed', String(selected))
+  pick.append(element('span', 'avatar-state-icon', emoji))
+  return pick
+}
+
+/** What the choices need to know; without `preview` hovering does nothing. */
+export type AppearanceChoiceContext = Pick<
+  AvatarPickerContext,
+  'name' | 'characterId' | 'read' | 'select'
+> &
+  Partial<Pick<AvatarPickerContext, 'preview' | 'clearPreview'>>
+
+/**
+ * A line's choices as they stand now: the character's models and 「沿用」,
+ * then the shown model's 表情 and 动作. Shared by the reader's picker below
+ * and a group script's editor (home/script-editor.ts), which put them in
+ * their own place and draw them again after a choice. `kinds` leaves out
+ * expressions or motions; `tiles` go after 「沿用」.
+ */
+export function appearanceChoices(
+  library: AvatarLibrary,
+  context: AppearanceChoiceContext,
+  {
+    kinds = ['state', 'motion'],
+    tiles = [],
+  }: { kinds?: readonly ('state' | 'motion')[]; tiles?: HTMLElement[] } = {},
+): HTMLElement[] {
+  const appearance = context.read(),
+    model = appearance.model
+  const list = element('div', 'avatar-model-options')
+  for (const entry of library.list(context.characterId))
+    list.append(
+      tile(
+        entry.name,
+        thumbnail(entry, context.name[0]!),
+        // An inherited model is shown by 「沿用」, not by its tile.
+        model?.id === entry.id && appearance.source === 'line',
+        () => context.select(entry.id),
+      ),
+    )
+  list.append(
+    tile(
+      inheritLabel(appearance),
+      element('span', 'avatar-thumbnail', '↶'),
+      appearance.source !== 'line',
+      () => context.select(null),
+    ),
+    ...tiles,
+  )
+  const rows: HTMLElement[] = [list]
+  for (const kind of kinds) {
+    const available = model ? (kind === 'state' ? model.states : model.motions) : []
+    if (!model || !available.length) continue
+    const row = element('div', `avatar-${kind}-options`)
+    const selected = kind === 'state' ? appearance.stateId : appearance.motionId
+    for (const item of [{ id: null, label: '默认', emoji: '◌' }, ...available]) {
+      const choice = kind === 'state' ? { stateId: item.id } : { motionId: item.id }
+      const pick = option(item.label, item.emoji, selected === item.id, () =>
+        context.select(model.id, choice),
+      )
+      // Hover and focus preview on the stage; a click saves.
+      if (context.preview) {
+        const preview = () => context.preview!(model.id, choice)
+        pick.onpointerenter = preview
+        pick.onfocus = preview
+        pick.onpointerleave = () => context.clearPreview?.()
+        pick.onblur = () => context.clearPreview?.()
+      }
+      row.append(pick)
+    }
+    rows.push(row)
+  }
+  return rows
+}
+
 /**
  * DOM-only controls. All edits pass through the reader's collection commands.
  * The list picker (UI_IMPLEMENTATION_V2 "Avatar and model"): the models, then
@@ -59,40 +156,16 @@ export function openAvatarPicker(
   const content = element('div', 'avatar-picker')
   let requestedModel: string | undefined
   let disposed = false
-  const change = (operation: () => void): void => {
-    operation()
-    draw()
-  }
-  /** A model tile: its picture and name. */
-  const tile = (
-    label: string,
-    icon: HTMLElement,
-    selected: boolean,
-    action: () => void,
-  ): HTMLButtonElement => {
-    const pick = button('', action, 'avatar-choice', label)
-    pick.setAttribute('aria-pressed', String(selected))
-    pick.append(icon, element('small', '', label))
-    return pick
-  }
-  /** An expression or motion: its emoji, its name in the tip. */
-  const option = (
-    label: string,
-    emoji: string,
-    selected: boolean,
-    action: () => void,
-  ): HTMLButtonElement => {
-    const pick = button('', action, 'avatar-choice', `${emoji} ${label}`)
-    pick.removeAttribute('title')
-    pick.dataset.tip = label
-    pick.setAttribute('aria-pressed', String(selected))
-    pick.append(element('span', 'avatar-state-icon', emoji))
-    return pick
+  const choices: AppearanceChoiceContext = {
+    ...context,
+    select: (modelId, choice) => {
+      context.select(modelId, choice)
+      draw()
+    },
   }
   const draw = (): void => {
     const appearance = context.read(),
       model = appearance.model
-    const models = library.list(context.characterId)
     if (model && requestedModel !== model.id) {
       requestedModel = model.id
       void library.package(model.id).catch((error) => {
@@ -105,55 +178,21 @@ export function openAvatarPicker(
       content.append(
         element('p', 'avatar-missing', '部分模型不可用：本句的模型不在这个浏览器里'),
       )
-    const list = element('div', 'avatar-model-options')
-    for (const entry of models)
-      list.append(
-        tile(
-          entry.name,
-          thumbnail(entry, context.name[0]!),
-          // An inherited model is shown by 「沿用」, not by its tile.
-          model?.id === entry.id && appearance.source === 'line',
-          () => change(() => context.select(entry.id)),
-        ),
-      )
-    list.append(
-      tile(
-        inheritLabel(appearance),
-        element('span', 'avatar-thumbnail', '↶'),
-        appearance.source !== 'line',
-        () => change(() => context.select(null)),
-      ),
-      tile(
-        '上传模型',
-        element('span', 'avatar-thumbnail upload', '＋'),
-        false,
-        () =>
-          openAvatarImport(library, context.characterId, context.name, (model) =>
-            context.select(model.id),
+    content.append(
+      ...appearanceChoices(library, choices, {
+        tiles: [
+          tile(
+            '上传模型',
+            element('span', 'avatar-thumbnail upload', '＋'),
+            false,
+            () =>
+              openAvatarImport(library, context.characterId, context.name, (model) =>
+                context.select(model.id),
+              ),
           ),
-      ),
+        ],
+      }),
     )
-    content.append(list)
-    for (const kind of ['state', 'motion'] as const) {
-      const available = model ? (kind === 'state' ? model.states : model.motions) : []
-      if (!model || !available.length) continue
-      const row = element('div', `avatar-${kind}-options`)
-      const selected = kind === 'state' ? appearance.stateId : appearance.motionId
-      for (const item of [{ id: null, label: '默认', emoji: '◌' }, ...available]) {
-        const choice = kind === 'state' ? { stateId: item.id } : { motionId: item.id }
-        const preview = () => context.preview(model.id, choice)
-        const pick = option(item.label, item.emoji, selected === item.id, () =>
-          change(() => context.select(model.id, choice)),
-        )
-        // Hover and focus preview on the stage; a click saves.
-        pick.onpointerenter = preview
-        pick.onfocus = preview
-        pick.onpointerleave = () => context.clearPreview()
-        pick.onblur = () => context.clearPreview()
-        row.append(pick)
-      }
-      content.append(row)
-    }
     if (model?.warnings.length) {
       const notes = element('details', 'avatar-compatibility')
       notes.append(element('summary', '', '模型兼容说明'))

@@ -1,0 +1,361 @@
+/* A group's scripts (doc/FEAT_SCRIPT.md): the entries on the group card
+   (group-card.ts) and the editor (script-editor.ts). */
+.card-scripts .card-heading {
+  margin-bottom: 0;
+}
+/* Three entries; more scroll, so 台下台词 keeps its room. */
+.script-list {
+  max-height: 129px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.script-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 43px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.script-entry:last-child {
+  border-bottom: 0;
+}
+.script-entry:hover:not(:disabled) {
+  background: #f8f2e5;
+}
+.script-entry:focus-visible {
+  outline-offset: -2px;
+}
+.script-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 500 16px/1.5 var(--jp);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.script-entry small {
+  color: var(--muted);
+  font-size: var(--size-meta);
+}
+.script-entry .glyph {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.script-none {
+  margin: 0;
+  padding: 10px 0;
+  font-size: var(--size-meta);
+}
+
+/* The editor: a dialogue, the second member on the right. */
+.modal.script-modal {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  height: min(640px, 85vh);
+  overflow: hidden;
+}
+.script-modal .modal-heading {
+  flex: none;
+  gap: 12px;
+  padding: 10px 14px 10px 24px;
+}
+.script-heading {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.script-title {
+  flex: 0 1 auto;
+  field-sizing: content;
+  min-width: 3em;
+  max-width: 70%;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  border-radius: 0;
+  background: none;
+  font: 500 21px/1.5 var(--jp);
+}
+.script-title:is(:hover, :focus) {
+  border-bottom-color: var(--muted);
+  outline: 0;
+}
+.script-heading small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.script-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.script-lines {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 24px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.script-line {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  gap: 12px;
+  width: 78%;
+  padding: 7px 0;
+}
+.script-line.second {
+  grid-template-columns: minmax(0, 1fr) 50px;
+  margin-left: auto;
+}
+.script-line.second .script-face {
+  grid-area: 1 / 2;
+}
+.script-line.second .script-text {
+  grid-area: 1 / 1;
+}
+.script-face {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--character) 12%, var(--float));
+}
+.script-face .avatar-thumbnail {
+  background: none;
+  color: var(--character);
+}
+.script-face:is(:hover, [aria-expanded="true"]) {
+  box-shadow:
+    0 0 0 2px var(--float),
+    0 0 0 3.5px var(--character);
+}
+/* The line's expression, on the corner of the face. */
+.script-mood {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--float);
+  box-shadow: 0 1px 3px #264b5b33;
+  font-size: 14px;
+  line-height: 1;
+}
+.script-text {
+  min-width: 0;
+  padding: 5px 12px 7px;
+  border: 1px solid transparent;
+  border-left: 2px solid color-mix(in srgb, var(--character) 55%, var(--float));
+  border-radius: 3px;
+}
+.second .script-text {
+  border-right: 2px solid color-mix(in srgb, var(--character) 55%, var(--float));
+  border-left: 1px solid transparent;
+}
+.script-line:not(.active) .script-text:hover {
+  background: #f8f2e5aa;
+}
+.script-line.active .script-text {
+  border-color: var(--character);
+  background: var(--paper);
+}
+.script-speaker {
+  display: block;
+  color: var(--character);
+  font-size: var(--size-meta);
+  font-weight: 500;
+}
+.second :is(.script-speaker, textarea) {
+  text-align: right;
+}
+.script-text textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: 0;
+  resize: none;
+}
+.script-ja,
+.script-zh:not(.script-ja + *) {
+  font: 500 17px/1.6 var(--jp);
+}
+.script-ja + .script-zh {
+  color: var(--muted);
+  font: 400 14px/1.6 var(--ui);
+}
+/* A missing translation is offered only while the line is edited. */
+.script-line:not(.active) .script-text:has(textarea:not(:placeholder-shown)) textarea:placeholder-shown {
+  display: none;
+}
+.script-tools {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--edge);
+}
+.active .script-tools {
+  display: flex;
+}
+.script-tools .speaker-chips {
+  flex: 1;
+  padding: 4px;
+}
+.script-tools .tool {
+  width: 32px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+.script-tools .glyph {
+  width: 16px;
+  height: 16px;
+}
+.script-up .glyph {
+  transform: rotate(180deg);
+}
+.script-tools .script-remove:hover {
+  color: #93453e;
+}
+/* The line's models and expressions (avatar-ui/picker.ts), in its place. */
+.script-picker {
+  --tint: color-mix(in srgb, var(--character) 11%, var(--float));
+  max-height: none;
+  margin-top: 6px;
+  padding: 8px 0 2px;
+  overflow: visible;
+  border-top: 1px solid var(--edge);
+  scroll-margin-bottom: 22px;
+}
+.script-picker .avatar-model-options {
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+}
+.script-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 10px;
+  border: 1px dashed #426f715c;
+  border-radius: 3px;
+  background: none;
+  color: var(--muted);
+  font-size: var(--size-label);
+}
+.script-add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.script-add .glyph {
+  width: 13px;
+  height: 13px;
+}
+.script-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px;
+  border-top: 1px solid var(--edge);
+}
+.script-foot .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  color: #93453e;
+  font-size: var(--size-label);
+}
+.script-foot .text-button .glyph {
+  width: 15px;
+  height: 15px;
+}
+.script-foot .primary {
+  min-width: 92px;
+}
+
+@media (max-width: 660px) {
+  .modal.script-modal {
+    height: 85vh;
+  }
+  .script-modal .modal-heading {
+    padding: 8px 8px 8px 16px;
+  }
+  .script-title {
+    font-size: 18px;
+  }
+  .script-lines {
+    padding: 10px 12px 16px;
+  }
+  .script-line {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 9px;
+    width: 90%;
+  }
+  .script-line.second {
+    grid-template-columns: minmax(0, 1fr) 42px;
+  }
+  .script-face {
+    width: 42px;
+    height: 42px;
+  }
+  /* 16px: smaller, and an iPhone zooms in on a focused field. */
+  .script-text .script-ja,
+  .script-text .script-zh {
+    font-size: 16px;
+  }
+  .script-foot {
+    padding: 8px 12px;
+  }
+  .script-tools .tool {
+    width: 36px;
+    height: 34px;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 500px) {
+  .modal-backdrop:has(.script-modal) {
+    padding-block: 6px;
+  }
+  .modal.script-modal {
+    height: calc(100vh - 12px);
+    max-height: none;
+  }
+  .script-modal .modal-heading,
+  .script-foot {
+    padding-block: 4px;
+  }
+}

@@ -1,3 +1,5 @@
+import { resolveAppearances, type ResolvedAppearance } from "./avatar/appearance";
+import type { AvatarLibrary } from "./avatar/library";
 import { removeLines } from "./lines";
 import { newId, newPool } from "./store";
 import type { CharacterId, Collection, Group, GroupId, ReaderData } from "./types";
@@ -85,6 +87,29 @@ export function createScript(data: Pick<ReaderData, "collections">, group: Group
   };
   data.collections.push(script);
   return script;
+}
+
+/**
+ * How each line's speaker looks in a script: the line's own model and
+ * expression, else those of the same speaker's line before. Only the lines a
+ * member says count for it, so a choice made before the line was given to the
+ * other member does not linger.
+ */
+export function scriptLooks(
+  data: Pick<ReaderData, "userLines">,
+  script: Collection,
+  library: Pick<AvatarLibrary, "get" | "defaultFor">,
+): Map<string, ResolvedAppearance> {
+  const said = new Map<CharacterId, string[]>();
+  for (const id of script.lines ?? []) {
+    const speaker = data.userLines.find((line) => line.id === id)?.speakerIds[0];
+    if (speaker) said.set(speaker, [...(said.get(speaker) ?? []), id]);
+  }
+  return new Map(
+    [...said].flatMap(([speaker, ids]) => [
+      ...resolveAppearances(script, speaker, ids, library),
+    ]),
+  );
 }
 
 /** Delete a script and its lines (they exist only there); nothing for another collection. */

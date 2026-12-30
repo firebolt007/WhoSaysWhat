@@ -6,9 +6,12 @@ import {
   deleteScript,
   groupName,
   groupOf,
+  scriptLooks,
   scriptsOf,
 } from "../src/groups";
-import { insertCustom } from "../src/lines";
+import { selectLineModel, selectLineState } from "../src/avatar/appearance";
+import type { AvatarModel } from "../src/avatar/library";
+import { insertCustom, setSpeakers } from "../src/lines";
 import { pickerCollections } from "../src/cast";
 import { ensurePools, initialData, offStagePool, validateData } from "../src/store";
 import type { Character, CharacterId } from "../src/types";
@@ -190,4 +193,39 @@ test("only a group's pool can be a script", () => {
   expect(marked(offStagePool(data, group.id)!.id, "yes")).toThrow();
   expect(marked(offStagePool(data, katsura.id)!.id, true)).toThrow();
   expect(marked("orig", true)).toThrow();
+});
+
+test("a script's looks: each member carries on their own last model and expression, from lines they say", () => {
+  const data = initialData(builtins);
+  const group = createGroup(data, [katsura.id, takasugi.id], order, name);
+  const script = createScript(data, group.id);
+  const model = (id: string, owner: CharacterId) =>
+    ({ id, characterId: owner, states: [{ id: "happy" }], motions: [] }) as unknown as AvatarModel;
+  const models = [
+    model("photo", katsura.id),
+    model("katsura-default", katsura.id),
+    model("takasugi-default", takasugi.id),
+  ];
+  const library = {
+    get: (id: string | undefined | null) => models.find((m) => m.id === id),
+    defaultFor: (owner: string) => models.find((m) => m.characterId === owner && m.id !== "photo"),
+  };
+  // Four lines in turns: 桂, 高杉, 桂, 高杉.
+  const lines: string[] = [];
+  for (let i = 0; i < 4; i++) lines.push(insertCustom(data, script, lines.at(-1)).id);
+  selectLineModel(script, lines[0]!, katsura.id, "photo");
+  selectLineState(script, lines[0]!, katsura.id, "photo", "happy");
+  const shown = () => {
+    const looks = scriptLooks(data, script, library);
+    return lines.map((id) => [looks.get(id)?.model?.id, looks.get(id)?.stateId]);
+  };
+  expect(shown()).toEqual([
+    ["photo", "happy"],
+    ["takasugi-default", null],
+    ["photo", "happy"],
+    ["takasugi-default", null],
+  ]);
+  // The first line given to 高杉: what 桂 looked like there no longer counts.
+  setSpeakers(data, lines[0]!, [takasugi.id]);
+  expect(shown()[2]).toEqual(["katsura-default", null]);
 });

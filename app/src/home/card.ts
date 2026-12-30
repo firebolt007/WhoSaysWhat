@@ -383,11 +383,16 @@ export function offStage(
   return section;
 }
 
-/** A group's line: which member says it, one chip each (as in the reader). */
-function speakersOf(
+/**
+ * A group's line: which member says it, one chip each (as in the reader).
+ * Also used by a script's editor (script-editor.ts), where the line then
+ * changes sides (`onChange`).
+ */
+export function speakersOf(
   app: HomeContext,
   line: CustomLine,
   members: readonly Character[],
+  onChange?: () => void,
 ): HTMLElement {
   const chips = element("div", "speaker-chips card-line-speakers");
   chips.setAttribute("role", "group");
@@ -403,6 +408,7 @@ function speakersOf(
         setSpeakers(app.data, line.id, [member.id]);
         app.persist();
         press(member.id);
+        onChange?.();
       },
       "speaker-chip",
       member.name,

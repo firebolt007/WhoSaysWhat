@@ -4,19 +4,36 @@ const root = document.querySelector<HTMLElement>("#overlay-root")!;
 let trigger: HTMLElement | null = null;
 let cleanup: (() => void) | undefined;
 let panel: HTMLElement | null = null;
+/** The open modal stays when the window resizes (`openModal`). */
+let staysOnResize = false;
 export function hasOverlay() {
   return panel !== null;
 }
 
 export function closeOverlay(restoreFocus = false) {
   root.replaceChildren();
-  cleanup?.();
+  const onClose = cleanup;
   cleanup = undefined;
+  onClose?.();
   if (trigger?.tagName !== "SUMMARY")
     trigger?.setAttribute("aria-expanded", "false");
-  if (restoreFocus) trigger?.focus();
+  if (restoreFocus)
+    (trigger?.isConnected ? trigger : trigger && redrawn(trigger))?.focus();
   trigger = null;
   panel = null;
+  staysOnResize = false;
+}
+/** The window resized: popovers and most modals close. */
+export function closeOnResize() {
+  if (!staysOnResize) closeOverlay();
+}
+/** The button that took this one's place in a redraw, by its `data-ui-key`. */
+function redrawn(anchor: HTMLElement): HTMLElement | undefined {
+  const key = anchor.dataset.uiKey;
+  if (!key) return undefined;
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-ui-key]")).find(
+    (node) => node.dataset.uiKey === key,
+  );
 }
 export function openPopover(
   anchor: HTMLElement,
@@ -49,12 +66,7 @@ export function openPopover(
 // A reader redraw replaces buttons; keep an open popover tied to the new one.
 export function refreshPopoverAnchor(): HTMLElement | null {
   if (!panel?.classList.contains("popover") || !trigger) return null;
-  const key = trigger.dataset.uiKey;
-  const anchor = key
-    ? Array.from(document.querySelectorAll<HTMLElement>("[data-ui-key]")).find(
-        (node) => node.dataset.uiKey === key,
-      )
-    : trigger;
+  const anchor = trigger.dataset.uiKey ? redrawn(trigger) : trigger;
   if (!anchor?.isConnected) {
     closeOverlay();
     return null;
@@ -143,9 +155,20 @@ function hang(card: HTMLElement, anchor: HTMLElement): void {
   card.style.top = `${top + scrollY}px`;
 }
 
-export function openModal(title: string, content: HTMLElement) {
+/**
+ * `onClose` runs however the modal closes, before focus goes back to the
+ * button that opened it. `staysOnResize` is for one with typing in it: a
+ * phone turning, or its keyboard opening, resizes the window.
+ */
+export function openModal(
+  title: string,
+  content: HTMLElement,
+  options: { onClose?: () => void; staysOnResize?: boolean } = {},
+) {
   closeOverlay();
   trigger = document.activeElement as HTMLElement;
+  cleanup = options.onClose;
+  staysOnResize = options.staysOnResize ?? false;
   const backdrop = element("div", "modal-backdrop");
   const card = element("section", "modal");
   card.setAttribute("role", "dialog");
