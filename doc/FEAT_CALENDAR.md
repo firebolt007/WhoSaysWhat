@@ -20,7 +20,7 @@ curtains. The clock therefore has no part of day or season yet.
 
 - [`app/src/clock.ts`](../app/src/clock.ts) reads the time and knows nothing
   of the page. The calendar will pass it a function that writes the text.
-- The time is read once at the start, at every whole minute, and when a
+- The calendar reads the time once at the start, at every whole minute, and when a
   hidden tab is shown again. Each wait is measured afresh, so delays never
   add up. Midnight needs no special case, since the whole date is read each
   time.
@@ -33,7 +33,7 @@ curtains. The clock therefore has no part of day or season yet.
 ### Step 1: Clock module
 
 - [x] `momentOf(date)`: the local year, month (1–12), day, weekday (0 is
-  Sunday), hour and minute.
+  Sunday), hour, minute and second.
 - [x] `untilNextMinute(date)`: the milliseconds left in this minute.
 - [x] `watchClock(listener)`: reports the time as described above and
   returns a function that stops it.
@@ -41,8 +41,13 @@ curtains. The clock therefore has no part of day or season yet.
   [`app/tests/clock.spec.ts`](../app/tests/clock.spec.ts): an ordinary time,
   the end of a year, and the wait at and between whole minutes.
 
-Nothing on the page uses the module yet, so there is no visible change.
-`watchClock` needs a page and is tested in step 2.
+The [Pomodoro](FEAT_POMODORO.md#clock-and-session-for-steps-1314) shares the
+scheduler. `epochSeconds()` supplies the current whole Unix second and
+`watchSeconds(listener)` reports the next whole second and subsequent
+ones while the countdown runs. Both watchers resynchronise when the tab
+becomes visible. Only the scheduler uses milliseconds for browser delays.
+The calendar still updates by the minute. Browser tests in
+[clock.spec.ts](../app/tests/clock.spec.ts) cover both watchers.
 
 Checked 2026-12-29: `npm run typecheck` passes, and so do `clock.spec.ts`
 (3 tests), `behaviour.spec.ts` and `text.spec.ts`. The full frontend suite

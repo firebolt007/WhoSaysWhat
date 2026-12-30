@@ -63,6 +63,7 @@ import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
+import { Pomodoro } from "./pomodoro";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
 import type { CharacterId, Languages } from "../types";
@@ -239,6 +240,7 @@ interface Actor {
 }
 
 export class BackstageScene {
+  readonly pomodoro = new Pomodoro(this);
   readonly host = element("div", "backstage-layer");
   private readonly actorsLayer = element("div", "backstage-actors");
   /** Lines said backstage, announced to screen readers. */
@@ -367,6 +369,7 @@ export class BackstageScene {
 
   /** Leaving the home page: release every model and forget the visit. */
   leave(): void {
+    this.pomodoro.leave();
     for (const id of new Set([...this.loaded.keys(), ...this.placed.keys()]))
       this.remove(id);
     this.figures = [];
@@ -452,6 +455,7 @@ export class BackstageScene {
   private unlockCompanion(): void {
     this.companion = undefined;
     this.actorsLayer.inert = false;
+    this.pomodoro.companionLost();
   }
 
   /**
@@ -472,9 +476,9 @@ export class BackstageScene {
       flourishing: this.flourishingBesides(id),
       places: this.placesOf(id, placed, event.type === "focusStart" ? event.activity : placed.state.focus?.activity),
     });
-    if (this.companion === id && !next.body.focus) this.unlockCompanion();
     placed.state = next.body;
     placed.voice = next.voice;
+    if (this.companion === id && !next.body.focus) this.unlockCompanion();
     for (const effect of next.effects) this.carryOut(id, effect);
   }
   /**

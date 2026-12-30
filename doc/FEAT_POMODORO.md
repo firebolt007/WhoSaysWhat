@@ -30,8 +30,8 @@ integration checks. Update this page as each step lands.
 | 10 | Reserve the reading corner and table seat. Find open floor for playing and training. Refit on resize. | Done |
 | 11 | Handle focusStart, focusEnd and focusInterrupt by session ID. Walk to the destination, loop until released and return to idle. | Done |
 | 12 | Coordinate the scene, release existing meetings and props, and exclude the companion from new meetings, including en route. | Done |
-| 13 | Share clock scheduling with the calendar. Recompute remaining milliseconds from the deadline each second and on visibility changes. | Planned |
-| 14 | Manage one in-memory session with idle, running and completed states. Finish once and clean up timers. | Planned |
+| 13 | Share clock scheduling with the calendar. Recompute whole seconds remaining at each second boundary and when the tab becomes visible. | Done |
+| 14 | Manage one in-memory session with idle, running and completed states. Finish once and clean up timers. | Done |
 | 15 | Add the clock button, character, duration and activity selection. Check model and place availability before starting. | Planned |
 | 16 | Lock the page with a transparent modal. Clear held figures, contain focus, handle Escape and route early stops through focusInterrupt. | Planned |
 | 17 | Show the completion note with companion, activity and duration. Dismiss to unlock the room. | Planned |
@@ -126,9 +126,38 @@ training use the open central floor. A resize recalculates the spot.
 The [state machine](../app/src/figures/machine.ts) keeps the reservation
 through travel and the loop. Call `endFocus(sessionId)` to play the exit
 or `interruptFocus(sessionId)` to release immediately, including in transit.
-Stale events are ignored. The timer, navigation lock, clock controls and
-completion note belong to steps 13–17. The browser test drives this API
-directly in [focus.spec.ts](../app/tests/focus.spec.ts).
+Stale events are ignored. The browser test drives this API directly in
+[focus.spec.ts](../app/tests/focus.spec.ts).
+
+## Clock and session for steps 13–14
+
+The [wall clock](../app/src/clock.ts) schedules calendar updates at whole
+minutes and countdown updates at whole seconds. A running session stores
+its deadline in Unix seconds. Each wake-up and each return to a visible
+tab recomputes the difference from the current time. Delayed callbacks
+skip missed seconds. The first update falls on the next whole second,
+so starting partway through a second can shorten the first tick.
+Pausing the scene ticker has no effect on the deadline.
+
+Each backstage scene owns one [Pomodoro](../app/src/home/pomodoro.ts)
+across home redraws. The controls in steps 15–17 can use `scene.pomodoro`.
+
+- `start(characterId, activity, durationSeconds)` accepts positive whole
+  seconds. A successful reservation starts the countdown, including travel.
+  A rejected reservation or a second start leaves the current state intact.
+- `state` gives the latest snapshot. `subscribe(listener)` sends it immediately,
+  then reports changes until unsubscribed or the visit ends.
+- At zero the session stops watching the clock, enters `completed` and sends
+  `focusEnd` once. The result retains the session ID, character, activity and
+  duration for the note. `dismiss(sessionId)` returns to `idle`.
+- `interrupt(sessionId)` before the deadline sends `focusInterrupt` and returns
+  to `idle` without a note. If the deadline already passed, completion wins.
+  Losing the companion cancels a running session. Leaving backstage clears
+  the session, listeners and clock. No session or result is persisted.
+
+All 21 checks in `clock.spec.ts`, `pomodoro.spec.ts`, `focus.spec.ts` and
+`places.spec.ts` passed. They include a paused scene, a home redraw,
+delayed wake-ups across midnight, early stops and repeated visibility events.
 
 ## Prototype checks
 
