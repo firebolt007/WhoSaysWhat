@@ -56,6 +56,7 @@ export interface ChibiParts {
   arms: Container[];
   hair: { back: Container; front: Container };
   mouth: Container;
+  accents: Graphics;
 }
 
 // Paths use the same coordinates as the rig. Keep the outlines as cubic
@@ -111,7 +112,7 @@ export function drawChibi(look: ChibiLook, pose: PoseName = "stand", draped = fa
   const hair = { back: new Container(), front: new Container() };
   const { eyes, mouth, cheeks, accents, setFace } = drawFace(look, profile);
   const parts: ChibiParts = {
-    view, head, body, eyes, hair, mouth, legs: [], arms: [], setFace, frame,
+    view, head, body, eyes, hair, mouth, accents, legs: [], arms: [], setFace, frame,
     back: profile ? (draped ? { x: 190, y: back.y } : back) : undefined,
   };
   view.addChild(body, head);

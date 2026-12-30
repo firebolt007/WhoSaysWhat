@@ -1,4 +1,4 @@
-import { Graphics, Sprite, Texture, type Container, type Ticker } from "pixi.js";
+import { Graphics, RenderLayer, Sprite, Texture, type Container, type Ticker } from "pixi.js";
 import type { BottomEdge, Framing } from "../avatar/framing";
 import type { AvatarLibrary, AvatarModel } from "../avatar/library";
 import { AvatarScene } from "../avatar/scene";
@@ -19,12 +19,15 @@ import {
   depthAt,
   bumps,
   canMeet,
+  canFocus,
   chooseMeeting,
   enterFigure,
   figureScale,
   imageScale,
   walkArea,
   furniture,
+  focusFloor,
+  focusKind,
   halfLimit,
   halfScale,
   halfSlots,
@@ -46,6 +49,7 @@ import {
   type Can,
   type FigureEffect,
   type FigureEvent,
+  type FocusActivity,
   type Voice,
   type FigureState,
   type Body,
@@ -62,6 +66,8 @@ import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
 import type { ScriptChoice } from "./script-menu";
 import { PLAY, asChibi, sideBySide, type ScriptLine } from "./script-play";
+import { chooseFocus, focusDrawings, type FocusMinutes } from "../figures/focus";
+import { Pomodoro } from "./pomodoro";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
 import type { CharacterId, Languages } from "../types";
@@ -182,12 +188,19 @@ interface Placed {
   body?: Body;
   /** The last pose drawn (for the test hook). */
   pose?: Pose;
+  /** Its props on the tabletop layer now. */
+  desk?: Container;
 }
 
 /** Only pictures need a base to walk. Use the actual base, including after a switch. */
 function movementOf({ image }: Placed) {
   const canSpring = !!image?.base;
   return { canWalk: !image || canSpring, canSpring };
+}
+
+function stylesOf(id: string, placed: Placed) {
+  const body = placed.image?.base ? "marshmallow" : placed.body;
+  return styleOf({ body, characterId: id });
 }
 
 /** A stride (two steps) is this share of the figure's drawn width. */
@@ -264,6 +277,7 @@ interface Actor {
 }
 
 export class BackstageScene {
+  readonly pomodoro = new Pomodoro(this);
   readonly host = element("div", "backstage-layer");
   private readonly actorsLayer = element("div", "backstage-actors");
   /** Lines said backstage, announced to screen readers. */
@@ -292,11 +306,14 @@ export class BackstageScene {
   private queue: Promise<void> = Promise.resolve();
   /** The furniture drawn, with the size it was drawn at. */
   private furnishings: Piece[] = [];
+  /** What a figure at the table has on it (PoseLayout.desk). */
+  private tabletop = new RenderLayer();
   private pieces = new Map<Piece["kind"], { sprite: Sprite; drawn: string }>();
   /** What the last layout was for: the scene's size and the half bodies. */
   private laidOut = "";
   /** Figures under the pointer or holding keyboard focus: they pause. */
   private held = new Set<string>();
+  private companion?: CharacterId;
   private gesture?: { id: string; cancel: () => void };
   /**
    * Figures just put down: by hand for their bumps in the next frame
@@ -398,6 +415,7 @@ export class BackstageScene {
 
   /** Leaving the home page: release every model and forget the visit. */
   leave(): void {
+    this.pomodoro.leave();
     for (const id of new Set([...this.loaded.keys(), ...this.placed.keys()]))
       this.remove(id);
     this.figures = [];
@@ -447,6 +465,67 @@ export class BackstageScene {
       if (other !== id) this.dispatch(other, { type: "clear", avoid });
   }
 
+  private canReserve(id: CharacterId, activity: FocusActivity): boolean {
+    const placed = this.placed.get(id);
+    return !!placed?.body && this.loaded.has(id) && !this.groupFigures.has(id) &&
+      !this.aside.has(id) && !this.pinned && !this.companion && !this.gesture &&
+      (activity !== "swordtraining" || this.scene?.capabilities(id)?.poses.includes("side") === true) &&
+      canFocus(placed.state) &&
+      this.placesOf(id, placed, activity).some(place => place.kind === focusKind(activity));
+  }
+
+  focusAuthor(id: CharacterId) {
+    return this.figures.find(figure => figure.id === id);
+  }
+
+  /** Give every eligible companion one chance, regardless of how many places they can use. */
+  startPomodoro(minutes: FocusMinutes): boolean {
+    if (this.pomodoro.state.status !== "idle") return false;
+    const candidates = this.figures.map(({ id }) => ({
+      id, activities: focusDrawings(id).filter(activity => this.canReserve(id, activity)),
+    })).filter(candidate => candidate.activities.length);
+    if (!candidates.length) return false;
+    const { id, activities } = candidates[Math.floor(Math.random() * candidates.length)];
+    const activity = chooseFocus(minutes, activities, Math.random, id);
+    return !!activity && this.pomodoro.start(id, activity, minutes * 60);
+  }
+
+  /** Claim one loaded solo chibi. A failed reservation leaves the clock idle. */
+  startFocus(id: CharacterId, activity: FocusActivity, sessionId: string): boolean {
+    if (!this.canReserve(id, activity)) return false;
+    const placed = this.placed.get(id)!;
+    for (const [key, { pair }] of this.meetings)
+      if (pair.includes(id)) this.endMeeting(key);
+    this.dispatch(id, { type: "focusStart", activity, sessionId });
+    if (placed.state.focus?.sessionId !== sessionId) return false;
+    this.companion = id;
+    this.actorsLayer.inert = true;
+    this.held.clear();
+    const actor = this.actors.get(id);
+    if (actor) actor.pendingQuote = undefined;
+    return true;
+  }
+
+  endFocus(sessionId: string): void {
+    this.finishFocus(sessionId, "focusEnd");
+  }
+
+  interruptFocus(sessionId: string): void {
+    this.finishFocus(sessionId, "focusInterrupt");
+  }
+
+  private finishFocus(sessionId: string, type: "focusEnd" | "focusInterrupt"): void {
+    const id = this.companion;
+    if (id && this.placed.get(id)?.state.focus?.sessionId === sessionId)
+      this.dispatch(id, { type, sessionId });
+  }
+
+  private unlockCompanion(): void {
+    this.companion = undefined;
+    this.actorsLayer.inert = false;
+    this.pomodoro.companionLost();
+  }
+
   /**
    * Pass an event to a figure's state machine, keep the new state and carry
    * out its effects. The only place a figure's state changes.
@@ -456,16 +535,18 @@ export class BackstageScene {
     if (!placed) return;
     const next = update({ body: placed.state, voice: placed.voice }, event, {
       ...movementOf(placed),
+      styles: stylesOf(id, placed),
       area: this.areaOf(id, placed),
       random: Math.random,
       still: this.reducedMotion.matches,
       avoid,
       held: this.held.has(id),
       flourishing: this.flourishingBesides(id),
-      places: this.placesOf(id, placed),
+      places: this.placesOf(id, placed, event.type === "focusStart" ? event.activity : placed.state.focus?.activity),
     });
     placed.state = next.body;
     placed.voice = next.voice;
+    if (this.companion === id && !next.body.focus) this.unlockCompanion();
     for (const effect of next.effects) this.carryOut(id, effect);
   }
   /**
@@ -474,11 +555,13 @@ export class BackstageScene {
    * base, only those on the piece it stands behind, along its line (the
    * table's; the screen has none).
    */
-  private placesOf(id: string, placed: Placed) {
+  private placesOf(id: string, placed: Placed, focus?: FocusActivity) {
     const held = [...this.placed]
       .filter(([other]) => other !== id)
       .map(([, figure]) => figure.state.place?.id);
     const all = places(this.stage());
+    if (focus && focus !== "letterwriting" && placed.framing !== "half")
+      all.push(focusFloor(this.stage(), placed.floor, focus, this.furnishings));
     const half = placed.framing === "half";
     const slot = half ? this.slotOf(id) : undefined;
     if (half && !slot) return [];
@@ -591,6 +674,7 @@ export class BackstageScene {
   }
 
   private remove(id: string): void {
+    if (this.companion === id) this.unlockCompanion();
     if (this.gesture?.id === id) this.gesture.cancel();
     this.hush(id);
     this.bump(id);
@@ -806,16 +890,17 @@ export class BackstageScene {
     this.now = ticker.lastTime;
     const stage = scene.size;
     this.layout(scene);
-    // While a card is open, the others keep clear of its figure's spot.
+    // Keep casual stops clear of the card or the working companion.
     const pinned = this.pinned ? this.placed.get(this.pinned) : undefined;
+    const companion = this.companion ? this.placed.get(this.companion)?.state : undefined;
     const avoid = pinned?.state.pinned
       ? avoidAround(spotFor(stage, this.areaOf(this.pinned!, pinned)), stage)
-      : undefined;
+      : companion ? avoidAround(companion.waypoints?.at(-1) ?? companion.to ?? companion, stage) : undefined;
     const dt = Math.min(ticker.deltaMS, 100);
     for (const id of [...this.placed.keys()]) {
       const bubble = this.actors.get(id)?.bubble;
       const holdSpeech = bubble?.node.matches(":hover, :focus-within");
-      this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned ? undefined : avoid);
+      this.dispatch(id, { type: "tick", dt, holdSpeech }, id === this.pinned || id === this.companion ? undefined : avoid);
       // A figure that disappeared is gone (removed by the effect).
       if (this.placed.has(id)) this.apply(id);
       const marks = this.marks.get(id);
@@ -880,6 +965,11 @@ export class BackstageScene {
       }
       const { sprite } = drawn;
       sprite.zIndex = piece.foot;
+      if (piece.kind === "table") {
+        // Over the table, under whoever stands in front of it (depthAt).
+        this.tabletop.zIndex = piece.foot + 0.001;
+        if (!this.tabletop.parent) scene.stage.addChild(this.tabletop);
+      }
       sprite.position.set(piece.left, piece.top);
       const size = `${Math.round(piece.width)}x${Math.round(piece.height)}`;
       if (drawn.drawn === size) {
@@ -909,7 +999,7 @@ export class BackstageScene {
     if (!placed || !figure) return;
     const { state, width, height, image } = placed;
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
-    const y = slot?.area.top ?? state.y;
+    let y = slot?.area.top ?? state.y;
     const carried = state.activity === "carried";
     figure.visible = !this.aside.has(id);
     const front = !slot && state.pinned && id === this.pinned;
@@ -920,7 +1010,7 @@ export class BackstageScene {
       : slot ? DEPTH.half + y
       : depthAt(this.furnishings, state, placed.floor.radius);
     const { canWalk, canSpring } = movementOf(placed);
-    const styles = styleOf({ body: canSpring ? "marshmallow" : placed.body, characterId: id });
+    const styles = stylesOf(id, placed);
     const pose = poseOf(
       state,
       placed.voice,
@@ -937,6 +1027,16 @@ export class BackstageScene {
     const back = pose.view === "back";
     const color = back ? this.figures.find(f => f.id === id)?.color : undefined;
     const layout = this.scene!.pose(id, pose, color);
+    // Paper and hands go over the table. The seat's depth stays the same, but
+    // sit the drawing where its hands meet the tabletop at any size of room.
+    const desk = layout?.desk;
+    if (placed.desk !== desk?.art) {
+      if (placed.desk) this.tabletop.detach(placed.desk);
+      if (desk) this.tabletop.attach(desk.art);
+      placed.desk = desk?.art;
+    }
+    const table = desk && this.furnishings.find(piece => piece.kind === "table");
+    if (table) y = table.top + desk.edge;
     // Keep room placement and stride tied to the standing size. A long prone
     // drawing can extend past a phone's edge, so shift only its displayed centre.
     const w = layout?.width ?? width;

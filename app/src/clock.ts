@@ -1,9 +1,4 @@
-// The visitor's own clock (doc/FEAT_CALENDAR.md): the local date and time,
-// read again at every whole minute. It knows nothing of the page that shows
-// it. The backstage figures keep their own time (home/scene.ts `tick`), which
-// stops with the scene; this one follows the real world.
-
-/** A local date and time, to the minute. */
+// The visitor's wall clock runs independently of the backstage scene.
 export interface Moment {
   year: number;
   /** 1 to 12. */
@@ -13,9 +8,8 @@ export interface Moment {
   weekday: number;
   hour: number;
   minute: number;
+  second: number;
 }
-
-const MINUTE = 60_000;
 
 export function momentOf(date: Date): Moment {
   return {
@@ -25,6 +19,7 @@ export function momentOf(date: Date): Moment {
     weekday: date.getDay(),
     hour: date.getHours(),
     minute: date.getMinutes(),
+    second: date.getSeconds(),
   };
 }
 
@@ -38,32 +33,48 @@ export function edoHour(hour: number): string {
   return EDO_HOURS[Math.floor((hour + 1) / 2) % 12]!;
 }
 
-/** Milliseconds until the next whole minute; a full minute when exactly on one. */
+/** Milliseconds until the next boundary, including a full interval on it. */
 export function untilNextMinute(date: Date): number {
-  return MINUTE - (date.getSeconds() * 1000 + date.getMilliseconds());
+  return 60_000 - (date.getSeconds() * 1000 + date.getMilliseconds());
 }
 
-/**
- * Tell `listener` the time now, then at every whole minute. Each wait is
- * measured afresh, so delays never add up. Browsers slow the timers of a
- * hidden tab, so the time is also read when the tab is shown again.
- * Returns a function that stops it.
- */
-export function watchClock(listener: (now: Moment) => void): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const tick = () => {
+export function untilNextSecond(date: Date): number {
+  return 1000 - date.getMilliseconds();
+}
+
+/** Whole seconds since the Unix epoch, independent of local calendar changes. */
+export function epochSeconds(date = new Date()): number {
+  return Math.floor(date.getTime() / 1000);
+}
+
+// Measure each wait afresh. A tab returning from the background may have
+// missed many ticks. Read the time once and replace the pending wake-up.
+function schedule(wait: (now: Date) => number, listener: (now: Date) => void): () => void {
+  let timer = setTimeout(tick, wait(new Date()));
+  function tick() {
     clearTimeout(timer);
     const now = new Date();
-    timer = setTimeout(tick, untilNextMinute(now));
-    listener(momentOf(now));
-  };
-  const shown = () => {
+    timer = setTimeout(tick, wait(now));
+    listener(now);
+  }
+  function shown() {
     if (!document.hidden) tick();
-  };
+  }
   document.addEventListener("visibilitychange", shown);
-  tick();
   return () => {
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", shown);
   };
+}
+
+/** Report the local time now, at whole minutes and on return to the tab. */
+export function watchClock(listener: (now: Moment) => void): () => void {
+  const stop = schedule(untilNextMinute, now => listener(momentOf(now)));
+  listener(momentOf(new Date()));
+  return stop;
+}
+
+/** Report epoch seconds at the next whole second and on return to the tab. */
+export function watchSeconds(listener: (now: number) => void): () => void {
+  return schedule(untilNextSecond, now => listener(epochSeconds(now)));
 }

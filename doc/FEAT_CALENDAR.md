@@ -78,7 +78,7 @@ month of six rows, and keyboard use.
 ### Step 1: Clock module
 
 - [x] `momentOf(date)`: the local year, month (1–12), day, weekday (0 is
-  Sunday), hour and minute.
+  Sunday), hour, minute and second.
 - [x] `untilNextMinute(date)`: the milliseconds left in this minute.
 - [x] `watchClock(listener)`: reports the time as described above and
   returns a function that stops it.
@@ -87,6 +87,14 @@ month of six rows, and keyboard use.
   the end of a year, and the wait at and between whole minutes.
 
 `watchClock` needs a page and is tested with the calendar in step 2.
+
+The [Pomodoro](FEAT_POMODORO.md#clock-and-session-for-steps-1314) shares the
+scheduler. `epochSeconds()` supplies the current whole Unix second and
+`watchSeconds(listener)` reports the next whole second and subsequent ones
+while the countdown runs. Both watchers resynchronise when the tab becomes
+visible. Only the scheduler uses milliseconds for browser delays. The
+calendar still updates by the minute. `clock.spec.ts` runs both watchers on a
+page.
 
 ### Step 2: The calendar on the wall
 
@@ -114,7 +122,7 @@ page's clock and covers the minute and the date changing, reduced motion,
 redraws, a hidden tab shown again, opening and closing the month, its
 layout, midnight with the month open, and five screen sizes.
 [`app/tests/clock.spec.ts`](../app/tests/clock.spec.ts) covers the pure
-functions.
+functions, and the minute and second watchers side by side.
 
 Checked 2026-12-29: `npm run typecheck` passes, and so do all 16 tests in
 the two files. They also pass three times over

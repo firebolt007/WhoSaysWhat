@@ -1,0 +1,251 @@
+.tomato-clock {
+  position: absolute;
+  z-index: 2;
+  bottom: 9.5%;
+  left: max(23px, min(7%, calc(13.62% - 50px)));
+  width: clamp(44px, 7.3dvh, min(7vw, 80px));
+  aspect-ratio: 1;
+  border: none;
+  padding: 0;
+  background: url(./scenery/tomato.svg) center bottom / contain no-repeat;
+  transform: translateX(-50%);
+}
+.tomato-clock:is(:hover, :focus-visible) {
+  transform: translate(-50%, -3px);
+}
+.book-cover::after {
+  content: "";
+  position: absolute;
+  inset: -10% -12%;
+}
+@media (max-aspect-ratio: 9/10), (max-width: 660px) and (orientation: portrait) {
+  .tomato-clock {
+    bottom: 11%;
+    left: 9%;
+    width: clamp(44px, 11vw, 78px);
+    background-size: 90%;
+  }
+}
+.focus-picker, .focus-lock {
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  margin: auto;
+  max-width: none;
+  max-height: none;
+  font-family: var(--ui);
+}
+.focus-picker {
+  width: min(84vw, 388px, 76dvh);
+  padding: min(7vw, 32px, 5dvh) min(6vw, 28px, 4dvh);
+  background: var(--float);
+  border-radius: 3px;
+  box-shadow: 0 18px 48px #264b5b2e;
+  max-height: 94dvh;
+  overflow: auto;
+}
+.focus-picker::backdrop {
+  background: #19303265;
+  backdrop-filter: blur(3px);
+}
+.focus-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: none;
+  border: none;
+  color: var(--ink);
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+}
+.focus-dial {
+  position: relative;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  width: 82%;
+  aspect-ratio: 1;
+  margin: 3% auto 13%;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  background: url(./scenery/focus-hills.svg) center bottom / 98% 37% no-repeat;
+  container-type: inline-size;
+}
+.focus-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--float) 0deg 1.5deg, transparent 1.5deg 88.5deg, var(--float) 88.5deg 90deg),
+    conic-gradient(#db593e var(--angle), #a7cec3 0);
+  mask: radial-gradient(closest-side, transparent 94%, black 95%);
+}
+.focus-dial strong {
+  font: 600 31cqw/1 var(--ui);
+  letter-spacing: -.05em;
+  padding-right: .05em;
+}
+.focus-dial span {
+  font-size: 7cqw;
+  font-weight: 600;
+  margin: 2cqw 0 12cqw;
+}
+.focus-dial i {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--angle));
+}
+.focus-dial i::after {
+  content: "";
+  position: absolute;
+  width: 16%;
+  height: 16%;
+  left: 42%;
+  top: -6.5%;
+  transform: rotate(calc(-1 * var(--angle)));
+  background: url(./scenery/tomato.svg) center top / 100% auto no-repeat;
+  clip-path: ellipse(52% 43% at 50% 43%);
+}
+.focus-start {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75em;
+  font: 500 clamp(16px, 4.7vw, 21px) var(--ui);
+  letter-spacing: .12em;
+  color: var(--float);
+  border: 0;
+  border-radius: 5px;
+  padding: .65em 0;
+  background: #24595b;
+  position: relative;
+  overflow: hidden;
+}
+.focus-start::before {
+  content: "";
+  border: .42em solid transparent;
+  border-right: 0;
+  border-left: .72em solid;
+}
+.focus-start::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3% -17% 72%;
+  mask-image: linear-gradient(90deg, transparent, black 44%);
+  background: url(./scenery/focus-hills.svg) center bottom / 100% 85% no-repeat;
+  opacity: .42;
+}
+.focus-start:hover { background-color: var(--primary); }
+.focus-hint {
+  margin-bottom: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink);
+}
+.focus-error:not(:empty) {
+  margin-top: 10px;
+  font-size: var(--size-label);
+  color: var(--accent);
+}
+.focus-lock {
+  width: 100vw;
+  height: 100dvh;
+  background: transparent;
+  overflow: hidden;
+}
+.focus-lock::backdrop { background: transparent; }
+/* Keep the cloth above the veil and let the scene keep ticking beneath it. */
+body:has(.focus-lock[open]) .home-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgb(30 65 72 / 10%);
+}
+body:has(.focus-lock[open]) .home-curtain { z-index: 4; }
+/* Leave the hem and cloth above the veil, clearing the winter motifs behind the digits. */
+body:has(.focus-lock[open]) .noren-cloth > :not(rect, path[stroke], path[fill="#84b4b1"]) {
+  display: none;
+}
+body:has(.focus-lock[open]) .noren-cloth > rect { fill: #c6e2de; opacity: 1; }
+body:has(.focus-lock[open]) :is(.home-board, .sliding-door, .new-character) { visibility: hidden; }
+.focus-panel {
+  position: absolute;
+  top: 5.2%;
+  left: 25%;
+  width: 50%;
+  height: 20%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  font-size: clamp(14px, 2.45dvh, 24px);
+}
+.focus-status {
+  display: flex;
+  gap: .55em;
+  align-items: center;
+  font-weight: 600;
+  letter-spacing: .12em;
+}
+.focus-lock-icon { width: .95em; height: .95em; fill: currentColor; }
+.focus-time {
+  font: 600 min(8.5dvh, 10vw)/1 var(--jp);
+  font-variant-numeric: tabular-nums;
+}
+.focus-track {
+  width: min(68%, 340px);
+  height: 5px;
+  background: var(--paper);
+  border-radius: 3px;
+  margin-block: 6px;
+}
+.focus-track i {
+  display: block;
+  background: var(--seal);
+  border-radius: inherit;
+  height: 100%;
+  position: relative;
+}
+.focus-track i::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: inherit;
+}
+.focus-stop {
+  background: #c6e2de;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  padding: .35em 1em;
+  font-size: clamp(14px, .75em, 18px);
+  color: var(--ink);
+}
+.focus-stop:hover { background: var(--veil); }
+@media (max-aspect-ratio: 9/10), (max-width: 660px) and (orientation: portrait) {
+  .focus-panel { top: 7%; left: 15%; width: 70%; height: 24%; }
+  .focus-time { font-size: min(9dvh, 16vw); }
+  .focus-track { width: 84%; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .focus-panel {
+    flex-direction: row;
+    flex-wrap: wrap;
+    height: 19%;
+    column-gap: 6px;
+    align-content: space-around;
+  }
+  .focus-time { font-size: 7dvh; }
+  .focus-track { order: 1; width: 85%; }
+  .focus-stop { padding: .35em .6em; }
+
+}

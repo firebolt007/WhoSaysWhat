@@ -1,0 +1,59 @@
+.focus-lock.note-open {
+  --note-opacity: .75;
+  --note-font-size: 16px;
+  --note-signature-size: 12px;
+  --note-letter-spacing: .2em;
+  --note-line-height: 2;
+  display: grid;
+  place-items: center;
+  background: rgb(26 51 62 / 35%);
+  backdrop-filter: blur(3px);
+}
+.focus-note {
+  position: relative;
+  height: min(52dvh, 108vw, 540px);
+  aspect-ratio: .56;
+  color: #293857;
+  font-family: "Kaiti SC", KaiTi, STKaiti, "楷体", var(--song, serif);
+  --tint: color-mix(in srgb, var(--character) 32%, white);
+}
+.focus-note .name-slip-tint { opacity: var(--note-opacity); }
+.note-words, .note-author {
+  position: absolute;
+  writing-mode: vertical-rl;
+  white-space: pre-wrap;
+  letter-spacing: var(--note-letter-spacing);
+}
+.note-words {
+  top: 24%;
+  left: 52%;
+  transform: translateX(-50%);
+  height: 51%;
+  margin: 0;
+  font-size: min(var(--note-font-size), 2.8dvh, 5.5vw);
+  line-height: var(--note-line-height);
+}
+.note-author {
+  bottom: 20%;
+  left: 27%;
+  max-height: 55%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: min(var(--note-signature-size), 2.1dvh, 4vw);
+}
+.note-open .focus-stop {
+  position: absolute;
+  right: max(4vw, 50vw - 200px);
+  top: max(3dvh, 50dvh - 260px);
+  background: transparent;
+  border: none;
+  color: var(--paper);
+  padding: 10px;
+}
+.note-open .focus-stop svg { width: 24px; height: 24px; }
+@media (orientation: landscape) {
+  .focus-note { height: min(92dvh, 540px); }
+  .note-words { font-size: min(var(--note-font-size), 4.7dvh); }
+  .note-author { font-size: min(var(--note-signature-size), 3.5dvh); }
+}

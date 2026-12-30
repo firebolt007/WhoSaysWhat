@@ -1,12 +1,13 @@
 import { Container, type Ticker } from "pixi.js";
-import type { FaceName, Pose, Poseable, PoseLayout } from "../avatar/pose";
+import type { DrawingName, FaceName, Pose, Poseable, PoseLayout } from "../avatar/pose";
 import type {
   AvatarAdapter,
   AvatarInstance,
 } from "untitled-pixi-live2d-engine/avatar";
 import type { ModelPackage } from "untitled-pixi-live2d-engine/import";
 import { STATES, type StateId } from "../image/states";
-import { drawChibi, drawStack, RIG, type ChibiParts } from "./draw";
+import { drawStack, RIG } from "./draw";
+import { DRAWINGS } from "./drawings";
 import type { ChibiDesign, ChibiLook } from "./id";
 
 // The chibi as an avatar format (READER_DATA_V2.md, "Chibi"): registered in
@@ -89,51 +90,27 @@ function expressionOf(id: string | null, faces: readonly FaceName[]): FaceName |
   return id as FaceName;
 }
 
-type Drawing = "stand" | "sit" | "lie";
-
-/** Two opposite steps. The parent already rocks and lifts the whole figure.
- * Extend only the weight-bearing leg, leaving the lift from a hop intact. */
-function step(parts: ChibiParts, look: ChibiLook, height: number, pose?: Pose) {
-  const bird = look.base === "elizabeth";
-  const { feet } = RIG[look.base];
-  const swing = Math.sin((pose?.gait ?? 0) * Math.PI * 2) * (pose?.flip ?? 1);
-  const tilt = (pose?.lean ?? 0) * (pose?.flip ?? 1);
-  for (const [i, foot] of parts.legs.entries()) {
-    const side = i === 0 ? -1 : 1;
-    const raised = Math.max(0, -swing * side);
-    const reach = feet.dx + raised * (bird ? 12 : 9);
-    const drop = height * (pose?.stepRise ?? 0) - side * reach * Math.sin(tilt);
-    foot.x = RIG.width / 2 + side * reach;
-    foot.y = feet.y + (raised ? -raised * (bird ? 6 : 2) : drop);
-    foot.rotation = raised ? side * raised * 0.26 : -tilt;
-    // The trailing sleeve is behind the robe. A smaller arc keeps its cuff visible.
-    parts.arms[i].rotation = swing * (raised ? (bird ? 0.56 : 0.21) : 0.05);
-  }
-}
-
 function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
   // Keep the same view and floor across changes. Only build a drawing on first use.
   const view = new Container();
-  function build(name: Drawing) {
-    const parts = drawChibi(look, name);
-    if (name === "sit") {
-      parts.head.pivot.set(parts.frame.width / 2, 112);
-      parts.head.position.copyFrom(parts.head.pivot);
-    }
-    const bounds = parts.view.getLocalBounds();
+  function build(name: DrawingName) {
+    const drawing = DRAWINGS[name](look);
+    const { parts } = drawing;
+    const bounds = drawing.bounds ?? parts.view.getLocalBounds();
     const centre = bounds.x + bounds.width / 2;
     const bottom = bounds.y + bounds.height;
     const layout: PoseLayout = {
       width: bounds.width, height: bounds.height,
-      headX: name === "lie" ? parts.eyes.x - centre : 0,
+      headX: parts.back ? parts.eyes.x - centre : 0,
+      ...(drawing.desk && { desk: { art: drawing.desk.art, edge: bottom - drawing.desk.edge } }),
     };
     parts.view.pivot.set(centre, bottom);
     view.addChild(parts.view);
-    return { parts, layout, centre, bottom };
+    return { ...drawing, layout, centre, bottom };
   }
   const stand = build("stand");
   stand.parts.view.position.copyFrom(stand.parts.view.pivot);
-  const drawings: Partial<Record<Drawing, typeof stand>> = { stand };
+  const drawings: Partial<Record<DrawingName, typeof stand>> = { stand };
   let current = stand;
   let pose: Pose | undefined;
   /** The expression chosen (a line's 表情, a click); none: 默认. */
@@ -148,7 +125,7 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
 
   function select() {
     const target = pose?.pose ?? "stand";
-    const name = target === "walk" ? "stand" : target;
+    const name = pose?.drawing ?? (target === "walk" || target === "side" ? "stand" : target);
     const changed = current !== drawings[name];
     if (changed) {
       current.parts.view.visible = false;
@@ -159,11 +136,9 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     const { parts } = current;
     // The pose's face wins (the backstage); without one, the expression.
     face = pose?.face ?? expression ?? "neutral";
-    if (name === "lie" && face !== "sleepy") face = "neutral";
+    if (parts.back && face !== "sleepy") face = "neutral";
     parts.setFace(face);
-    if (name === "stand") {
-      step(parts, look, stand.layout.height, !reduced && target === "walk" ? pose : undefined);
-    }
+    current.animate?.(reduced ? undefined : pose, current.layout.height);
     // Reset any stale nod or blink when a cached drawing returns between ticks.
     if (changed) breathe(0);
     if (face !== "neutral" || reduced) parts.eyes.scale.y = 1;
@@ -204,7 +179,9 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     view,
     width: RIG.width,
     height: RIG.height,
-    poses: ["stand", "walk", "sit", "lie"],
+    poses: look.base === "elizabeth" && (look.outfit === "katsura" || look.outfit === "takasugi")
+      ? ["stand", "walk", "sit", "lie", "side"]
+      : ["stand", "walk", "sit", "lie"],
     views: ["front"],
     faces: FIGURE_FACES,
     setPose(value) {

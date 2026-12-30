@@ -5,6 +5,7 @@
 // `bumps`, keeps the meeting (it sees both figures) and tells each figure
 // its part, so `update` still sees one figure only.
 
+import { pickWeighted } from "./weighted";
 import type { FaceName } from "../avatar/pose";
 import { BEHAVIOUR, isNap } from "./behaviour";
 import { RULES, isMeeting, type FigureState, type Voice } from "./machine";
@@ -67,6 +68,7 @@ export function canMeet(state: FigureState, voice: Voice): boolean {
     !state.clearing &&
     !state.pending &&
     // On its way to its place it keeps going (and keeps the place).
+    !state.focus &&
     !state.place &&
     voice.speaking <= 0
   );
@@ -187,19 +189,6 @@ export function bumps(
   return { pairs, memory: { seen, touching: touchingNow, met } };
 }
 
-/** A pick by weight; undefined when no weight is above 0. */
-function pick<K extends string>(
-  weights: Partial<Record<K, number>>,
-  random: () => number,
-): K | undefined {
-  const options = (Object.entries(weights) as [K, number][]).filter(
-    ([, weight]) => weight > 0,
-  );
-  let roll = random() * options.reduce((sum, [, weight]) => sum + weight, 0);
-  for (const [key, weight] of options) if ((roll -= weight) < 0) return key;
-  return options.at(-1)?.[0];
-}
-
 /**
  * Whether a bump leads to a meeting, and how it starts (`MEETING`): by hand
  * always, while wandering at `chance` (otherwise none: the two pass by);
@@ -213,6 +202,6 @@ export function chooseMeeting(
   if (!byHand && random() >= MEETING.chance) return undefined;
   return {
     group: grouped && random() < MEETING.group,
-    faces: [pick(MEETING.faces, random), pick(MEETING.faces, random)],
+    faces: [pickWeighted(MEETING.faces, random), pickWeighted(MEETING.faces, random)],
   };
 }

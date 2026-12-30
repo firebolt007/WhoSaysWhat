@@ -7,6 +7,7 @@
 // in ./machine.ts, never from this table; so does `together` (a
 // meeting's), which the scene starts and ends: it has no row.
 
+import { pickWeighted } from "./weighted";
 import type { Activity, FigureState, Flourish, Species } from "./machine";
 
 /** One row of the behaviour table. */
@@ -87,23 +88,14 @@ export function choose(
   movement: Movement = {},
 ): Activity {
   const table = BEHAVIOUR[species];
-  const options = Object.entries(table[state.activity]?.next ?? {}).filter(
-    ([activity, weight]) => {
-      const row = table[activity as Activity];
-      return (
-        !!row &&
-        weight! > 0 &&
-        (activity !== "bounce" || movement.canSpring) &&
-        (movement.canWalk !== false || (activity !== "walk" && !row.at)) &&
-        (!row.at || offered.has(row.at)) &&
-        (row.guard?.(state) ?? true)
-      );
-    },
-  ) as [Activity, number][];
-  if (!options.length) return "idle";
-  let roll = random() * options.reduce((sum, [, weight]) => sum + weight, 0);
-  for (const [activity, weight] of options) if ((roll -= weight) < 0) return activity;
-  return options.at(-1)![0];
+  return pickWeighted<Activity>(table[state.activity]?.next ?? {}, random, activity => {
+    const row = table[activity];
+    return !!row &&
+      (activity !== "bounce" || !!movement.canSpring) &&
+      (movement.canWalk !== false || (activity !== "walk" && !row.at)) &&
+      (!row.at || offered.has(row.at)) &&
+      (row.guard?.(state) ?? true);
+  }) ?? "idle";
 }
 
 /** How often an activity starts a flourish, per second; 0 when it allows none. */

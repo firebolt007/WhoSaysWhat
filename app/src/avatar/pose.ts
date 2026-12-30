@@ -5,8 +5,12 @@
 // layer on every model's root, the inner layer inside models that can
 // (`Poseable`).
 
+import type { Container } from "pixi.js";
+
 /** What the body shows. Falls back down `POSE_FALLBACK` when a model cannot. */
-export type PoseName = "stand" | "walk" | "sit" | "lie";
+export type PoseName = "side" | "stand" | "walk" | "sit" | "lie";
+/** A drawing registered by the chibi renderer. */
+export type DrawingName = "stand" | "sit" | "lie" | "bookreading" | "musicplaying" | "letterwriting" | "swordtraining" | "takasugiSit";
 /** Which side faces the viewer. */
 export type ViewName = "front" | "back";
 /** Where an activity is: coming in, holding, going out. */
@@ -30,6 +34,7 @@ export type FaceName =
 
 /** The next pose to try when a model cannot show one; `stand` is last. */
 export const POSE_FALLBACK: Readonly<Record<PoseName, PoseName | null>> = {
+  side: "stand",
   lie: "sit",
   sit: "stand",
   walk: "stand",
@@ -74,8 +79,9 @@ export interface Pose {
   spring?: { lean: number; stretch: number };
   view: ViewName;
   pose: PoseName;
+  drawing?: DrawingName;
   phase: PhaseName;
-  /** How far through the phase, 0–1. */
+  /** Phase progress, 0–1. A periodic loop wraps to zero each cycle. */
   progress: number;
   /** Where in a stride (two steps), 0–1, while walking. */
   gait?: number;
@@ -93,6 +99,9 @@ export interface PoseLayout {
   width: number;
   height: number;
   headX: number;
+  /** Props on a tabletop, drawn over it. The table's far edge crosses the
+   * figure at this height above the feet. */
+  desk?: { art: Container; edge: number };
 }
 
 /**
