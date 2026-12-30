@@ -1,7 +1,9 @@
 import { DURATIONS, type FocusMinutes } from "../figures/focus";
 import { button, element, icon, svgPath } from "../ui/dom";
 import type { BackstageScene } from "./scene";
+import { SLIP_PAPER } from "./name-slip";
 import "./pomodoro.css";
+import "./pomodoro-note.css";
 
 export function pomodoroButton(scene: BackstageScene): HTMLButtonElement {
   const clock = button("", () => openPicker(scene, clock), "tomato-clock", "番茄钟");
@@ -125,9 +127,23 @@ function showCountdown(scene: BackstageScene) {
       document.querySelector<HTMLElement>(".tomato-clock")?.focus({ preventScroll: true });
       return;
     }
-    const done = state.status === "completed";
-    label.textContent = done ? "专注完成" : "专注中";
-    stop.textContent = done ? "关闭" : "提前结束";
+    if (state.status === "completed") {
+      const author = scene.focusAuthor(state.characterId);
+      const note = element("div", "focus-note");
+      note.style.setProperty("--character", author?.color ?? "#88769b");
+      note.insertAdjacentHTML("afterbegin", SLIP_PAPER);
+      note.append(element("p", "note-words", state.note.text),
+        element("span", "note-author", author?.name ?? ""));
+      dialog.classList.add("note-open");
+      dialog.setAttribute("aria-label", "专注完成");
+      stop.setAttribute("aria-label", "关闭纸条");
+      stop.replaceChildren(icon("x"));
+      dialog.replaceChildren(note, stop);
+      if (dialog.open) stop.focus();
+      return;
+    }
+    label.textContent = "专注中";
+    stop.textContent = "提前结束";
     const seconds = state.remainingSeconds;
     time.textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
     progress.style.width = Math.max(0, 1 - seconds / state.durationSeconds) * 100 + "%";

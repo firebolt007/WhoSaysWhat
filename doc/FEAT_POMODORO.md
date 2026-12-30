@@ -34,7 +34,7 @@ integration checks. Update this page as each step lands.
 | 14 | Manage one in-memory session with idle, running and completed states. Finish once and clean up timers. | Done |
 | 15 | Add the clock and duration dial. Randomly select an eligible companion and activity once per session. | Done |
 | 16 | Lock the page with a 10% tint. Clear held figures, contain focus, handle Escape and route early stops through focusInterrupt. | Done |
-| 17 | Show the completion note with companion, activity and duration. Dismiss to unlock the room. | Planned |
+| 17 | Show a handwritten message signed by the companion. Dismiss to unlock the room. | Done |
 | 18 | Test occupied seats, interruptions during travel, hidden tabs, repeated sessions, rotation, reduced motion and long runs. | Planned |
 | 19 | Record final checks and remaining design decisions here. | Planned |
 
@@ -187,13 +187,26 @@ The [modal](../app/src/home/pomodoro-ui.ts) keeps keyboard and pointer input
 inside the countdown. A 10% teal overlay leaves the room visible beneath
 the curtain. Other figures keep moving and meeting. Escape and in-app
 navigation cannot interrupt a running session. Early stop releases the
-companion and returns focus to the clock. At zero, a temporary completion
-screen stays open until dismissed. Step 17 will add the paper note.
+companion and returns focus to the clock. At zero, the signed note stays open until dismissed.
 
 All 56 Playwright checks passed across the picker, timer, focus, clock,
 meetings, behaviour, places and Book of Answers suites. The UI tests cover
 dragging, keyboard selection, unavailable companions, navigation, rotation,
 early stop and completion on a second run.
+
+## Completion note (step 17)
+
+Edit activity weights in [focus.ts](../app/src/figures/focus.ts). Character
+rows replace the default row for that duration. The initial 25-minute
+overrides for Katsura and Takasugi are examples. Reading is the only
+enabled drawing.
+
+Edit messages and their relative weights in [focus-notes.ts](../app/src/figures/focus-notes.ts).
+Each character can replace the default pool for a specific activity.
+A newline starts the next vertical column. Keep IDs stable when editing copy.
+Natural completion draws once and holds the result in memory until dismissal.
+The note shares the curtain slip artwork. Adjust opacity, type sizes and
+spacing in [pomodoro-note.css](../app/src/home/pomodoro-note.css).
 
 ## Prototype checks
 

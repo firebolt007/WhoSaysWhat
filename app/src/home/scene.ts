@@ -429,6 +429,10 @@ export class BackstageScene {
       this.placesOf(id, placed, activity).some(place => place.kind === focusKind(activity));
   }
 
+  focusAuthor(id: CharacterId) {
+    return this.figures.find(figure => figure.id === id);
+  }
+
   /** Give every eligible companion one chance, regardless of how many places they can use. */
   startPomodoro(minutes: FocusMinutes): boolean {
     if (this.pomodoro.state.status !== "idle") return false;
@@ -437,7 +441,7 @@ export class BackstageScene {
     })).filter(candidate => candidate.activities.length);
     if (!candidates.length) return false;
     const { id, activities } = candidates[Math.floor(Math.random() * candidates.length)];
-    const activity = chooseFocus(minutes, activities, Math.random);
+    const activity = chooseFocus(minutes, activities, Math.random, id);
     return !!activity && this.pomodoro.start(id, activity, minutes * 60);
   }
 

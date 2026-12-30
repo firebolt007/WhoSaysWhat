@@ -1,3 +1,4 @@
+import { chooseFocusNote, type FocusNote } from "../figures/focus-notes";
 import { epochSeconds, watchSeconds } from "../clock";
 import type { FocusActivity } from "../figures";
 import type { CharacterId } from "../types";
@@ -14,7 +15,7 @@ interface Session {
 export type PomodoroState =
   | { readonly status: "idle" }
   | (Session & { readonly status: "running"; readonly remainingSeconds: number })
-  | (Session & { readonly status: "completed"; readonly remainingSeconds: 0 });
+  | (Session & { readonly status: "completed"; readonly note: FocusNote; readonly remainingSeconds: 0 });
 
 type Listener = (state: PomodoroState) => void;
 type FocusScene = Pick<BackstageScene, "startFocus" | "endFocus" | "interruptFocus">;
@@ -66,7 +67,8 @@ export class Pomodoro {
     } else {
       this.stop();
       // The scene can release the companion synchronously during endFocus.
-      this.current = { ...session, status: "completed", remainingSeconds: 0 };
+      const note = chooseFocusNote(session.characterId, session.activity, Math.random);
+      this.current = { ...session, note, status: "completed", remainingSeconds: 0 };
       this.scene.endFocus(sessionId);
     }
     this.notify();

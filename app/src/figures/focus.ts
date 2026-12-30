@@ -13,6 +13,22 @@ const weights: Record<FocusMinutes, Record<FocusActivity, number>> = {
 };
 export const FOCUS_DRAWINGS: readonly FocusActivity[] = ["bookreading"];
 
-export function chooseFocus(minutes: FocusMinutes, available: readonly FocusActivity[], random: () => number) {
-  return pickWeighted(weights[minutes], random, activity => available.includes(activity));
+// A character can replace a whole duration row independently.
+const byCharacter: Record<string, Partial<typeof weights>> = {
+  "gintama:takasugi": {
+    25: { bookreading: 30, letterwriting: 10, musicplaying: 50, swordtraining: 10 },
+  },
+  "gintama:katsura": {
+    25: { bookreading: 60, letterwriting: 30, musicplaying: 5, swordtraining: 5 },
+  },
+};
+
+export function chooseFocus(
+  minutes: FocusMinutes,
+  available: readonly FocusActivity[],
+  random: () => number,
+  characterId?: string,
+) {
+  const row = characterId ? byCharacter[characterId]?.[minutes] : undefined;
+  return pickWeighted(row ?? weights[minutes], random, activity => available.includes(activity));
 }

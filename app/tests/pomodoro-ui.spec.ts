@@ -8,6 +8,8 @@ test("the duration weights apply to available activities only", () => {
   expect(chooseFocus(25, all, () => 0.8)).toBe("letterwriting");
   expect(chooseFocus(100, all, () => 0.8)).toBe("swordtraining");
   expect(chooseFocus(50, ["bookreading"], () => 0.99)).toBe("bookreading");
+  expect(chooseFocus(25, all, () => 0.4, "gintama:takasugi")).toBe("musicplaying");
+  expect(chooseFocus(50, all, () => 0.4, "gintama:takasugi")).toBe("bookreading");
   expect(chooseFocus(75, [], Math.random)).toBeUndefined();
 });
 
@@ -58,7 +60,9 @@ test("dial snaps, locks navigation, keeps one reader and releases on early stop"
   await page.locator(".focus-start").click();
   await page.clock.setFixedTime(new Date(2026, 0, 1, 1, 40));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(time).toHaveText("00:00");
+  await expect(page.locator(".note-words")).toHaveText(/.+/);
+  await expect(page.locator(".note-author")).toHaveText(/.+/);
+  await expect(time).toHaveCount(0);
   await page.locator(".focus-stop").click();
   await expect(clock).toBeFocused();
 });
