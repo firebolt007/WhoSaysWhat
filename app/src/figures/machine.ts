@@ -728,7 +728,14 @@ function flourishes(
   return body;
 }
 
-function endFocus(body: FigureState): FigureState {
+// Only the route to a reserved outdoor spot can cross the sliding-door rail.
+function approachArea(area: WalkArea, place: Place): WalkArea {
+  return place.piece === "veranda" ? { ...area, top: place.y } : area;
+}
+
+function endFocus(body: FigureState, area: WalkArea): FigureState {
+  if (body.focus?.activity === "swordtraining" && body.y < area.top)
+    body = { ...body, ...nearestFreePoint(area, body) };
   return { ...settled(body), focus: undefined, pending: undefined, out: undefined, travelled: 0 };
 }
 
@@ -744,7 +751,8 @@ function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focu
   const kind = focusKind(activity);
   for (const candidate of context.places ?? []) {
     if (candidate.kind !== kind || !candidate.for.includes("character")) continue;
-    const spot = nearestFreePoint(context.area, candidate);
+    const area = approachArea(context.area, candidate);
+    const spot = nearestFreePoint(area, candidate);
     const place = { id: candidate.id, activity };
     const base = {
       ...settled(body), focus: { sessionId, activity }, place,
@@ -752,7 +760,7 @@ function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focu
     };
     if (context.still || context.canWalk === false || (body.x === spot.x && body.y === spot.y))
       return beginAt({ ...base, ...spot }, place, context.random);
-    const route = findPath(context.area, body, spot);
+    const route = findPath(area, body, spot);
     if (route?.length) return follow(base, route);
   }
   return body;
@@ -768,21 +776,22 @@ function keepPlace(body: FigureState, context: Context): FigureState {
   const place = context.places!.find((candidate) => candidate.id === body.place!.id);
   const using = body.activity === body.place!.activity;
   if (!place) {
-    if (body.focus) return endFocus(body);
+    if (body.focus) return endFocus(body, context.area);
     const released = { ...body, place: undefined };
     return using
       ? next(released, context.area, context.random, context.canWalk ?? true,
           !!context.canSpring && !context.still, context.avoid, context.places)
       : released;
   }
-  const spot = nearestFreePoint(context.area, place);
+  const area = approachArea(context.area, place);
+  const spot = nearestFreePoint(area, place);
   const goal = destination(body) ?? body;
   if (using) return body.x === spot.x && body.y === spot.y ? body : { ...body, ...spot };
   if (body.focus && (context.still || context.canWalk === false))
     return beginAt({ ...body, ...spot }, body.place!, context.random);
   if (goal.x === spot.x && goal.y === spot.y) return body;
-  const route = findPath(context.area, body, spot);
-  if (body.focus && !route?.length) return endFocus(body);
+  const route = findPath(area, body, spot);
+  if (body.focus && !route?.length) return endFocus(body, context.area);
   return follow(body, route);
 }
 
@@ -922,7 +931,7 @@ export function update(figure: Figure, event: FigureEvent, context: Context): Re
     const out = event.type === "focusEnd" && !context.still ? Math.min(before.elapsed, outOf(before, context)) : 0;
     const body = out > 0
       ? { ...before, length: before.elapsed + out, out, pending: event }
-      : endFocus(before);
+      : endFocus(before, context.area);
     return { ...figure, body, effects: [] };
   }
   if (before.focus && !["tick", "resize", "exit", "reframe"].includes(event.type))
@@ -996,7 +1005,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "focusEnd":
     case "focusInterrupt":
-      body = endFocus(body);
+      body = endFocus(body, context.area);
       break;
     case "tick": {
       // Hovering and speaking pause free activities, but a push still settles.
@@ -1142,7 +1151,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     case "exit":
       if (body.activity === "exit" || body.activity === "gone") break;
-      body = exitFigure(body.focus ? endFocus(body) : body, context.still);
+      body = exitFigure(body.focus ? endFocus(body, context.area) : body, context.still);
       if (!context.still) effects.push("poof");
       break;
     case "recall":
@@ -1166,7 +1175,7 @@ function apply(figure: Figure, event: FigureEvent, context: Context): Result {
       break;
     }
     case "reframe":
-      body = keepInside(body.focus ? endFocus(body) : settled(body), context.area);
+      body = keepInside(body.focus ? endFocus(body, context.area) : settled(body), context.area);
       break;
     case "pull": {
       if (!canSpring || body.pending || !(RULES.free.includes(body.activity) || body.activity === "stay"))

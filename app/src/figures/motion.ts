@@ -89,6 +89,8 @@ export interface MotionRow {
   drawing?: DrawingName;
   /** Milliseconds per loop, starting after entry. */
   period?: number;
+  /** Always face this way once in the pose. A held instrument must not mirror. */
+  facing?: 1 | -1;
   /** Back views use the same silhouette on all models. */
   view?: ViewName;
   /** Overrides any passing face (the body wins). */
@@ -133,9 +135,9 @@ export const MOTION: { character: Record<Activity, MotionRow> } = {
       pose: "sit", drawing: "bookreading", period: 12000,
       face: "neutral", in: 400, out: 400, outer: STILL,
     },
-    letterwriting: { pose: "sit", face: "serious", in: 400, out: 400, period: 6000, outer: STILL },
-    musicplaying: { pose: "sit", face: "neutral", in: 400, out: 400, period: 4000, outer: STILL },
-    swordtraining: { pose: "side", face: "serious", in: 400, out: 400, period: 3200, outer: STILL },
+    letterwriting: { pose: "sit", facing: 1, face: "neutral", in: 400, out: 400, period: 6000, outer: STILL },
+    musicplaying: { pose: "sit", facing: 1, face: "neutral", in: 400, out: 400, period: 4000, outer: STILL },
+    swordtraining: { pose: "side", drawing: "swordtraining", facing: 1, face: "serious", in: 400, out: 400, period: 3200, outer: STILL },
     sit: { pose: "sit", face: "neutral", in: 300, out: 300, outer: STILL },
     lie: { pose: "lie", face: "neutral", in: 400, out: 400, outer: STILL },
     // At the bowl (guide step 11), where its look is designed.
@@ -338,7 +340,7 @@ export function poseOf(
     lift: 0,
     lean: 0,
     squash: 1,
-    flip: state.facing,
+    flip: (pose === row.pose && row.facing) || state.facing,
     fade: 1,
     view: row.view ?? "front",
     pose,
@@ -356,13 +358,14 @@ export function poseOf(
   const { phase, progress } = phaseOf(state, row);
   const result: Pose = { ...base, phase, progress };
   outer(result, state, row, figure, pose);
-  if ((pose === "sit" || pose === "lie") && phase !== "loop") {
+  if ((pose === "sit" || pose === "lie" || pose === "side") && phase !== "loop") {
     // Dip onto the feet, switch drawings at the bottom, then settle.
     // An interrupted rest uses the shorter out phase from the state machine.
     const t = phase === "in" ? progress : 1 - progress;
     if (t < 0.5) {
       result.pose = "stand";
       delete result.drawing;
+      result.flip = state.facing;
     }
     const depth = t < 0.5 ? (pose === "lie" ? 0.23 : 0.15) : 0.09;
     result.squash *= 1 - depth * ease(1 - Math.abs(t * 2 - 1));

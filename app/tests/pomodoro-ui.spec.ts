@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
-import { chooseFocus } from "../src/figures/focus";
+import { byCharacter, chooseFocus, DURATIONS, focusDrawings } from "../src/figures/focus";
+import { pickWeighted } from "../src/figures/weighted";
 import { castKatsuraTakasugi } from "./cast";
 
 test("the duration weights apply to available activities only", () => {
@@ -8,9 +9,16 @@ test("the duration weights apply to available activities only", () => {
   expect(chooseFocus(25, all, () => 0.8)).toBe("letterwriting");
   expect(chooseFocus(100, all, () => 0.8)).toBe("swordtraining");
   expect(chooseFocus(50, ["bookreading"], () => 0.99)).toBe("bookreading");
-  expect(chooseFocus(25, all, () => 0.4, "gintama:takasugi")).toBe("musicplaying");
-  expect(chooseFocus(50, all, () => 0.4, "gintama:takasugi")).toBe("bookreading");
+  // A character's own row replaces the default, whatever its numbers are.
+  for (const [id, rows] of Object.entries(byCharacter))
+    for (const minutes of DURATIONS)
+      for (const roll of [0, 0.4, 0.8])
+        expect(chooseFocus(minutes, all, () => roll, id))
+          .toBe(rows[minutes] ? pickWeighted(rows[minutes], () => roll) : chooseFocus(minutes, all, () => roll));
   expect(chooseFocus(75, [], Math.random)).toBeUndefined();
+  expect(focusDrawings("gintama:takasugi")).toEqual(["bookreading", "letterwriting", "musicplaying", "swordtraining"]);
+  expect(focusDrawings("gintama:katsura")).toEqual(["bookreading", "letterwriting", "swordtraining"]);
+  expect(focusDrawings("someone else")).toEqual(["bookreading"]);
 });
 
 test("dial snaps, locks navigation, keeps one reader and releases on early stop", async ({ page }) => {
@@ -36,7 +44,7 @@ test("dial snaps, locks navigation, keeps one reader and releases on early stop"
   await page.getByRole("button", { name: "开始专注" }).click();
   const time = page.getByRole("timer");
   await expect(time).toHaveText("100:00");
-  const reader = page.locator('[data-activity="bookreading"]');
+  const reader = page.locator('[data-activity="bookreading"], [data-activity="letterwriting"], [data-activity="musicplaying"], [data-activity="swordtraining"]');
   await expect(reader).toHaveCount(1);
   const id = await reader.getAttribute("data-id");
   await page.keyboard.press("Escape");

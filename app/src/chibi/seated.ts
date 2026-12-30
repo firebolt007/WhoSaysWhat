@@ -1,7 +1,8 @@
 import { Container, Graphics, GraphicsPath } from "pixi.js";
 import { drawChibi, RIG } from "./draw";
-import bookSource from "./reading-book.svg?raw";
-import sittingBody from "./takasugi-sit.svg?raw";
+import { paintLayer, type Artwork } from "./artwork";
+import { readingBookArt } from "./reading-book";
+import { takasugiSitArt } from "./takasugi-sit";
 import type { ChibiDrawing } from "./drawings";
 import type { ChibiLook } from "./id";
 
@@ -17,7 +18,7 @@ export function seated(look: ChibiLook): ChibiDrawing {
 }
 
 /** Support the weight on the left wing. Drape the other over one raised knee. */
-export function takasugiSit(look: ChibiLook): ChibiDrawing {
+export function takasugiSit(look: ChibiLook, layers = takasugiSitArt.layers): ChibiDrawing {
   const drawing = seated(look);
   if (look.base !== "elizabeth" || look.outfit !== "takasugi") return drawing;
   const { body, head } = drawing.parts;
@@ -30,13 +31,14 @@ export function takasugiSit(look: ChibiLook): ChibiDrawing {
   tilt.rotation = -0.07;
   drawing.parts.view.addChild(tilt);
   tilt.addChild(head);
-  const silhouette = new Graphics().svg(sittingBody);
+  const silhouette = new Graphics();
+  for (const layer of layers) paintLayer(silhouette, layer);
   silhouette.label = "sitting-body";
   body.addChild(silhouette);
   return drawing;
 }
 
-// The SVG is centred on the spine. Bend each anchor and control point so
+// The book is centred on the spine. Bend each anchor and control point so
 // a redrawn leaf follows the same turn, with more lift at its upper edge.
 function turnPage(rest: GraphicsPath, turn: number, lift: number) {
   const page = rest.clone(true);
@@ -54,43 +56,34 @@ function turnPage(rest: GraphicsPath, turn: number, lift: number) {
   return page;
 }
 
-/** Preserve SVG stacking order, including the moving leaf between paper and covers. */
-function drawBook(book: Container, svg: Element) {
+/** Preserve the stacking order, including the moving leaf between paper and covers. */
+function drawBook(book: Container, art: Artwork) {
   let animateLeaf = (_turn: number, _lift: number) => {};
-  for (const layer of svg.querySelectorAll("path")) {
+  for (const layer of art.layers) {
     const graphic = new Graphics();
     graphic.label = layer.id;
     book.addChild(graphic);
-    const path = new GraphicsPath(layer.getAttribute("d")!);
-    const fill = layer.getAttribute("fill");
-    const stroke = layer.getAttribute("stroke");
-    const width = Number(layer.getAttribute("stroke-width") ?? 1);
-    function paint(outline: GraphicsPath) {
-      graphic.clear().path(outline);
-      if (fill && fill !== "none") graphic.fill(fill);
-      if (stroke) graphic.stroke({ color: stroke, width });
-    }
     if (layer.id === "turning-page") {
+      const rest = new GraphicsPath(layer.d);
       graphic.visible = false;
       animateLeaf = (turn, lift) => {
         graphic.visible = turn > 0 && turn < 1;
-        if (graphic.visible) paint(turnPage(path, turn, lift));
+        if (graphic.visible) paintLayer(graphic.clear(), layer, turnPage(rest, turn, lift));
       };
-    } else paint(path);
+    } else paintLayer(graphic, layer);
   }
   return animateLeaf;
 }
 
 /** The book and both grips share a hinge. The loose leaf folds across the spine. */
-export function bookreading(look: ChibiLook, artwork?: Element): ChibiDrawing {
+export function bookreading(look: ChibiLook, artwork = readingBookArt): ChibiDrawing {
   const { parts } = seated(look);
   const bird = look.base === "elizabeth";
   const book = new Container();
   const y = bird ? 144 : 137;
   book.position.set(100, y);
   parts.view.addChild(book);
-  const svg = artwork ?? new DOMParser().parseFromString(bookSource, "image/svg+xml").documentElement;
-  const animateLeaf = drawBook(book, svg);
+  const animateLeaf = drawBook(book, artwork);
   const grips: Graphics[] = [];
   for (const side of [-1, 1]) {
     const grip = bird

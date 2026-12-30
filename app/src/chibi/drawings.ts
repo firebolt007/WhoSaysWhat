@@ -1,4 +1,8 @@
+import { letterwriting } from "./letterwriting";
+import { swordtraining } from "./swordtraining";
+import { musicplaying } from "./musicplaying";
 import { bookreading, seated, takasugiSit } from "./seated";
+import type { Container, Rectangle } from "pixi.js";
 import type { DrawingName, Pose } from "../avatar/pose";
 import { drawChibi, RIG, type ChibiParts } from "./draw";
 import type { ChibiLook } from "./id";
@@ -6,6 +10,10 @@ import type { ChibiLook } from "./id";
 /** Each instance owns its parts. A missing pose resets animated joints to rest. */
 export interface ChibiDrawing {
   parts: ChibiParts;
+  /** The body without its prop. A long prop then leaves the figure over its feet. */
+  bounds?: Rectangle;
+  /** Props on a table and the hands over them. The table's far edge lies at `edge`. */
+  desk?: { art: Container; edge: number };
   animate?(pose: Pose | undefined, height: number): void;
 }
 
@@ -23,7 +31,10 @@ export const DRAWINGS: Record<DrawingName, Builder> = {
   },
   sit: seated,
   bookreading,
-  takasugiSit,
+  swordtraining,
+  letterwriting: (look) => letterwriting(look),
+  musicplaying: (look) => musicplaying(look),
+  takasugiSit: (look) => takasugiSit(look),
   lie: (look) => ({ parts: drawChibi(look, "lie") }),
 };
 

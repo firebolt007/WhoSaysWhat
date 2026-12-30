@@ -24,10 +24,10 @@ integration checks. Update this page as each step lands.
 | 4 | Verify character overrides with test builders and existing artwork. | Done |
 | 5 | Add the four directed activities and motion rows. Add a side pose with standing fallback. | Done |
 | 6 | Draw bookreading for both bodies. Sit by the screen with an open book and turn pages. | Prototype |
-| 7 | Draw letterwriting. Align paper, pen and hand above the low table at both seats. | Planned |
-| 8 | Draw musicplaying. Seat the character with an instrument in their lap and animate both hands. | Planned |
-| 9 | Draw swordtraining. Animate a side stance, lift, swing and recovery with stable feet and blade clearance. | Planned |
-| 10 | Reserve the reading corner and table seat. Find open floor for playing and training. Refit on resize. | Done |
+| 7 | Draw letterwriting. Draw the paper, brush and hands above the tabletop, aligned at both seats. | Done for Katsura and Takasugi. Stick figure planned |
+| 8 | Draw musicplaying. Seat the character with a shamisen in their lap and animate both hands. | Done for Takasugi. Others planned |
+| 9 | Draw swordtraining. Add the side pose to the chibi adapter. Animate a side stance, lift, swing and recovery with stable feet and blade clearance. | Done for Katsura and Takasugi |
+| 10 | Reserve the reading corner, table seats, indoor music spot and outdoor sword practice spot. Refit on resize. | Done |
 | 11 | Handle focusStart, focusEnd and focusInterrupt by session ID. Walk to the destination, loop until released and return to idle. | Done |
 | 12 | Coordinate the scene, release existing meetings and props, and exclude the companion from new meetings, including en route. | Done |
 | 13 | Share clock scheduling with the calendar. Recompute whole seconds remaining at each second boundary and when the tab becomes visible. | Done |
@@ -47,12 +47,13 @@ See [backstage behaviour](BACKSTAGE_BEHAVIOUR.md), [chibi artwork](ART_DIRECTION
 An activity names the task. Its pose selects a posture the model supports.
 Its optional drawing selects the artwork and its local animation. Keep
 bookreading, letterwriting and musicplaying seated by default. Use side for
-swordtraining when its drawing is ready.
+swordtraining on supported models.
 
 1. Add a drawing name to [Pose](../app/src/avatar/pose.ts) and its builder to
    [DRAWINGS](../app/src/chibi/drawings.ts). Return the parts and an optional
    animation closure. Keep props in the closure. The adapter measures the
-   drawing on first use and reuses it at the standing foot anchor. Reset
+   drawing on first use and reuses it at the standing foot anchor. Return
+   `bounds` without the prop when a long one would pull the body off centre. Reset
    animated joints when the pose argument is absent. Breathing, blinking,
    speaking and facial expressions belong to the adapter.
 2. Set a default drawing on a [motion row](../app/src/figures/motion.ts) or
@@ -61,7 +62,8 @@ swordtraining when its drawing is ready.
    wins over posture defaults. Otherwise look up the resulting posture in
    character style, then body style. The adapter supplies the default.
    Walking shares the standing drawing. A fallback or transition to standing
-   clears the original drawing override.
+   clears the original drawing override. Set `facing` on a row when a held
+   prop must not mirror.
 3. Set a positive period in milliseconds to repeat after entry. Read phase
    and progress together. Loop progress wraps to zero each cycle and stays
    at zero without a period. Use Infinity for an externally held length.
@@ -80,15 +82,27 @@ The posture override applies to ordinary seated activities.
 Reading takes both wings, so its activity drawing has priority.
 
 Run `npm run dev` and open `/takasugi-sit.html` on the local server to edit
-the [body artwork](../app/src/chibi/takasugi-sit.svg). Select a shape and
+the [body artwork](../app/src/chibi/takasugi-sit.ts). Select a shape and
 drag its anchors or curve handles, or draw a closed shape freehand. The
-head is a separate preview layer. Browser drafts stay local. Save the SVG
-over the source file to apply the drawing in backstage. For manual edits,
-keep the 200 × 180 view box and use named paths with solid fills and
+head is a separate preview layer. Browser drafts stay local. Save the code
+over the source file to apply the drawing in backstage. Links at the top
+switch between the drawings:
+
+| Address | Source file | Drawing |
+| --- | --- | --- |
+| `/takasugi-sit.html` | [takasugi-sit.ts](../app/src/chibi/takasugi-sit.ts) | Takasugi's seated body |
+| `?art=book` | [reading-book.ts](../app/src/chibi/reading-book.ts) | The shared book |
+| `?art=shamisen` | [shamisen.ts](../app/src/chibi/shamisen.ts) | The instrument, with its neck level |
+| `?art=wings` | [shamisen-wings.ts](../app/src/chibi/shamisen-wings.ts) | Both playing wings and the pick |
+| `?art=letter` | [letter.ts](../app/src/chibi/letter.ts) | Paper, ink, brush and both writing wings |
+
+Each file lists named [layers](../app/src/chibi/artwork.ts) from back to
+front. Keep artwork in this form, with no separate SVG files. For manual
+edits, keep the view box and the layer names, and use solid fills and
 explicit absolute M, L, Q, C and Z commands.
 
 Open `/takasugi-sit.html?art=book` to edit the shared
-[reading book](../app/src/chibi/reading-book.svg). The book and body have
+[reading book](../app/src/chibi/reading-book.ts). The book and body have
 separate browser drafts. Switch readers and scrub the last 2.52 seconds
 of the loop to check the grips and page turn. The editor brings the
 selected turning page to the front while the preview uses the actual layer
@@ -109,9 +123,60 @@ starts after entry.
 | 10.08–11.64 s | Lift one leaf from right to left, tip the book and lower the gaze. |
 | 11.64–12 s | Return the grip to its starting point. |
 
-Reduced motion uses a still open book. The other three directed activities
-have motion rows and destinations. Their artwork comes in steps 7–9.
-The side pose falls back to standing until the side drawing is ready.
+Reduced motion uses a still open book.
+
+## Shamisen (step 8)
+
+[musicplaying.ts](../app/src/chibi/musicplaying.ts) keeps Takasugi's seated
+body and replaces its two resting wings with playing ones. The instrument
+lies on the folded leg with its neck past the raised knee. He always faces
+right, so he never plays left-handed. The 4 second loop has four beats of
+different strength. On each beat he lifts the pick, strikes and slides the
+other wing along the neck. `HOLD`, `STROKES` and `PRESSES` set the position,
+strength and slides. Reduced motion holds the resting pose. The wings fit
+only this body. Other characters need their own hands before music is
+enabled for them.
+
+## Letterwriting (step 7)
+
+[letterwriting.ts](../app/src/chibi/letterwriting.ts) seats Katsura or
+Takasugi upright and returns a separate `desk` with the paper, ink, brush
+and wings. The low table hides everything below the chest, so the
+[scene](../app/src/home/scene.ts) draws `desk` on a layer over the tabletop
+and under anyone standing in front of it. The table's far edge crosses the
+figure at y = 133 in the seated frame. The scene moves the drawing to meet
+the tabletop at every room size and leaves the reserved seat in place.
+The writer always faces right with a neutral face.
+
+| Loop time | Visible movement |
+| --- | --- |
+| 0.2–3.1 s | Write one column in three strokes, looking down. |
+| 3.2–3.8 s | Lift the brush and look up to think. |
+| 3.8–4.7 s | Draw the paper along, so finished columns move into the roll. |
+| 4.8–5.9 s | Return to the paper for the next column. |
+
+Draw `column` once. The code repeats it and hides whatever passes the edge
+of `paper`. The loop ends where it starts. The wings fit both wigs. Draw
+hands and sleeves before enabling writing for the stick figure.
+
+## Sword practice (step 9)
+
+[swordtraining.ts](../app/src/chibi/swordtraining.ts) draws both Elizabeth
+outfits facing right. Katsura carries a pale wooden sword with a small guard.
+Takasugi carries a darker guardless sword. Each wing tracks a point on the
+hilt as the blade rotates. The feet stay planted. The three rows in `locks`
+set Katsura’s rear hair at rest, at the top of the lift and at the cut.
+The last row comes from the edited `cut-hair` path in the SVG prototype.
+
+The 3.2-second loop raises the sword, pauses overhead, cuts in about 350 ms,
+then holds and returns to guard. Reduced motion keeps the guard stance.
+The active character must support the side pose. The current character
+weights enable training for 50, 75 and 100 minutes.
+
+Type checking and 62 Playwright tests passed across places, focus,
+Pomodoro controls, motion and chibi drawings. The new cases cover the
+outdoor position across rotation, release at the rail, fixed feet, blade
+angles, reduced motion and return to guard.
 
 ## Scene integration for steps 10–12
 
@@ -120,8 +185,11 @@ a unique session ID. Check its boolean result before starting the timer.
 The prototype accepts one loaded solo chibi. It clears that member's meeting,
 reserves a place before departure and disables actor input. The others
 continue to move and meet. Reading uses the screen edge beyond the book's
-reserved area. Writing shares the two existing table seats. Music and
-training use the open central floor. A resize recalculates the spot.
+reserved area. Writing shares the two existing table seats. Music uses
+the open central floor. Sword practice uses the outdoor wooden veranda,
+centered between the open doors at 59% of the scene height. Only the
+companion heading to practice can cross the rail. Releasing the reservation
+returns the figure to the indoor floor. A resize recalculates the spot.
 
 The [state machine](../app/src/figures/machine.ts) keeps the reservation
 through travel and the loop. Call `endFocus(sessionId)` to play the exit
@@ -173,8 +241,11 @@ If nobody qualifies, the picker stays open and the clock stays idle.
 
 The [duration weights](../app/src/figures/focus.ts) are provisional.
 Focus, behaviour and meetings share the [weighted draw](../app/src/figures/weighted.ts).
-Only reading is enabled in `FOCUS_DRAWINGS` until the other artwork lands.
-Reading therefore has a 100% chance at every duration for now.
+`focusDrawings(characterId)` lists what is enabled: reading for everyone,
+writing and sword practice for Katsura and Takasugi, and music for Takasugi. The draw ignores
+the weights of the rest. A weight of 0 turns an activity off for that row.
+Katsura and Takasugi have their own rows in `byCharacter` at every
+duration. Everyone else uses these defaults.
 
 | Minutes | Reading | Writing | Music | Sword training |
 | --- | --- | --- | --- | --- |
@@ -197,9 +268,8 @@ early stop and completion on a second run.
 ## Completion note (step 17)
 
 Edit activity weights in [focus.ts](../app/src/figures/focus.ts). Character
-rows replace the default row for that duration. The initial 25-minute
-overrides for Katsura and Takasugi are examples. Reading is the only
-enabled drawing.
+rows replace the default row for that duration. Enable a finished drawing
+for everyone in `drawn` or for one character in `drawnFor`.
 
 Edit messages and their relative weights in [focus-notes.ts](../app/src/figures/focus-notes.ts).
 Each character can replace the default pool for a specific activity.
@@ -207,6 +277,24 @@ A newline starts the next vertical column. Keep IDs stable when editing copy.
 Natural completion draws once and holds the result in memory until dismissal.
 The note shares the curtain slip artwork. Adjust opacity, type sizes and
 spacing in [pomodoro-note.css](../app/src/home/pomodoro-note.css).
+
+## Strict mode
+
+While a session runs, a hidden document interrupts it immediately. This
+includes switching tabs, switching apps and locking the screen when the
+browser reports the page as hidden. A deadline reached before the event
+wins and the completed note remains available. All stop paths remove the
+visibility listener. The picker explains this rule before starting.
+
+## Checks for the music and letter drawings
+
+Type checking passed. The focus tests cover the playing direction and body
+position from both sides, both music editors, the letter loop and editor,
+and the letter's place on the table at both seats on wide and phone screens. Reading and seated drawings match the earlier SVG versions pixel
+for pixel. Restart a long-running dev server before testing. After edits
+it can serve two copies of a module, which fails the drawing override test
+in chibi.spec.ts. Check that port 4175 serves this checkout, because
+Playwright reuses whatever runs there.
 
 ## Prototype checks
 

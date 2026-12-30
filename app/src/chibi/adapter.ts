@@ -96,12 +96,13 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
   function build(name: DrawingName) {
     const drawing = DRAWINGS[name](look);
     const { parts } = drawing;
-    const bounds = parts.view.getLocalBounds();
+    const bounds = drawing.bounds ?? parts.view.getLocalBounds();
     const centre = bounds.x + bounds.width / 2;
     const bottom = bounds.y + bounds.height;
     const layout: PoseLayout = {
       width: bounds.width, height: bounds.height,
       headX: parts.back ? parts.eyes.x - centre : 0,
+      ...(drawing.desk && { desk: { art: drawing.desk.art, edge: bottom - drawing.desk.edge } }),
     };
     parts.view.pivot.set(centre, bottom);
     view.addChild(parts.view);
@@ -178,7 +179,9 @@ function animate(look: ChibiLook, ticker: Ticker): AvatarInstance & Poseable {
     view,
     width: RIG.width,
     height: RIG.height,
-    poses: ["stand", "walk", "sit", "lie"],
+    poses: look.base === "elizabeth" && (look.outfit === "katsura" || look.outfit === "takasugi")
+      ? ["stand", "walk", "sit", "lie", "side"]
+      : ["stand", "walk", "sit", "lie"],
     views: ["front"],
     faces: FIGURE_FACES,
     setPose(value) {

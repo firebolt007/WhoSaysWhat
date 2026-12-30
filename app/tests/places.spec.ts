@@ -194,6 +194,31 @@ test("reading reserves the corner during travel, survives long frames and releas
   }
 });
 
+test("sword practice crosses the rail, follows the veranda on rotation and releases indoors", () => {
+  function training(stage: typeof wide) {
+    const area = walkArea(areas(stage).floor, furniture(stage), 22);
+    const spot = focusFloor(stage, area, "swordtraining");
+    expect(spot.y).toBeLessThan(area.top);
+    expect(spot.x).toBe(stage.width / 2);
+    expect(focusFloor(stage, area, "musicplaying").y).toBeGreaterThan(area.top);
+    return { area, places: [spot] };
+  }
+  const landscape = training(wide);
+  const phone = training(portrait);
+  const start = { type: "focusStart", sessionId: "practice", activity: "swordtraining" } as const;
+  const walking = send(body(), start, landscape);
+  expect(walking.activity).toBe("walk");
+  const outside = tick(walking, 60000, landscape);
+  expect(outside).toMatchObject({ activity: "swordtraining", y: landscape.places[0].y });
+  const rotated = send(outside, { type: "resize" }, phone);
+  expect(rotated).toMatchObject({ activity: "swordtraining", x: portrait.width / 2, y: phone.places[0].y });
+  const released = send(rotated, { type: "focusInterrupt", sessionId: "practice" }, phone);
+  expect(released).toMatchObject({ activity: "idle", y: phone.area.top, focus: undefined });
+  const still = send(body(), start, { ...landscape, still: true });
+  expect(still.y).toBe(outside.y);
+  expect(send(still, { type: "focusEnd", sessionId: "practice" }, landscape).y).toBe(landscape.area.top);
+});
+
 test("writing claims a free table seat, tracks resize and releases immediately on interruption", () => {
   const start = { type: "focusStart", sessionId: "b", activity: "letterwriting" } as const;
   const still = { still: true, places: [right] };

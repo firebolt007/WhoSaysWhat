@@ -574,10 +574,12 @@ export class AvatarScene {
     const layout = avatar.setPose(pose)
     if (!layout) return
     const sx = avatar.view.scale.x * root.scale.x
+    const sy = avatar.view.scale.y * root.scale.y
     return {
       width: layout.width * Math.abs(sx),
-      height: layout.height * avatar.view.scale.y * root.scale.y,
+      height: layout.height * sy,
       headX: layout.headX * sx,
+      ...(layout.desk && { desk: { ...layout.desk, edge: layout.desk.edge * sy } }),
     }
   }
   /** What a figure's model can show (its inner layer); none without one. */

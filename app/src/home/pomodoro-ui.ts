@@ -78,7 +78,8 @@ function openPicker(scene: BackstageScene, clock: HTMLElement) {
     showCountdown(scene);
   }, "focus-start");
   dial.autofocus = true;
-  dialog.append(close, dial, start, error);
+  const hint = element("div", "focus-hint", "切到后台、切换标签页或锁屏会结束专注");
+  dialog.append(close, dial, hint, start, error);
   dialog.onclick = event => {
     if (event.target !== dialog) return;
     const box = dialog.getBoundingClientRect();

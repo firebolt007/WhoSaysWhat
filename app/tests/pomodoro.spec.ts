@@ -70,20 +70,16 @@ test("only an accepted reservation starts a session and a delayed tick finishes 
   });
 });
 
-test("returning to a hidden session catches up, and an overdue stop counts as completion", async ({ page }) => {
+test("a delayed visible tick catches up, and an overdue stop counts as completion", async ({ page }) => {
   const run = await setup(page);
   await run.evaluate(({ begin }) => begin(1500));
   await page.clock.setSystemTime(new Date(start + 1_497_000));
   const remaining = await run.evaluate(({ timer, show }) => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: true });
-    show();
-    const hidden = timer.state;
-    Object.defineProperty(document, "hidden", { configurable: true, value: false });
     show();
     show();
-    return { hidden, visible: timer.state };
+    return timer.state;
   });
-  expect(remaining).toMatchObject({ hidden: { remainingSeconds: 1500 }, visible: { remainingSeconds: 3 } });
+  expect(remaining).toMatchObject({ remainingSeconds: 3 });
   await page.clock.setSystemTime(new Date(start + 1_500_000));
   const result = await run.evaluate(({ timer, show, events, states, sessionId }) => {
     const id = sessionId();
@@ -179,4 +175,31 @@ test("the scene keeps a session across redraws and completes while its ticker is
     completed: { status: "completed", sessionId: running.companion, remainingSeconds: 0 },
     released: true, again: true, lost: { status: "idle" }, last: true, left: { status: "idle" },
   });
+});
+
+test("hiding interrupts once before the deadline and preserves a finished note", async ({ page }) => {
+  const run = await setup(page);
+  await run.evaluate(({ begin, show }) => {
+    begin(25);
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    show();
+    show();
+  });
+  const result = await run.evaluate(({ timer, events, begin, show }) => {
+    const first = timer.state.status;
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    show();
+    begin(25);
+    return { first, events };
+  });
+  expect(result.first).toBe("idle");
+  expect(result.events).toEqual(["start", expect.stringMatching(/^interrupt /), "start"]);
+  await page.clock.setFixedTime(new Date(start + 25_000));
+  const finished = await run.evaluate(({ timer, show }) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    show();
+    show();
+    return timer.state.status;
+  });
+  expect(finished).toBe("completed");
 });

@@ -15,7 +15,10 @@ export const BODY_STYLES: Record<Body, Style> = {
     activities: { walk: { outer: { rise: 0.015 } } },
   },
   elizabeth: {
-    activities: { walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } } },
+    activities: {
+      walk: { outer: { rock: 5 * DEGREE, rise: 0.02 } },
+      letterwriting: { drawing: "letterwriting" },
+    },
   },
   marshmallow: {
     activities: { walk: { outer: { rise: 0.02, rock: 0, squash: 0.015, start: 0, settle: 0.02 } } },
@@ -24,7 +27,10 @@ export const BODY_STYLES: Record<Body, Style> = {
 
 /** Per-character overrides applied after body styles. */
 export const CHARACTER_STYLES: Record<string, Style> = {
-  "gintama:takasugi": { poses: { sit: { drawing: "takasugiSit" } } },
+  "gintama:takasugi": {
+    poses: { sit: { drawing: "takasugiSit" } },
+    activities: { musicplaying: { drawing: "musicplaying" } },
+  },
 };
 
 /** A figure's styles, body first, then character. */

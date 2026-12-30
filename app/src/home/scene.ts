@@ -1,4 +1,4 @@
-import { Graphics, Sprite, Texture, type Container, type Ticker } from "pixi.js";
+import { Graphics, RenderLayer, Sprite, Texture, type Container, type Ticker } from "pixi.js";
 import type { BottomEdge, Framing } from "../avatar/framing";
 import type { AvatarLibrary, AvatarModel } from "../avatar/library";
 import { AvatarScene } from "../avatar/scene";
@@ -64,7 +64,7 @@ import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
-import { chooseFocus, FOCUS_DRAWINGS, type FocusMinutes } from "../figures/focus";
+import { chooseFocus, focusDrawings, type FocusMinutes } from "../figures/focus";
 import { Pomodoro } from "./pomodoro";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
@@ -175,6 +175,8 @@ interface Placed {
   body?: Body;
   /** The last pose drawn (for the test hook). */
   pose?: Pose;
+  /** Its props on the tabletop layer now. */
+  desk?: Container;
 }
 
 /** Only pictures need a base to walk. Use the actual base, including after a switch. */
@@ -271,6 +273,8 @@ export class BackstageScene {
   private queue: Promise<void> = Promise.resolve();
   /** The furniture drawn, with the size it was drawn at. */
   private furnishings: Piece[] = [];
+  /** What a figure at the table has on it (PoseLayout.desk). */
+  private tabletop = new RenderLayer();
   private pieces = new Map<Piece["kind"], { sprite: Sprite; drawn: string }>();
   /** What the last layout was for: the scene's size and the half bodies. */
   private laidOut = "";
@@ -425,6 +429,7 @@ export class BackstageScene {
     const placed = this.placed.get(id);
     return !!placed?.body && this.loaded.has(id) && !this.groupFigures.has(id) &&
       !this.aside.has(id) && !this.pinned && !this.companion && !this.gesture &&
+      (activity !== "swordtraining" || this.scene?.capabilities(id)?.poses.includes("side") === true) &&
       canFocus(placed.state) &&
       this.placesOf(id, placed, activity).some(place => place.kind === focusKind(activity));
   }
@@ -437,7 +442,7 @@ export class BackstageScene {
   startPomodoro(minutes: FocusMinutes): boolean {
     if (this.pomodoro.state.status !== "idle") return false;
     const candidates = this.figures.map(({ id }) => ({
-      id, activities: FOCUS_DRAWINGS.filter(activity => this.canReserve(id, activity)),
+      id, activities: focusDrawings(id).filter(activity => this.canReserve(id, activity)),
     })).filter(candidate => candidate.activities.length);
     if (!candidates.length) return false;
     const { id, activities } = candidates[Math.floor(Math.random() * candidates.length)];
@@ -920,6 +925,11 @@ export class BackstageScene {
       }
       const { sprite } = drawn;
       sprite.zIndex = piece.foot;
+      if (piece.kind === "table") {
+        // Over the table, under whoever stands in front of it (depthAt).
+        this.tabletop.zIndex = piece.foot + 0.001;
+        if (!this.tabletop.parent) scene.stage.addChild(this.tabletop);
+      }
       sprite.position.set(piece.left, piece.top);
       const size = `${Math.round(piece.width)}x${Math.round(piece.height)}`;
       if (drawn.drawn === size) {
@@ -949,7 +959,7 @@ export class BackstageScene {
     if (!placed || !figure) return;
     const { state, width, height, image } = placed;
     const slot = placed.framing === "half" ? this.slotOf(id) : undefined;
-    const y = slot?.area.top ?? state.y;
+    let y = slot?.area.top ?? state.y;
     const carried = state.activity === "carried";
     figure.visible = !this.aside.has(id);
     const front = !slot && state.pinned && id === this.pinned;
@@ -975,6 +985,16 @@ export class BackstageScene {
     const back = pose.view === "back";
     const color = back ? this.figures.find(f => f.id === id)?.color : undefined;
     const layout = this.scene!.pose(id, pose, color);
+    // Paper and hands go over the table. The seat's depth stays the same, but
+    // sit the drawing where its hands meet the tabletop at any size of room.
+    const desk = layout?.desk;
+    if (placed.desk !== desk?.art) {
+      if (placed.desk) this.tabletop.detach(placed.desk);
+      if (desk) this.tabletop.attach(desk.art);
+      placed.desk = desk?.art;
+    }
+    const table = desk && this.furnishings.find(piece => piece.kind === "table");
+    if (table) y = table.top + desk.edge;
     // Keep room placement and stride tied to the standing size. A long prone
     // drawing can extend past a phone's edge, so shift only its displayed centre.
     const w = layout?.width ?? width;

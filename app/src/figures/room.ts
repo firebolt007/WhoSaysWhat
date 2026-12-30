@@ -14,6 +14,8 @@ export const ROOM = {
   scale: 1.12,
   /** Back edge of the floor at the door's lower rail. */
   rail: 0.65,
+  /** Foot line on the outdoor boards (veranda.svg, between y=458 and 521). */
+  veranda: 0.59,
   /** The nearest feet. */
   front: 0.98,
   /** Each side of the floor kept free. */
@@ -199,7 +201,7 @@ export function furniture(stage: Stage): Piece[] {
 /** A place in scene pixels: where a figure stands to use it. */
 export interface Place extends Omit<PlaceSpec, "at"> {
   /** The piece it is on. */
-  piece: PieceKind | "floor";
+  piece: PieceKind | "floor" | "veranda";
   x: number;
   y: number;
 }
@@ -545,6 +547,13 @@ export function focusFloor(
   activity: Exclude<FocusActivity, "letterwriting">,
   pieces = furniture(stage),
 ): Place {
+  if (activity === "swordtraining") {
+    return {
+      id: activity, kind: activity, piece: "veranda",
+      x: stage.width / 2, y: stage.height * ROOM.veranda,
+      capacity: 1, for: ["character"], view: "front",
+    };
+  }
   const reading = activity === "bookreading";
   const screen = pieces.find(piece => piece.kind === "screen") ?? furniture(stage)[0]!;
   const radius = area.radius ?? 0;

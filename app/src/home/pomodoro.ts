@@ -52,7 +52,15 @@ export class Pomodoro {
       status: "running", sessionId, characterId, activity, durationSeconds,
       deadlineSeconds, remainingSeconds: durationSeconds,
     };
-    this.stopClock = watchSeconds(now => this.refresh(sessionId, now));
+    const stopSeconds = watchSeconds(now => this.refresh(sessionId, now));
+    const onVisibilityChange = () => {
+      if (document.hidden) this.interrupt(sessionId);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    this.stopClock = () => {
+      stopSeconds();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
     this.notify();
     return true;
   }

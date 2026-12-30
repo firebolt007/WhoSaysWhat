@@ -22,7 +22,9 @@ button:disabled{opacity:.42;cursor:default}
 #stage{position:relative;width:min(100%,calc((100dvh - 200px) * 1.11));aspect-ratio:10/9;margin:14px auto;background:#efe6d5;border:1px solid #dbd3c5;border-radius:6px}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 [hidden]{display:none!important}
+#arts{display:flex;gap:14px}
 header a{color:#17685e}
+header a[aria-current]{color:inherit;font-weight:600;text-decoration:none}
 #reader canvas{display:block;width:190px;margin:0 auto}
 #preview{background:#f4ebda;border-radius:8px;margin-bottom:12px;padding:8px}
 #preview .row{justify-content:center}
@@ -42,10 +44,10 @@ code{font-size:12px}
 </style>
 <header>
   <h1>高杉 · 坐姿绘图</h1>
-  <a id="switch" href="?art=book">编辑书本</a>
+  <nav id="arts" aria-label="选择图稿"></nav>
   <output id="status"></output>
   <button id="undo">撤销</button><button id="redo">重做</button>
-  <button id="reset">还原源文件</button><button id="copy">复制 SVG</button><button id="save">保存 SVG</button>
+  <button id="reset">还原源文件</button><button id="copy">复制代码</button><button id="save">保存代码</button>
 </header>
 <main>
   <article>
@@ -79,8 +81,8 @@ code{font-size:12px}
     <select id="layers" size="11" aria-label="身体图层"></select>
     <div class="row"><button id="up">上移</button><button id="down">下移</button><button id="remove">删除此层</button></div>
     <hr>
-    <p>草稿自动保存在本机浏览器。保存时选择项目中的文件，或用下载的 SVG 替换它。</p>
-    <code id="file">app/src/chibi/takasugi-sit.svg</code>
+    <p>草稿自动保存在本机浏览器。保存时选择项目中的文件，或用下载的文件替换它。</p>
+    <code id="file">app/src/chibi/takasugi-sit.ts</code>
     <p id="note">头发和五官仅供对照，不会写入身体图层。</p>
   </aside>
 </main>

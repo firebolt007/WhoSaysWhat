@@ -2,44 +2,16 @@ import { Application } from "pixi.js";
 import { RIG } from "./src/chibi/draw";
 import { takasugiSit } from "./src/chibi/seated";
 import { bookPreview, bookLabels, bookLayers, paintBook } from "./book-preview";
-import bookSource from "./src/chibi/reading-book.svg?raw";
-import bodySource from "./src/chibi/takasugi-sit.svg?raw";
+import { fromSvg, toCode, toSvg } from "./art-source";
+import { letter, letterLabels, music, playPreview, shamisenLabels, wingLabels } from "./play-preview";
+import { letterArt } from "./src/chibi/letter";
+import { readingBookArt } from "./src/chibi/reading-book";
+import { shamisenArt } from "./src/chibi/shamisen";
+import { shamisenWingsArt } from "./src/chibi/shamisen-wings";
+import { takasugiSitArt } from "./src/chibi/takasugi-sit";
 
 const $ = id => document.getElementById(id);
-const book = new URLSearchParams(location.search).get("art") === "book";
-const name = book ? "reading-book" : "takasugi-sit";
-const source = book ? bookSource : bodySource;
-const app = new Application();
-await app.init({ width: 1000, height: 900, backgroundAlpha: 0, antialias: true, autoStart: false });
-app.stage.scale.set(5);
-let preview;
-if (book) {
-  document.title = document.querySelector("h1").textContent = "读书 · 书本绘图";
-  $("switch").href = location.pathname;
-  $("switch").textContent = "编辑坐姿";
-  $("head").parentElement.hidden = true;
-  $("solo").parentElement.hidden = false;
-  $("palette").textContent = "书本配色";
-  $("layers").size = 7;
-  $("title").textContent = "书本图层";
-  $("layers").setAttribute("aria-label", "书本图层");
-  $("file").textContent = "app/src/chibi/" + name + ".svg";
-  $("note").textContent = "书本由所有角色共用。选中「翻动的书页」时，画布将它放到最上层，右边仍按实际顺序翻页。";
-  preview = bookPreview(app);
-} else {
-  const { parts } = takasugiSit({ base: "elizabeth", outfit: "takasugi", color: "#62537e" });
-  const art = parts.body.getChildByLabel("sitting-body");
-  app.stage.addChild(parts.view);
-  $("stage").prepend(app.canvas);
-  preview = svg => {
-    parts.head.visible = $("head").checked;
-    art.clear().svg(svg);
-    app.render();
-  };
-}
-const canvas = $("overlay");
-const ctx = canvas.getContext("2d");
-const labels = book ? bookLabels : {
+const birdLabels = {
   body: "身体", "body-light": "身体亮面", "body-shadow": "身体阴影",
   "support-shadow": "支撑翅阴影", "support-wing": "支撑翅",
   "folded-leg": "横折的左侧衣褶", "folded-shadow": "横折阴影", "folded-light": "横折亮面",
@@ -47,15 +19,90 @@ const labels = book ? bookLabels : {
   "raised-light": "膝盖亮面", "raised-foot": "右侧蹼足",
   wing: "搭膝的翅膀", "wing-shadow": "搭膝翅阴影", "wing-light": "搭膝翅亮面",
 };
-const key = name + ".draft";
-const draft = JSON.parse(localStorage.getItem(key) || "null");
+const ARTS = {
+  sit: { link: "坐姿", heading: "高杉 · 坐姿绘图", part: "身体", name: "takasugi-sit",
+    variable: "takasugiSitArt", art: takasugiSitArt, labels: birdLabels, first: "folded-leg" },
+  book: { link: "书本", heading: "读书 · 书本绘图", part: "书本", name: "reading-book",
+    variable: "readingBookArt", art: readingBookArt, labels: bookLabels, first: "right-cover",
+    note: "书本由所有角色共用。选中「翻动的书页」时，画布将它放到最上层，右边仍按实际顺序翻页。" },
+  shamisen: { link: "三味线", heading: "弹琴 · 三味线绘图", part: "三味线", name: "shamisen",
+    variable: "shamisenArt", art: shamisenArt, labels: shamisenLabels, first: "body-rim",
+    note: "琴杆在画布上保持水平，右边按实际角度弹奏。" },
+  wings: { link: "弹琴的翅膀", heading: "弹琴 · 翅膀绘图", part: "翅膀", name: "shamisen-wings",
+    variable: "shamisenWingsArt", art: shamisenWingsArt, labels: wingLabels, first: "pluck",
+    note: "身体和三味线仅供对照，不会写入翅膀图层。拨子跟着拨弦翅一起动。" },
+  letter: { link: "写信", heading: "写信 · 信纸与翅膀绘图", part: "写信", name: "letter",
+    variable: "letterArt", art: letterArt, labels: letterLabels, first: "write",
+    note: "身体和矮桌仅供对照，桂和高杉共用这张图。「一行字」只画一次，其余几行自动重复。" },
+};
+const query = new URLSearchParams(location.search).get("art");
+const art = Object.hasOwn(ARTS, query) ? query : "sit";
+const { name, variable, labels, part, note } = ARTS[art];
+// The body is edited under the live head. The others play in a preview at the side.
+const side = art !== "sit";
+const source = toSvg(ARTS[art].art);
+const code = () => toCode(variable, fromSvg(svg));
 const parse = text => new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
-let svg = parse(draft?.source === source ? draft.art : source);
-if (draft?.source === source && draft.art !== source) $("status").textContent = "已恢复浏览器草稿";
+/** Unsaved work, unless the source file has changed since. */
+function draftOf({ name, art }) {
+  const draft = JSON.parse(localStorage.getItem(name + ".draft") || "null");
+  return draft?.source === toSvg(art) ? draft.art : undefined;
+}
+for (const [id, { link }] of Object.entries(ARTS)) {
+  const a = document.createElement("a");
+  a.href = location.pathname + (id === "sit" ? "" : "?art=" + id);
+  a.textContent = link;
+  if (id === art) a.ariaCurrent = "page";
+  $("arts").append(a);
+}
+const app = new Application();
+await app.init({ width: 1000, height: 900, backgroundAlpha: 0, antialias: true, autoStart: false });
+app.stage.scale.set(5);
+let preview;
+let rest;
+if (side) {
+  document.title = document.querySelector("h1").textContent = ARTS[art].heading;
+  $("head").parentElement.hidden = true;
+  $("solo").parentElement.hidden = false;
+  $("palette").textContent = part + "配色";
+  $("layers").size = 7;
+  $("title").textContent = part + "图层";
+  $("layers").setAttribute("aria-label", part + "图层");
+  $("file").textContent = "app/src/chibi/" + name + ".ts";
+  $("note").textContent = note;
+  if (art === "book") preview = bookPreview(app);
+  else {
+    const latest = other => fromSvg(parse(draftOf(other) ?? toSvg(other.art)));
+    const arts = {
+      shamisen: edited => [edited, latest(ARTS.wings)],
+      wings: edited => [latest(ARTS.shamisen), edited],
+      letter: edited => [edited],
+    };
+    let redraw;
+    ({ update: preview, rest, redraw } = playPreview(app, art === "letter" ? letter : music, arts[art], art !== "shamisen"));
+    $("character").onchange = () => { redraw(); render(); };
+  }
+} else {
+  const { parts } = takasugiSit({ base: "elizabeth", outfit: "takasugi", color: "#62537e" });
+  const body = parts.body.getChildByLabel("sitting-body");
+  app.stage.addChild(parts.view);
+  $("stage").prepend(app.canvas);
+  preview = svg => {
+    parts.head.visible = $("head").checked;
+    body.clear().svg(svg);
+    app.render();
+  };
+}
+const canvas = $("overlay");
+const ctx = canvas.getContext("2d");
+const key = name + ".draft";
+const draft = draftOf(ARTS[art]);
+let svg = parse(draft ?? source);
+if (draft && draft !== source) $("status").textContent = "已恢复浏览器草稿";
 const { x: left, y: top, width, height } = svg.viewBox.baseVal;
 const scale = canvas.width / width;
 const unit = 5 / scale;
-let selected = svg.querySelector(book ? "#right-cover" : "#folded-leg") ?? svg.lastElementChild;
+let selected = svg.getElementById(ARTS[art].first) ?? svg.lastElementChild;
 let mode = "edit";
 let drag;
 const undo = [], redo = [];
@@ -152,7 +199,7 @@ for (const id of ["fill", "stroke"]) {
   $(id).onchange = () => { if (colorStart) record(colorStart); colorStart = null; };
 }
 const bird = RIG.elizabeth;
-const palette = book ? new Set(source.match(/#[0-9a-f]{6}/gi)) :
+const palette = side ? new Set(source.match(/#[0-9a-f]{6}/gi)) :
   [bird.white, bird.light, bird.shade, bird.feet.color].map(value => "#" + value.toString(16).padStart(6, "0"));
 for (const color of palette) {
   const button = document.createElement("button");
@@ -187,7 +234,8 @@ function render() {
   ctx.save();
   ctx.scale(scale, scale);
   ctx.translate(-left, -top);
-  if (book) paintBook(ctx, bookLayers(svg, selected));
+  if (rest && !$("solo").checked) ctx.drawImage(rest, left, top, width, height);
+  else if (side) paintBook(ctx, bookLayers(svg, selected));
   if ($("clean").checked) { ctx.restore(); return; }
   ctx.strokeStyle = "#00796c";
   ctx.lineWidth = 0.45 * unit;
@@ -223,7 +271,7 @@ function point(e) {
   };
 }
 function hitTest(p) {
-  const layers = book ? bookLayers(svg, selected) : [...svg.children];
+  const layers = side ? bookLayers(svg, selected) : [...svg.children];
   return layers.reverse().find(layer => {
     const path = new Path2D(layer.getAttribute("d"));
     if (layer.getAttribute("fill") !== "none") return ctx.isPointInPath(path, p.x, p.y);
@@ -299,15 +347,15 @@ canvas.onpointerup = e => {
   record(before);
 };
 $("copy").onclick = async () => {
-  await navigator.clipboard.writeText(serialize());
-  $("status").textContent = "SVG 已复制";
+  await navigator.clipboard.writeText(code());
+  $("status").textContent = "代码已复制";
 };
 $("save").onclick = async () => {
-  const filename = name + ".svg";
-  const blob = new Blob([serialize()], {type: "image/svg+xml"});
+  const filename = name + ".ts";
+  const blob = new Blob([code()], {type: "text/plain"});
   if (window.showSaveFilePicker) {
     try {
-      const file = await window.showSaveFilePicker({ suggestedName: filename, types: [{description: "SVG", accept: {"image/svg+xml":[".svg"]}}] });
+      const file = await window.showSaveFilePicker({ suggestedName: filename, types: [{description: "TypeScript", accept: {"text/plain":[".ts"]}}] });
       const writer = await file.createWritable();
       await writer.write(blob);
       await writer.close();
