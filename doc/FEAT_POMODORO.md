@@ -275,8 +275,12 @@ Edit messages and their relative weights in [focus-notes.ts](../app/src/figures/
 Each character can replace the default pool for a specific activity.
 A newline starts the next vertical column. Keep IDs stable when editing copy.
 Natural completion draws once and holds the result in memory until dismissal.
-The note shares the curtain slip artwork. Adjust opacity, type sizes and
-spacing in [pomodoro-note.css](../app/src/home/pomodoro-note.css).
+The [note paper](../app/src/home/scenery/focus-note.svg) has its own wider
+silhouette. The signature and seal have a dedicated strip on the left.
+Each paragraph starts a vertical column. Long paragraphs wrap within the
+paper and trailing line breaks are trimmed for display. Adjust opacity,
+short and long text sizes, signature size and spacing in
+[pomodoro-note.css](../app/src/home/pomodoro-note.css).
 
 ## Strict mode
 

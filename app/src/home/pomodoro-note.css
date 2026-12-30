@@ -1,9 +1,12 @@
 .focus-lock.note-open {
-  --note-opacity: .75;
-  --note-font-size: 16px;
-  --note-signature-size: 12px;
-  --note-letter-spacing: .2em;
+  --note-opacity: .86;
+  --note-font-size: 18px;
+  --note-signature-size: 15px;
+  --note-long-font-size: 16px;
+  --note-letter-spacing: .14em;
   --note-line-height: 2;
+  --note-width: min(86vw, 388px);
+  --note-height: min(70dvh, 132vw, 548px);
   display: grid;
   place-items: center;
   background: rgb(26 51 62 / 35%);
@@ -11,49 +14,131 @@
 }
 .focus-note {
   position: relative;
-  height: min(52dvh, 108vw, 540px);
-  aspect-ratio: .56;
+  container-type: size;
+  width: var(--note-width);
+  height: var(--note-height);
   color: #293857;
   font-family: "Kaiti SC", KaiTi, STKaiti, "楷体", var(--song, serif);
-  --tint: color-mix(in srgb, var(--character) 32%, white);
 }
-.focus-note .name-slip-tint { opacity: var(--note-opacity); }
-.note-words, .note-author {
+.note-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--character);
+  filter: drop-shadow(0 6px 6px #263e5014);
+}
+.note-sheet {
+  fill: color-mix(in srgb, var(--character) 21%, #fffcf6);
+  opacity: var(--note-opacity);
+}
+.focus-note::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 4px;
+  height: 7%;
+  border-radius: 2px;
+  background: #bc9056;
+}
+.focus-note::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 7%;
+  transform: translate(-3px, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a77c43;
+}
+.note-body, .note-author {
   position: absolute;
   writing-mode: vertical-rl;
-  white-space: pre-wrap;
-  letter-spacing: var(--note-letter-spacing);
+}
+.note-body {
+  inset: 14% 11% 11% 22%;
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow: auto;
 }
 .note-words {
-  top: 24%;
-  left: 52%;
-  transform: translateX(-50%);
-  height: 51%;
   margin: 0;
-  font-size: min(var(--note-font-size), 2.8dvh, 5.5vw);
+  flex: none;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  font-size: min(var(--note-font-size), 5.5cqw, 5cqh);
   line-height: var(--note-line-height);
+  letter-spacing: var(--note-letter-spacing);
+}
+.note-words p {
+  margin: 0;
+  min-block-size: 1em;
+  white-space: pre-line;
+  text-wrap: balance;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+.note-long .note-words {
+  font-size: min(var(--note-long-font-size), 5cqw, 5cqh);
+  line-height: 1.7;
+  letter-spacing: .06em;
+}
+@container (min-width: 325px) and (min-height: 430px) {
+  .note-long .note-words { line-height: var(--note-line-height); }
 }
 .note-author {
-  bottom: 20%;
-  left: 27%;
-  max-height: 55%;
-  overflow: hidden;
+  left: 15%;
+  bottom: 17%;
+  transform: translateX(-50%);
+  font-size: min(var(--note-signature-size), 4.7cqw, 4.5cqh);
+  line-height: 1;
+  letter-spacing: .18em;
+  color: color-mix(in srgb, var(--character) 42%, #25344a);
+  max-height: 60%;
   white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
-  font-size: min(var(--note-signature-size), 2.1dvh, 4vw);
+  padding-bottom: 1.6em;
+}
+.note-author:not(:empty)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  background: var(--seal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23fff5e0' d='M8 7Q5 3 8 3Q11 3 8 7M9 8Q12 4 13 7Q13 10 9 8M9 9Q13 10 11 12Q8 14 9 9M7 9Q8 14 5 12Q3 10 7 9M7 8Q3 10 3 7Q4 4 7 8'/%3E%3C/svg%3E") center/contain;
+  border-radius: 18% 12%;
+  transform: rotate(-5deg);
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px #fff5e0;
 }
 .note-open .focus-stop {
   position: absolute;
-  right: max(4vw, 50vw - 200px);
-  top: max(3dvh, 50dvh - 260px);
+  top: max(4px, (100dvh - var(--note-height)) / 2 - 46px);
+  right: max(4px, (100vw - var(--note-width)) / 2 - 6px);
   background: transparent;
   border: none;
   color: var(--paper);
+  display: grid;
+  place-items: center;
   padding: 10px;
+  width: 44px;
+  height: 44px;
+}
+.note-open .focus-stop:focus-visible {
+  outline: 1px solid var(--paper);
+  outline-offset: -5px;
+  border-radius: 50%;
 }
 .note-open .focus-stop svg { width: 24px; height: 24px; }
-@media (orientation: landscape) {
-  .focus-note { height: min(92dvh, 540px); }
-  .note-words { font-size: min(var(--note-font-size), 4.7dvh); }
-  .note-author { font-size: min(var(--note-signature-size), 3.5dvh); }
+@media (orientation: landscape) and (max-height: 600px) {
+  .focus-lock.note-open {
+    --note-height: 92dvh;
+    --note-width: min(60vw, 410px);
+  }
+  .note-open .focus-stop { right: max(4px, (100vw - var(--note-width)) / 2 - 50px); }
 }

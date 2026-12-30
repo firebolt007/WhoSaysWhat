@@ -8,7 +8,7 @@ import "./name-slip.css";
 // answer book with a check (a click picks the character, pressed).
 
 /** The paper, pin and flecks of snow, in the slip's own 44 × 144 box. */
-export const SLIP_PAPER = `<svg class="name-slip-paper" viewBox="0 0 44 144" preserveAspectRatio="none" aria-hidden="true">
+const SLIP_PAPER = `<svg class="name-slip-paper" viewBox="0 0 44 144" preserveAspectRatio="none" aria-hidden="true">
  <path class="name-slip-tint" d="M7 11L38 8Q34 61 36 95Q37 123 28 137L-1 134Q10 116 7 78Z"/>
  <path fill="#fff9e9" opacity=".6" d="M7 11L38 8 37.6 15 7 19Z"/>
  <path fill="currentColor" opacity=".24" d="M-1 134Q17 134 34 114L28 137Z"/>

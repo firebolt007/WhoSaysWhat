@@ -1,7 +1,7 @@
 import { DURATIONS, type FocusMinutes } from "../figures/focus";
 import { button, element, icon, svgPath } from "../ui/dom";
 import type { BackstageScene } from "./scene";
-import { SLIP_PAPER } from "./name-slip";
+import notePaper from "./scenery/focus-note.svg?raw";
 import "./pomodoro.css";
 import "./pomodoro-note.css";
 
@@ -132,9 +132,14 @@ function showCountdown(scene: BackstageScene) {
       const author = scene.focusAuthor(state.characterId);
       const note = element("div", "focus-note");
       note.style.setProperty("--character", author?.color ?? "#88769b");
-      note.insertAdjacentHTML("afterbegin", SLIP_PAPER);
-      note.append(element("p", "note-words", state.note.text),
-        element("span", "note-author", author?.name ?? ""));
+      note.insertAdjacentHTML("afterbegin", notePaper);
+      const message = state.note.text.trimEnd();
+      const body = element("div", "note-body");
+      const words = element("div", "note-words");
+      for (const column of message.split(/\r?\n/)) words.append(element("p", "", column));
+      body.append(words);
+      if (message.length > 32) body.classList.add("note-long");
+      note.append(body, element("span", "note-author", author?.name ?? ""));
       dialog.classList.add("note-open");
       dialog.setAttribute("aria-label", "专注完成");
       stop.setAttribute("aria-label", "关闭纸条");

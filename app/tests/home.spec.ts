@@ -92,6 +92,23 @@ test("the scene fills the window: the wide board, then the portrait board on a p
   expect(await page.evaluate(() => (document.querySelector(".home-scenery") as any).marked)).toBe(true);
 });
 
+test("the curtain's controls stay clear of each other on phones", async ({ page }) => {
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const word = await box(".start-word");
+    const left = await box(".start-stroke-left");
+    const right = await box(".start-stroke:not(.start-stroke-left)");
+    expect(left.x + left.width).toBeLessThan(word.x + 4);
+    expect(right.x).toBeGreaterThan(word.x + word.width - 6);
+    expect(await page.locator(".collection-name").evaluate(name => name.scrollWidth <= name.clientWidth)).toBe(true);
+    const utility = await box(".home-utility");
+    const title = await box(".home-title");
+    if (width < height) expect(title.y).toBeGreaterThan(utility.y + utility.height);
+  }
+});
+
 test("a reload keeps the reader open", async ({ page }) => {
   await page.goto("/#/read");
   await expect(page.locator(".reading-line").first()).toBeVisible();
