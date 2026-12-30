@@ -32,8 +32,8 @@ integration checks. Update this page as each step lands.
 | 12 | Coordinate the scene, release existing meetings and props, and exclude the companion from new meetings, including en route. | Done |
 | 13 | Share clock scheduling with the calendar. Recompute whole seconds remaining at each second boundary and when the tab becomes visible. | Done |
 | 14 | Manage one in-memory session with idle, running and completed states. Finish once and clean up timers. | Done |
-| 15 | Add the clock button, character, duration and activity selection. Check model and place availability before starting. | Planned |
-| 16 | Lock the page with a transparent modal. Clear held figures, contain focus, handle Escape and route early stops through focusInterrupt. | Planned |
+| 15 | Add the clock and duration dial. Randomly select an eligible companion and activity once per session. | Done |
+| 16 | Lock the page with a 10% tint. Clear held figures, contain focus, handle Escape and route early stops through focusInterrupt. | Done |
 | 17 | Show the completion note with companion, activity and duration. Dismiss to unlock the room. | Planned |
 | 18 | Test occupied seats, interruptions during travel, hidden tabs, repeated sessions, rotation, reduced motion and long runs. | Planned |
 | 19 | Record final checks and remaining design decisions here. | Planned |
@@ -158,6 +158,42 @@ across home redraws. The controls in steps 15–17 can use `scene.pomodoro`.
 All 21 checks in `clock.spec.ts`, `pomodoro.spec.ts`, `focus.spec.ts` and
 `places.spec.ts` passed. They include a paused scene, a home redraw,
 delayed wake-ups across midnight, early stops and repeated visibility events.
+
+## Duration and page lock (steps 15–16)
+
+The tomato clock sits beside the smaller Book of Answers. The dial defaults
+to 25 minutes. Tap or drag to a quarter turn, use the arrow keys to step,
+or press Home or End to select the shortest or longest duration. Escape
+closes the picker.
+
+On Start, the scene gives each eligible solo chibi an equal chance, then
+draws one activity for that companion from the available drawings and places.
+The selection stays fixed through redraws, rotation and delayed ticks.
+If nobody qualifies, the picker stays open and the clock stays idle.
+
+The [duration weights](../app/src/figures/focus.ts) are provisional.
+Focus, behaviour and meetings share the [weighted draw](../app/src/figures/weighted.ts).
+Only reading is enabled in `FOCUS_DRAWINGS` until the other artwork lands.
+Reading therefore has a 100% chance at every duration for now.
+
+| Minutes | Reading | Writing | Music | Sword training |
+| --- | --- | --- | --- | --- |
+| 25 | 80 | 10 | 5 | 5 |
+| 50 | 50 | 25 | 15 | 10 |
+| 75 | 35 | 25 | 25 | 15 |
+| 100 | 25 | 25 | 25 | 25 |
+
+The [modal](../app/src/home/pomodoro-ui.ts) keeps keyboard and pointer input
+inside the countdown. A 10% teal overlay leaves the room visible beneath
+the curtain. Other figures keep moving and meeting. Escape and in-app
+navigation cannot interrupt a running session. Early stop releases the
+companion and returns focus to the clock. At zero, a temporary completion
+screen stays open until dismissed. Step 17 will add the paper note.
+
+All 56 Playwright checks passed across the picker, timer, focus, clock,
+meetings, behaviour, places and Book of Answers suites. The UI tests cover
+dragging, keyboard selection, unavailable companions, navigation, rotation,
+early stop and completion on a second run.
 
 ## Prototype checks
 

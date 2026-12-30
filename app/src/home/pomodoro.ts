@@ -107,8 +107,9 @@ export class Pomodoro {
   leave(): void {
     const session = this.current;
     this.stop();
-    this.listeners.clear();
     this.current = { status: "idle" };
     if (session.status === "running") this.scene.interruptFocus(session.sessionId);
+    if (session.status !== "idle") this.notify();
+    this.listeners.clear();
   }
 }

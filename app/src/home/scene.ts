@@ -19,6 +19,7 @@ import {
   depthAt,
   bumps,
   canMeet,
+  canFocus,
   chooseMeeting,
   enterFigure,
   figureScale,
@@ -63,6 +64,7 @@ import type { Pose, PoseLayout } from "../avatar/pose";
 import { CHIBI_KIND, chibiLookOf } from "../chibi/adapter";
 import { Effects } from "./effects";
 import { Marshmallow } from "./marshmallow";
+import { chooseFocus, FOCUS_DRAWINGS, type FocusMinutes } from "../figures/focus";
 import { Pomodoro } from "./pomodoro";
 import { joinBreaks, lineLanguages } from "../text";
 import type { Quote, ReaderQuote } from "../quotes";
@@ -419,13 +421,30 @@ export class BackstageScene {
       if (other !== id) this.dispatch(other, { type: "clear", avoid });
   }
 
+  private canReserve(id: CharacterId, activity: FocusActivity): boolean {
+    const placed = this.placed.get(id);
+    return !!placed?.body && this.loaded.has(id) && !this.groupFigures.has(id) &&
+      !this.aside.has(id) && !this.pinned && !this.companion && !this.gesture &&
+      canFocus(placed.state) &&
+      this.placesOf(id, placed, activity).some(place => place.kind === focusKind(activity));
+  }
+
+  /** Give every eligible companion one chance, regardless of how many places they can use. */
+  startPomodoro(minutes: FocusMinutes): boolean {
+    if (this.pomodoro.state.status !== "idle") return false;
+    const candidates = this.figures.map(({ id }) => ({
+      id, activities: FOCUS_DRAWINGS.filter(activity => this.canReserve(id, activity)),
+    })).filter(candidate => candidate.activities.length);
+    if (!candidates.length) return false;
+    const { id, activities } = candidates[Math.floor(Math.random() * candidates.length)];
+    const activity = chooseFocus(minutes, activities, Math.random);
+    return !!activity && this.pomodoro.start(id, activity, minutes * 60);
+  }
+
   /** Claim one loaded solo chibi. A failed reservation leaves the clock idle. */
   startFocus(id: CharacterId, activity: FocusActivity, sessionId: string): boolean {
-    const placed = this.placed.get(id);
-    if (!placed?.body || this.groupFigures.has(id) || this.pinned || this.companion ||
-        this.gesture || !this.loaded.has(id)) return false;
-    const kind = focusKind(activity);
-    if (!this.placesOf(id, placed, activity).some(place => place.kind === kind)) return false;
+    if (!this.canReserve(id, activity)) return false;
+    const placed = this.placed.get(id)!;
     for (const [key, { pair }] of this.meetings)
       if (pair.includes(id)) this.endMeeting(key);
     this.dispatch(id, { type: "focusStart", activity, sessionId });

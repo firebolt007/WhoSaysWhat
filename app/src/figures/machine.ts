@@ -732,10 +732,14 @@ function endFocus(body: FigureState): FigureState {
   return { ...settled(body), focus: undefined, pending: undefined, out: undefined, travelled: 0 };
 }
 
+export function canFocus(body: FigureState): boolean {
+  return !body.focus && !body.pinned && !body.pullFrom && body.pending?.type !== "exit" &&
+    !["exit", "gone", "carried"].includes(body.activity);
+}
+
 /** Reserve before walking. Directed tasks never enter the autonomous behaviour table. */
 function startFocus(body: FigureState, event: Extract<FigureEvent, { type: "focusStart" }>, context: Context) {
-  if (body.focus || body.pinned || body.pullFrom || body.pending?.type === "exit" ||
-      ["exit", "gone", "carried"].includes(body.activity)) return body;
+  if (!canFocus(body)) return body;
   const { activity, sessionId } = event;
   const kind = focusKind(activity);
   for (const candidate of context.places ?? []) {

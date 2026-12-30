@@ -46,6 +46,7 @@ import { renderHome } from "./home/index";
 import { siteInfoButtons } from "./shell/site-info";
 import { liftCurtain, lifting, lowerCurtain, settleLift } from "./home/lift";
 import { view as homeView } from "./home/context";
+import { pomodoroButton } from "./home/pomodoro-ui";
 import { BackstageScene } from "./home/scene";
 import {
   assignLooks,
@@ -181,6 +182,10 @@ class ReaderApp {
     await readShare(this);
     if (this.page === "home") this.page = pageFromHash();
     window.addEventListener("popstate", () => {
+      if (this.backstage && this.backstage.pomodoro.state.status !== "idle") {
+        history.replaceState(null, "", location.pathname + location.search);
+        return;
+      }
       settleLift();
       this.page = pageFromHash();
       this.selected.clear();
@@ -578,6 +583,7 @@ class ReaderApp {
       },
     }));
     backstage.mount(host);
+    host.append(pomodoroButton(backstage));
     const settings = this.data.settings;
     backstage.setLanguages(backstageLanguages(settings));
     const appearing = whoAppears(this.characters(), {
@@ -682,7 +688,7 @@ class ReaderApp {
    * lifts while its lines load (home/lift.ts); a click while it moves waits.
    */
   start(focusId?: string) {
-    if (lifting()) return;
+    if (lifting() || (this.backstage && this.backstage.pomodoro.state.status !== "idle")) return;
     const go = () => {
       if (this.data.settings.foldedSpeakers?.length) {
         delete this.data.settings.foldedSpeakers;
